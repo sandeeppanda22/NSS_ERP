@@ -14,6 +14,7 @@ as every other module).
 | 3 | `03_finance_business_rules.md` | `SOL-FIN-003` | Business rules `FIN-BR-001`–`FIN-BR-068` |
 | 4 | `04_finance_table_design.md` | `SOL-FIN-004` | Table design — 7 tables |
 | 5 | `05_finance_lifecycle.md` | `SOL-FIN-005` | Lifecycle rules |
+| 6 | `06_finance_approval_rules.md` | `SOL-FIN-006` | Approval rules: who approves an entry or a transfer at every level, as data; changing them (approved 2026-12-01, not yet frozen) |
 
 ## Source authority
 

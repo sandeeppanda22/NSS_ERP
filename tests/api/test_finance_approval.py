@@ -150,17 +150,40 @@ class TestTheOrderAndTheSeats:
         decide(client, login(client, cw["people"]["treasurer"]), pk(txn))
         decide(client, login(client, cw["people"]["secretary"]), pk(txn), expect=403)
 
-    def test_with_no_president_the_secretary_gives_the_second_approval_and_is_recorded_as_covering(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+    def test_with_no_president_the_secretary_may_not_stand_in_the_step_waits_for_governance(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+        """Who acts for a vacant seat is Governance's decision (owner 2026-12-01): Finance keeps no stand-in list."""
         txn = spend_ready(client, sakha_admin_h, cw, "unlimited", "10.00")
         vacate(write_conn, register_org_pk, "PRESIDENT")
         decide(client, login(client, cw["people"]["treasurer"]), pk(txn))
         state = client.get(f"{BASE}/transactions/{pk(txn)}/approval", headers=sakha_admin_h).json()
-        assert state["next_position"] == "SECRETARY" and state["next_cover_reason"] == "PRESIDENT_SEAT_VACANT"
+        assert state["next_position"] is None and "named to act on its behalf in Governance" in state["blocked_reason"]
+        r = decide(client, login(client, cw["people"]["secretary"]), pk(txn), expect=422)
+        assert "President" in r["detail"]
+
+    def test_the_person_governance_named_to_act_for_the_president_gives_the_second_approval_and_is_recorded_as_acting(
+            self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+        from tests.finance_approval_support import name_acting
+
+        txn = spend_ready(client, sakha_admin_h, cw, "unlimited", "10.00")
+        vacate(write_conn, register_org_pk, "PRESIDENT")
+        name_acting(write_conn, register_org_pk, "PRESIDENT", cw["people"]["secretary"])       # named under Governance: Secretary acts as President
+        decide(client, login(client, cw["people"]["treasurer"]), pk(txn))
+        state = client.get(f"{BASE}/transactions/{pk(txn)}/approval", headers=sakha_admin_h).json()
+        assert state["next_position"] == "PRESIDENT" and state["next_cover_reason"] == "ACTING_COVER"
         done = decide(client, login(client, cw["people"]["secretary"]), pk(txn))
         assert done["final"] == "APPROVED"
         steps = client.get(f"{BASE}/transactions/{pk(txn)}/approval", headers=sakha_admin_h).json()["steps"]
         assert [(s["step_no"], s["position_code"], s["cover_reason"]) for s in steps] == [
-            (1, "TREASURER", None), (2, "SECRETARY", "PRESIDENT_SEAT_VACANT")]
+            (1, "TREASURER", None), (2, "PRESIDENT", "ACTING_COVER")]
+
+    def test_an_absent_president_with_a_delegate_the_delegate_approves_not_the_absent_president(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+        from tests.finance_approval_support import name_acting
+
+        txn = spend_ready(client, sakha_admin_h, cw, "unlimited", "10.00")
+        name_acting(write_conn, register_org_pk, "PRESIDENT", cw["people"]["secretary"])
+        decide(client, login(client, cw["people"]["treasurer"]), pk(txn))
+        decide(client, login(client, cw["people"]["president"]), pk(txn), expect=403)          # governance says the delegate acts now
+        assert decide(client, login(client, cw["people"]["secretary"]), pk(txn))["final"] == "APPROVED"
 
     def test_a_vacant_treasurer_seat_blocks_everything(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
         txn = spend_ready(client, sakha_admin_h, cw, "limited", "100.00")
@@ -169,6 +192,12 @@ class TestTheOrderAndTheSeats:
         assert "vacant" in r["detail"]
         state = client.get(f"{BASE}/transactions/{pk(txn)}/approval", headers=sakha_admin_h).json()
         assert state["blocked_reason"] and state["next_position"] is None
+
+    def test_a_secretary_and_a_president_seated_do_not_replace_a_vacant_treasurer(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+        txn = spend_ready(client, sakha_admin_h, cw, "unlimited", "10.00")
+        vacate(write_conn, register_org_pk, "TREASURER")
+        for who in ("secretary", "president"):
+            decide(client, login(client, cw["people"][who]), pk(txn), expect=422)
 
     def test_no_seated_president_or_secretary_blocks_the_second_step(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
         txn = spend_ready(client, sakha_admin_h, cw, "unlimited", "10.00")
@@ -343,13 +372,16 @@ class TestTheApproversList:
         decide(client, t, pk(txn))
         assert pk(txn) not in {i["financial_transaction_pk"] for i in client.get(f"{BASE}/my-approvals", headers=t).json()["items"]}
 
-    def test_a_secretary_in_cover_sees_the_second_step(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+    def test_the_person_acting_for_the_president_sees_the_second_step(self, client, cw, sakha_admin_h, write_conn, register_org_pk):
+        from tests.finance_approval_support import name_acting
+
         txn = spend_ready(client, sakha_admin_h, cw, "unlimited", "10.00")
         decide(client, login(client, cw["people"]["treasurer"]), pk(txn))
         vacate(write_conn, register_org_pk, "PRESIDENT")
+        name_acting(write_conn, register_org_pk, "PRESIDENT", cw["people"]["secretary"])
         item = next(i for i in client.get(f"{BASE}/my-approvals", headers=login(client, cw["people"]["secretary"])).json()["items"]
                     if i["financial_transaction_pk"] == pk(txn))
-        assert item["stage"] == 2 and item["position_code"] == "SECRETARY" and item["cover_reason"] == "PRESIDENT_SEAT_VACANT"
+        assert item["stage"] == 2 and item["position_code"] == "PRESIDENT" and item["cover_reason"] == "ACTING_COVER"
         assert [s["position_code"] for s in item["steps"]] == ["TREASURER"]
 
 

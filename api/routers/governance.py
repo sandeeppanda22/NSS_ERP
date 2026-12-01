@@ -1480,6 +1480,16 @@ def _composition_rule(body_type_code: str, org_pk) -> dict | None:
     return _COMPOSITION_RULES.get(body_type_code)
 
 
+def body_type_posts(body_type_code: str | None, org_pk=None) -> tuple[str, ...] | None:
+    """
+    PUBLIC accessor for other modules: the posts a Governing Body of this type may hold, in governance's order (the plain MEMBER seat is no
+    office), or None for a body type governance does not model. Finance asks it which seats an approval step may name instead of keeping
+    its own list - governance owns the composition of its bodies.
+    """
+    rule = _composition_rule(body_type_code, org_pk) if body_type_code else None
+    return tuple(p for p in rule["positions"] if p != "MEMBER") if rule else None
+
+
 def _resolve_seat_limit(cur, rule: dict | None) -> int | None:
     if rule is None:
         return None

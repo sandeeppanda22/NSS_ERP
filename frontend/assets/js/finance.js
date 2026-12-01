@@ -324,6 +324,8 @@
                     await this.finFundsEnter();                      // finance-funds.js
                 } else if (this.activeTab === "finBudget") {
                     await this.finBudgetEnter();                     // finance-budget.js
+                } else if (this.activeTab === "finRules") {
+                    await this.finRulesEnter();                      // finance-rules.js
                 } else if (this.activeTab === "finAudit") {
                     await this.finAuditEnter();                      // finance-audit.js
                 } else if (this.activeTab === "finSinking") {
@@ -348,7 +350,7 @@
                 return [this.finYearForm, this.finScopeForm, this.finScopeEdit, this.finFundForm, this.finTxnForm,
                     this.finReceiptForm, this.finPaymentForm, this.finTransferForm, this.finTx, this.finAuth, this.finBillForm]
                     .some((f) => f && (f.show || f.saving)) || !!this.finFundEdit.pk
-                    || this.finSetupBusy() || this.finReqBusy() || this.finBudgetBusy() || this.finAuditBusy() || this.finSinkingBusy();
+                    || this.finSetupBusy() || this.finReqBusy() || this.finBudgetBusy() || this.finAuditBusy() || this.finRulesBusy() || this.finSinkingBusy();
             },
             async finLiveReload() {
                 const tab = this.activeTab;
@@ -362,6 +364,8 @@
                     await this.finFundsReload();
                 } else if (tab === "finBudget") {
                     await this.finBudgetReload();
+                } else if (tab === "finRules") {
+                    await this.finRulesReload();
                 } else if (tab === "finAudit") {
                     await this.finAuditReload();
                 } else if (tab === "finSinking") {
@@ -912,13 +916,16 @@
                 if (!a || !a.applies) return "";
                 if (a.requires === "NONE") return "No approval needed: income on this head posts when it is submitted.";
                 if (a.requires === "TREASURER") return `The Treasurer approves this alone (it is within the limit of ${NSS.formatMoney(a.limit)}).`;
+                // The seats come from the organization's rule (a Sakha's Treasurer then President, the Kendra's Treasurer then Secretary ...);
+                // who sits in them is Governance's, and so is who acts for an empty one.
+                const chain = ((a.rule_seats && a.rule_seats.length) ? a.rule_seats : ["TREASURER", "PRESIDENT"]).map((c) => NSS.codeLabel(c)).join(", then the ");
                 return a.limit != null
-                    ? `Above the Treasurer's limit of ${NSS.formatMoney(a.limit)}: the Treasurer approves first, then the President (the Secretary if no President is seated).`
-                    : "The Treasurer approves first, then the President (the Secretary if no President is seated).";
+                    ? `Above the Treasurer's limit of ${NSS.formatMoney(a.limit)}: approval is needed from the ${chain}, in that order.`
+                    : `Approval is needed from the ${chain}, in that order.`;
             },
             finApprovalStepText(st) {
-                const who = { TREASURER: "Treasurer", PRESIDENT: "President", SECRETARY: "Secretary" }[st.position_code] || st.position_code;
-                const cover = st.cover_reason === "PRESIDENT_SEAT_VACANT" ? " (President seat vacant)" : (st.cover_reason === "ACTING_COVER" ? " (acting)" : "");
+                const who = NSS.codeLabel(st.position_code);
+                const cover = st.cover_reason === "ACTING_COVER" ? " (acting on behalf)" : "";
                 return `${who}${cover} ${st.decision === "APPROVED" ? "approved" : "rejected"} — ${st.decided_by_name || ""}`;
             },
             finOpenBillForm() { this.finBillForm = { ...newBillForm(), show: true, bill_date: this.finTxn.transaction_date }; },

@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from api.schemas import finance as S
 from api.services import finance_approval as A
+from api.services import finance_rules as R
 
 D = Decimal
 
@@ -82,44 +83,108 @@ class User:
     person_pk = "33333333-3333-3333-3333-333333333333"
 
 
+def _step(no, position, body="SAKHA_GOVERNING_BODY", alone=False):
+    return {"finance_approval_rule_pk": f"r{no}", "step_no": no, "position_code": position, "body_type_code": body,
+            "alone_within_limit": alone, "is_locked": False, "source_kind": "OWNER_RULE", "version_no": 1}
+
+
+# The starting matrix of SOL-FIN-006 section 3, as load_rule() returns it. Finance names the seat and the order; who sits in the seat or acts
+# for it is Governance's (the fake ``live_seat_holder`` below stands in for governance's seat lookup).
+SAKHA_RULE = {"origin": "DEFAULT", "record_kind": "ENTRY", "steps": [_step(1, "TREASURER", alone=True), _step(2, "PRESIDENT")]}
+KENDRA_RULE = {"origin": "DEFAULT", "record_kind": "ENTRY",
+               "steps": [_step(1, "TREASURER", "KENDRA_GOVERNING_BODY"), _step(2, "SECRETARY", "KENDRA_GOVERNING_BODY")]}
+OTHER_LEVEL_RULE = {"origin": "DEFAULT", "record_kind": "ENTRY",
+                    "steps": [_step(1, "TREASURER", "ZILLA_GOVERNING_BODY"), _step(2, "PRESIDENT", "ZILLA_GOVERNING_BODY")]}
+
+
 class TestStageHolders:
-    """approver_for_stage reads the LIVE seats; patch the seat lookups to try every situation."""
+    """approver_for_stage reads the rule and asks GOVERNANCE who sits (or acts) in the seat; patch both to try every situation."""
 
     @pytest.fixture
     def seats(self, monkeypatch):
-        held = {}
-        monkeypatch.setattr(A, "_body_pk", lambda cur, org: "body")
-        monkeypatch.setattr(A.seat_service, "live_seat_holder",
-                            lambda cur, body, position: held.get(position))
+        held = {"rule": SAKHA_RULE}
+        monkeypatch.setattr(R, "load_rule", lambda cur, org, kind="ENTRY": held["rule"])
+        monkeypatch.setattr(R, "body_for", lambda cur, body_type, org: "body")
+        monkeypatch.setattr(R.seat_service, "live_seat_holder", lambda cur, body, position: held.get(position))
         return held
 
     def test_stage_one_is_the_treasurer(self, seats):
         seats["TREASURER"] = ("p-t", "pos", False)
         assert A.approver_for_stage(None, "org", 1) == {"person_pk": "p-t", "position_code": "TREASURER", "cover_reason": None}
 
-    def test_an_acting_treasurer_counts_and_is_marked(self, seats):
-        seats["TREASURER"] = ("p-t", "pos", True)
-        assert A.approver_for_stage(None, "org", 1)["cover_reason"] == "ACTING_COVER"
+    def test_the_person_named_to_act_on_behalf_is_the_approver_and_is_marked(self, seats):
+        seats["TREASURER"] = ("p-acting", "pos", True)        # governance's live seat holder: the acting delegate comes first
+        got = A.approver_for_stage(None, "org", 1)
+        assert got == {"person_pk": "p-acting", "position_code": "TREASURER", "cover_reason": "ACTING_COVER"}
 
     def test_stage_two_is_the_president(self, seats):
         seats.update(PRESIDENT=("p-p", "pos", False), SECRETARY=("p-s", "pos", False))
         assert A.approver_for_stage(None, "org", 2) == {"person_pk": "p-p", "position_code": "PRESIDENT", "cover_reason": None}
 
-    def test_an_acting_president_stands_in_for_the_president_not_the_secretary(self, seats):
+    def test_an_acting_president_is_the_one_who_approves_not_the_secretary(self, seats):
         seats.update(PRESIDENT=("p-act", "pos", True), SECRETARY=("p-s", "pos", False))
         got = A.approver_for_stage(None, "org", 2)
         assert got["person_pk"] == "p-act" and got["position_code"] == "PRESIDENT" and got["cover_reason"] == "ACTING_COVER"
 
-    def test_with_no_president_the_secretary_approves(self, seats):
+    def test_with_no_president_and_nobody_acting_the_step_waits_the_secretary_does_not_stand_in(self, seats):
         seats["SECRETARY"] = ("p-s", "pos", False)
-        assert A.approver_for_stage(None, "org", 2) == {"person_pk": "p-s", "position_code": "SECRETARY", "cover_reason": "PRESIDENT_SEAT_VACANT"}
+        assert A.approver_for_stage(None, "org", 2) is None
 
     def test_nobody_when_the_seats_are_vacant(self, seats):
         assert A.approver_for_stage(None, "org", 1) is None and A.approver_for_stage(None, "org", 2) is None
 
-    def test_a_sakha_without_a_governing_body_has_nobody(self, monkeypatch):
-        monkeypatch.setattr(A, "_body_pk", lambda cur, org: None)
+    def test_a_vacant_treasurer_seat_waits_whoever_else_is_seated(self, seats):
+        seats.update(SECRETARY=("p-s", "pos", False), PRESIDENT=("p-p", "pos", False))
         assert A.approver_for_stage(None, "org", 1) is None
+
+    def test_a_sakha_without_a_governing_body_has_nobody(self, monkeypatch):
+        monkeypatch.setattr(R, "load_rule", lambda cur, org, kind="ENTRY": SAKHA_RULE)
+        monkeypatch.setattr(R, "body_for", lambda cur, body_type, org: None)
+        assert A.approver_for_stage(None, "org", 1) is None
+
+    def test_an_organization_with_no_rule_has_nobody_and_is_not_governed(self, monkeypatch):
+        monkeypatch.setattr(R, "load_rule", lambda cur, org, kind="ENTRY": None)
+        assert A.approver_for_stage(None, "org", 1) is None and A.is_chain_org(None, "org") is False
+
+    # ── the Kendra: Treasurer, then the Secretary (Bye-Law F[b]) ──
+    def test_the_kendra_second_approver_is_the_secretary_not_the_president(self, seats):
+        seats.update(rule=KENDRA_RULE, SECRETARY=("p-s", "pos", False), PRESIDENT=("p-p", "pos", False))
+        assert A.approver_for_stage(None, "org", 2)["person_pk"] == "p-s"
+
+    def test_a_vacant_kendra_secretary_seat_waits_even_with_an_assistant_secretary_seated(self, seats):
+        seats.update(rule=KENDRA_RULE, ASSISTANT_SECRETARY=("p-a", "pos", False), PRESIDENT=("p-p", "pos", False))
+        assert A.approver_for_stage(None, "org", 2) is None
+
+    def test_the_person_named_to_act_as_kendra_secretary_approves(self, seats):
+        seats.update(rule=KENDRA_RULE, SECRETARY=("p-a", "pos", True))
+        assert A.approver_for_stage(None, "org", 2) == {"person_pk": "p-a", "position_code": "SECRETARY", "cover_reason": "ACTING_COVER"}
+
+    def test_a_vacant_kendra_treasurer_blocks_even_with_the_secretary_and_president_seated(self, seats):
+        seats.update(rule=KENDRA_RULE, SECRETARY=("p-s", "pos", False), PRESIDENT=("p-p", "pos", False))
+        assert A.approver_for_stage(None, "org", 1) is None
+
+    # ── the other levels: the same, nothing is kept in Finance about who covers ──
+    def test_at_the_other_levels_a_missing_treasurer_waits_too(self, seats):
+        seats.update(rule=OTHER_LEVEL_RULE, SECRETARY=("p-s", "pos", False), PRESIDENT=("p-p", "pos", False))
+        assert A.approver_for_stage(None, "org", 1) is None
+
+    def test_once_a_treasurer_is_seated_the_step_proceeds(self, seats):
+        seats.update(rule=OTHER_LEVEL_RULE, SECRETARY=("p-s", "pos", False), TREASURER=("p-t", "pos", False))
+        assert A.approver_for_stage(None, "org", 1) == {"person_pk": "p-t", "position_code": "TREASURER", "cover_reason": None}
+
+    def test_the_label_of_a_step_comes_from_the_rule(self):
+        assert A.stage_label(KENDRA_RULE, 2) == "Secretary" and A.stage_label(SAKHA_RULE, 2) == "President"
+        assert A.stage_label(None, 1) == "Treasurer"
+
+    def test_the_blocked_reason_points_to_governance(self):
+        reason = A._blocked_reason(SAKHA_RULE, 1)
+        assert "Treasurer" in reason and "named to act on its behalf in Governance" in reason
+
+    def test_finance_keeps_no_list_of_who_covers_a_seat(self):
+        import inspect
+
+        assert "cover" not in inspect.getsource(R.resolve_step).lower().replace("cover_reason", "").replace("acting_cover", "")
+        assert "cover" not in inspect.getsource(R.load_rule).lower()
 
 
 def _txn(**over):
@@ -142,6 +207,9 @@ class TestDecide:
         monkeypatch.setattr(A, "state", lambda cur, txn, org: w["state"])
         monkeypatch.setattr(A, "submit_problems", lambda cur, txn, org: w["problem"])
         monkeypatch.setattr(A, "creator_person", lambda cur, pk: w["maker"])
+        monkeypatch.setattr(A, "holds_next_seat", lambda cur, org, user, stage, kind="ENTRY", rule=None: w.get("both_seats", False))
+        monkeypatch.setattr(A, "approver_for_stage",
+                            lambda cur, org, stage, kind="ENTRY", rule=None: {"person_pk": User.person_pk, "position_code": "PRESIDENT", "cover_reason": None})
         monkeypatch.setattr(A, "_audit", lambda cur, user, action, txn, summary, detail: w["audited"].append((action, detail)))
 
         class Cur(FakeCursor):
@@ -194,19 +262,19 @@ class TestDecide:
         assert e.value.status_code == 403 and "recorded" in e.value.detail
 
     def test_the_second_approver_must_differ_from_the_first(self, world):
-        world["state"].update(next_stage=2, next_position="SECRETARY", next_cover_reason="PRESIDENT_SEAT_VACANT",
+        world["state"].update(next_stage=2, next_position="PRESIDENT", next_cover_reason="ACTING_COVER",
                               steps=[{"step_no": 1, "decision": "APPROVED", "decided_by_person_pk": User.person_pk}])
         with pytest.raises(HTTPException) as e:
             self.call(world)
         assert e.value.status_code == 403 and "different person" in e.value.detail
 
-    def test_a_secretary_in_cover_is_recorded_as_such(self, world):
-        world["state"].update(next_stage=2, next_position="SECRETARY", next_cover_reason="PRESIDENT_SEAT_VACANT",
+    def test_a_person_acting_on_behalf_is_recorded_as_such(self, world):
+        world["state"].update(next_stage=2, next_position="PRESIDENT", next_cover_reason="ACTING_COVER",
                               steps=[{"step_no": 1, "decision": "APPROVED", "decided_by_person_pk": "treasurer-person"}])
         r = self.call(world)
-        assert r["final"] == "APPROVED" and r["position"] == "SECRETARY"
-        assert world["inserted"][0][3] == "SECRETARY" or world["inserted"][0][2] == "SECRETARY"
-        assert world["audited"][0][1]["cover_reason"] == "PRESIDENT_SEAT_VACANT"
+        assert r["final"] == "APPROVED" and r["position"] == "PRESIDENT"
+        assert world["inserted"][0][2] == "PRESIDENT" and world["inserted"][0][6] == "ACTING_COVER"
+        assert world["audited"][0][1]["cover_reason"] == "ACTING_COVER"
 
     @pytest.mark.parametrize("remarks", [None, "", "   "])
     def test_a_rejection_needs_a_reason(self, world, remarks):
@@ -245,12 +313,16 @@ class TestWiring:
     def _src(obj) -> str:
         return inspect.getsource(obj)
 
-    def test_the_chain_only_governs_sakha_like_organizations(self):
-        src = self._src(A.is_chain_org)
+    def test_the_sakha_only_rules_use_the_one_sakha_definition(self):
+        src = self._src(A.is_sakha_org)
         assert "SAKHA_LIKE_ORG_TYPES_SQL" in src and "SAKHA_SANGHA" not in src          # one definition: never a hard-coded type
 
+    def test_which_organizations_the_chain_governs_is_decided_by_their_rules(self):
+        src = self._src(A.is_chain_org)
+        assert "load_rule" in src and "SAKHA" not in src
+
     def test_the_authority_is_the_seat_never_a_permission_or_the_super_admin(self):
-        src = self._src(A)
+        src = self._src(A) + self._src(R)
         assert "has_any_permission" not in src and "is_super_admin" not in src and "has_permission" not in src
         assert "seat_service" in src
 

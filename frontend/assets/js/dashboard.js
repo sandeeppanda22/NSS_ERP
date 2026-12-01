@@ -363,6 +363,8 @@ const LIVE_TABLE_TABS = {
     upi_payment_request_line: ["pranami"],
     // Finance approvals (owner 2026-11-17): the Treasurer / President's own list of entries waiting for them
     finance_approval_step: ["finApprovals"],
+    finance_transfer_approval_step: ["finApprovals"],
+    finance_approval_rule_change: ["finApprovals"],
     finance_transaction_bill: ["finApprovals"],
 };
 // LIVE_TABLE_TABS:end
@@ -1332,10 +1334,11 @@ function dashboardApp() {
             return String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
         },
 
-        // ── Finance approvals (Sakha chain, owner 2026-11-17) ─────────────────
-        // GET /finance/my-approvals lists the entries waiting for THIS member to act now (their seat is the one the next step needs);
-        // POST /finance/transactions/{pk}/approve | /reject decide. The server checks the seat on every call: this page decides nothing.
-        finApprovals: { loading: false, error: "", items: [], notice: "", acting: "", remarks: {} },
+        // ── Finance approvals (the approval rules, owner 2026-11-17 / 2026-11-27 / 2026-11-30) ─────────────────
+        // GET /finance/my-approvals lists the entries, /my-transfer-approvals the transfers and /my-rule-approvals the proposed rule changes
+        // waiting for THIS member to act now (their seat is the one the next step needs). POST .../approve | /reject decide.
+        // The server checks the seat on every call: this page decides nothing.
+        finApprovals: { loading: false, error: "", items: [], transfers: [], rules: [], notice: "", acting: "", remarks: {} },
         _finApprovalsSeq: 0,
 
         async _loadFinApprovals(opts = {}) {
@@ -1343,28 +1346,40 @@ function dashboardApp() {
             const a = this.finApprovals;
             if (!opts.silent) { a.loading = true; a.error = ""; }
             try {
-                const res = await NSSAuth.apiFetch("/api/v1/finance/my-approvals");
+                const get = async (path) => {
+                    const res = await NSSAuth.apiFetch(path);
+                    if (!res.ok) throw new Error(await NSS.extractError(res));
+                    return (await res.json()).items || [];
+                };
+                const [entries, transfers, rules] = await Promise.all([
+                    get("/api/v1/finance/my-approvals"), get("/api/v1/finance/my-transfer-approvals"), get("/api/v1/finance/my-rule-approvals"),
+                ]);
                 if (seq !== this._finApprovalsSeq) return;
-                if (!res.ok) throw new Error(await NSS.extractError(res));
-                a.items = (await res.json()).items || [];
+                a.items = entries; a.transfers = transfers; a.rules = rules;
             } catch (err) {
                 if (seq !== this._finApprovalsSeq || opts.silent) return;
-                a.items = [];
+                a.items = []; a.transfers = []; a.rules = [];
                 a.error = err.message || "Failed to load your approvals.";
             } finally {
                 if (seq === this._finApprovalsSeq) a.loading = false;
             }
         },
-        finApprovalsCount() { return this.finApprovals.items.length; },
+        finApprovalsCount() { const a = this.finApprovals; return a.items.length + a.transfers.length + a.rules.length; },
         finApprovalOffice(item) {
-            return { TREASURER: "Treasurer", PRESIDENT: "President", SECRETARY: "Secretary" }[item.position_code] || item.position_code;
+            return NSS.codeLabel(item.position_code);
         },
-        finApprovalRuleText(item) {
+        // A seat in a proposed rule, by its title (who sits in it, or acts for it, is Governance's).
+        finApprovalSeatText(step) {
+            return NSS.codeLabel(step.position_code);
+        },
+        // What the step means for the person acting: how many steps the organization's rule has, and what their approval leads to.
+        finApprovalRuleText(item, what = "entry") {
+            const total = item.total_steps || 2;
+            const done = what === "transfer" ? "Your approval approves the transfer." : "Your approval posts the entry.";
             if (item.requires === "TREASURER") return `Within the Treasurer's limit (${NSS.formatMoney(item.limit)}): your approval is the only one needed.`;
-            if (item.stage === 1) return "Step 1 of 2: after you approve, the President (or the Secretary when no President is seated) approves too.";
-            return item.cover_reason === "PRESIDENT_SEAT_VACANT"
-                ? "Step 2 of 2: no President is seated, so you approve as Secretary. Your approval posts the entry."
-                : "Step 2 of 2: the Treasurer has approved. Your approval posts the entry.";
+            const acting = item.cover_reason === "ACTING_COVER" ? ` You were named in Governance to act on behalf of the ${this.finApprovalOffice(item)}.` : "";
+            if (item.stage < total) return `Step ${item.stage} of ${total}: after you approve, the next office-bearer approves too.${acting}`;
+            return `Step ${item.stage} of ${total}: the earlier approval${total > 2 ? "s are" : " is"} done. ${done}${acting}`;
         },
         async finApprovalDecide(item, decision) {
             const a = this.finApprovals;
@@ -1379,6 +1394,54 @@ function dashboardApp() {
                 if (!res.ok) throw new Error(await NSS.extractError(res));
                 const r = await res.json();
                 a.notice = `${r.transaction_reference}: ${r.message}`;
+                delete a.remarks[pk];
+            } catch (err) {
+                a.error = err.message || "Could not record your decision.";
+            } finally {
+                a.acting = "";
+                await this._loadFinApprovals({ silent: true });
+            }
+        },
+        // A transfer waiting for the sending organization's approver: same seat rules as an entry (POST /finance/transfers/{pk}/approve | /reject).
+        async finTransferDecide(item, decision) {
+            const a = this.finApprovals;
+            const pk = item.financial_transfer_pk;
+            const remarks = String(a.remarks[pk] || "").trim();
+            if (decision === "REJECTED" && !remarks) { a.error = "Give a reason when you reject a transfer."; return; }
+            a.acting = pk; a.error = ""; a.notice = "";
+            try {
+                const body = JSON.stringify({ remarks: remarks || null });
+                const init = { method: "POST", headers: { "Content-Type": "application/json" }, body };
+                const res = decision === "APPROVED"
+                    ? await NSSAuth.apiFetch(`/api/v1/finance/transfers/${pk}/approve`, init)
+                    : await NSSAuth.apiFetch(`/api/v1/finance/transfers/${pk}/reject`, init);
+                if (!res.ok) throw new Error(await NSS.extractError(res));
+                const r = await res.json();
+                a.notice = `${r.transfer_reference}: ${r.message}`;
+                delete a.remarks[pk];
+            } catch (err) {
+                a.error = err.message || "Could not record your decision.";
+            } finally {
+                a.acting = "";
+                await this._loadFinApprovals({ silent: true });
+            }
+        },
+        // A proposed change to the approval rules, waiting for the President of that organization (or, for a level default, the Kendra President).
+        async finRuleChangeDecide(item, decision) {
+            const a = this.finApprovals;
+            const pk = item.finance_approval_rule_change_pk;
+            const remarks = String(a.remarks[pk] || "").trim();
+            if (decision === "REJECTED" && !remarks) { a.error = "Give a reason when you reject a change."; return; }
+            a.acting = pk; a.error = ""; a.notice = "";
+            try {
+                const body = JSON.stringify({ remarks: remarks || null });
+                const init = { method: "POST", headers: { "Content-Type": "application/json" }, body };
+                const res = decision === "APPROVED"
+                    ? await NSSAuth.apiFetch(`/api/v1/finance/approval-rule-changes/${pk}/approve`, init)
+                    : await NSSAuth.apiFetch(`/api/v1/finance/approval-rule-changes/${pk}/reject`, init);
+                if (!res.ok) throw new Error(await NSS.extractError(res));
+                const r = await res.json();
+                a.notice = `${r.change_reference}: ${r.message}`;
                 delete a.remarks[pk];
             } catch (err) {
                 a.error = err.message || "Could not record your decision.";

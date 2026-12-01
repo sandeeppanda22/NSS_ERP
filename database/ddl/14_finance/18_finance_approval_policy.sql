@@ -8,7 +8,7 @@
 -- Authority: owner decision 2026-11-17 (per-head Treasurer limit with a Sakha default).
 -- Owner: NSS_ERP_ADMIN
 -- Note: One row per Sakha: the DEFAULT amount its Treasurer may approve alone, used by an expense head that has no limit
---       of its own. No row / NULL = no default: such a spend needs the President (or Secretary in cover) as well. Changing
+--       of its own. No row / NULL = no default: such a spend needs every step of the rule (the Sakha's President too) as well. Changing
 --       it is a FINANCE_CONFIGURE decision (it widens the Treasurer's power); the Treasurer's own approval never sets it.
 -- =====================================================
 

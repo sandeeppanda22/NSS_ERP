@@ -63,20 +63,19 @@ CREATE TABLE IF NOT EXISTS nss.finance_approval_step
         REFERENCES nss.person (person_pk) ON DELETE RESTRICT,
 
     CONSTRAINT chk_fas_step_no
-        CHECK (step_no IN (1, 2)),
+        CHECK (step_no >= 1),
 
-    CONSTRAINT chk_fas_position
-        CHECK (position_code IN ('TREASURER', 'PRESIDENT', 'SECRETARY')),
+    -- The seat is any governing-body position (rules are data: nss.finance_approval_rule decides which seat takes which step).
+    CONSTRAINT fk_fas_position
+        FOREIGN KEY (position_code)
+        REFERENCES nss.position_master (position_code) ON DELETE RESTRICT,
 
     CONSTRAINT chk_fas_decision
         CHECK (decision IN ('APPROVED', 'REJECTED')),
 
+    -- ACTING_COVER: the step was taken by the person Governance named to act on behalf of an absent or vacant seat.
     CONSTRAINT chk_fas_cover_reason
-        CHECK (cover_reason IS NULL OR cover_reason IN ('PRESIDENT_SEAT_VACANT', 'ACTING_COVER')),
-
-    -- Step 1 is the Treasurer's; step 2 is the President's or, in cover, the Secretary's.
-    CONSTRAINT chk_fas_position_matches_step
-        CHECK ((step_no = 1 AND position_code = 'TREASURER') OR (step_no = 2 AND position_code IN ('PRESIDENT', 'SECRETARY'))),
+        CHECK (cover_reason IS NULL OR cover_reason IN ('ACTING_COVER')),
 
     -- A rejection must say why.
     CONSTRAINT chk_fas_reject_remarks

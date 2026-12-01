@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS nss.financial_payment
 
     person_pk UUID NULL,
 
+    deviation_note TEXT NULL,
+
     status VARCHAR(20) NOT NULL
         DEFAULT 'DRAFT',
 

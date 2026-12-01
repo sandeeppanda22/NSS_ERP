@@ -345,6 +345,8 @@ class PaymentCreate(BaseModel):
     payment_method_code: str | None = Field(None, description="PAYMENT_METHOD value_code, e.g. 'UPI'")
     instrument_reference: str | None = Field(None, max_length=100, description="UPI transaction id / cheque no. / bank reference")
     person_pk: UUID | None = None
+    deviation_note: str | None = Field(None, max_length=2000, description="Why the payment is for more than the approved entry or for a "
+                                       "different person (a Sakha's payment only; required then)")
 
 
 class PaymentResponse(BaseModel):
@@ -360,6 +362,7 @@ class PaymentResponse(BaseModel):
     instrument_reference: str | None
     person_pk: UUID | None
     person_name: str | None
+    deviation_note: str | None = None
     status: str
     created_at: datetime
 
@@ -922,6 +925,7 @@ class ApprovalState(BaseModel):
     next_cover_reason: str | None = None
     complete: bool = False
     blocked_reason: str | None = None
+    rule_seats: list[str] = []                # the seats of the organization's rule, in order (Governance says who sits in them)
     bills_total: Decimal = Decimal("0")
     bill_count: int = 0
     submit_problem: str | None = None        # what still stops the entry being submitted (bills / reimbursed member)
@@ -956,6 +960,7 @@ class MyApprovalItem(BaseModel):
     position_code: str                       # the office the caller acts in for this step
     cover_reason: str | None
     requires: str
+    total_steps: int = 2                     # how many steps the organization's rule has
     limit: Decimal | None
     steps: list[ApprovalStepResponse] = []
     bills: list[BillResponse] = []
@@ -964,6 +969,153 @@ class MyApprovalItem(BaseModel):
 
 class MyApprovals(BaseModel):
     items: list[MyApprovalItem]
+    total: int
+
+
+class TransferApprovalState(BaseModel):
+    """Where one transfer stands in the SENDING Sakha's chain (owner 2026-11-27)."""
+
+    applies: bool                            # false: the sending organization is not a Sakha, the ordinary approval applies
+    requires: str | None                     # TREASURER / TREASURER_THEN_PRESIDENT
+    limit: Decimal | None                    # the Sakha's default Treasurer limit that applied
+    steps: list[ApprovalStepResponse] = []
+    next_stage: int | None = None
+    next_position: str | None = None
+    next_cover_reason: str | None = None
+    complete: bool = False
+    blocked_reason: str | None = None
+    rule_seats: list[str] = []                # the seats of the organization's rule, in order (Governance says who sits in them)
+
+
+class TransferApprovalResult(BaseModel):
+    financial_transfer_pk: UUID
+    transfer_reference: str
+    status: str                              # the transfer's status after this decision (PENDING_APPROVAL while a second step is due)
+    final: str | None                        # APPROVED / REJECTED / null = waiting for the next step
+    message: str
+
+
+class MyTransferApprovalItem(BaseModel):
+    """A transfer waiting for the CALLER's approval, with what they need to judge it."""
+
+    financial_transfer_pk: UUID
+    transfer_reference: str
+    transfer_date: date
+    amount: Decimal
+    purpose: str
+    organization_name: str                   # the sending Sakha
+    source_scope_code: str | None = None
+    destination_scope_code: str | None = None
+    recorded_by_name: str | None = None
+    stage: int | None = None
+    position_code: str | None = None
+    cover_reason: str | None = None
+    requires: str | None = None
+    total_steps: int = 2
+    limit: Decimal | None = None
+    steps: list[ApprovalStepResponse] = []
+
+
+class MyTransferApprovals(BaseModel):
+    items: list[MyTransferApprovalItem]
+    total: int
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Approval rules and their changes (SOL-FIN-006)
+# ═══════════════════════════════════════════════════════════════════════
+
+RULE_RECORD_KINDS = ("ENTRY", "TRANSFER")
+RULE_CHANGE_STATUSES = ("PROPOSED", "APPROVED", "REJECTED", "WITHDRAWN")
+
+
+class RuleStep(BaseModel):
+    """One step of a rule as proposed: which seat of which Governing Body approves it. Who sits in that seat, or acts on its behalf, is Governance's."""
+
+    step_no: int = Field(..., ge=1)
+    position_code: str = Field(..., min_length=1, max_length=50)
+    body_type_code: str = Field(..., min_length=1, max_length=50)
+    alone_within_limit: bool = False
+
+
+class RuleStepResponse(RuleStep):
+    is_locked: bool = False
+    source_kind: str                          # SOURCE_DERIVED (Bye-Law) / INTERPRETATION / OWNER_RULE
+    source_reference: str | None = None
+
+
+class ApprovalRuleResponse(BaseModel):
+    """The rule in force for an organization (its own copy, else its type's default) or the default of a type."""
+
+    organization_pk: UUID | None = None
+    organization_type_code: str | None = None
+    record_kind: str
+    origin: str                               # ORGANIZATION / DEFAULT
+    steps: list[RuleStepResponse]
+    can_propose: bool = False                 # the caller may propose a change to it
+    open_change_pk: UUID | None = None        # a proposal still waiting for approval
+    seat_options: list["SeatOption"] = []     # the posts of the body that supplies the approvers (Governance's composition)
+
+
+class SeatOption(BaseModel):
+    """A post a step may name. With an organization, who sits in it NOW (acting delegates included) is filled in."""
+
+    position_code: str
+    position_name: str
+    holder_name: str | None = None            # the person acting in the seat now (the "on behalf" delegate when there is one), else its holder
+    is_acting: bool = False                   # holder_name is someone acting on behalf of the seat's holder or in a vacant seat
+    substantive_name: str | None = None       # the holder the acting person stands in for, when there is one
+    is_vacant: bool = False                   # an organization was given and nobody sits in the seat
+
+
+class RuleTypeOption(BaseModel):
+    organization_type_code: str
+    organization_type_name: str
+
+
+class RuleTypeList(BaseModel):
+    items: list[RuleTypeOption]
+
+
+class RuleChangeCreate(BaseModel):
+    """Exactly one of organization_pk (that organization's own copy) or organization_type_code (the level default)."""
+
+    organization_pk: UUID | None = None
+    organization_type_code: str | None = Field(None, max_length=50)
+    record_kind: str = Field(..., description="ENTRY or TRANSFER")
+    steps: list[RuleStep] = Field(..., min_length=1, max_length=5)
+    reason: str = Field(..., min_length=1, max_length=2000)
+
+    @field_validator("record_kind")
+    @classmethod
+    def _kind(cls, v: str) -> str:
+        if v not in RULE_RECORD_KINDS:
+            raise ValueError(f"record_kind must be one of {', '.join(RULE_RECORD_KINDS)}")
+        return v
+
+
+class RuleChangeResponse(BaseModel):
+    finance_approval_rule_change_pk: UUID
+    change_reference: str
+    organization_pk: UUID | None = None
+    organization_name: str | None = None
+    organization_type_code: str | None = None
+    record_kind: str
+    status: str
+    reason: str
+    proposed_steps: list[RuleStep]
+    proposed_by_name: str | None = None
+    proposed_at: datetime
+    decided_by_name: str | None = None
+    decided_at: datetime | None = None
+    decision_remarks: str | None = None
+    can_decide: bool = False                  # the caller sits in the approver's seat now
+    can_withdraw: bool = False                # the caller proposed it and it is still open
+    message: str | None = None
+
+
+class RuleChangeListResponse(BaseModel):
+    items: list[RuleChangeResponse]
     total: int
 
 

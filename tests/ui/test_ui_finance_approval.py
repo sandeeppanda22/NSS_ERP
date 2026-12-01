@@ -177,8 +177,9 @@ class TestApproverHelpersUnderNode:
         helpers = _between(DASH_JS, "        finApprovalsCount() {", "        async finApprovalDecide(item, decision) {")
         helpers = "finApprovalsCount() {" + helpers
         script = f"""
-        const NSS = {{ formatMoney: (v) => "Rs " + Number(v).toFixed(2) }};
-        const t = {{ finApprovals: {{ items: [1, 2, 3] }}, {helpers} }};
+        const NSS = {{ formatMoney: (v) => "Rs " + Number(v).toFixed(2),
+                       codeLabel: (c) => c.split("_").map((w) => w[0] + w.slice(1).toLowerCase()).join(" ") }};
+        const t = {{ finApprovals: {{ items: [1, 2], transfers: [3], rules: [] }}, {helpers} }};
         console.log(JSON.stringify({expr}));
         """
         out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
@@ -186,18 +187,33 @@ class TestApproverHelpersUnderNode:
         return json.loads(out.stdout)
 
     def test_the_count(self):
-        assert self._run("t.finApprovalsCount()") == 3
+        assert self._run("t.finApprovalsCount()") == 3          # entries + transfers + rule changes
 
-    @pytest.mark.parametrize("code, label", [("TREASURER", "Treasurer"), ("PRESIDENT", "President"), ("SECRETARY", "Secretary")])
+    @pytest.mark.parametrize("code, label", [("TREASURER", "Treasurer"), ("PRESIDENT", "President"), ("SECRETARY", "Secretary"),
+                                             ("ASSISTANT_SECRETARY", "Assistant Secretary")])
     def test_the_office_label(self, code, label):
         assert self._run(f't.finApprovalOffice({{ position_code: "{code}" }})') == label
 
     def test_the_rule_text_for_each_situation(self):
         alone = self._run('t.finApprovalRuleText({ requires: "TREASURER", stage: 1, limit: "5000" })')
         assert "only one needed" in alone and "Rs 5000.00" in alone
-        first = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 1, cover_reason: null })')
-        assert "Step 1 of 2" in first and "President" in first
-        second = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 2, cover_reason: null })')
-        assert "Step 2 of 2" in second and "Treasurer has approved" in second
-        cover = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 2, cover_reason: "PRESIDENT_SEAT_VACANT" })')
-        assert "no President is seated" in cover and "as Secretary" in cover
+        first = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 1, total_steps: 2, cover_reason: null })')
+        assert "Step 1 of 2" in first and "next office-bearer" in first
+        second = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 2, total_steps: 2, cover_reason: null })')
+        assert "Step 2 of 2" in second and "earlier approval is done" in second and "posts the entry" in second
+        cover = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 2, total_steps: 2, position_code: "PRESIDENT", cover_reason: "ACTING_COVER" })')
+        assert "named in Governance to act on behalf of the President" in cover and "posts the entry" in cover
+
+    def test_the_person_acting_for_a_seat_is_told_so_for_a_transfer_too(self):
+        text = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 2, total_steps: 2, position_code: "ASSISTANT_SECRETARY", cover_reason: "ACTING_COVER" }, "transfer")')
+        assert "named in Governance to act on behalf of the Assistant Secretary" in text and "approves the transfer" in text
+
+    def test_a_rule_with_three_steps(self):
+        middle = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 2, total_steps: 3, cover_reason: null })')
+        last = self._run('t.finApprovalRuleText({ requires: "TREASURER_THEN_PRESIDENT", stage: 3, total_steps: 3, cover_reason: null })')
+        assert "Step 2 of 3" in middle and "next office-bearer" in middle
+        assert "Step 3 of 3" in last and "earlier approvals are done" in last
+
+    def test_a_proposed_step_is_shown_by_its_seat_title_only(self):
+        assert self._run('t.finApprovalSeatText({ position_code: "TREASURER" })') == "Treasurer"
+        assert self._run('t.finApprovalSeatText({ position_code: "PRESIDENT", cover: ["SECRETARY"] })') == "President"

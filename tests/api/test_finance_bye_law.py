@@ -34,6 +34,12 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
     single_approval_levels,
 )
 from tests.reparent_support import kendra_pks, seat, vacate_seat
+from tests.finance_support import single_approval_levels  # noqa: F401  (fixture)
+
+# The Kendra now has approval rules (SOL-FIN-006): its entries are approved by the seats. These tests exercise the other machinery
+# (sinking-fund dues, the budget, the Bye-Law disbursement controls), so the entries are moved by an approver as before; the seat chain
+# itself is tested in test_finance_approval.py and test_finance_transfer_approval.py.
+pytestmark = pytest.mark.usefixtures("single_approval_levels")
 from tests.attendance_support import _with_sevi_pk
 from tests.api.test_correspondence import _create_admin_with_scope
 

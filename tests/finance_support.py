@@ -411,4 +411,4 @@ def single_approval_levels(monkeypatch):
     """
     from api.services import finance_approval
 
-    monkeypatch.setattr(finance_approval, "is_chain_org", lambda cur, organization_pk: False)
+    monkeypatch.setattr(finance_approval, "is_chain_org", lambda cur, organization_pk, record_kind="ENTRY": False)

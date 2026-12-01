@@ -59,6 +59,10 @@ class TestAnonymousAndGarbage:
         ("POST", f"{BASE}/transactions/{FAKE_UUID}/bills", {"vendor_name": "x", "bill_date": "2026-01-01", "amount": "1"}),
         ("DELETE", f"{BASE}/transactions/{FAKE_UUID}/bills/{FAKE_UUID}", None),
         ("GET", f"{BASE}/transactions/{FAKE_UUID}/approval", None),
+        ("GET", f"{BASE}/my-transfer-approvals", None),
+        ("GET", f"{BASE}/transfers/{FAKE_UUID}/approval", None),
+        ("POST", f"{BASE}/transfers/{FAKE_UUID}/approve", {"remarks": None}),
+        ("POST", f"{BASE}/transfers/{FAKE_UUID}/reject", {"remarks": "x"}),
     ])
     def test_no_token_is_401(self, method, path, body, client):
         assert client.request(method, path, json=body).status_code == 401

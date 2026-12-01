@@ -1784,7 +1784,7 @@ _PAYMENT_SELECT = f"""
     SELECT py.financial_payment_pk, py.payment_reference, py.financial_transaction_pk, t.transaction_reference,
            py.payment_date, py.amount, py.paid_to, md.value_code AS payment_method_code,
            md.value_name AS payment_method_name, py.instrument_reference, py.person_pk,
-           {_PERSON_NAME_SQL.format(a='p')} AS person_name, py.status, py.created_at
+           {_PERSON_NAME_SQL.format(a='p')} AS person_name, py.deviation_note, py.status, py.created_at
 """
 _PAYMENT_FROM = """
       FROM nss.financial_payment py
@@ -1812,7 +1812,13 @@ def create_payment(txn_pk: UUID, body: S.PaymentCreate, user: UserContext = Depe
         if txn["status"] not in ("APPROVED", "POSTED", "SETTLED"):
             raise _invalid(f"A payment needs an APPROVED or POSTED transaction; this one is {txn['status']} (FIN-BR-021).")
         already = _evidence_total(cur, "financial_payment", txn_pk, ("DRAFT", "APPROVED", "INITIATED", "COMPLETED"))
-        if already + body.amount > txn["amount"]:
+        if approval_service.is_chain_org(cur, txn["scope_organization_pk"]):
+            # A Sakha's payment follows its expense's approval; more money or another person is allowed, with the Treasurer's note.
+            problem = approval_service.payment_note_problem(already, body.amount, txn["amount"], txn["person_pk"], body.person_pk,
+                                                            body.deviation_note)
+            if problem:
+                raise _invalid(problem)
+        elif already + body.amount > txn["amount"]:
             raise _invalid(f"Payments would total {already + body.amount}, more than the transaction amount {txn['amount']}.")
         if body.person_pk is not None:
             _require_exists(cur, "person", "person_pk", body.person_pk, "Person")
@@ -1821,15 +1827,15 @@ def create_payment(txn_pk: UUID, body: S.PaymentCreate, user: UserContext = Depe
             """
             INSERT INTO nss.financial_payment
                 (payment_reference, financial_transaction_pk, payment_date, amount, paid_to,
-                 payment_method_master_data_pk, instrument_reference, person_pk, created_by_sangha_sevi_pk)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING financial_payment_pk
+                 payment_method_master_data_pk, instrument_reference, person_pk, deviation_note, created_by_sangha_sevi_pk)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING financial_payment_pk
             """,
             (reference, str(txn_pk), body.payment_date, body.amount, _clean(body.paid_to), _method_pk(cur, body.payment_method_code),
-             _clean(body.instrument_reference), str(body.person_pk) if body.person_pk else None, user.actor_pk),
+             _clean(body.instrument_reference), str(body.person_pk) if body.person_pk else None, _clean(body.deviation_note), user.actor_pk),
         )
         pk = cur.fetchone()[0]
         _audit(cur, user, "CREATE", "financial_payment", pk, f"Drafted payment {reference} for {txn['transaction_reference']}",
-               {"amount": str(body.amount)})
+               {"amount": str(body.amount), **({"deviation_note": _clean(body.deviation_note)} if _clean(body.deviation_note) else {})})
         return _payment_response(cur, pk)
 
 
@@ -2037,23 +2043,34 @@ def transition_transfer(transfer_pk: UUID, body: S.TransitionRequest, user: User
                         conn=Depends(get_write_connection)):
     with conn.cursor() as cur:
         transfer = _transfer_row(cur, user, transfer_pk, "act on this transfer", lock=True)
+        sending_org = _scope_row(cur, transfer["source_scope_pk"])["organization_pk"]
+        if body.status == "APPROVED" and approval_service.is_chain_org(cur, sending_org, "TRANSFER"):
+            # A transfer with an approval rule is approved by its seat holders, never by a permission (owner decision 2026-11-27).
+            raise _invalid("This transfer is approved by the office-bearers of the sending organization, in turn, from their own "
+                           "Finance approvals page - not through this screen.")
         _, self_approved = _guard_transition(user, "transfer", transfer["status"], body.status, body.remarks,
                                              transfer["created_by_sangha_sevi_pk"])
-        if body.status in ("PENDING_APPROVAL", "APPROVED", "EXECUTED"):
-            _check_transfer(
-                cur, year_pk=transfer["financial_year_pk"], source_scope_pk=transfer["source_scope_pk"],
-                destination_scope_pk=transfer["destination_scope_pk"], source_fund_pk=transfer["source_fund_pk"],
-                destination_fund_pk=transfer["destination_fund_pk"], transfer_date=transfer["transfer_date"],
-            )
-        if body.status in ("APPROVED", "EXECUTED"):
-            _check_transfer_funds(cur, transfer)
-        # Money leaving the Kendra / central Mahila Sangha: same Bye-Law controls as a payment.
-        authority_service.enforce_transition(cur, user.person_pk, "transfer", transfer_pk,
-                                             _scope_row(cur, transfer["source_scope_pk"])["organization_pk"],
-                                             transfer["status"], body.status)
-        _update_row(cur, user, "financial_transfer", "financial_transfer_pk", transfer_pk, {"status": body.status})
-        _audit(cur, user, "STATUS_CHANGE", "financial_transfer", transfer_pk,
-               f"Transfer {transfer['transfer_reference']} {transfer['status']} -> {body.status}",
-               {"from": transfer["status"], "to": body.status, "remarks": _clean(body.remarks),
-                **({"self_approved": True} if self_approved else {})})
+        _move_transfer(cur, user, transfer, body.status, remarks=body.remarks,
+                       extra={"self_approved": True} if self_approved else {})
         return _transfer_response(cur, transfer_pk)
+
+
+def _move_transfer(cur, user: UserContext, transfer: dict, new_status: str, *, remarks: str | None = None, extra: dict | None = None) -> None:
+    """ONE place that moves a transfer to a new status (the ordinary transition and the Sakha approval chain both use it)."""
+    transfer_pk = transfer["financial_transfer_pk"]
+    if new_status in ("PENDING_APPROVAL", "APPROVED", "EXECUTED"):
+        _check_transfer(
+            cur, year_pk=transfer["financial_year_pk"], source_scope_pk=transfer["source_scope_pk"],
+            destination_scope_pk=transfer["destination_scope_pk"], source_fund_pk=transfer["source_fund_pk"],
+            destination_fund_pk=transfer["destination_fund_pk"], transfer_date=transfer["transfer_date"],
+        )
+    if new_status in ("APPROVED", "EXECUTED"):
+        _check_transfer_funds(cur, transfer)
+    # Money leaving the Kendra / central Mahila Sangha: same Bye-Law controls as a payment.
+    authority_service.enforce_transition(cur, user.person_pk, "transfer", transfer_pk,
+                                         _scope_row(cur, transfer["source_scope_pk"])["organization_pk"],
+                                         transfer["status"], new_status)
+    _update_row(cur, user, "financial_transfer", "financial_transfer_pk", transfer_pk, {"status": new_status})
+    _audit(cur, user, "STATUS_CHANGE", "financial_transfer", transfer_pk,
+           f"Transfer {transfer['transfer_reference']} {transfer['status']} -> {new_status}",
+           {"from": transfer["status"], "to": new_status, "remarks": _clean(remarks), **(extra or {})})

@@ -31,6 +31,7 @@
     <script src="/assets/js/finance-funds.js"></script>
     <script src="/assets/js/finance-budget.js"></script>
     <script src="/assets/js/finance-audit.js"></script>
+    <script src="/assets/js/finance-rules.js"></script>
     <script src="/assets/js/finance-sinking.js"></script>
     <script src="/assets/js/finance-closing.js"></script>
     <script src="/assets/js/live-refresh.js"></script>
@@ -920,6 +921,12 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z" />
                                 </svg>
                                 Annual Budget
+                            </a>
+                            <a class="nav-item" :class="{ active: activeTab === 'finRules' }" @click="finEnterTab('finRules')">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                                </svg>
+                                Approval Rules
                             </a>
                             <a class="nav-item" x-show="finKendraSide" :class="{ active: activeTab === 'finAudit' }" @click="finEnterTab('finAudit')">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -7938,7 +7945,7 @@
                          come from the server's own table (GET /finance/reference).
                          Four tabs: finOverview, finStructure, finTransactions, finTransfers.
                          ═══════════════════════════════════════════ -->
-                    <div x-show="['finOverview','finStructure','finFunds','finBudget','finAudit','finSinking','finTransactions','finTransfers','finSetup','finCollections'].includes(activeTab) && canViewFinance" x-cloak>
+                    <div x-show="['finOverview','finStructure','finFunds','finBudget','finAudit','finRules','finSinking','finTransactions','finTransfers','finSetup','finCollections'].includes(activeTab) && canViewFinance" x-cloak>
 
                         <div class="alert-msg alert-success" x-show="finNotice" x-text="finNotice"></div>
 
@@ -8991,6 +8998,215 @@
                         </template>
                     </div>
 
+                        <!-- ═════════ Approval Rules ═════════ -->
+                        <!-- ═════════════════════════════════════════════
+                             VIEW: Finance - who approves an entry or a transfer, and how the rule is changed (SOL-FIN-006; finance-rules.js,
+                             rules in api/services/finance_rules.py and finance_rule_change.py). The server decides who may propose and who must approve.
+                             ═════════════════════════════════════════════ -->
+                        <div x-show="activeTab === 'finRules'" x-cloak>
+                            <div class="data-card">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Approval rules</h2>
+                                        <div class="data-card-subtitle">Who approves an entry or a transfer. Every organization starts with the rule of its level. A change applies to that one organization only and takes effect when its President approves it.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.8rem;" x-show="finRulesCanPickDefaults">
+                                        <button class="btn-action" :class="{ primary: finRulesMode === 'ORG' }" @click="finRulesSetMode('ORG')">One organization</button>
+                                        <button class="btn-action" :class="{ primary: finRulesMode === 'DEFAULT' }" @click="finRulesSetMode('DEFAULT')">Starting rule of a level</button>
+                                    </div>
+
+                                    <div class="typeahead-wrap" style="margin-bottom:0.8rem;" x-show="finRulesMode === 'ORG'">
+                                        <label class="form-label">Organization</label>
+                                        <input type="text" class="form-input" style="max-width:22rem;" x-model="finRulesOrg.query" :disabled="finSetupOrgLocked"
+                                               @input="corrOnOrgQueryInput(finRulesOrg)" placeholder="Search for a Sakha, the Kendra …" autocomplete="off">
+                                        <div class="typeahead-menu" x-show="finRulesOrg.results.length > 0">
+                                            <template x-for="org in finRulesOrg.results" :key="org.organization_pk">
+                                                <div class="typeahead-item" @click="finRulesPickOrg(org)">
+                                                    <span x-text="org.organization_name"></span><span class="meta" x-text="org.type_name"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <p class="form-hint">
+                                            <span x-show="!finRulesOrg.selected">Choose the organization whose rule you want to see.</span>
+                                            <button type="button" class="link-action" x-show="finRulesOrg.selected && !finSetupOrgLocked" @click="finRulesClearOrg()">Clear</button>
+                                        </p>
+                                    </div>
+
+                                    <div style="margin-bottom:0.8rem;" x-show="finRulesMode === 'DEFAULT'">
+                                        <label class="form-label">Level</label>
+                                        <select class="form-input" style="max-width:22rem;" x-model="finRulesType" @change="finRulesLoad()">
+                                            <option value="">Choose a level …</option>
+                                            <template x-for="t in finRulesTypes" :key="t.organization_type_code">
+                                                <option :value="t.organization_type_code" x-text="t.organization_type_name"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+
+                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.8rem;" x-show="finRulesHasTarget">
+                                        <template x-for="k in finRulesKinds" :key="k.key">
+                                            <button class="btn-action" :class="{ primary: finRulesKind === k.key }" @click="finRulesSetKind(k.key)" x-text="k.label"></button>
+                                        </template>
+                                    </div>
+                                    <p class="form-hint" style="margin-top:-0.4rem; margin-bottom:0.8rem;" x-show="finRulesHasTarget" x-text="finRulesKindHelp"></p>
+
+                                    <div class="alert-msg alert-error" x-show="finRuleError" x-text="finRuleError"></div>
+                                    <div class="flex" style="align-items:center; justify-content:center; padding:2rem;" x-show="finRuleLoading"><div class="spinner"></div></div>
+                                    <div class="empty-note" x-show="!finRulesHasTarget && !finRuleLoading">Choose an organization to see who approves its entries and transfers.</div>
+                                </div>
+                            </div>
+
+                            <!-- The rule in force -->
+                            <template x-if="finRule">
+                                <div>
+                                    <div class="data-card">
+                                        <div class="data-card-header">
+                                            <div>
+                                                <h2 class="data-card-title">
+                                                    <span x-text="finRulesKind === 'ENTRY' ? 'Entries' : 'Transfers'"></span>
+                                                    <span class="badge badge-xs" :class="finRule.origin === 'ORGANIZATION' ? 'badge-fin-approved' : 'badge-fin-neutral'"
+                                                          x-text="finRule.origin === 'ORGANIZATION' ? 'Own rule of this organization' : 'Starting rule of the level'"></span>
+                                                </h2>
+                                                <div class="data-card-subtitle">In order: each step must approve before the next one. The seat is read at the moment of approving.</div>
+                                            </div>
+                                            <button class="btn-action primary" x-show="finRule.can_propose && !finRule.open_change_pk && !finRuleEdit.show" @click="finRuleEditOpen()">Propose a change</button>
+                                        </div>
+                                        <div class="data-card-body">
+                                            <div class="alert-msg alert-success" x-show="finRule.open_change_pk">A change to this rule is waiting for approval (see the list below).</div>
+                                            <div style="overflow-x:auto;">
+                                                <table class="admin-table">
+                                                    <thead><tr><th>Step</th><th>Approves</th><th>Comes from</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="s in finRule.steps" :key="s.step_no">
+                                                            <tr>
+                                                                <td><span class="rule-step__no" :class="'rule-step--n' + (((s.step_no - 1) % 5) + 1)" x-text="s.step_no"></span></td>
+                                                                <td><div class="fh-name" x-text="finRuleSeat(s.position_code)"></div>
+                                                                    <div class="fh-sub" x-show="finRuleHolder(s.position_code)" x-text="'Now: ' + finRuleHolder(s.position_code)"></div>
+                                                                    <div class="fh-sub" x-show="s.alone_within_limit">May approve alone inside the Treasurer's limit</div></td>
+                                                                <td><span class="badge badge-xs" :class="finRuleSourceBadge(s.source_kind)" x-text="finRuleSourceLabel(s.source_kind)"></span>
+                                                                    <span class="badge badge-xs badge-fin-closed" x-show="s.is_locked">Locked</span>
+                                                                    <div class="fh-sub" x-show="s.source_reference" x-text="s.source_reference"></div></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <p class="form-hint" x-show="finRule.steps.some((s) => s.is_locked)">A step marked Locked comes from the Bye-Law and cannot be changed by anyone.</p>
+                                            <p class="form-hint">The person who approves a step is whoever Governance says sits in that seat, or has been named to act on its behalf. If nobody does, the step waits.</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Propose a change -->
+                                    <div class="data-card" x-show="finRuleEdit.show" x-cloak>
+                                        <div class="data-card-header">
+                                            <div>
+                                                <h2 class="data-card-title">Propose a change</h2>
+                                                <div class="data-card-subtitle">The first step is always the Treasurer. Seats and who sits in them come from Governance, so only the order of the steps is decided here. Nothing is saved until you press "Propose this change" at the bottom.</div>
+                                            </div>
+                                        </div>
+                                        <div class="data-card-body">
+                                            <template x-for="(s, i) in finRuleEdit.steps" :key="i">
+                                                <div class="rule-step" :class="['rule-step--n' + ((i % 5) + 1), { 'rule-step--locked': s.locked }]">
+                                                    <div class="rule-step__head">
+                                                        <span class="rule-step__no" x-text="i + 1"></span>
+                                                        <span class="rule-step__title" x-text="'Step ' + (i + 1) + ' is approved by'"></span>
+                                                        <select class="form-input rule-step__seat" x-model="s.position_code" :disabled="s.locked || i === 0" aria-label="Who approves this step">
+                                                            <option value="">Choose a seat …</option>
+                                                            <template x-for="o in finRuleSeatChoices(i)" :key="o.position_code">
+                                                                <option :value="o.position_code" x-text="finRuleSeatOption(o)" :selected="o.position_code === s.position_code"></option>
+                                                            </template>
+                                                        </select>
+                                                        <span class="badge badge-xs badge-fin-closed" x-show="s.locked">Locked - from the Bye-Law</span>
+                                                        <button type="button" class="link-action rule-step__push" x-show="i === finRuleEdit.steps.length - 1 && i > 0 && !s.locked" @click="finRuleEditRemoveStep(i)">Remove this step</button>
+                                                    </div>
+                                                    <div class="rule-step__row" x-show="i === 0">
+                                                        <label class="rule-check">
+                                                            <input type="checkbox" x-model="s.alone_within_limit" :disabled="s.locked">
+                                                            <span>Can approve alone when the amount is within the Treasurer's limit</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <p class="form-hint">If a seat is empty, its step waits until Governance seats someone or names a person to act on the seat's behalf. Finance does not keep a list of stand-ins.</p>
+                                            <button type="button" class="btn-action" x-show="finRuleCanAddStep" @click="finRuleEditAddStep()">+ Add a step</button>
+                                            <div style="margin-top:0.8rem;">
+                                                <label class="form-label">Why is the rule being changed?</label>
+                                                <textarea class="form-input" rows="2" maxlength="2000" x-model="finRuleEdit.reason"></textarea>
+                                            </div>
+                                            <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finRuleEdit.error" x-text="finRuleEdit.error"></div>
+                                            <div style="display:flex; gap:0.5rem; margin-top:0.6rem;">
+                                                <button class="btn-action primary" :disabled="finRuleEdit.saving" @click="finRuleEditSubmit()" x-text="finRuleEdit.saving ? 'Sending …' : 'Propose this change'"></button>
+                                                <button class="btn-action" :disabled="finRuleEdit.saving" @click="finRuleEditCancel()">Cancel</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Proposals -->
+                                    <div class="data-card">
+                                        <div class="data-card-header">
+                                            <div><h2 class="data-card-title">Proposed changes</h2>
+                                                <div class="data-card-subtitle">Click a row to read it. Every proposal and decision is kept.</div></div>
+                                        </div>
+                                        <div class="data-card-body">
+                                            <div class="empty-note" x-show="finRuleChanges.length === 0">No change has been proposed yet.</div>
+                                            <div style="overflow-x:auto;" x-show="finRuleChanges.length > 0">
+                                                <table class="admin-table">
+                                                    <thead><tr><th>Proposal</th><th>Status</th><th>Proposed by</th><th>Decided by</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="c in finRuleChanges" :key="c.finance_approval_rule_change_pk">
+                                                            <tr style="cursor:pointer;" @click="finRuleChangeOpen(c.finance_approval_rule_change_pk)">
+                                                                <td><div class="fh-name" x-text="finRuleChangeRowLabel(c)"></div><div class="fh-sub" x-text="c.reason"></div></td>
+                                                                <td><span class="badge badge-xs" :class="finBadge(c.status)" x-text="finLabel(c.status)"></span></td>
+                                                                <td x-text="c.proposed_by_name || ''"></td>
+                                                                <td x-text="c.decided_by_name || ''"></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finRuleChangeError" x-text="finRuleChangeError"></div>
+                                        </div>
+                                    </div>
+
+                                    <!-- One proposal -->
+                                    <template x-if="finRuleChange">
+                                        <div class="data-card">
+                                            <div class="data-card-header">
+                                                <div>
+                                                    <h2 class="data-card-title"><span x-text="finRuleChange.change_reference"></span>
+                                                        <span class="badge badge-xs" :class="finBadge(finRuleChange.status)" x-text="finLabel(finRuleChange.status)"></span></h2>
+                                                    <div class="data-card-subtitle" x-text="(finRuleChange.organization_name || finRuleChange.organization_type_code || '') + ' · ' + (finRuleChange.record_kind === 'ENTRY' ? 'entries' : 'transfers')"></div>
+                                                </div>
+                                                <button class="btn-action" @click="finRuleChangeClose()">Close</button>
+                                            </div>
+                                            <div class="data-card-body">
+                                                <p style="font-size:0.85rem;" x-text="finRuleChange.reason"></p>
+                                                <table class="admin-table">
+                                                    <thead><tr><th>Step</th><th>Approves</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="s in finRuleChange.proposed_steps" :key="s.step_no">
+                                                            <tr><td><span class="rule-step__no" :class="'rule-step--n' + (((s.step_no - 1) % 5) + 1)" x-text="s.step_no"></span></td><td x-text="finRuleSeat(s.position_code)"></td></tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <p class="form-hint" x-show="finRuleChange.decision_remarks" x-text="'Remarks: ' + finRuleChange.decision_remarks"></p>
+                                                <div x-show="finRuleChange.can_decide || finRuleChange.can_withdraw" style="margin-top:0.8rem;">
+                                                    <input type="text" class="form-input" maxlength="2000" placeholder="Remarks (required to reject)" autocomplete="off" x-model="finRuleDecision.remarks">
+                                                    <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finRuleDecision.error" x-text="finRuleDecision.error"></div>
+                                                    <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+                                                        <button class="btn-action primary" x-show="finRuleChange.can_decide" :disabled="finRuleDecision.saving" @click="finRuleChangeAct('approve')">Approve</button>
+                                                        <button class="btn-action danger" x-show="finRuleChange.can_decide" :disabled="finRuleDecision.saving" @click="finRuleChangeAct('reject')">Reject</button>
+                                                        <button class="btn-action" x-show="finRuleChange.can_withdraw" :disabled="finRuleDecision.saving" @click="finRuleChangeAct('withdraw')">Withdraw</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
                         <!-- ═════════ Annual Audit ═════════ -->
                         <!-- ═════════════════════════════════════════════
                              VIEW: Finance - the Kendra's annual audit (Bye-Law Section G, REF-003-G; finance-audit.js, rules in api/services/finance_audit.py)
@@ -9559,7 +9775,7 @@
                                                 </div>
                                             </template>
                                             <p style="font-size:0.82rem; color:#374151; margin-top:0.4rem;" x-show="finTxn.status === 'PENDING_APPROVAL' && finApproval && !finApproval.complete && finApproval.next_position"
-                                               x-text="'Waiting for the ' + ({ TREASURER: 'Treasurer', PRESIDENT: 'President', SECRETARY: 'Secretary' }[finApproval.next_position] || '') + (finApproval.next_cover_reason === 'PRESIDENT_SEAT_VACANT' ? ' (no President is seated)' : '') + ' — on their Finance approvals page.'"></p>
+                                               x-text="'Waiting for the ' + finCode(finApproval.next_position) + (finApproval.next_cover_reason === 'ACTING_COVER' ? ' (named in Governance to act on behalf)' : '') + ' — on their Finance approvals page.'"></p>
                                             <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finApproval && finApproval.blocked_reason && finTxn.status === 'PENDING_APPROVAL'" x-text="finApproval && finApproval.blocked_reason"></div>
                                             <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finApproval && finApproval.submit_problem" x-text="finApproval && finApproval.submit_problem"></div>
                                         </div>

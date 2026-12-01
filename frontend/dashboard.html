@@ -4865,13 +4865,13 @@
                         <div class="data-card">
                             <div class="data-card-header">
                                 <h2 class="data-card-title">Finance approvals</h2>
-                                <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">Entries of your Sakha that wait for you. Check the bills, then approve or reject. Your decision is recorded against your office.</p>
+                                <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">Entries, transfers and changes to the approval rules that wait for you. Check the details, then approve or reject. Your decision is recorded against your office.</p>
                             </div>
                             <div class="alert-msg alert-error" style="margin: 0 1.25rem 0.75rem;" x-show="finApprovals.error" x-text="finApprovals.error"></div>
                             <div class="alert-msg alert-success" style="margin: 0 1.25rem 0.75rem;" x-show="finApprovals.notice" x-text="finApprovals.notice"></div>
                         </div>
                         <div class="flex" style="align-items:center; justify-content:center; padding:2rem;" x-show="finApprovals.loading"><div class="spinner"></div></div>
-                        <div class="data-card" x-show="!finApprovals.loading && finApprovals.items.length === 0">
+                        <div class="data-card" x-show="!finApprovals.loading && finApprovalsCount() === 0">
                             <p style="padding: 1.25rem; color: #6b7280; font-size: 0.85rem;">Nothing is waiting for your approval.</p>
                         </div>
                         <template x-for="it in finApprovals.items" :key="it.financial_transaction_pk">
@@ -4904,7 +4904,7 @@
                                 </div>
                                 <div style="padding: 0 1.25rem 0.5rem;" x-show="it.steps.length > 0">
                                     <template x-for="st in it.steps" :key="st.step_no">
-                                        <div style="font-size: 0.75rem; color: #047857;" x-text="'Step ' + st.step_no + ': ' + ({ TREASURER: 'Treasurer', PRESIDENT: 'President', SECRETARY: 'Secretary' }[st.position_code] || '') + ' approved — ' + (st.decided_by_name || '')"></div>
+                                        <div style="font-size: 0.75rem; color: #047857;" x-text="'Step ' + st.step_no + ': ' + finApprovalOffice(st) + ' approved — ' + (st.decided_by_name || '')"></div>
                                     </template>
                                 </div>
                                 <p style="padding: 0 1.25rem 0.5rem; font-size: 0.78rem; color: #374151;" x-text="'You act as ' + finApprovalOffice(it) + '. ' + finApprovalRuleText(it)"></p>
@@ -4915,6 +4915,75 @@
                                         <button class="btn-action primary" :disabled="finApprovals.acting === it.financial_transaction_pk" @click="finApprovalDecide(it, 'APPROVED')"
                                                 x-text="finApprovals.acting === it.financial_transaction_pk ? 'Saving…' : 'Approve'"></button>
                                         <button class="btn-action danger" :disabled="finApprovals.acting === it.financial_transaction_pk" @click="finApprovalDecide(it, 'REJECTED')">Reject</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Transfers waiting for the sending organization's approver (same seat rules as an entry) -->
+                        <template x-for="tr in finApprovals.transfers" :key="tr.financial_transfer_pk">
+                            <div class="data-card">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.85rem 1.25rem 0;">
+                                    <div>
+                                        <span style="font-size: 0.95rem; font-weight: 600; color: #1B2A4A;">Transfer</span>
+                                        <span class="badge badge-xs badge-fin-pending">Waiting for you</span>
+                                        <div class="mono" style="font-size: 0.72rem; color: #6b7280;" x-text="tr.transfer_reference + ' · ' + (tr.organization_name || '')"></div>
+                                    </div>
+                                    <span style="font-size: 1.15rem; font-weight: 700; color: #1B2A4A;" x-text="NSS.formatMoney(tr.amount)"></span>
+                                </div>
+                                <div class="card-grid" style="padding: 0.4rem 1.25rem 0.5rem; gap: 0.5rem;">
+                                    <div style="font-size: 0.75rem; color: #6b7280;">Date: <span style="color: #374151;" x-text="formatDate(tr.transfer_date)"></span></div>
+                                    <div style="font-size: 0.75rem; color: #6b7280;">From: <span style="color: #374151;" x-text="tr.source_scope_code || ''"></span></div>
+                                    <div style="font-size: 0.75rem; color: #6b7280;">To: <span style="color: #374151;" x-text="tr.destination_scope_code || ''"></span></div>
+                                    <div style="font-size: 0.75rem; color: #6b7280;" x-show="tr.recorded_by_name">Recorded by: <span style="color: #374151;" x-text="tr.recorded_by_name"></span></div>
+                                    <div style="font-size: 0.75rem; color: #6b7280;">Purpose: <span style="color: #374151;" x-text="tr.purpose"></span></div>
+                                </div>
+                                <div style="padding: 0 1.25rem 0.5rem;" x-show="tr.steps.length > 0">
+                                    <template x-for="st in tr.steps" :key="st.step_no">
+                                        <div style="font-size: 0.75rem; color: #047857;" x-text="'Step ' + st.step_no + ': ' + finApprovalOffice(st) + ' approved — ' + (st.decided_by_name || '')"></div>
+                                    </template>
+                                </div>
+                                <p style="padding: 0 1.25rem 0.5rem; font-size: 0.78rem; color: #374151;" x-text="'You act as ' + finApprovalOffice(tr) + '. ' + finApprovalRuleText(tr, 'transfer')"></p>
+                                <div style="padding: 0 1.25rem 1rem;">
+                                    <input type="text" class="form-input" maxlength="2000" placeholder="Remarks (required to reject)" autocomplete="off"
+                                           :value="finApprovals.remarks[tr.financial_transfer_pk] || ''" @input="finApprovals.remarks[tr.financial_transfer_pk] = $event.target.value">
+                                    <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                                        <button class="btn-action primary" :disabled="finApprovals.acting === tr.financial_transfer_pk" @click="finTransferDecide(tr, 'APPROVED')"
+                                                x-text="finApprovals.acting === tr.financial_transfer_pk ? 'Saving…' : 'Approve'"></button>
+                                        <button class="btn-action danger" :disabled="finApprovals.acting === tr.financial_transfer_pk" @click="finTransferDecide(tr, 'REJECTED')">Reject</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Proposed changes to the approval rules, waiting for the President who must approve them -->
+                        <template x-for="rc in finApprovals.rules" :key="rc.finance_approval_rule_change_pk">
+                            <div class="data-card">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.85rem 1.25rem 0;">
+                                    <div>
+                                        <span style="font-size: 0.95rem; font-weight: 600; color: #1B2A4A;">Change to the approval rules</span>
+                                        <span class="badge badge-xs badge-fin-pending">Waiting for you</span>
+                                        <div class="mono" style="font-size: 0.72rem; color: #6b7280;" x-text="rc.change_reference + ' · ' + (rc.organization_name || rc.organization_type_code || '') + ' · ' + (rc.record_kind === 'ENTRY' ? 'entries' : 'transfers')"></div>
+                                    </div>
+                                </div>
+                                <div class="card-grid" style="padding: 0.4rem 1.25rem 0.5rem; gap: 0.5rem;">
+                                    <div style="font-size: 0.75rem; color: #6b7280;" x-show="rc.proposed_by_name">Proposed by: <span style="color: #374151;" x-text="rc.proposed_by_name"></span></div>
+                                    <div style="font-size: 0.75rem; color: #6b7280;">Why: <span style="color: #374151;" x-text="rc.reason"></span></div>
+                                </div>
+                                <div style="padding: 0 1.25rem 0.5rem;">
+                                    <div style="font-size: 0.7rem; color: #6b7280; margin-bottom: 0.25rem;">The rule as proposed</div>
+                                    <template x-for="s in rc.proposed_steps" :key="s.step_no">
+                                        <div style="font-size: 0.78rem; color: #374151; padding: 0.2rem 0; border-top: 1px solid #f3f4f6;" x-text="'Step ' + s.step_no + ': ' + finApprovalSeatText(s)"></div>
+                                    </template>
+                                </div>
+                                <p style="padding: 0 1.25rem 0.5rem; font-size: 0.78rem; color: #374151;">Your approval puts it in force from now. It applies to this organization only.</p>
+                                <div style="padding: 0 1.25rem 1rem;">
+                                    <input type="text" class="form-input" maxlength="2000" placeholder="Remarks (required to reject)" autocomplete="off"
+                                           :value="finApprovals.remarks[rc.finance_approval_rule_change_pk] || ''" @input="finApprovals.remarks[rc.finance_approval_rule_change_pk] = $event.target.value">
+                                    <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                                        <button class="btn-action primary" :disabled="finApprovals.acting === rc.finance_approval_rule_change_pk" @click="finRuleChangeDecide(rc, 'APPROVED')"
+                                                x-text="finApprovals.acting === rc.finance_approval_rule_change_pk ? 'Saving…' : 'Approve'"></button>
+                                        <button class="btn-action danger" :disabled="finApprovals.acting === rc.finance_approval_rule_change_pk" @click="finRuleChangeDecide(rc, 'REJECTED')">Reject</button>
                                     </div>
                                 </div>
                             </div>

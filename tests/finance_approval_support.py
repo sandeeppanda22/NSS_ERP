@@ -37,6 +37,26 @@ def vacate(write_conn, org_pk, position_code: str) -> None:
     vacate_seat(write_conn, str(cur.fetchone()[0]), position_code)
 
 
+def name_acting(write_conn, org_pk, position_code: str, person: dict) -> None:
+    """
+    Governance's "act on my behalf" record: *person* acts in *position_code* on the Sakha's Governing Body from yesterday, with no end date
+    (the very table governance.py writes, nss.acting_position_assignment; rolled back with the module SAVEPOINT). Finance reads it through
+    the shared seat lookup, so this is how a test makes an absent or vacant seat acted for.
+    """
+    cur = write_conn.cursor()
+    cur.execute(
+        "SELECT bm.body_master_pk FROM nss.body_master bm JOIN nss.body_type_master bt ON bt.body_type_master_pk = bm.body_type_master_pk "
+        "WHERE bt.body_type_code = 'SAKHA_GOVERNING_BODY' AND bm.organization_pk = %s AND bm.is_active = TRUE LIMIT 1", (str(org_pk),))
+    body = cur.fetchone()[0]
+    cur.execute("SELECT position_master_pk FROM nss.position_master WHERE position_code = %s", (position_code,))
+    position = cur.fetchone()[0]
+    cur.execute(
+        "INSERT INTO nss.acting_position_assignment (body_master_pk, position_master_pk, person_pk, effective_from, acting_status) "
+        "VALUES (%s, %s, %s, CURRENT_DATE - 1, 'ACTIVE')",
+        (str(body), str(position), person["person_pk"]),
+    )
+
+
 def chain_world(client, admin_h, write_conn, org_pk, *, limit="5000.00") -> dict:
     world = make_world(client, admin_h, org_pk)
     heads = {

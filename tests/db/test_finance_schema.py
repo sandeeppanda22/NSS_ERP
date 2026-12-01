@@ -63,6 +63,9 @@ TABLE_FILES = [
     ("25_finance_sinking_reimbursement_entry.sql", "finance_sinking_reimbursement_entry"),
     ("26_finance_year_closing.sql", "finance_year_closing"),
     ("27_finance_year_audit.sql", "finance_year_audit"),
+    ("28_finance_transfer_approval_step.sql", "finance_transfer_approval_step"),
+    ("29_finance_approval_rule.sql", "finance_approval_rule"),
+    ("30_finance_approval_rule_change.sql", "finance_approval_rule_change"),
 ]
 TABLES = [t for _, t in TABLE_FILES]
 APPEND_ONLY = {"finance_gateway_event"}                  # an event log: no soft delete, no audit-actor columns

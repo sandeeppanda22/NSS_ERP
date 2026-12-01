@@ -626,6 +626,9 @@ run_ddl "finance_sinking_reimbursement" "finance_sinking_reimbursement" "${DDL_B
 run_ddl "finance_sinking_reimbursement_entry" "finance_sinking_reimbursement_entry" "${DDL_BASE}/14_finance/25_finance_sinking_reimbursement_entry.sql"
 run_ddl "finance_year_closing" "finance_year_closing" "${DDL_BASE}/14_finance/26_finance_year_closing.sql"
 run_ddl "finance_year_audit" "finance_year_audit" "${DDL_BASE}/14_finance/27_finance_year_audit.sql"
+run_ddl "finance_transfer_approval_step" "finance_transfer_approval_step" "${DDL_BASE}/14_finance/28_finance_transfer_approval_step.sql"
+run_ddl "finance_approval_rule" "finance_approval_rule" "${DDL_BASE}/14_finance/29_finance_approval_rule.sql"
+run_ddl "finance_approval_rule_change" "finance_approval_rule_change" "${DDL_BASE}/14_finance/30_finance_approval_rule_change.sql"
 run_sql "finance reference data patch" "${SEED_BASE}/12_finance/01_finance_reference_data_patch.sql"
 # Kendra template finance heads (the 12 former fixed categories), THEN the structure patch that maps existing transactions onto them.
 run_sql "finance head templates patch" "${SEED_BASE}/12_finance/02_finance_head_templates_patch.sql"
@@ -642,6 +645,7 @@ run_sql "finance disbursement purpose patch" "${SEED_BASE}/12_finance/03_finance
 run_sql "finance fund type code patch" "${SEED_BASE}/12_finance/05_fund_type_code_patch.sql"
 run_sql "finance scope type code patch" "${SEED_BASE}/12_finance/06_scope_type_code_patch.sql"
 run_sql "finance sinking reimbursement patch" "${SEED_BASE}/12_finance/07_sinking_reimbursement_patch.sql"
+run_sql "finance approval rule seed" "${SEED_BASE}/12_finance/08_finance_approval_rule_seed.sql"
 # Live-refresh triggers (Phase 11h): applied HERE, after the last watched table (the Finance tables) exists. The file skips
 # tables that do not exist yet, so running it any earlier would leave the Finance tables without a trigger on a fresh build.
 # Idempotent, runs EVERY deploy: the watched-table list may grow; must run after every table it names exists.
