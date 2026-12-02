@@ -18,7 +18,6 @@ Execute AFTER Person DDL (`database/ddl/03_person/`) and Organization DDL
 | 03 | `03_registration_claim.sql` | `registration_claim` | 3 | `user_account`, `person`, `organization`, `master_data` |
 | 04 | `04_password_reset_token.sql` | `password_reset_token` | 4 | `user_account` |
 | 05 | `05_user_session.sql` | `user_session` | 4 | `user_account` |
-| 06 | `06_registration_claim_legacy_member_patch.sql` | *(idempotent patch)* | — | `registration_claim`; adds the GDR-009 `is_legacy_member`/`darshak_is_legacy_member` columns and CHECKs to existing databases |
 
 Run as Phase 10 in `database/scripts/02_build.sh`/`.ps1`, after Phase 9 (grant
 `nss_db_backend`) and before Phase 12 (grant `nss_db_writer`, which must follow so its
@@ -43,7 +42,7 @@ ever seeded is the admin account from `database/seed/04_admin/` (Phase 13).
   this table existing).
 - **`registration_claim`** — self-declared membership intent captured at self-registration
   (`POST /api/v1/register`), pending Sakha-admin review: claimed organization, membership type,
-  Local Sakha Number (`claimed_local_sakha_number`, not checked against `sangha_sevi` at registration; present iff the explicit `is_legacy_member` flag is set — GDR-009, with `darshak_is_legacy_member` for the attendance Sakha; patch `06_registration_claim_legacy_member_patch.sql` carries the columns/CHECKs to existing DBs), and
+  Local Sakha Number (`claimed_local_sakha_number`, not checked against `sangha_sevi` at registration; present iff the explicit `is_legacy_member` flag is set — GDR-009, with `darshak_is_legacy_member` for the attendance Sakha; the columns/CHECKs are in `03_registration_claim.sql`; the former patch script `06_…` was removed 2026-12-02, so an existing DB needs a full rebuild), and
   optional Darshak-attendance organization (Regular/Associate only — GDR-009 §2B). The claimed Patra number `claimed_credential_document_number` is non-NULL only for a legacy member (same flag, GDR-009 §2A; application-enforced, no DDL change). Lifecycle `PENDING → APPROVED | REJECTED`; a partial
   unique index enforces at most one `PENDING` claim per `user_account`. Approval (`api/routers/
   claim_approval.py`) is what actually creates the `sangha_sevi`/`membership_sakha_affiliation`

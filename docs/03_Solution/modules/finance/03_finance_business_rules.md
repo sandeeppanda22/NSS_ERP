@@ -654,7 +654,7 @@ Treasurer disbursement
 
 The ERP shall not collapse these into a single generic approval.
 
-**Implementation (2026-11-10, uncommitted):** `finance_disbursement_authority` +
+**Implementation (2026-11-10, committed since):** `finance_disbursement_authority` +
 `api/services/finance_authority.py`. For a payment, or a transfer out, of a
 Kendra scope the three steps are three recorded facts — the Governing Body
 resolution/scheme and permitted purpose, the President's written order, and

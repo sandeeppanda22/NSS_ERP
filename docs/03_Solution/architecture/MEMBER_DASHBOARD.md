@@ -99,7 +99,7 @@ Sort is driven by the `relationship_label` from the graph API, matched against a
 
 ### 4.1 Layout
 
-- **Left sidebar:** Navigation links for all tabs (Personal, Membership, Family, Documents, Attendance, Governance, + dynamic admin tabs)
+- **Left sidebar:** Navigation links for all tabs (Personal, Membership, Family, Documents, Attendance, Governance, Applications, Pending Items, Pranami, Finance approvals, + dynamic admin tabs; the titles come from `TAB_LABELS` in `dashboard.js`)
 - **Content area:** Active tab content, full width
 - **Responsive:** Sidebar collapses to hamburger menu on mobile
 - **Family tab:** Two-column grid — tree canvas (left, flexible width) + detail panel (right, 360px fixed). Collapses to single column below 1024px.
@@ -121,7 +121,7 @@ Active tab is stored in `sessionStorage` under key `nss_dashboard_tab`. On page 
 `/assets/js/*.js`/`/assets/css/*.css` reference in the served `dashboard.html` to `?v=<10-char
 sha256 prefix of that file's current contents>` at request time (memoized by file mtime); the
 old manual `?v=` query string was removed from `dashboard.html`'s `<script>` tag entirely. The
-`.version-badge` element in the bottom-right corner (`v0.21.0` in the current markup) is a
+`.version-badge` element in the bottom-right corner (`v0.21.1` in the current markup) is a
 separate, unrelated concept — a hardcoded app-release label, not a cache-busting mechanism, and
 is not updated by the new hashing.
 
@@ -189,9 +189,10 @@ Only the current family head, a family admin, or a holder of `FAMILY_MANAGE` can
 
 | Feature | Status | Dependency |
 |---------|--------|------------|
-| Attendance % and renewal-tracking widgets on the Org Dashboard | Placeholder ("not tracked yet") | No attendance/renewal-tracking tables exist yet |
-| Attendance tab | Placeholder content | Attendance module not built |
-| Governance tab | Placeholder content | Governance module not built |
+| Renewal-tracking widget on the Org Dashboard | Placeholder ("not tracked yet") | No renewal-tracking source yet |
+| Org Dashboard attendance % | Built for Sakha tier (`attendance.py` org stats) and a Kendra/Anchalika/Zilla rollup (`orgAttendancePct` in `org-dashboard.js`); never opened in a browser | Tier 6 Attendance (released v0.12.0) |
+| Attendance and Governance tabs | Implemented (Attendance live register, Governance bodies/elections); the text of this document below the date above predates them | Tier 6 |
+| Pranami and Finance approvals tabs | Implemented (Tier 12, on `develop`): `dashboard.js::_loadPranami`, the Finance approvals list (entries, transfers, rule changes) | Finance |
 
 ---
 

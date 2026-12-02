@@ -798,6 +798,41 @@ Not every logical entity above is required to become a physical table.
 
 ---
 
+# 26A. As Built — the Implemented Entities (2026-12-02)
+
+The candidate list above was the logical starting point. The implemented schema (`database/ddl/14_finance/`, 25 tables; per-table columns in SOL-FIN-004 section 22A) maps to it as follows, with the extra relationships:
+
+```text
+FINANCIAL_YEAR ──< FINANCIAL_SCOPE (optional year, self-parent, optional ORGANIZATION)
+FINANCIAL_SCOPE ──< FUND_MASTER
+FINANCE_HEAD (organization, or NULL = Kendra template; self FK template_head_pk;
+              optional collection scope / fund / FINANCIAL_ACCOUNT)
+FINANCIAL_TRANSACTION >── FINANCE_HEAD, FINANCIAL_YEAR, FINANCIAL_SCOPE, FUND_MASTER (opt),
+                           PERSON (opt), SANGHA_SEVI (opt)
+   ├──< FINANCIAL_RECEIPT        (evidence, payment method = master data)
+   ├──< FINANCIAL_PAYMENT ──< FINANCE_DISBURSEMENT_AUTHORITY (Bye-Law, one per payment or transfer-out)
+   ├──< FINANCE_TRANSACTION_BILL (a spend's bills)
+   └──< FINANCE_APPROVAL_STEP    (seat decisions)
+FINANCIAL_TRANSFER (two different scopes) ──< FINANCE_TRANSFER_APPROVAL_STEP
+                                          ──  FINANCE_DISBURSEMENT_AUTHORITY
+FINANCE_APPROVAL_RULE (per organization TYPE or ORGANIZATION; steps = seats)
+   <── FINANCE_APPROVAL_RULE_CHANGE (proposal, JSON steps; applying supersedes the rows)
+FINANCE_APPROVAL_POLICY (a Sakha's default Treasurer limit)
+UPI_PAYMENT_REQUEST >── FINANCIAL_ACCOUNT, FINANCE_HEAD, scope, fund, payer
+   ├──< UPI_PAYMENT_REQUEST_LINE (multi-contribution payments; each line books its own transaction + receipt)
+   └──< FINANCE_GATEWAY_EVENT    (append-only webhook log)
+FINANCE_BUDGET (organization x year) ──< FINANCE_BUDGET_LINE >── FINANCE_HEAD
+   └── CORRESPONDENCE (referral and reply letters)
+FINANCE_SINKING_REIMBURSEMENT >── FINANCIAL_TRANSACTION (the expenditure)
+   ──< FINANCE_SINKING_REIMBURSEMENT_ENTRY >── FINANCIAL_TRANSACTION (reimbursing income)
+FINANCE_YEAR_CLOSING (organization x year)
+FINANCE_YEAR_AUDIT (Kendra x year) >── CORRESPONDENCE
+```
+
+Notes: a Financial Scope is still not an Organization (FIN-ARCH-001); the new tables hang off `organization` or `financial_year` directly. Balances, "reimbursed" and budget "actual" are never stored: they are read from POSTED / SETTLED transactions. The "Income / Expense Classification" and "Financial Category" candidates became `finance_head`.
+
+---
+
 # 27. Historical Seven-Table Proposal Mapping
 
 The historical schema proposal can be mapped conceptually as follows:
@@ -880,13 +915,13 @@ PHYSICAL TABLE DESIGN:
 FROZEN — see SOL-FIN-004 (§28 open questions below resolved there and in SOL-FIN-003 §21)
 
 DDL:
-NOT YET CREATED
+IMPLEMENTED (25 tables, see section 26A)
 
 API:
-NOT YET DESIGNED
+IMPLEMENTED (11 routers under /api/v1/finance)
 
 UI:
-NOT YET DESIGNED
+IMPLEMENTED (admin Finance tabs, member Pranami tab; not yet opened in a browser)
 ```
 
 ---

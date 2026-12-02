@@ -37,7 +37,7 @@ SOL-ARCH-011 (Bootstrap Architecture), module table-design documents
 > `request_source`), `02_admin_scope.sql` v1.1 / `role_master` (`ADVISORY_BOARD` scope level), a
 > 10th role (`NSS_ERP_ADVISORY_BOARD_ADMIN`, auto-granted at runtime; 8 `role_permission` rows since 2026-10-30), the 11th role `NSS_ERP_ATTENDANCE_MARKER`, and permissions
 > `GOVERNANCE_*`, `CORRESPONDENCE_*`, `ATTENDANCE_*`, `GEO_ENTRY_APPROVE` (28 in total) — plus `ddl/09_correspondence/` (5 tables), `ddl/10_attendance/` (4 tables) and
-> the Sakha re-parent approval tables `organization_reparent_request`/`_step` (`ddl/02_organization/06`-`07`, patch `09`) — **23 new tables, 71 in total at that merge (79 now, after Assets & Property and live refresh)**; also the
+> the Sakha re-parent approval tables `organization_reparent_request`/`_step` (`ddl/02_organization/06`-`07`, patch `09`) — **23 new tables, 71 in total at that merge (79 after Assets & Property and live refresh; 105 on 2026-12-02 incl. Finance)**; also the
 > organization singleton trigger (`08_`), `nss.fn_is_sakha_like_org_type()` (`10_`), the `ADVISORY_BOARD` org type + organization patch, and an
 > optional local-only demo seed (Phase 15, `RUN_DEMO_SEED`, `seed/demo/`, not in `render_build.sh`).
 
@@ -82,19 +82,19 @@ Build phases (authoritative detail in `scripts/README.md`):
 | 3 | Organization DDL — 1 table + address-restriction, Kumari/Sevak, singleton triggers + `fn_is_sakha_like_org_type()` |
 | 4 | Organization seed — 3 unique orgs, 56 Sakha PINs, 175 Sakha branches, counter sync, then the idempotent Advisory Board organization patch (`07_`) |
 | 5 | Person DDL — 2 tables |
-| 6 | Family DDL — 6 tables + move-transition guard trigger + idempotent `08_family_head_history_audit_columns.sql` |
+| 6 | Family DDL — 6 tables + move-transition guard trigger + the `family_head_history` audit columns now in `03_family_head_history.sql` (the former patch script `08_…` was removed 2026-12-02) |
 | 7 | Membership DDL — 16 tables + Sakha-only trigger + idempotent `19_sakha_local_number_allocator.sql` and `20_home_affiliation_guard.sql` |
 | 7b | Foundation audit FKs (`05_membership/16_foundation_audit_fk.sql`) |
 | 8 | (reserved — demo seeds removed) |
 | 9 | Grant `nss_db_backend` read-only |
-| 10 | Authentication DDL — 5 tables + idempotent `06_registration_claim_legacy_member_patch.sql` (GDR-009) |
+| 10 | Authentication DDL — 5 tables + the GDR-009 legacy-member columns/CHECKs now in `03_registration_claim.sql` (the former patch script `06_…` was removed 2026-12-02) |
 | 11 | Administration DDL — 2 tables |
 | 11b | Governance DDL — 10 tables + ballot-immutability triggers, seat-count limits and nomination re-file index (`08_governance/11`-`13`) |
 | 11c | Governance seed — body types, positions, 3 NSS-wide bodies, then the idempotent Sakha Asana governing-body patch (`04_`) |
 | 11d | Correspondence DDL — 5 tables (`09_correspondence/`) |
 | 11e | Attendance DDL — 4 tables (`10_attendance/`) + idempotent live-register index patch `05_attendance_live_version_index_patch.sql` |
 | 11f | Organization re-parent approval DDL — 2 tables (`02_organization/06`-`07`) + source-role patch (`09_`) |
-| 11g | Assets & Property DDL — 7 tables (`11_assets_property/`) + idempotent guard triggers `08_assets_property_guards.sql` + idempotent `09_asset_custodian_org_type_function.sql` (custodian-eligible org types function + `trg_custodianship_custodian_guard`) + idempotent patches `10_…belongs_to_patch.sql`, `11_…acquisition_method_patch.sql` (GDR-010 §2E) and `12_…terminal_custody_patch.sql` (GDR-010 §2F, after the reference data) + idempotent reference-data patch (`seed/11_assets_property/01_…_patch.sql`: `PROPERTY`/`ASSET` id sequences, 7 master categories incl. `ACQUISITION_METHOD`, 38 values incl. the `DISPOSED`/`RETIRED` custodianship end reasons) |
+| 11g | Assets & Property DDL — 7 tables (`11_assets_property/`) + idempotent guard triggers `08_assets_property_guards.sql` + idempotent `09_asset_custodian_org_type_function.sql` (custodian-eligible org types function + `trg_custodianship_custodian_guard`) + idempotent patch `12_…terminal_custody_patch.sql` (GDR-010 §2F, after the reference data; the `belongs_to` and `acquisition_method` columns are in `01_property.sql`/`02_asset.sql`, their former patches removed 2026-12-02) + idempotent reference-data patch (`seed/11_assets_property/01_…_patch.sql`: `PROPERTY`/`ASSET` id sequences, 7 master categories incl. `ACQUISITION_METHOD`, 38 values incl. the `DISPOSED`/`RETIRED` custodianship end reasons) |
 | 11h | Live refresh DDL — 1 table `live_change_marker` + sequence `live_change_seq` (`12_live_refresh/01_`, existence-gated) and the idempotent statement-level change-marker triggers on the watched tables (`02_live_change_triggers.sql`, `run_sql` every build; owner decision 2026-11-03). `live_change_marker` is excluded from `fn_audit_trigger()` (Phase 14) |
 | 12 | Grant `nss_db_writer` |
 | 13 | Admin bootstrap (`scripts/bootstrap_admin.py`) |
@@ -148,9 +148,9 @@ Depth/Seq# breakdown lives in their own module READMEs rather than being duplica
   `festival_master`/`festival_calendar_date`, and Phase 14's
   `system_event_log` (15th Foundation table) and `fn_audit_trigger()`
 
-**Total implemented: 100 tables** — 3 Bootstrap RBAC + 15 Foundation (12 reference/geography + 2 festival + `system_event_log`) +
-3 Organization (`organization` + `organization_reparent_request`/`organization_reparent_step`) + 2 Person + 6 Family + 16 Membership + 5 Authentication + 2 Administration + 10 Governance + 5 Correspondence + 4 Attendance + 7 Assets & Property + 1 Live refresh + 21 Finance (Tier 12, `ddl/14_finance/`, Phase 11i) (`live_change_marker`)
-(verified by counting `CREATE TABLE` across `database/ddl/**`). Of those, 11 are Tier 5 additions
+**Total implemented: 105 tables** — 3 Bootstrap RBAC + 15 Foundation (12 reference/geography + 2 festival + `system_event_log`) +
+3 Organization (`organization` + `organization_reparent_request`/`organization_reparent_step`) + 2 Person + 6 Family + 17 Membership + 5 Authentication + 2 Administration + 10 Governance + 5 Correspondence + 4 Attendance + 7 Assets & Property + 1 Live refresh + 25 Finance (Tier 12, `ddl/14_finance/` files 01-30, Phase 11i; `ddl/14_finance/README.md`)
+(`live_change_marker` is the live-refresh one; verified 2026-12-02 by counting distinct `CREATE TABLE ... nss.<t>` across `database/ddl/**`: 3+15+3+2+6+17+5+2+10+5+4+7+1+25 = 105). Of those, 11 are Tier 5 additions
 (see the banner above), 3 more Foundation tables arrived on the same branch, 16+1 are Tier 6 (10 Governance + 5 Correspondence incl. `correspondence_approval_step` + 2 Membership) 4 are Tier 6 (Attendance) 7 are Assets & Property (Module #22, Tier 6) and 1 is the live-refresh marker; the v0.10.4
 baseline was 34.
 **Organization type/status moved to Foundation `master_data` — standalone tables retired.**
@@ -214,7 +214,7 @@ database/
 │   ├── 05_membership/    16 tables (`sangha_sevi` first; incl. `darshak_attendance_registration`,
 │   │                     `credential_sequence_counter`, `sakha_local_number_counter`, `membership_change_request`) + `14_sakha_only_membership_trigger.sql`, `16_foundation_audit_fk.sql` (ALTER only)
 │   ├── 06_authentication/ 5 tables: user_account, password_history, registration_claim,
-│   │                     password_reset_token, user_session (Tier 5) + `06_registration_claim_legacy_member_patch.sql`
+│   │                     password_reset_token, user_session (Tier 5) + GDR-009 legacy-member columns in `03_registration_claim.sql`
 │   │                     (idempotent `run_sql` patch, GDR-009: `is_legacy_member`/`darshak_is_legacy_member` + CHECKs)
 │   ├── 07_administration/ 2 tables: user_role, admin_scope (Tier 5)
 │   ├── 08_governance/    10 tables (bodies, assignments, elections, ballots) + `11_governance_immutability.sql`, `12_governance_seat_limits.sql`, `13_governance_nomination_refile_index.sql` (Tier 6)
@@ -249,22 +249,24 @@ There is no `database/migrations/` or `database/fixes/` folder.
 
 | Module | Tables | DDL Status | Next Action |
 |--------|-------:|-----------|-------------|
-| Bootstrap RBAC | 3 | ✅ IMPLEMENTED, seeded (11 roles / 30 permissions / 178 mappings incl. the Assets & Property patch) | — |
+| Bootstrap RBAC | 3 | ✅ IMPLEMENTED, seeded (11 roles / 30 permissions / 178 mappings incl. the Assets & Property patch; plus the Finance patches `08`-`12`: 4 `FINANCE_*` permissions and 3 finance roles `NSS_ERP_SAKHA_TREASURER` / `*_FINANCE_ADMIN`) | — |
 | Foundation | 15 | ✅ IMPLEMENTED (12 original/geography incl. `post_office`, 2 festival tables, + `system_event_log`) | — |
 | Organization | 3 | ✅ IMPLEMENTED (`organization`; Tier 6: `organization_reparent_request`/`_step`; + 3 triggers, 1 function) | — |
 | Person | 2 | ✅ IMPLEMENTED | — |
 | Family | 6 | ✅ IMPLEMENTED (`family_admin` Tier 5; + move-transition guard trigger) | — |
-| Membership | 16 | ✅ IMPLEMENTED (`darshak_attendance_registration`, `credential_sequence_counter` Tier 5; `sakha_local_number_counter`, `membership_change_request` Tier 6; + Sakha-only trigger) | — |
+| Membership | 17 | ✅ IMPLEMENTED (`darshak_attendance_registration`, `credential_sequence_counter` Tier 5; `sakha_local_number_counter`, `membership_change_request`, `membership_status_change_request` Tier 6 and later; + Sakha-only trigger) | — |
 | Authentication | 5 | ✅ Tier 5, released in v0.11.0 | — |
 | Administration | 2 (`user_role`/`admin_scope`; the 3 RBAC definition tables live in Bootstrap) | ✅ Tier 5, released in v0.11.0 | — |
 | Governance | 10 | ✅ Tier 6, released as `v0.12.0` | — |
 | Correspondence | 5 | ✅ Tier 6, released as `v0.12.0` | — |
 | Attendance | 4 | ✅ Tier 6, released as `v0.12.0` | Backend tests ran in the owner's DB run (2026-11-04/05) |
 | Assets & Property | 7 | 🚧 Module #22 (Tier 6), written 2026-11-02, released as `v0.12.0`; exercised by the owner's full DB run after a rebuild | Review GDR-010 (`Proposed`); open the admin UI in a browser |
+| Live refresh | 1 | ✅ `live_change_marker` + sequence + triggers | — |
+| Finance | 25 | ✅ Tier 12, on `develop` (files `ddl/14_finance/01`-`30`), unreleased; DB suites partly run (2026-11-20), newest tables only DB-free tested | Full rebuild needed for the approval-rule tables; run the DB suites |
 | Heritage | 4 | ⬜ NOT YET | — |
 
 Table counts for the implemented modules above are the actual counts of tables created by their
-DDL files (total 79). Family (6) and Membership (16) exceed the frozen SOL-ARCH-010 inventory
+DDL files (total 105 on 2026-12-02). Family (6) and Membership (17) exceed the frozen SOL-ARCH-010 inventory
 figures used in earlier planning (3 and 9 respectively) — the implemented slice grew during
 design; this is a known SOL-ARCH-010 inventory drift to reconcile in a future governance pass,
 not a build error. Modules not listed above have frozen table counts but are further down the

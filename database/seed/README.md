@@ -11,6 +11,7 @@ Reference/lookup data, mirroring `database/ddl/` (run after the corresponding DD
 | `03_person/` | No seed data — `person`/`person_address` start with zero rows (the superseded `01_person_master_tables.sql` stub has been deleted) |
 | `08_governance/` | **Tier 6** — `body_type_master` (8), `position_master` (10), `body_master` (3 NSS-wide singleton bodies: KENDRA_GB, ADVISORY_BOARD, KENDRA_MAHILA_PM) |
 | `11_assets_property/` | **Module #22** — idempotent reference-data patch only (`PROPERTY`/`ASSET` id sequences, 7 master categories, 38 values); see its README |
+| `12_finance/` | **Tier 12** — idempotent patches only (`01`-`08`): Finance reference data (`PAYMENT_METHOD`, id sequences, initial year 2026-27), Kendra head templates, `DISBURSEMENT_PURPOSE`, head approval flags, `FUND_TYPE_CODE`, `SCOPE_TYPE_CODE`, the Sinking Fund reimbursement head/purpose, and `08_finance_approval_rule_seed.sql` (the starting approval-rule matrix, all-or-nothing per type + kind); see `database/ddl/14_finance/README.md` |
 | `04_admin/` | **Tier 5** — `01_admin_bootstrap.sql`: one admin superuser (`P1`/`SS1`, `NSS_ERP_ADMIN` role, `NSS-WIDE` scope). Run via `python3 scripts/bootstrap_admin.py` (build Phase 13), not plain `psql` — see `04_admin/README.md` |
 | `04_family/` | No seed data (README only) — unrelated to `04_admin/`; the shared `04_` prefix just mirrors `ddl/04_family/` |
 | `05_membership/` | No seed data (README only) |

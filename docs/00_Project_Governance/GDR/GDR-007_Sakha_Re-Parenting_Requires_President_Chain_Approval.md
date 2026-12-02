@@ -45,7 +45,7 @@ A Sakha's affiliation changes the territorial structure the Bye-Law assigns to e
 
 ## 5. Impact Assessment
 
-SOL-ORG-004 (new rule), ORGANIZATION_API_CONTRACT (202 response on re-parent), SOL-ADMIN-003 (ADMIN-BR-043/077 amendment notes — NSS_ERP_ADMIN remains global). Tables `organization_reparent_request` and `organization_reparent_step` added (71 tables). The 2026-10-31 amendment adds the `SOURCE_PARENT_PRESIDENT` step role (`organization_reparent_step.step_role` CHECK widened, `step_order` 1..4; existing databases take `ddl/02_organization/09_organization_reparent_step_source_role_patch.sql`).
+SOL-ORG-004 (new rule), ORGANIZATION_API_CONTRACT (202 response on re-parent), SOL-ADMIN-003 (ADMIN-BR-043/077 amendment notes — NSS_ERP_ADMIN remains global). Tables `organization_reparent_request` and `organization_reparent_step` added (71 tables). The 2026-10-31 amendment adds the `SOURCE_PARENT_PRESIDENT` step role (`organization_reparent_step.step_role` CHECK widened, `step_order` 1..4; existing databases took the former patch `09_organization_reparent_step_source_role_patch.sql`, removed 2026-12-02 when the CHECKs were folded into `07_organization_reparent_step.sql`; a hard rebuild is now required).
 
 ## 6. Approval
 

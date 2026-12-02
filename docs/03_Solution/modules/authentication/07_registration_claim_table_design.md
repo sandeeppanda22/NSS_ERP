@@ -142,7 +142,7 @@ This is the member's self-declared Local Sakha Number (same as SS ID).
 - Non-NULL for non-Darshaka members (application-level enforcement)
 - Not validated against sangha_sevi at registration time (AUTH-BR-087)
 
-> **Amendment (2026-11-01, owner-directed, GDR-009):** the two bullets above ("NULL for Darshaka" / "Non-NULL for non-Darshaka") are replaced by the legacy-vs-new rule. The column is non-NULL **iff** the registrant is a legacy member, recorded explicitly in two new columns added by the idempotent patch `ddl/06_authentication/06_registration_claim_legacy_member_patch.sql`:
+> **Amendment (2026-11-01, owner-directed, GDR-009):** the two bullets above ("NULL for Darshaka" / "Non-NULL for non-Darshaka") are replaced by the legacy-vs-new rule. The column is non-NULL **iff** the registrant is a legacy member, recorded explicitly in two new columns added in `ddl/06_authentication/03_registration_claim.sql` (the former patch script `06_registration_claim_legacy_member_patch.sql` was removed 2026-12-02):
 >
 >     is_legacy_member          BOOLEAN NOT NULL DEFAULT FALSE   -- home Sakha
 >     darshak_is_legacy_member  BOOLEAN NOT NULL DEFAULT FALSE   -- attendance Sakha (darshak_organization_pk), independent of the first

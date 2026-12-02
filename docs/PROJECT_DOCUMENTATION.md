@@ -10,7 +10,7 @@
 NSS ERP is an in-development ERP for **Nilachala Saraswata Sangha (NSS)**, a religious/spiritual
 organization. The data model follows NSS's own statutory structure (Kendra → Anchalika/Zilla →
 Sakha), its membership identity (Sangha Sevi ID), Family, Governance, Attendance, Correspondence
-and (designed, not yet built) Mahila/Kumari/Kishor/Sevak Sangha, Heritage, Finance and more.
+Assets & Property and Finance (all built), and (designed, not yet built) Mahila/Kumari/Kishor/Sevak Sangha, Heritage and more.
 
 Method: **Constitution First → Governance → Requirements → Solution → Implementation**, and for
 delivery **Database First → API First → UI First**, built vertically one tier at a time
@@ -20,10 +20,10 @@ What exists today:
 
 | Layer | State |
 |---|---|
-| API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 29 router modules, 391 endpoints (registered routes counted from `app.routes`, 2026-11-20 — a `@router.*` decorator grep undercounts by the 12 added by `assets_property.py::_register_entity_routes`). |
-| Database (`database/`) | Hand-written PostgreSQL DDL, 100 tables in schema `nss` (Finance, Tier 12: 21, merged into `develop`), no migration tool. |
+| API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 31 router modules, 413 endpoints (registered routes counted from `app.routes`, 2026-12-02 — a `@router.*` decorator grep undercounts by the 12 added by `assets_property.py::_register_entity_routes`). |
+| Database (`database/`) | Hand-written PostgreSQL DDL, 105 tables in schema `nss` (Finance, Tier 12: 25, on `develop`; counted from `CREATE TABLE` names 2026-12-02), no migration tool. |
 | Frontend (`frontend/`) | Four static pages (`login`, `register`, `dashboard`, `admin`), Tailwind + DaisyUI + Alpine.js, served by the same FastAPI app. |
-| Tests (`tests/`) | pytest, real-DB integration tests plus Playwright UI tests (7237 items collected on 2026-11-23: api 3763, db 534, security 1691, ui 1126). |
+| Tests (`tests/`) | pytest, real-DB integration tests plus Playwright UI tests (7645 items collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; not run in this refresh). |
 | Docs (`docs/`) | A mature governance and solution-design corpus, well ahead of the code (22 module design folders; only some are implemented). |
 
 Not built: Flutter mobile client, Tiers 7-13 (Heritage, Programmes & Events, Kumari/Kishor/Sevak,
@@ -41,13 +41,13 @@ deployment is declared (`render.yaml`, `render_build.sh`, env templates in `depl
 | 4 | Family + Membership | Released v0.10.0 (hotfixes v0.10.1-v0.10.3, performance v0.10.4) |
 | 5 | Authentication + Administration + Audit | Released v0.11.0 (on `develop` and `main`) |
 | 6 | Governance + Correspondence + Membership change requests + Attendance + Sakha re-parent approvals | Merged into `develop` 2026-11-02 (merge `bc6e42f`; 37 commits from `feature/tier6-governance`, incl. the 2026-10-30/31 work: Advisory Board org type, null-org scopes, re-parent workflow, Sakha Asana parity, member address editor, local Sakha ID / legacy numbering, live attendance), **released as `v0.12.0` on 2026-11-10 (pushed and published)**; fix 1 (per-user `/live` rate limit, `api/rate_limit.py`) and fix 2 (adaptive live polling in `attendance-register.js`, `_attRegisterShown()` hooks in `admin.js`/`dashboard.js`, UI tests) are committed |
-| 6 (rest) | Assets & Property (Module #22) | **Implemented 2026-11-02, committed 2026-11-03, merged into `develop` 2026-11-09 (`a83e896`)** — 7 tables (`ddl/11_assets_property/`, build Phase 11g), `assets_property.py` (26 endpoints), `ASSET_VIEW`/`ASSET_MANAGE`, 757 backend tests collected (never run against a DB); implementation decisions in GDR-010 (`Proposed`). Admin UI added 2026-11-02: `admin.html` group "Assets & Property" with Properties / Assets tabs, logic in `assets-property.js`, 83 UI source-parsing tests; never opened in a browser. Owner decisions 2026-11-03 (GDR-010 §2E/§2F, uncommitted): optional `ACQUISITION_METHOD` master-data column on `property`/`asset`; DISPOSED/RETIRED END the active custodianship in the same transaction while the last custodian stays on the record (effective custodian = active, else the last ENDED one for a terminal record, used by detail/list/filters/scope checks; `custodian_is_last`/`custodian_ended_at`); patches `11_…acquisition_method_patch.sql`, `12_…terminal_custody_patch.sql`; guard `trg_custodianship_terminal_guard`. |
+| 6 (rest) | Assets & Property (Module #22) | **Implemented 2026-11-02, committed 2026-11-03, merged into `develop` 2026-11-09 (`a83e896`)** — 7 tables (`ddl/11_assets_property/`, build Phase 11g), `assets_property.py` (26 endpoints), `ASSET_VIEW`/`ASSET_MANAGE`, 757 backend tests collected (never run against a DB); implementation decisions in GDR-010 (`Proposed`). Admin UI added 2026-11-02: `admin.html` group "Assets & Property" with Properties / Assets tabs, logic in `assets-property.js`, 83 UI source-parsing tests; never opened in a browser. Owner decisions 2026-11-03 (GDR-010 §2E/§2F, uncommitted): optional `ACQUISITION_METHOD` master-data column on `property`/`asset`; DISPOSED/RETIRED END the active custodianship in the same transaction while the last custodian stays on the record (effective custodian = active, else the last ENDED one for a terminal record, used by detail/list/filters/scope checks; `custodian_is_last`/`custodian_ended_at`); patch `12_…terminal_custody_patch.sql` (the `acquisition_method` column is in the table DDL since 2026-12-02); guard `trg_custodianship_terminal_guard`. |
 | 7-11, 13 | Heritage, Programmes & Events, Kumari/Kishor/Sevak (9), Mahila (10), Publications + UPBS, Reports + Backup | Design only |
-| 12 | Finance (Tier 12): years, scopes, funds, heads, transactions, receipts, payments, transfers, UPI / card collection through the MOCK and Razorpay gateways, member Pranami, the Sakha approval chain, PDF receipts, the Bye-Law disbursement controls, the Kendra annual budget (Advisory Board referral, FIN-BR-041) | Built; merged into `develop` (`a5950a2`, `8a221ab`), later work on `feature/tier12-finance` (not yet in a release). 80 endpoints, 16 tables, role `NSS_ERP_SAKHA_TREASURER`; open items in `CLAUDE.md` |
+| 12 | Finance (Tier 12): years, scopes, funds, heads, transactions, receipts, payments, transfers, UPI / card collection through the MOCK and Razorpay gateways, member Pranami, the approval chain for entries and transfers with the rules held as data and change-controlled (SOL-FIN-006), PDF receipts, the Bye-Law disbursement controls, the Kendra annual budget (Advisory Board referral, FIN-BR-041) and annual audit (Section G), Sinking Fund reimbursement, per-Sangha year closing | Built; merged into `develop` (`a5950a2`, `8a221ab`) and continued there (`develop` = `feature/tier12-finance` = `375d7c5`; not yet in a release). 122 endpoints in 11 routers, 25 tables, roles `NSS_ERP_SAKHA_TREASURER` / `*_FINANCE_ADMIN`; open items in `CLAUDE.md` |
 
-`main` = `develop` = tag `v0.12.0` (Tier 6, 2026-11-10), on top of tag `v0.11.0` (= `c8f2c9c`; both tags and their GitHub Releases are published);
-`develop` = `main` (merges `bc6e42f` and `a83e896`, plus later commits; both pushed). Release notes: `docs/05_Releases/`. The
-owner's last full DB run (Python 3.15, after a rebuild) was 2 failed (fixed since, unconfirmed), ~4336 passed, 47 skipped, so the backend suites have now run against a real DB; Playwright/browser checks of the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics, the x-show fix) have not (see `tests/README.md`). `feature/tier6-governance` was merged into `develop` on 2026-11-09 (`a83e896`: Assets & Property, Aadhaar, live-refresh marker, audit diagnostics, audit-actor FKs, post-DB-run test fixes); the x-show UI fix is committed (`f2610e4`); pending Tier 6 work is listed in `CLAUDE.md` → Open items.
+`main` = `org/main` = `e4e5a7b` (tag `v0.12.0` = `6827daa`, Tier 6, 2026-11-10), on top of tag `v0.11.0` (= `c8f2c9c`; both tags and their GitHub Releases are published);
+`develop` (`375d7c5`, 2026-12-02) is 64 commits ahead of `main` (all of Finance) and 63 ahead of `personal/develop` (merges `bc6e42f` and `a83e896` are in `main`). Release notes: `docs/05_Releases/`. The
+owner's last full DB run on record (2026-11-20, Python 3.15) was 55 failed (fixed since, unconfirmed), 5430 passed, 198 skipped, so the backend suites have now run against a real DB; Playwright/browser checks of the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics, the x-show fix) have not (see `tests/README.md`). `feature/tier6-governance` was merged into `develop` on 2026-11-09 (`a83e896`: Assets & Property, Aadhaar, live-refresh marker, audit diagnostics, audit-actor FKs, post-DB-run test fixes); the x-show UI fix is committed (`f2610e4`); pending Tier 6 work is listed in `CLAUDE.md` → Open items.
 
 ## Architecture
 
@@ -59,7 +59,7 @@ Middleware: SlowAPI rate limit → CORS (only if configured) → security header
   │
   ├─ GET /, /login, /register, /dashboard, /admin   api/main.py::_serve_page() → frontend/*.html
   ├─ GET /assets/*                                  StaticFiles → frontend/assets/
-  └─ /api/v1/<router>/...                           api/routers/*.py (29 routers)
+  └─ /api/v1/<router>/...                           api/routers/*.py (31 routers)
         │  Depends: get_current_user / require_permission / require_org_in_scope
         │  helpers: api/helpers.py   services: api/services/
         ▼
@@ -77,11 +77,11 @@ All mounted in `api/main.py` with the prefix shown. Auth model is **per router**
 | `bootstrap.py` | `/api/v1/bootstrap` | 4 | Unauthenticated (health, roles, permissions) |
 | `foundation.py` | `/api/v1/foundation` | 33 | `FOUNDATION_VIEW` reads, `FOUNDATION_MANAGE` writes; `/*/propose` needs login + active Sangha Sevi |
 | `organization.py` | `/api/v1/organization` | 12 | `ORGANIZATION_VIEW` |
-| `person.py` | `/api/v1/person` | 8 | `PERSON_VIEW`; detail + addresses via self-or-permission; address POST/PATCH/DELETE = self or `PERSON_MANAGE` in scope |
+| `person.py` | `/api/v1/person` | 9 | `PERSON_VIEW`; detail + addresses via self-or-permission; address POST/PATCH/DELETE = self or `PERSON_MANAGE` in scope |
 | `family.py` | `/api/v1/family` | 16 | Ownership model (`_require_family_view/manage/head`); `FAMILY_VIEW/MANAGE` as admin override |
 | `membership.py` | `/api/v1/membership` | 9 | `MEMBERSHIP_VIEW`; detail via self-or-permission |
 | `auth.py` | `/api/v1/auth` | 10 | Public login/refresh/forgot/reset; rest need login |
-| `admin.py` | `/api/v1/admin` | 32 | `ADMIN_*` / `ORGANIZATION_*` permissions + admin scope |
+| `admin.py` | `/api/v1/admin` | 33 | `ADMIN_*` / `ORGANIZATION_*` permissions + admin scope |
 | `registration.py` | `/api/v1/register` | 13 | Public (reference data incl. `/address-types`, register, lookup-existing, claim) |
 | `claim_approval.py` | `/api/v1/admin/claims` | 5 | Permission + admin scope |
 | `audit.py` | `/api/v1/audit` | 5 (`/change-log`, `/events`, `/events/facets`, `/events/{pk}`, `/live-change-markers`) | `AUDIT_VIEW` (read pool) |
@@ -92,6 +92,10 @@ All mounted in `api/main.py` with the prefix shown. Auth model is **per router**
 | `attendance.py` | `/api/v1/attendance` | 21 | `ATTENDANCE_VIEW/MANAGE` + scope; review actions gated by live Secretary/President seat |
 | `org_reparent.py` | `/api/v1/org-reparent` | 4 | login-only; Sakha re-parent approvals decided by live President seat (no admin override) |
 | `assets_property.py` | `/api/v1/assets-property` | 26 | `ASSET_VIEW/MANAGE` + admin scope on the record's EFFECTIVE custodian organization (the active one, or the last one for a DISPOSED/RETIRED record — the terminal transition ENDs the custodianship in the same transaction, GDR-010 §2F) (`ASSET_MANAGE`: Admin/Kendra/Sakha/Patha Chakra; Anchalika/Zilla view-only; Mahila none); records with no effective custodian global-authority only; transfer needs scope over both organizations; custodian must be a physical organization (422 otherwise); optional informational `belongs_to_organization_pk` and `acquisition_method_code` (master data `ACQUISITION_METHOD`, GDR-010 §2E); responses add `custodian_is_last`/`custodian_ended_at`; lists accept `include_sub_organizations`, `belongs_to_organization_pk` and `acquisition_method_code`; no member/public exposure |
+| `membership_status.py` | `/api/v1/membership-status` | 6 | login; Membership status change requests filed by a Governing Body member / admin in scope, decided by seat (`membership_status_service.py`) |
+| `finance.py` + `finance_setup.py` + `finance_upi.py` + `finance_authority.py` | `/api/v1/finance` | 31 + 17 + 15 + 6 | `FINANCE_VIEW/MANAGE/APPROVE/CONFIGURE` + admin scope on the scope's organization; member `my-pranami/*` login only; Bye-Law disbursement authority by live seat |
+| `finance_approval.py` + `finance_approval_rules.py` | `/api/v1/finance` | 13 + 10 | approving an entry / transfer and deciding a rule change are login-only and decided by the live governing-body SEAT (never a permission or `NSS_ERP_ADMIN`); the rule rows are `finance_approval_rule` (SOL-FIN-006) |
+| `finance_receipt_pdf.py`, `finance_budget.py`, `finance_sinking.py`, `finance_closing.py`, `finance_audit.py` | `/api/v1/finance` | 3, 10, 7, 2, 8 | PDF receipts; Kendra annual budget (and a Sakha's plan); Sinking Fund reimbursement (Kendra side); closing the year Sangha by Sangha; Kendra annual audit |
 
 Endpoint-level contract: `docs/03_Solution/api/API_CONTRACT.md`. Per-file layer reference:
 `api/README.md`, `api/routers/README.md`, `api/services/README.md`.
@@ -104,7 +108,7 @@ Endpoint-level contract: `docs/03_Solution/api/API_CONTRACT.md`. Per-file layer 
   `family_membership.py`, `person_scope.py`, `auth_service.py` (Argon2 + JWT),
   `rbac_service.py` (`UserContext`, permission and admin-scope loading, §63 composite grants),
   `seat_service.py` (live office-seat lookups incl. acting cover; shared by Correspondence and re-parent),
-  `org_reparent_service.py` (Sakha re-parent chain).
+  `org_reparent_service.py` (Sakha re-parent chain), `membership_status_service.py`, and the Finance rules (one module per area: `finance_approval.py`, `finance_rules.py` (reads `finance_approval_rule`), `finance_rule_change.py` (how a rule may change), `finance_authority.py`, `finance_contribution.py`, `finance_budget.py`, `finance_sinking.py`, `finance_year_closing.py`, `finance_audit.py`, `upi_gateway.py`, `receipt_pdf.py` + `simple_pdf.py`); see `api/services/README.md`.
 - **Dependencies (`api/dependencies/`):** `auth.py` (`get_current_user`, auditing
   `get_write_connection`) and `rbac.py` (`require_permission`, `require_any_permission`,
   `require_self_or_permission`).
@@ -196,10 +200,10 @@ are listed under Conventions & gotchas.
 ```
 NSS_ERP/
 ├── api/            FastAPI app: main.py, config.py, database.py, helpers.py, middleware.py,
-│                   error_handlers.py, routers/ (17), schemas/, services/, dependencies/
+│                   error_handlers.py, routers/ (31), schemas/, services/, dependencies/
 ├── frontend/       login|register|dashboard|admin .html + assets/{js,css,img}
 ├── database/
-│   ├── ddl/        00_bootstrap … 10_attendance (hand-written, run by 02_build)
+│   ├── ddl/        00_bootstrap … 14_finance (hand-written, run by 02_build)
 │   ├── seed/       reference data per module; 04_admin/ admin superuser; demo/ (gitignored)
 │   └── scripts/    00_create_database.sql, 01_extensions.sql, 02_build.sh/.ps1,
 │                   03_validate.sh/.ps1, 04_grant_backend.sql, 05_create_writer_role.sql,
@@ -277,7 +281,7 @@ overrides both pool dependencies to yield one session-scoped writer connection a
 module in a `SAVEPOINT` rolled back at teardown — this is why the suite passes on a seed-less DB.
 An autouse fixture resets the process-wide rate-limit singleton before every test. UI tests use
 `NSS_UI_BASE_URL` / `NSS_UI_NO_SERVER=1` to target an external server. `python3 -m pytest --collect-only -qq`
-reports 7312 items (api 3916, db 540, security 1696, ui 1160; 2026-11-24); per-file counts are in `tests/README.md`. **Use `python3 -m pytest`, not bare `pytest`**: the `pytest` launcher can resolve to an old interpreter (the project is Python 3.15, `.python-version`). The owner's last full DB run (after a rebuild): 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been checked in a browser. No
+reports 7645 items (api 4135, db 548, security 1739, ui 1223; 2026-12-02); per-file counts are in `tests/README.md`. **Use `python3 -m pytest`, not bare `pytest`**: the `pytest` launcher can resolve to an old interpreter (the project is Python 3.15, `.python-version`). The owner's last full DB run (after a rebuild): 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been checked in a browser. No
 lint/format tooling is configured.
 
 ### Deployment (Render + Neon)
@@ -407,7 +411,7 @@ admin creation (legacy ⇒ number required, 422; non-legacy ⇒ number must be b
 approval step 7 (cross-Sakha Darshak attendance) goes through `ensure_darshak_attendance_affiliation()`: skipped
 only when the member already has an OPEN affiliation at that Sakha, else a legacy number or the next Darshak
 number is inserted and any collision is a 409 rolling the approval back (the old silent `ON CONFLICT DO NOTHING`
-is gone). Schema carried to existing DBs by `ddl/06_authentication/06_registration_claim_legacy_member_patch.sql`
+is gone). Schema is in `ddl/06_authentication/03_registration_claim.sql` (the former patch script `06_…` was removed 2026-12-02; rebuild an existing DB)
 (existing claims: legacy iff they already carried a number). The member-initiated change request keeps its own
 equivalent `is_legacy_import`.
 
@@ -465,8 +469,8 @@ re-entry. A family's "effective Sakha" follows the FAM-036 majority rule, implem
   physical custodian (custodian Kendra, belongs to Mahila Sangha); informational only — no effect on authorization, scope,
   the custodian rule or the lifecycle, and the filter never widens visibility. The admin UI picker uses the scoped
   `/organization/organizations/in-scope` search (no type restriction), so a scoped admin can only pick organizations inside
-  their own admin scope while NSS-wide admins can pick any. Column delivered by `10_assets_property_belongs_to_patch.sql`
-  for existing databases and by `01_property.sql`/`02_asset.sql` for fresh ones. **Acquisition method** (owner decision 2026-11-03, GDR-010 §2E): optional nullable `acquisition_method_master_data_pk` (`ACQUISITION_METHOD` master data; PURCHASE/DONATION source-grounded, GIFT/BEQUEST/TRANSFER_IN/CONSTRUCTION/OTHER candidates), informational only, filterable; delivered by `11_assets_property_acquisition_method_patch.sql` (+ the DDL files for fresh builds). **Disposal/retirement closes custody** (owner decision 2026-11-03, GDR-010 §2F): the DISPOSED/RETIRED transition ENDs the ACTIVE custodianship in the same transaction (end reasons `DISPOSED`/`RETIRED`, reserved); the *effective custodian* (active, else the last ENDED one of a terminal record) feeds detail, lists, filters and every scope check so the record stays visible to the same admins; responses add `custodian_is_last`/`custodian_ended_at`; `12_assets_property_terminal_custody_patch.sql` repairs existing terminal records; `trg_custodianship_terminal_guard` refuses new custody on a terminal record. Lifecycle per SOL-AP-003 is enforced in the API and by DB triggers; disposal/retirement is *recorded*, not approved
+  their own admin scope while NSS-wide admins can pick any. Column delivered by `01_property.sql`/`02_asset.sql` (former patch script `10_…` removed 2026-12-02)
+  for existing databases and by `01_property.sql`/`02_asset.sql` for fresh ones. **Acquisition method** (owner decision 2026-11-03, GDR-010 §2E): optional nullable `acquisition_method_master_data_pk` (`ACQUISITION_METHOD` master data; PURCHASE/DONATION source-grounded, GIFT/BEQUEST/TRANSFER_IN/CONSTRUCTION/OTHER candidates), informational only, filterable; delivered by `01_property.sql`/`02_asset.sql` (former patch script `11_…` removed 2026-12-02). **Disposal/retirement closes custody** (owner decision 2026-11-03, GDR-010 §2F): the DISPOSED/RETIRED transition ENDs the ACTIVE custodianship in the same transaction (end reasons `DISPOSED`/`RETIRED`, reserved); the *effective custodian* (active, else the last ENDED one of a terminal record) feeds detail, lists, filters and every scope check so the record stays visible to the same admins; responses add `custodian_is_last`/`custodian_ended_at`; `12_assets_property_terminal_custody_patch.sql` repairs existing terminal records; `trg_custodianship_terminal_guard` refuses new custody on a terminal record. Lifecycle per SOL-AP-003 is enforced in the API and by DB triggers; disposal/retirement is *recorded*, not approved
   (Governance), and no financial column exists (Finance). The PENDING value sets (property/asset type, end reason,
   document relationship) are admin-extendable `master_data`; holding arrangement, location and condition are free
   text — see GDR-010 (`Proposed`). Reference data and RBAC are delivered by idempotent patches, not by editing the
@@ -569,6 +573,15 @@ guarded), other tabs reload when opened, `background` entries (sidebar badges) a
 instead. The reply never carries data, so permissions and admin scope are untouched: pages reload through their own
 scoped endpoints. The attendance register keeps its own finer poller. Parity test:
 `tests/api/test_live_changes.py::TestJsMapParity` (every table in a JS map must be on the whitelist) and `::TestSqlParity` (SQL trigger list == whitelist).
+
+### 7. Finance approval and rule change (Tier 12; SOL-FIN-006)
+
+1. An entry (`POST /finance/transactions`) or an inter-scope transfer is created in DRAFT; submitting a spend needs bills that add up to its amount (`finance_transaction_bill`) and, for a reimbursement head, the member named.
+2. `api/services/finance_approval.py` asks `finance_rules.load_rule()` for the rule of the SENDING organization (its own rows in `finance_approval_rule`, else the default rows of its organization type; record kind `ENTRY` or `TRANSFER`). Each step names a Governing Body seat; `resolve_step()` reads who sits or acts there from Governance (`seat_service`). An empty seat blocks the step; no permission and no `NSS_ERP_ADMIN` override. One person in both seats approves once; the Treasurer alone may approve inside the head's / Sakha's limit where the rule allows it.
+3. `POST /finance/transactions/{pk}/approve|reject` and `/transfers/{pk}/approve|reject` (login only) record a `finance_approval_step` / `finance_transfer_approval_step` row; the last approval approves AND posts. The member dashboard's "Finance approvals" tab lists what waits for the caller (`/my-approvals`, `/my-transfer-approvals`, `/my-rule-approvals`). The Kendra and central Mahila Sangha keep the Bye-Law disbursement controls (`finance_authority`) on top.
+4. Changing a rule: `POST /finance/approval-rule-changes` (President of the organization by seat, its admin with `FINANCE_CONFIGURE`; a level default by `NSS_ERP_ADMIN`) -> the organization's President (for a default, the Kendra President) approves via `/approval-rule-changes/{pk}/approve`; `finance_rule_change.apply_steps()` supersedes the old rows (never deleted) and writes the new version. Bye-Law rows (`is_locked`) cannot change; Treasurer stays first. Admin tab "Approval Rules" (`finance-rules.js`).
+
+Status: written and unit-tested without a database; the DB-backed suites (`tests/api/test_finance_approval.py`, `test_finance_transfer_approval.py`) and the UI have not been run. A full rebuild is needed (two approval-step tables changed their CHECKs).
 
 ## Conventions & gotchas
 
@@ -746,7 +759,7 @@ are the source of truth for permissions; the §63 rules are the source of truth 
 - Existing DBs: run the diagnostic SELECT in `database/scripts/README.md` for duplicate singleton
   organizations before the next build (the singleton trigger never scans existing rows).
 - Re-run the full suite (`python3 -m pytest`) on the post-fix tree to confirm the 2 failures from the owner's last DB run are gone, and open the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics) in a browser/Playwright.
-- Confirm the `v0.11.0` tag and GitHub Release are pushed.
+- Tags `v0.11.0`/`v0.12.0` are pushed and the GitHub Release is published (owner-confirmed 2026-11-10, as recorded in `CLAUDE.md`).
 - Existing members without a home Sakha affiliation (owner reports `SS1752`/`SS1753` on the dev DB; not verifiable without the DB): `03_validate` only WARNs and no backfill is written, deliberately. AUTH-BR-086-related questions (GDR-009 amends it) remain open for the owner.
 - Local Mahila Sangha and Paribarik Asana now have a Sakha-like parent (GDR-008) but no creation path: ORG-BR-096 keeps Asana/Sakha creation out of the standard `create_organization` flow. Owner to decide how they are created.
 - Stale test fixture: `tests/api/test_membership.py:1193` calls undefined `_get_member_by_id` inside `test_kumari_transition_has_event`; it is `@pytest.mark.skip`-ped, so it never fails, but it predates and is unrelated to the 2026-10-30/31 work.
@@ -779,7 +792,7 @@ are the source of truth for permissions; the §63 rules are the source of truth 
   `ATT-PENDING-001` (Visitor vs. approved Darshak threshold), `AP-066` (sacred articles:
   Assets vs. Heritage) — still PENDING after the Assets & Property implementation; owner decisions for
   GDR-010 (`Proposed`) are listed in its §7.
-- Build the Assets & Property frontend (admin.html tab) and review/approve GDR-010.
+- Review/approve GDR-010 (the Assets & Property admin tabs are built, but never opened in a browser).
 - Freeze Module #21 (Programmes & Events).
 - Add `SOL-LIFE-001`/`SOL-LIFE-002` cross-references to the six lifecycle docs that restate the
   death-cascade rules.

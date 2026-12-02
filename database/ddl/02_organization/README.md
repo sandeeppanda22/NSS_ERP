@@ -16,7 +16,6 @@ Execute AFTER all Foundation DDL (`database/ddl/01_foundation/`).
 | 08 | `08_organization_singleton_trigger.sql` | *(trigger `fn_enforce_organization_singleton()`, no table; replaces the v1.0 ADVISORY_BOARD-only trigger, dropped idempotently)* | 2 | — |
 | 06 | `06_organization_reparent_request.sql` | `organization_reparent_request` | 2 | — |
 | 07 | `07_organization_reparent_step.sql` | `organization_reparent_step` | 3 | — |
-| 09 | `09_organization_reparent_step_source_role_patch.sql` | (patch) | — | idempotent: widens the existing step table's `step_role`/`step_order` CHECKs (2026-10-31); `run_sql` after the table DDL |
 | 10 | `10_sakha_like_org_type_function.sql` | `nss.fn_is_sakha_like_org_type()` | — | the one SQL definition of Sakha-like types (SAKHA_SANGHA + SAKHA_ASANA); called by the Sakha-only membership trigger (`05_membership/14_sakha_only_membership_trigger.sql`) and the governance seat-limit triggers (`08_governance/12_governance_seat_limits.sql`); Phase 3 `run_sql` |
 
 **06/07 run in build Phase 11f, not Phase 3**: they FK `user_account`, `person`, `sangha_sevi`,

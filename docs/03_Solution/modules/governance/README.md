@@ -1,7 +1,7 @@
 # NSS ERP Governance Module
 
 Status: DRAFT — SOURCE ALIGNED, v1.0.0/v0.1.0 (lifecycle doc). Full Solution design now 5 files.
-**Tier 6 implementation is committed on `feature/tier6-governance` (unmerged, unreleased)**:
+**Tier 6 implementation is merged into `develop` and released in v0.12.0**:
 `database/ddl/08_governance/` (10 tables), `database/seed/08_governance/`, `api/routers/governance.py`
 (56 endpoints), `api/schemas/governance.py`, `tests/api/test_governance.py`. The design docs below
 have not all been reconciled to it (see "Implementation drift"). (The Django prototype, which never had more than an empty
@@ -101,4 +101,4 @@ authentication, administration) — see `docs/PROJECT_DOCUMENTATION.md` → "Ope
 
 Design Complete · ERD Complete · Lifecycle Documented (SOL-GOV-005, cross-reference gap above)
 · Business Rules Drafted (SOURCE ALIGNED) · Table Design
-Drafted (SOURCE ALIGNED) · SQL + API implementation committed (Tier 6, `feature/tier6-governance`) · UI/tests per `tests/README.md`
+Drafted (SOURCE ALIGNED) · SQL + API implementation released (Tier 6, v0.12.0) · UI/tests per `tests/README.md`

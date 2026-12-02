@@ -58,7 +58,7 @@ A person who holds a number on a card must keep that number (Local Sakha Numbers
 ## 5. Impact Assessment
 
 - Amendment notes on SOL-AUTH-006 (AUTH-BR-085/086/087), SOL-AUTH-007 and SOL-MEM-004 (MBR-030, MBR-030C, MBR-048).
-- Schema: two NOT NULL BOOLEAN columns (default FALSE) and two agreement CHECKs on `nss.registration_claim`; carried to existing databases by the idempotent patch `database/ddl/06_authentication/06_registration_claim_legacy_member_patch.sql` (existing claims: legacy iff they already carry a number). No backfill of members.
+- Schema: two NOT NULL BOOLEAN columns (default FALSE) and two agreement CHECKs on `nss.registration_claim`; carried to existing databases by the former idempotent patch `06_registration_claim_legacy_member_patch.sql` (removed 2026-12-02; the columns and CHECKs are now in `03_registration_claim.sql`, a hard rebuild is required; the old patch derived existing claims' flag from whether they carried a number). No backfill of members.
 - API: `is_legacy_member` / `darshak_is_legacy_member` on `POST /register`, `POST /register/claim`, claim detail/PATCH, and `is_legacy_member` on `POST /admin/users` and `POST /admin/sangha-sevi`. Breaking for clients that send a number without the flag.
 - Patra number (§2A): no schema change. Breaking for clients that send a Patra number without `is_legacy_member = true`, and for clients that relied on it being required for a new Regular member. Admin create requests now require `credential_document_number` for a legacy member and reject it otherwise.
 - Not changed: the member-initiated Sakha Transfer / Apply for Darshak change request keeps its own `is_legacy_import` flag (same shape, MBR-048); the MBR-030H entry rules on the promote endpoint and admin correction.

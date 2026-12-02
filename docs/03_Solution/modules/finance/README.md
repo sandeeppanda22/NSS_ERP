@@ -1,7 +1,7 @@
 # Finance Module
 
 Solution-layer design for the Finance module — the common financial-management framework for
-NSS. Five files, `v1.0.0 DRAFT — SOURCE ALIGNED` (ERD is tagged `DRAFT —
+NSS. Six files (the sixth, SOL-FIN-006, is `APPROVED` by the owner, not frozen), `v1.0.0 DRAFT — SOURCE ALIGNED` (ERD is tagged `DRAFT —
 LOGICAL DESIGN`; the document-level `Status` field remains `DRAFT` throughout, same convention
 as every other module).
 
@@ -12,7 +12,7 @@ as every other module).
 | 1 | `01_finance_design.md` | `SOL-FIN-001` | Purpose, source authority, module scope, the Financial Scope Independence principle (`FIN-ARCH-001`) |
 | 2 | `02_finance_erd.md` | `SOL-FIN-002` | Entity-relationship design (logical) |
 | 3 | `03_finance_business_rules.md` | `SOL-FIN-003` | Business rules `FIN-BR-001`–`FIN-BR-068` |
-| 4 | `04_finance_table_design.md` | `SOL-FIN-004` | Table design — 7 tables |
+| 4 | `04_finance_table_design.md` | `SOL-FIN-004` | Table design — 7 original tables, plus section 22A for the 18 added as built (25 total) |
 | 5 | `05_finance_lifecycle.md` | `SOL-FIN-005` | Lifecycle rules |
 | 6 | `06_finance_approval_rules.md` | `SOL-FIN-006` | Approval rules: who approves an entry or a transfer at every level, as data; changing them (approved 2026-12-01, not yet frozen) |
 
@@ -45,11 +45,11 @@ not supersede either Bye-Law — where a conflict exists, the authoritative prov
 
 ## Backend/DDL reality
 
-Implemented on `feature/tier12-finance` (uncommitted): DDL in `database/ddl/14_finance/` (12 tables, build Phase 11i), API in `api/routers/finance.py` (31 endpoints), `finance_setup.py` (11: accounts, per-Sangha finance heads), `finance_upi.py` (11: UPI payment requests, webhook, member pay) and `finance_authority.py` (6: Bye-Law disbursement controls for Kendra / central Mahila money — see FIN-BR-040/045/046; online payment gateway and digital payment integration remain listed as NOT frozen in the business rules §20 and were added on the owner's instruction of 2026-11-10), admin UI group "Finance" (`frontend/assets/js/finance.js`) and a member-facing "Pranami" tab in `dashboard.html`, seeds in `database/seed/12_finance/` and `database/seed/00_bootstrap/08_finance_permissions_patch.sql`. Decisions the design left open (payment methods as `master_data`, `NUMERIC(14,2)` amounts, status CHECK lists, proposed RBAC grants, maker-checker) are listed in `CLAUDE.md` -> Open items and `database/ddl/14_finance/README.md`; none of them amends the frozen design documents. Only the DB-free tests have run.
+Implemented on `develop` (Tier 12; `develop` = `feature/tier12-finance` at `375d7c5`, not yet in a tagged release): DDL in `database/ddl/14_finance/` (25 tables, files 01-30, build Phase 11i), API in eleven routers under `/api/v1/finance` (122 endpoints, counted from `app.routes` 2026-12-02): `finance.py` (31), `finance_setup.py` (17: accounts, per-Sangha finance heads, contributions, events), `finance_upi.py` (15: UPI payment requests, webhook, member pay), `finance_authority.py` (6: Bye-Law disbursement controls for Kendra / central Mahila money — see FIN-BR-040/045/046; online payment gateway and digital payment integration remain listed as NOT frozen in the business rules §20 and were added on the owner's instruction of 2026-11-10), `finance_approval.py` (13) + `finance_approval_rules.py` (10) (approval steps for entries and transfers; the rules are data with change control, SOL-FIN-006), `finance_receipt_pdf.py` (3), `finance_budget.py` (10), `finance_sinking.py` (7), `finance_closing.py` (2), `finance_audit.py` (8); admin UI group "Finance" (`frontend/assets/js/finance.js` plus seven mixins, incl. `finance-rules.js`) and a member-facing "Pranami" tab in `dashboard.html`, seeds in `database/seed/12_finance/` (01-08) and `database/seed/00_bootstrap/08`-`11`. Decisions the design left open (payment methods as `master_data`, `NUMERIC(14,2)` amounts, status CHECK lists, proposed RBAC grants, maker-checker) are listed in `CLAUDE.md` -> Open items and `database/ddl/14_finance/README.md`; none of them amends the frozen design documents. The owner's 2026-11-20 DB run covered the earlier finance suites; the newest work (approval rules, transfer approval, audit, closing, sinking, budget) is confirmed only by DB-free tests.
 
 ## Not yet reconciled
 
 The cross-module consolidation docs
 (`docs/03_Solution/database/DATABASE_DESIGN_STANDARDS.md`, `docs/03_Solution/security/
-SECURITY_ARCHITECTURE.md`) don't list Finance's 7 tables in their source inventory. Not a
-contradiction, just an update those docs haven't caught up to yet.
+SECURITY_ARCHITECTURE.md`) were written for the original seven-table design. The built schema has 25 Finance tables (`database/ddl/14_finance/README.md`; SOL-FIN-002 section 26A and SOL-FIN-004 section 22A map the added tables). Not a
+contradiction, just an update those docs may not list.

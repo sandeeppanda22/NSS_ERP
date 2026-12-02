@@ -25,7 +25,6 @@ references `organization`, and `family_relationship`/`family_head_history`/
 | 05 | `05_family_link.sql` | `family_link` | 3 | — |
 | 06 | `06_family_admin.sql` | `family_admin` | 3 | — |
 | 07 | `07_family_move_transition_guard.sql` | *(no table — `fn_family_move_requires_transition()` + constraint trigger on `family_relationship`)* | 4 | — |
-| 08 | `08_family_head_history_audit_columns.sql` | *(idempotent patch, `run_sql`)* adds `updated_at`/`updated_by_sangha_sevi_pk` to `family_head_history` on databases whose existence-gated `03` predates them (`03` now declares them) | — | — |
 
 Run as Phase 6 of `database/scripts/02_build.sh`/`.ps1` (6 tables + the guard + the `08` patch).
 

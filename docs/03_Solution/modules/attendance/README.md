@@ -1,9 +1,9 @@
 # NSS ERP Attendance Module
 
-Status: DRAFT design complete (Review Workflow FROZEN). **Implemented (Tier 6, committed on `feature/tier6-governance`, 2026-10-27/28):**
+Status: DRAFT design complete (Review Workflow FROZEN). **Implemented (Tier 6, 2026-10-27/28; merged into `develop` and released in v0.12.0):**
 DDL `database/ddl/10_attendance/` (4 tables, build Phase 11e), API `api/routers/attendance.py`
 (21 endpoints under `/api/v1/attendance`) and the shared UI mixin `frontend/assets/js/attendance-register.js`
-(admin Attendance group + Sakha dashboard register). API/security tests exist (`tests/api/test_attendance.py`, `tests/security/test_attendance_security.py`, `tests/attendance_support.py`; 261 collected, not yet run against the DB); UI tests `tests/ui/test_ui_attendance.py` (132 collected) also never run.
+(admin Attendance group + Sakha dashboard register). API/security tests exist (`tests/api/test_attendance.py`, `tests/security/test_attendance_security.py`, `tests/attendance_support.py`; first exercised in the owner's full DB run of 2026-11-20, per-file results not recorded); UI tests `tests/ui/test_ui_attendance.py` are source-parsing / node tests and nothing was opened in a browser.
 
 ---
 

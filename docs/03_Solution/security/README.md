@@ -58,10 +58,7 @@ model).
   place), and a table of potential improvements. Consolidates, rather than replaces, the
   per-tier audits above.
 
-**Tier 6 (Governance/Correspondence/Attendance, committed on `feature/tier6-governance`, unreleased) has not been audited yet** — there is no
-`TIER6_SECURITY_AUDIT.md`; the new `governance.py` (56 endpoints) and
-`membership_change_request.py` (5 endpoints) routers, the ballot-immutability triggers and the
-secret-ballot split (`election_vote` / `election_vote_participation`) are outside the audits above.
+**Tier 6 (released in v0.12.0) and Tier 12 Finance (on `develop`, unreleased) have not been audited in a written report** — there is no `TIER6_SECURITY_AUDIT.md` and no Finance audit; the Tier 6 routers (`governance.py`, `membership_change_request.py`, `correspondence.py`, `attendance.py`, `org_reparent.py`, `assets_property.py`, `live.py`), the ballot-immutability triggers, the secret-ballot split (`election_vote` / `election_vote_participation`), Aadhaar encryption and the eleven Finance routers (gateway webhook signatures, seat-based approvals) are outside the audits above. Their security behaviour is covered by tests under `tests/security/` (see `tests/README.md`; the DB-backed ones are unconfirmed by a run after 2026-11-20).
 
 See `docs/03_Solution/code_explanations/` for line-by-line code walkthroughs of the same
 endpoints/files (a different concern from the audit findings recorded here), and

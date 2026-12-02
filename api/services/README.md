@@ -13,6 +13,18 @@ Logic behind the routers/dependencies; no FastAPI route declarations here.
 | `person_scope.py` | `person_in_admin_scope()` (non-raising ADMIN-BR-076 probe) plus GDR-011's `can_view_aadhaar_last4()` / `gate_aadhaar_fields()` — the single visibility rule (self or `PERSON_VIEW_SENSITIVE` + admin scope) applied to every response carrying `aadhaar_last4`/`aadhaar_full_on_file`. |
 | `seat_service.py` | Shared governance-seat lookups ("who holds seat X on body Y"): `find_body_master_pk()`, `assignment_position_for_person()`, `assignment_person_for_position()` (moved from `correspondence.py`, which imports them) plus `live_seat_holder()`, `person_holds_seat()`, `seat_body_pks_held()` — a seat is held by the substantive holder OR a live acting delegate. |
 | `org_reparent_service.py` | Sakha re-parent approval workflow (owner rule 2026-10-30): `ALLOWED_PARENT_TYPES` (moved from `admin.py`, which aliases it), `requires_approval()` (`SAKHA_LIKE_ORG_TYPES` from `api/helpers.py` + not `UserContext.can_reparent_sakha_directly()` = Kendra GB member or NSS_ERP_ADMIN), `validate_reparent_target()`, chain building with Kendra-President fallback/collapse (`build_approval_chain()`, `collapse_consecutive_kendra_steps()`), `create_reparent_request()`, `decide_step()`, `apply_approved_reparent()` (re-validates, applies atomically), `cancel_request()`, `supersede_open_request()`, visibility/awaiting SQL fragments and `build_request_payload()`. Shared by `admin.py` and `org_reparent.py`. |
+| `membership_status_service.py` | Membership status change request rules (owner decisions 2026-11-18) used by `membership_status.py`. |
+| `finance_approval.py` | ONE home for who may approve a Finance entry or transfer: the Sakha/Kendra approval chain, the Treasurer limit, bills must add up to a spend, the live-seat checks (`seat_service`); the steps themselves come from `finance_rules.py` (SOL-FIN-006). Used by `finance_approval.py`/`finance.py` routers. |
+| `finance_rules.py` | Reads `nss.finance_approval_rule` (`load_rule`, `resolve_step`, `holds_own_seat`; record kinds `ENTRY`/`TRANSFER`): an organization's own rows, else its organization type's default rows; the seat holder / acting delegate comes live from Governance through `seat_service`. |
+| `finance_rule_change.py` | The rules of CHANGING an approval rule (`validate_steps`, `apply_steps`): who proposes / approves, max 5 steps, Treasurer first, distinct seats, Bye-Law rows locked; replaced rows are superseded, never deleted. Used by `finance_approval_rules.py`. |
+| `finance_authority.py` | Bye-Law disbursement controls for Kendra and central Mahila Sangha money (resolution + purpose, President's written order, Treasurer then Secretary). |
+| `finance_contribution.py` | Simple contributions: head creation defaults, Kendra all-Sakhas source -> per-Sakha copies, scope codes (`scope_code_for`) and fund codes (`fund_code_for`, `type_codes()`). |
+| `finance_budget.py` | Kendra annual budget rules (FIN-BR-041; a Sakha's budget is a plain plan). |
+| `finance_sinking.py` | Sinking Fund reimbursement rules (FIN-BR-026), including `by_sakha`. |
+| `finance_year_closing.py` | Closing a financial year Sangha by Sangha; the single `UNFINISHED_*` definition of in-progress work. |
+| `finance_audit.py` | The Kendra annual audit workflow rules (Bye-Law Section G). |
+| `upi_gateway.py` | Payment gateway adapters (MOCK full, RAZORPAY unverified) and signed-webhook verification. |
+| `receipt_pdf.py`, `simple_pdf.py`, `_pdf_metrics.py` | PDF receipts / payment summary on a dependency-free PDF writer (standard Helvetica, Cp1252 only). |
 
 Constants for lockout, password policy and OTP come from `api/config.py`'s `Settings`, not from
 this folder.

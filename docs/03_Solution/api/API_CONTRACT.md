@@ -19,8 +19,7 @@
 
 # 1. Overview
 
-The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **284 endpoints** across 19
-routers (252 / 17 on `develop`; the 26-endpoint Assets & Property router is committed on `feature/tier6-governance`, not yet merged; counts re-verified 2026-11-05 from the registered routes: 272 decorators + 12 `add_api_route`). Tiers 0-4 were originally read-only and unauthenticated; **Tier 5
+The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **413 endpoints** across 31 router modules (counted from the registered routes of `app.routes` on `develop` at `375d7c5`, 2026-12-02; a `@router.*` decorator grep undercounts by the 12 `add_api_route` CRUD routes of `assets_property.py`; 252 / 17 at the first Tier 6 merge). Tiers 0-4 were originally read-only and unauthenticated; **Tier 5
 (released as v0.11.0)** added JWT authentication, RBAC, write endpoints, and gated almost everything:
 
 - **Only the 4 Tier 0 `bootstrap.py` endpoints and the 13 `/api/v1/register` endpoints (public
@@ -836,7 +835,7 @@ Frontend routes are excluded from OpenAPI schema (`include_in_schema=False`).
 
 # 12h. Tier 12 — Finance
 
-**Router prefix:** `/api/v1/finance` (`api/routers/finance.py` 31 endpoints, `finance_setup.py` 17 — accounts, finance heads, contributions, events and the gateway checklist, `finance_upi.py` 15 — UPI payment requests, webhook and member payment, `finance_authority.py` 6 — Bye-Law disbursement authority, `finance_approval.py` 9 — the Sakha approval chain, `finance_receipt_pdf.py` 3 — PDF receipts, `finance_budget.py` 10 — the Kendra annual budget; schemas in `api/schemas/finance.py`) — 90 endpoints (2026-11-22). Merged into `develop`; later work on `feature/tier12-finance`; the database suites have run in the owner's DB but the newest additions are unconfirmed. Design: `docs/03_Solution/modules/finance/` (SOL-FIN-001..005).
+**Router prefix:** `/api/v1/finance` (`api/routers/finance.py` 31 endpoints, `finance_setup.py` 17 — accounts, finance heads, contributions, events and the gateway checklist, `finance_upi.py` 15 — UPI payment requests, webhook and member payment, `finance_authority.py` 6 — Bye-Law disbursement authority, `finance_approval.py` 13 — the approval chain for entries and transfers, `finance_approval_rules.py` 10 — approval rules as data and their change control, `finance_receipt_pdf.py` 3 — PDF receipts, `finance_budget.py` 10 — the Kendra annual budget; schemas in `api/schemas/finance.py`) — 122 endpoints across the 11 finance routers incl. `finance_sinking.py` 7, `finance_closing.py` 2 and `finance_audit.py` 8 (2026-12-02). On `develop` (unreleased; `develop` = `feature/tier12-finance`); the database suites have run in the owner's DB but the newest additions are unconfirmed. Design: `docs/03_Solution/modules/finance/` (SOL-FIN-001..005).
 
 **Auth (every endpoint):** `Authorization: Bearer` JWT. Reads need any of `FINANCE_VIEW` / `FINANCE_MANAGE` / `FINANCE_APPROVE`; record / edit / submit need `FINANCE_MANAGE`; approve / post / execute / reject / cancel (approved items) / open and close years need `FINANCE_APPROVE`. Plus **admin scope on the Financial Scope's organization**; a scope with no organization and the financial years themselves are global-authority only. Every `/transition` endpoint is gated on MANAGE-or-APPROVE before any lookup, then on the step's own permission.
 
@@ -1021,7 +1020,7 @@ Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Ke
 | 5 | Authentication | 10 |
 | 5 | Registration | 13 |
 | 5 | Claim Approval | 5 |
-| 5 | Administration | 28 (+4 Tier 6 credential endpoints = 32) |
+| 5 | Administration | 33 (28 + 4 Tier 6 credential endpoints + 1 later person/member search endpoint) |
 | 5 | Geo-Entry Approval | 4 |
 | 5 | Audit | 5 |
 | 6 | Governance | 56 |
@@ -1031,11 +1030,11 @@ Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Ke
 | 6 | Sakha Re-parent Approvals | 4 |
 | 6 | Assets & Property (Module #22) | 26 |
 | 6 | Live-refresh change feed | 1 |
-| 12 | Finance | 108 (`finance` 31, `finance_setup` 17, `finance_upi` 15, `finance_authority` 6, `finance_approval` 9, `finance_receipt_pdf` 3, `finance_budget` 10, `finance_sinking` 7, `finance_closing` 2, `finance_audit` 8) |
+| 12 | Finance | 122 (`finance` 31, `finance_setup` 17, `finance_upi` 15, `finance_authority` 6, `finance_approval` 13, `finance_approval_rules` 10, `finance_receipt_pdf` 3, `finance_budget` 10, `finance_sinking` 7, `finance_closing` 2, `finance_audit` 8) |
 | 12 | Membership Status workflow | 6 |
-| **Total** | | **391** |
+| **Total** | | **413** (31 router modules) |
 
-(per-router, decorator-counted: admin 32, assets_property 26, attendance 21, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33, geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
+(per-router, counted from `app.routes` 2026-12-02: admin 33, assets_property 26, attendance 21, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33, geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
 
 The endpoint numbers in the tables above are stable identifiers, not path order: #1-#46 are the
 original Tier 0-4 set; #47-#137 were appended as Tier 5 endpoints landed. Tier 6 endpoints (sections 8b, 12c and the `T6` admin rows) are not numbered.

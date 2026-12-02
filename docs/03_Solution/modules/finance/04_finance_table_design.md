@@ -63,6 +63,8 @@ by this design.
 | 6 | `financial_payment` | Payment evidence linked to transaction |
 | 7 | `financial_transfer` | Transfer between authorized scopes/funds |
 
+**As built (2026-12-02):** the schema in `database/ddl/14_finance/` has **25 tables**: these seven plus eighteen added on later owner decisions — see section 22A. The "frozen 7" wording elsewhere in this document describes the original design; section 22A, `database/ddl/14_finance/README.md` and the DDL are authoritative for what exists.
+
 ---
 
 # 4. Common Database Standards
@@ -969,6 +971,12 @@ These require separate approved requirements before introduction.
 
 ---
 
+# 20A. Section 20 — what has since been added
+
+Several names in section 20 were introduced after the 2026-11-10 owner decisions, each under its own approved requirement (see section 22A): `budget` / `budget_line` as `finance_budget` / `finance_budget_line` (FIN-BR-041), `bank_account` as `financial_account` (a Sangha's receiving account, last four digits only), `payment_gateway` as `upi_payment_request` + `finance_gateway_event`, `financial_approval` as `finance_approval_step` / `finance_transfer_approval_step` / `finance_approval_rule` / `finance_approval_rule_change` (SOL-FIN-006), `financial_authority` as `finance_disbursement_authority`. Still NOT added: `bank_reconciliation`, `journal`, `ledger`, `chart_of_accounts`, `vendor`, `invoice`, `tax_record`, `opening_balance`, `closing_balance`.
+
+---
+
 # 21. Referential Integrity
 
 All foreign keys shall reference authoritative technical primary keys.
@@ -998,6 +1006,35 @@ Cascading deletion shall not destroy historical financial records.
 
 ---
 
+# 22A. Tables Added After the Original Seven (as built)
+
+Source of truth: `database/ddl/14_finance/*.sql` (build Phase 11i). Every table has `<table>_pk UUID`, `is_active` and the audit columns (`created_/updated_/deleted_at` + `*_by_sangha_sevi_pk`) unless noted. Business-identifier columns are `*_reference` / `*_code`, never an FK target.
+
+| # | Table (file) | Purpose and key columns | FKs to |
+|--:|---|---|---|
+| 8 | `financial_account` (04) | A Sangha's receiving account: `account_label`, `account_type`, bank/branch/holder, `ifsc_code`, `upi_vpa`, `gateway_provider`, `gateway_credential_ref` (the NAME of a server-side credential set, never a secret), `is_default` (one per organization), `status`. Full account numbers are never stored | `organization` |
+| 9 | `finance_head` (05) | The customizable purpose of a transaction; `organization_pk NULL` = a Kendra template. `head_code`, `head_name`, `direction`, `is_restricted`, `required_fund_type`, `is_pranami`, `allow_upi`, collection scope/fund/account, `template_head_pk`, `fixed_amount`, `due_period`, `due_date`, `allow_part_payment`, `skips_approval`, `treasurer_limit`, `requires_member`, `applies_to_all_sakhas` | `organization`, `financial_scope`, `fund_master`, `financial_account`, self |
+| 10 | `upi_payment_request` (10) | One online payment request: head, account, scope, fund, amount, payer (person / Sangha Sevi / name), `provider`, `provider_order_id`, `pay_url`, `upi_uri`, `expires_at`, `status`, evidence (`provider_payment_id`, `paid_amount`, `paid_at`), `review_reason`, the booked `financial_transaction_pk` / `financial_receipt_pk` | `financial_account`, `finance_head`, `financial_scope`, `fund_master`, `person`, `sangha_sevi`, `financial_transaction`, `financial_receipt` |
+| 11 | `upi_payment_request_line` (19) | One row per contribution of a multi-item payment: `line_no`, head, scope, fund, `amount`, its own transaction and receipt once booked | `upi_payment_request`, `finance_head`, `financial_scope`, `fund_master`, `financial_transaction`, `financial_receipt` |
+| 12 | `finance_gateway_event` (11) | Append-only log of every gateway webhook: `provider`, `event_id`, `event_type`, `signature_valid`, `payload`, `outcome`, `detail`, `received_at`. No audit columns, no soft delete | `upi_payment_request` |
+| 13 | `finance_disbursement_authority` (13) | Bye-Law controls on a payment or transfer-out: `bye_law_basis`, resolution reference/date, `scheme_description`, permitted purpose, `parichalak_consulted`, President's written order, Treasurer and Secretary persons + signature times; exactly one of payment / transfer | `financial_payment`, `financial_transfer`, `master_data`, `person` |
+| 14 | `finance_transaction_bill` (16) | A spend's bills: `vendor_name`, `bill_number`, `bill_date`, `amount`, optional `document_url` (https) | `financial_transaction` |
+| 15 | `finance_approval_step` (17) | One decision on an entry: `step_no`, `position_code` (the seat), `decision`, `decided_by_person_pk`, `decided_at`, `remarks`, `cover_reason` | `financial_transaction`, `person`, `position_master` |
+| 16 | `finance_transfer_approval_step` (28) | The same for a transfer, decided by the SENDING organization's seats | `financial_transfer`, `person`, `position_master` |
+| 17 | `finance_approval_policy` (18) | A Sakha's default Treasurer limit (`default_treasurer_limit`) | `organization` |
+| 18 | `finance_approval_rule` (29) | Who approves, as data: for an organization TYPE (level default) or one ORGANIZATION; `record_kind` ENTRY/TRANSFER, `step_no`, `position_code`, `body_type_master_pk`, `alone_within_limit`, `source_kind`, `source_reference`, `is_locked`, `version_no`, `effective_from`, `superseded_at` | `master_data`, `organization`, `body_type_master`, `position_master` |
+| 19 | `finance_approval_rule_change` (30) | A proposed change to a rule: `change_reference`, target, `proposed_steps` (JSONB), `reason`, `status`, proposer / decider persons and times, `decision_remarks` | `master_data`, `organization`, `person` |
+| 20 | `finance_budget` (21) | Annual budget per organization per year: `status` (DRAFT/REFERRED/VIEWS_RECEIVED/PASSED), referral and Advisory Board facts, resolution facts, links to the filed letters | `financial_year`, `organization`, `correspondence` |
+| 21 | `finance_budget_line` (22) | One planned `amount` per head per budget | `finance_budget`, `finance_head` |
+| 22 | `finance_sinking_reimbursement` (24) | A registered take-over expenditure: `reimbursement_reference`, the expenditure transaction, `takeover_reason`, `resolution_reference`, `amount_due` | `financial_transaction` |
+| 23 | `finance_sinking_reimbursement_entry` (25) | Links the income entries that reimburse it | `finance_sinking_reimbursement`, `financial_transaction` |
+| 24 | `finance_year_closing` (26) | A Sangha's own closing of a year: `status` (CLOSING/CLOSED), `closing_started_on`, `closed_on`, `remarks` | `financial_year`, `organization` |
+| 25 | `finance_year_audit` (27) | The Kendra's annual audit (Section G): `status` and the five steps' facts (auditor, appointment, report, placed before the Governing Body, approval, General Body), link to the Correspondence letter | `financial_year`, `organization`, `correspondence` |
+
+**Changes to the original seven as built:** `financial_transaction` carries `finance_head_pk` (NOT NULL; `transaction_category` is an immutable snapshot of the head code) and `sangha_sevi_pk`; `financial_receipt` / `financial_payment` carry `payment_method_master_data_pk` (master data `PAYMENT_METHOD`) and `instrument_reference`, a receipt adds `received_from` and `cancellation_reason`, a payment adds `paid_to` and `deviation_note`; `financial_scope` and `fund_master` carry `organization_pk` (nullable). Amounts are `NUMERIC(14,2)`. Status lists: see the CHECKs in the DDL and `api/schemas/finance.py` (parity-tested). Exact column types, CHECKs and indexes are in the DDL, not repeated here.
+
+---
+
 # 23. Status
 
 ```
@@ -1011,16 +1048,16 @@ DOCUMENT ID:
 SOL-FIN-004
 
 TABLES FROZEN:
-7
+7 (original design; 25 tables are built — see section 22A)
 
 DDL:
-NOT YET CREATED
+IMPLEMENTED (database/ddl/14_finance/, 25 tables; not yet in a tagged release)
 
 API:
-NOT YET DESIGNED
+IMPLEMENTED (11 routers under /api/v1/finance)
 
 UI:
-NOT YET DESIGNED
+IMPLEMENTED (admin Finance tabs, member Pranami tab; not yet opened in a browser)
 ```
 
 ---

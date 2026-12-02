@@ -793,7 +793,7 @@ Finance is a major independent business domain.
 
 It is already documentation-complete.
 
-Its implementation remains:
+Its implementation order is:
 
 ```text
 Finance DB
@@ -802,6 +802,8 @@ Finance API
    ↓
 Finance UI
 ```
+
+Implementation status (2026-12-02): DB, API and admin/member UI are built on `develop` (25 tables, 11 routers under `/api/v1/finance`; see `database/ddl/14_finance/README.md` and `docs/03_Solution/modules/finance/`); unreleased, and the newest parts are confirmed only by DB-free tests. Programmes & Events integration is not built.
 
 ---
 
@@ -1553,7 +1555,7 @@ STATUS: IMPLEMENTED (v0.11.0)
 
 TIER 6
 Governance, Attendance, Assets & Property
-STATUS: IN PROGRESS (Governance, Correspondence, Attendance and re-parent approvals merged into the local `develop` 2026-11-02; Assets & Property backend implemented 2026-11-02, uncommitted, no frontend)
+STATUS: IN PROGRESS (Governance, Correspondence, Attendance and re-parent approvals merged into the local `develop` 2026-11-02; Assets & Property implemented 2026-11-02, committed and merged into `develop` 2026-11-09 with its admin UI; Tier 6 released as v0.12.0)
 
 TIER 7
 Heritage
@@ -1731,7 +1733,7 @@ FOUNDATION
 MODULE #21 — RECONCILIATION COMPLETE (SOL-EVT-007) / IMPLEMENTATION DEFERRED TO TIER 8
 
 **ASSETS & PROPERTY:**  
-MODULE #22 — DOCUMENTATION COMPLETE (SOL-AP-001 to SOL-AP-005) / IMPLEMENTATION AT TIER 6 (backend implemented 2026-11-02, uncommitted; frontend not built; GDR-010 Proposed)
+MODULE #22 — DOCUMENTATION COMPLETE (SOL-AP-001 to SOL-AP-005) / IMPLEMENTATION AT TIER 6 (backend implemented 2026-11-02, merged into `develop` 2026-11-09 and released in v0.12.0; admin UI built, never opened in a browser; GDR-010 Proposed)
 
 **FINANCE:**  
 DOCUMENTATION COMPLETE / IMPLEMENTATION DEFERRED TO TIER 12
@@ -1744,7 +1746,7 @@ TIERS 0-5 IMPLEMENTED AND RELEASED (v0.6.0-v0.11.0) — DDL, API and web UI.
 TIER 6 IN PROGRESS (merged into the local `develop` 2026-11-02, not pushed or released): Governance DDL (10 tables), API
 (`governance.py`, 56 endpoints), the Correspondence Register (5 tables, 19 endpoints), the Membership change-request workflow,
 Weekly Sangha Puja Attendance (4 tables, `attendance.py`, 21 endpoints) and Sakha re-parent approvals (2 tables, `org_reparent.py`, 4 endpoints) are implemented
-(committed and merged into the local `develop`; the per-user `/live` rate limit and the adaptive live-poll change are committed); Assets & Property (Module #22: 7 tables, `assets_property.py`, 26 endpoints, `ASSET_VIEW`/`ASSET_MANAGE`) backend is implemented 2026-11-02 (uncommitted, never run against a DB; frontend not built; decisions in GDR-010 `Proposed`). 71 tables / 17 routers / 252
+(committed and merged into the local `develop`; the per-user `/live` rate limit and the adaptive live-poll change are committed); Assets & Property (Module #22: 7 tables, `assets_property.py`, 26 endpoints, `ASSET_VIEW`/`ASSET_MANAGE`) backend was implemented 2026-11-02 (merged into `develop` 2026-11-09, released in v0.12.0; the admin UI is built and was never opened in a browser; decisions in GDR-010 `Proposed`). 71 tables / 17 routers / 252
 endpoints on `develop`; 79 / 18 / 278 in the working tree. See the root `README.md` Tier-Wise Implementation Status table.
 
 **NEXT:**  

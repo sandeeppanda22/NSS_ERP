@@ -48,16 +48,16 @@ added at the Table Design stage to implement the Foundation `document_master` li
 
 ## Backend/DDL reality
 
-**Backend implemented 2026-11-02 and admin UI added 2026-11-02; committed on `feature/tier6-governance` (not yet merged to `develop`). The backend suites ran in the owner's full DB run (2026-11-04/05); the admin UI has never been opened in a browser.** Implementation
+**Backend implemented 2026-11-02 and admin UI added 2026-11-02; merged into `develop` 2026-11-09 and released in v0.12.0. The backend suites ran in the owner's full DB run (2026-11-04/05); the admin UI has never been opened in a browser.** Implementation
 decisions for the PENDING items and every interpretation made are recorded in
 `docs/00_Project_Governance/GDR/GDR-010_Assets_and_Property_Implementation_Decisions.md` (status `Proposed` — owner
 approval pending). The design documents above are unchanged.
 
 | Layer | Where |
 |---|---|
-| DDL (7 tables + guard triggers) | `database/ddl/11_assets_property/` (build Phase 11g of `02_build.sh`/`.ps1`/`render_build.sh`; 78 tables with this module; 79 with the live-refresh marker table) |
+| DDL (7 tables + guard triggers) | `database/ddl/11_assets_property/` (build Phase 11g of `02_build.sh`/`.ps1`/`render_build.sh`; 78 tables at the time it was added; the whole schema is 105 tables as of 2026-12-02) |
 | Reference data | `database/seed/11_assets_property/01_assets_property_reference_data_patch.sql` — `PROPERTY` (`PROP<n>`) / `ASSET` (`AST<n>`) id sequences, 7 master categories (incl. `ACQUISITION_METHOD`), 38 values (incl. `DISPOSED`/`RETIRED` end reasons; idempotent patch: the Foundation seeds are existence-gated) |
-| RBAC | `database/seed/00_bootstrap/05_assets_property_permissions_patch.sql` — `ASSET_VIEW` / `ASSET_MANAGE` + 12 grants (28 → 30 permissions, 166 → 178 mappings; owner decisions 2026-11-02: Anchalika/Zilla admins view-only, Mahila admin none); `06_assets_property_permissions_revoke_patch.sql` soft-deletes the 4 grants an earlier version of `05` created. Optional "belongs to" column: `database/ddl/11_assets_property/10_assets_property_belongs_to_patch.sql`; optional acquisition-method column: `11_assets_property_acquisition_method_patch.sql`; `12_assets_property_terminal_custody_patch.sql` ENDs the ACTIVE custodianship of already DISPOSED/RETIRED records |
+| RBAC | `database/seed/00_bootstrap/05_assets_property_permissions_patch.sql` — `ASSET_VIEW` / `ASSET_MANAGE` + 12 grants (28 → 30 permissions, 166 → 178 mappings; owner decisions 2026-11-02: Anchalika/Zilla admins view-only, Mahila admin none); `06_assets_property_permissions_revoke_patch.sql` soft-deletes the 4 grants an earlier version of `05` created. The optional "belongs to" and acquisition-method columns are in `01_property.sql`/`02_asset.sql` (their former patch scripts `10_`/`11_` were removed 2026-12-02); `12_assets_property_terminal_custody_patch.sql` ENDs the ACTIVE custodianship of already DISPOSED/RETIRED records |
 | API | `api/routers/assets_property.py` + `api/schemas/assets_property.py` — 26 endpoints under `/api/v1/assets-property` (contract: `docs/03_Solution/api/API_CONTRACT.md` §12g) |
 | Admin UI | `frontend/admin.html` sidebar group "Assets & Property" (Properties `#properties` / Assets `#assets`; one shared panel) + `frontend/assets/js/assets-property.js` (mixin on `adminPanel()`); status/lifecycle labels and tables `NSS.ASSET_PROPERTY_*` in `nss-config.js`, badges `badge-ap-*` in `badges.css`. Gated by `ASSET_VIEW` (read) / `ASSET_MANAGE` (every write control); UI tests `tests/ui/test_ui_assets_property.py` (83, source parsing) |
 | Tests | `tests/db/test_assets_property_schema.py`, `tests/api/test_assets_property.py`, `tests/security/test_assets_property_security.py` (+ `tests/assets_property_support.py`) — 665 collected (incl. the parity file) |

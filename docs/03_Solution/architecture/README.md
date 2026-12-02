@@ -16,7 +16,7 @@ Overall solution architecture documentation (cross-module, above the per-module 
   (incl. the Tier 5 `DB_WRITE_USER`/`DB_WRITE_PASSWORD`/`JWT_SECRET_KEY`), what
   `render_build.sh` runs on every deploy (idempotent re-run of all phases 0-14, admin
   bootstrap, audit trigger), verification, troubleshooting, and the unverified Node.js-on-Render
-  risk. Not yet run in production.
+  risk. PROD not yet built; a DEV build succeeded 2026-11-09.
 - **`MEMBER_DASHBOARD.md`** (`ARCH-DASHBOARD-001`, living document) — architecture and data flow
   of `frontend/dashboard.html`/`dashboard.js`: per-tab API sources, ownership-based endpoint
   gating, family-tree rendering, add/remove family member flow, the embedded Org Dashboard, and
@@ -120,7 +120,7 @@ Overall solution architecture documentation (cross-module, above the per-module 
 
 The Django-to-FastAPI migration (`TECH_STACK_DECISIONS.md` v1.3) has landed: the Django
 prototype was fully removed and FastAPI is the sole API layer (`api/`: 137 endpoints across 12
-routers at v0.11.0; 252 across 17 routers on `develop`, 284 across 19 on `feature/tier6-governance` (Assets & Property and live-refresh routers, audit diagnostics endpoints; 272 decorators + 12 `add_api_route`); raw psycopg2, no ORM). Released through `v0.11.0` on
+routers at v0.11.0; 413 across 31 router modules on `develop` as of 2026-12-02 (Tier 6 and Tier 12 Finance; counted from the registered routes, which includes 12 `add_api_route` CRUD routes); raw psycopg2, no ORM). Released through `v0.11.0` on
 `main`; **Tier 5 (Authentication + Administration, v0.11.0)** — JWT/RBAC, a second write-capable
 `nss_db_writer` pool, registration + claim approval, admin/audit routers, a DB-level audit
 trigger, a CSP, and a login/register/dashboard/admin frontend (Tailwind/DaisyUI pre-built via

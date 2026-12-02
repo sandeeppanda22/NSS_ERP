@@ -1,7 +1,7 @@
 # api/routers/
 
-One FastAPI `APIRouter` per module, all included by `api/main.py`. **19 routers, 284 endpoints**
-(272 `@router.*` decorators + the 12 property/asset CRUD routes `assets_property.py::_register_entity_routes` adds with `add_api_route`; `governance.py`, `membership_change_request.py`, `correspondence.py` and `attendance.py` are Tier 6, merged into `develop`; `org_reparent.py` (Sakha re-parent approvals) is also Tier 6, merged the same way). Raw parameterized psycopg2 SQL, no ORM; response models live in
+One FastAPI `APIRouter` per module, all included by `api/main.py`. **31 router modules, 413 endpoints**
+(registered routes counted from `app.routes` on 2026-12-02; a `@router.*` decorator grep undercounts by the 12 property/asset CRUD routes `assets_property.py::_register_entity_routes` adds with `add_api_route`). `governance.py`, `membership_change_request.py`, `correspondence.py`, `attendance.py`, `org_reparent.py` and `assets_property.py` are Tier 6 (released in v0.12.0); the eleven `finance*.py` routers are Tier 12 (on `develop`, not yet in a tagged release). Raw parameterized psycopg2 SQL, no ORM; response models live in
 `api/schemas/`. See `api/README.md` for the per-endpoint tables.
 
 | File | Prefix | Endpoints | Auth |
@@ -13,7 +13,7 @@ One FastAPI `APIRouter` per module, all included by `api/main.py`. **19 routers,
 | `family.py` | `/api/v1/family` | 16 | `get_current_user` + ownership checks; `FAMILY_VIEW`/`FAMILY_MANAGE` override |
 | `membership.py` | `/api/v1/membership` | 9 | `MEMBERSHIP_VIEW` (list, search, darshak-summary); self-or-`MEMBERSHIP_VIEW` (per-member) |
 | `auth.py` | `/api/v1/auth` | 10 | none for login/refresh/forgot/reset; JWT for the rest |
-| `admin.py` | `/api/v1/admin` | 32 (incl. 4 `/credentials/members*` endpoints: list, timeline, issue, promote Darshak→Regular) | `require_any_permission(...)` per endpoint, plus scope checks |
+| `admin.py` | `/api/v1/admin` | 33 (incl. 4 `/credentials/members*` endpoints: list, timeline, issue, promote Darshak→Regular) | `require_any_permission(...)` per endpoint, plus scope checks |
 | `registration.py` | `/api/v1/register` | 13 (incl. `/address-types`) | none (public) |
 | `claim_approval.py` | `/api/v1/admin/claims` | 5 | `MEMBERSHIP_APPROVE` or `ADMIN_USER_MANAGE`, scope-filtered |
 | `audit.py` | `/api/v1/audit` | 5 (`/change-log`, `/events`, `/events/facets`, `/events/{pk}`, `/live-change-markers`) | `AUDIT_VIEW` |
@@ -25,6 +25,18 @@ One FastAPI `APIRouter` per module, all included by `api/main.py`. **19 routers,
 | `live.py` | `/api/v1/live` | 1 (`GET /changes`) | login only (`get_current_user`); per-user `LIVE_CHANGES_RATE_LIMIT`; whitelisted table names + change numbers only (`LIVE_FEED_TABLES`), no data/ids |
 | `assets_property.py` | `/api/v1/assets-property` | 26 (properties 6, assets 6, custodianship 3, maintenance 4, documents 3, property-only statutory records 4) | `ASSET_VIEW` (reads) / `ASSET_MANAGE` (writes) + admin scope on the record's EFFECTIVE custodian organization (active, or — for a DISPOSED/RETIRED record, whose custody the terminal transition ENDs in the same transaction — the last one; `_effective_custodian_join()`; GDR-010 §2F) (`actor_scope_org_pks`/`require_org_in_scope`); record with no effective custodian = global authority only; transfer needs scope over BOTH organizations; custodian must be a PHYSICAL organization (Sakha incl. Asana, Patha Chakra, Kendra, Nilachala Kutira, Smruti Mandira; owner rule 2026-11-02, GDR-010 §2C) — 422 otherwise; `ASSET_MANAGE` is held by ADMIN/KENDRA/SAKHA/PATHA_CHAKRA admins only (Anchalika/Zilla admins, Auditor, Report Viewer are view-only; the Mahila admin has none); optional informational `belongs_to_organization_pk` (any active organization, GDR-010 §2D; list filter of the same name, never widens scope); optional informational `acquisition_method_code` (master data `ACQUISITION_METHOD`, GDR-010 §2E; list filter of the same name); lists take `include_sub_organizations`; no member/public access |
 | `membership_change_request.py` | `/api/v1/membership/change-requests` | 5 | `get_current_user`; Sakha Transfer / Apply for Darshak two-step release→accept workflow (MBR-048/049), scope-checked per Sakha |
+| `membership_status.py` | `/api/v1/membership-status` | 6 | `get_current_user`; status change requests (ACTIVE/SUSPENDED/LAPSED/EXPELLED/DECEASED) filed by a Governing Body member or an admin in scope, decided by seat (`api/services/membership_status_service.py`) |
+| `finance.py` | `/api/v1/finance` | 31 (years, scopes, funds, transactions + lifecycle `_STEPS`, receipts, payments, transfers, `/summary`, `/reference`, `/my-pranami`) | `FINANCE_VIEW`/`FINANCE_MANAGE`/`FINANCE_APPROVE` + admin scope on the scope's organization; `/my-pranami` login only (own records) |
+| `finance_setup.py` | `/api/v1/finance` | 17 (receiving accounts, finance heads, contributions, events) | `FINANCE_VIEW` / `FINANCE_CONFIGURE` + scope |
+| `finance_upi.py` | `/api/v1/finance` | 15 (payment requests, gateway webhook, member `my-pranami/*` pay / pay-multiple) | `FINANCE_*` + scope; member pay endpoints login only; webhook is signature-checked |
+| `finance_authority.py` | `/api/v1/finance` | 6 (Bye-Law disbursement authority + countersign) | live governing-body seats (`api/services/finance_authority.py`), no permission override |
+| `finance_approval.py` | `/api/v1/finance` | 13 (approval policy, bills, entry approve/reject + `/my-approvals`, transfer approval + `/my-transfer-approvals`) | login only; authority = the live seat resolved from the approval rules |
+| `finance_approval_rules.py` | `/api/v1/finance` | 10 (`/approval-rules[/types\|/defaults]`, `/approval-rule-changes[...]`, `/my-rule-approvals`) | reads `FINANCE_VIEW` + scope; proposing = organization President (seat) or its admin, approving = President seat (`finance_rule_change.py`); the `/my-*` and decide endpoints are login only |
+| `finance_receipt_pdf.py` | `/api/v1/finance` | 3 (PDF receipts, payment summary) | member's own receipt login only; admin receipt `FINANCE_VIEW` + scope |
+| `finance_budget.py` | `/api/v1/finance` | 10 (annual budgets, Kendra steps + Sakha plans) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope |
+| `finance_sinking.py` | `/api/v1/finance` | 7 (Sinking Fund reimbursement) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope, Kendra side only |
+| `finance_closing.py` | `/api/v1/finance` | 2 (`/years/{pk}/closings` GET/POST) | `FINANCE_MANAGE` + scope + finance administrator |
+| `finance_audit.py` | `/api/v1/finance` | 8 (Kendra annual audit, Section G) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope on the Kendra |
 
 ## Non-obvious wiring
 

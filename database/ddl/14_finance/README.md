@@ -1,6 +1,6 @@
 # database/ddl/14_finance/
 
-Finance module DDL — **12 tables** (Tier 12, work in progress on `feature/tier12-finance`, **uncommitted**). Built as
+Finance module DDL — **25 tables** (Tier 12, files 01-30, on `develop` = `feature/tier12-finance`; not yet in a tagged release; the table below lists the original tables, later files are described in the dated paragraphs after it). Built as
 Phase 11i of `02_build.sh`/`.ps1` and `render_build.sh` (after Live refresh, before the Phase 12 writer grant and
 Phase 14 audit trigger, so both cover these tables; the live-refresh trigger file is invoked at the END of the phase).
 Design authority: `docs/03_Solution/modules/finance/` (`SOL-FIN-001`..`005`, `DRAFT — SOURCE ALIGNED`) as amended by
@@ -20,7 +20,6 @@ the owner decisions of 2026-11-10 below. File numbers are the build (dependency)
 | `10_upi_payment_request.sql` | `upi_payment_request` | One request to collect money by UPI: head, account, scope, optional fund, payer (member or name), `provider` + unique `provider_order_id`, `pay_url`/`upi_uri`, expiry, status CREATED/PENDING/PAID/FAILED/EXPIRED/CANCELLED. CHECKs: a PAID request carries its evidence (`provider_payment_id`, `paid_amount`, `paid_at`); a transaction hangs off a PAID request only. `review_reason` explains a PAID request waiting for a treasurer. |
 | `11_finance_gateway_event.sql` | `finance_gateway_event` | **Append-only** log of every webhook the gateway sent. A partial unique index on `(provider, event_id) WHERE signature_valid` makes processing idempotent while a FORGED event can never block a real one. No soft delete, off the live feed (it carries payer details; retention is an owner decision). |
 | `13_finance_disbursement_authority.sql` | `finance_disbursement_authority` | **Bye-Law controls on money leaving the Kendra / central Mahila Sangha.** One row per payment or transfer-out (exactly one target, CHECK). Keeps the three Kendra steps SEPARATE (FIN-BR-040): the Governing Body resolution + scheme + permitted purpose, the President's written order (CHECK: mandatory when `bye_law_basis = 'KENDRA'`, never before the resolution), then the Treasurer's and Secretary's signatures (F[b], MS-7(ii): two DIFFERENT persons, Secretary only after the Treasurer). Other levels have no row: their authorization matrix is PENDING (FIN-BR-044). |
-| `12_finance_heads_patch.sql` | (patch) | Idempotent `run_sql`, runs AFTER `seed/12_finance/02_finance_head_templates_patch.sql`: brings a database built with the OLD `financial_transaction` (fixed category CHECK, no head) to the new shape by mapping every existing row onto the template with the same old category code. A no-op on a fresh build. |
 
 Reference data and RBAC: `database/seed/12_finance/01_finance_reference_data_patch.sql` (`PAYMENT_METHOD` incl. UPI, id
 sequences `FTX`/`RCT`/`PAY`/`FTR`/`PRQ`, initial year 2026-27), `database/seed/12_finance/02_finance_head_templates_patch.sql`
@@ -45,8 +44,7 @@ against that database). Not verified: anything on the project database, PowerShe
 **Fixed-amount contributions (2026-11-15).** `finance_head` gained `fixed_amount NUMERIC(14,2)`, `due_period`
 (`YEARLY`/`MONTHLY`/`ONE_TIME`), `allow_part_payment` and `applies_to_all_sakhas` (CHECKs `chk_finance_head_fixed_amount`,
 `_due_period`, `_amount_period`, `_all_sakhas`: an all-Sakhas source is an owned INCOME head that never collects itself). They
-are in the `CREATE TABLE` for fresh builds and in `14_finance_head_fixed_amount_patch.sql` (idempotent `run_sql`, after
-`12_finance_heads_patch.sql`, wired in `02_build.sh`/`.ps1`/`render_build.sh`) for existing databases. A Sakha's copy of a
+are in the `CREATE TABLE` of `05_finance_head.sql` (the former patch scripts `12_finance_heads_patch.sql` and `14_finance_head_fixed_amount_patch.sql` were removed 2026-12-02 and folded into the table DDL; an existing database needs a full rebuild). A Sakha's copy of a
 Kendra head points back through `template_head_pk`. Checked only in a throwaway single-user PostgreSQL 18 (fresh table and
 patched old-shape table behave the same, patch twice is a no-op); not run on the project database.
 
@@ -58,7 +56,7 @@ single-user PostgreSQL 18 only.
 
 **Sakha approval chain (2026-11-17).** `finance_head` gained `skips_approval`, `treasurer_limit`, `requires_member` (CHECKs
 `chk_finance_head_skips_approval` / `_treasurer_limit` / `_requires_member`: income-only / expense-only) in the `CREATE TABLE` and in
-`15_finance_head_approval_patch.sql` (idempotent `run_sql`, after the fixed-amount patch). Three new tables (existence-gated):
+the same columns (the former patch script `15_finance_head_approval_patch.sql` was removed 2026-12-02; they are in `05_finance_head.sql`). Three new tables (existence-gated):
 `16_finance_transaction_bill.sql` (a spend's bills: vendor, number, date, amount, optional `https` link; soft delete),
 `17_finance_approval_step.sql` (one row per Treasurer / President / Secretary decision, keyed `(transaction, step_no)`, the
 a person acting on behalf of a seat is recorded as `cover_reason = ACTING_COVER`) and `18_finance_approval_policy.sql` (the Sakha's default Treasurer
@@ -77,7 +75,7 @@ before it, and keep the dates in that order (referral <= the Advisory Board's vi
 says. `finance_budget_line`: one ACTIVE planned amount (> 0) per finance head per budget. "Actual" is never stored: it is read from the
 POSTED / SETTLED transactions. The rules live in `api/services/finance_budget.py`. Verified only in a throwaway single-user PostgreSQL 18
 (the DDL, every CHECK and unique index, and the service's own queries against sample data).
-`23_finance_budget_letters_patch.sql` (idempotent `run_sql` on every build, after the Correspondence DDL) adds `referral_correspondence_pk` and
+`21_finance_budget.sql` now carries (the former patch script `23_finance_budget_letters_patch.sql` was removed 2026-12-02) `referral_correspondence_pk` and
 `views_correspondence_pk` (FKs to `nss.correspondence`) for the letters the budget files automatically; a fresh build has them in `21_` already, and
 the patch gives them to a database whose `finance_budget` was built before (checked on an old-shaped table, run twice).
 

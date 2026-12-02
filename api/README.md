@@ -5,7 +5,7 @@ FastAPI application — the only web/API layer in the codebase. Implements **Tie
 Organization), **Tier 3** (Person), and **Tier 4** (Family + Membership) —
 no ORM — behind a cross-tier security middleware stack (headers, opt-in CORS, rate limiting,
 plus a new Content-Security-Policy) and a shared error-handler layer (`error_handlers.py`).
-30 router modules (399 registered endpoints on 2026-11-26 — `finance_audit.py` adds 8: the Kendra annual audit, Bye-Law Section G; 391 on 2026-11-22 — a `@router.*` decorator grep undercounts by the 12 of `assets_property.py`'s 26 that `_register_entity_routes` adds; the per-tier counts that follow are historical — Finance is now `finance.py` 31, `finance_setup.py` 17, `finance_upi.py` 15, `finance_authority.py` 6, `finance_approval.py` 9, `finance_receipt_pdf.py` 3, `finance_budget.py` 10, `finance_sinking.py` 7, `finance_closing.py` 2 (closing the year Sakha by Sakha and Kendra; rules in `services/finance_year_closing.py`) (Sinking Fund reimbursement, FIN-BR-026; rules in `services/finance_sinking.py`) (the Kendra annual budget, FIN-BR-041; rules in `services/finance_budget.py`), and `membership_status.py` adds 6; Assets & Property adds `assets_property.py` 26; Tier 6 adds `governance.py` 56 + `membership_change_request.py` 5 + `correspondence.py` 19, admin 28→32; Attendance adds `attendance.py` 21; Sakha re-parent approvals add `org_reparent.py` 4; Finance (Tier 12) adds `finance.py` 31 + `finance_setup.py` 12 (accounts, finance heads, `POST /events`) + `finance_upi.py` 11 (UPI payment requests, webhook, member pay) + `finance_authority.py` 6 (Bye-Law disbursement authority: resolution, President's order, Treasurer + Secretary joint operation; rules in `services/finance_authority.py`); `services/upi_gateway.py` is the provider adapter layer); the endpoint inventory and per-router counts live in
+31 router modules, 413 registered endpoints (counted from `app.routes`, 2026-12-02; a `@router.*` decorator grep undercounts by the 12 of `assets_property.py`'s 26 that `_register_entity_routes` adds). The per-tier counts below are historical. Finance (Tier 12, 122 endpoints in 11 routers, all `/api/v1/finance`): `finance.py` 31, `finance_setup.py` 17, `finance_upi.py` 15, `finance_authority.py` 6, `finance_approval.py` 13, `finance_approval_rules.py` 10, `finance_receipt_pdf.py` 3, `finance_budget.py` 10, `finance_sinking.py` 7, `finance_closing.py` 2, `finance_audit.py` 8; rules live in the matching `services/finance_*.py` (approvals `finance_approval.py` + `finance_rules.py` + `finance_rule_change.py`, SOL-FIN-006) and `services/upi_gateway.py` is the provider adapter layer; `membership_status.py` adds 6; Assets & Property adds `assets_property.py` 26; Tier 6 adds `governance.py` 56 + `membership_change_request.py` 5 + `correspondence.py` 19, admin 28→33; Attendance adds `attendance.py` 21; Sakha re-parent approvals add `org_reparent.py` 4. The endpoint inventory and per-router counts live in
 `docs/03_Solution/api/API_CONTRACT.md`.
 **Partway through this branch's development, Tiers 1-3
 and Membership (Tier 4) gained authenticated gating** — they were read-only/no-auth through
@@ -45,7 +45,7 @@ api/
 │                        outermost, so security headers wrap everything — CSP is emitted by that
 │                        same security-headers middleware, not a separate layer), registers the
 │                        `error_handlers.py` handlers (validation / `psycopg2.IntegrityError` /
-│                        catch-all), includes all 29 routers (the six Tier 0-4 ones plus, Tier 5,
+│                        catch-all), includes all 31 routers (the six Tier 0-4 ones plus, Tier 5,
 │                        `auth`/`admin`/`registration`/`claim_approval`/`audit`/`geo_approval`, then Tier 6
 │                        `governance`/`membership_change_request`/`correspondence`),
 │                        mounts `frontend/assets/` at `/assets`. A `lifespan` hook logs a
@@ -178,7 +178,7 @@ api/
 │                        the `-Report-Only` variant when CSP_REPORT_ONLY is set; nothing when
 │                        CSP_ENABLED is false), skipping `CSP_EXEMPT_PATHS` — `/docs`, `/redoc`,
 │                        `/openapi.json` — because Swagger UI embeds an inline script
-├── routers/             29 routers; module docstrings of `foundation.py`,
+├── routers/             31 routers; module docstrings of `foundation.py`,
 │   │                    `membership.py`, `person.py`, `admin.py`, `auth.py`, `registration.py`
 │   │                    and `family.py` still describe their original/partial endpoint set — see
 │   │                    "Known gaps" at the bottom of this file
@@ -248,7 +248,7 @@ api/
 │   │                    offer members from a body's own subtree
 │   ├── auth.py          Tier 5 — 10 endpoints under /api/v1/auth: login, refresh,
 │   │                    logout, sessions (list), sessions/{pk} (revoke), change-password, forgot-password, reset-password, /me, /profile
-│   ├── admin.py         Tier 5/6 — 32 endpoints under /api/v1/admin: user list/
+│   ├── admin.py         Tier 5/6 — 33 endpoints under /api/v1/admin: user list/
 │   │                    create/detail/check-account, reset-password/status/delete; role
 │   │                    assignment; `POST /persons` + `GET /persons/check-contact` + `GET`/`PATCH /persons/{pk}` (profile-details correction) + `PATCH /patra/{patra_type}/{patra_pk}/document-number` (MBR-030H); Sangha Sevi
 │   │                    provisioning (create, check, check-batch, without-account); organization
@@ -330,6 +330,12 @@ api/
 │   │                     /api/v1/membership/change-requests: Sakha Transfer / Apply for Darshak
 │   │                     two-step release/accept workflow (MBR-048/049); write-pool counterpart to
 │   │                     the read-only `membership.py`
+│   ├── finance*.py       Tier 12 — eleven routers, all under /api/v1/finance (`finance`, `finance_setup`,
+│   │                     `finance_upi`, `finance_authority`, `finance_approval`, `finance_approval_rules`,
+│   │                     `finance_receipt_pdf`, `finance_budget`, `finance_sinking`, `finance_closing`,
+│   │                     `finance_audit`; counts above). Permissions `FINANCE_VIEW/MANAGE/APPROVE/CONFIGURE`
+│   │                     + admin scope; approvals and the Bye-Law controls are decided by the LIVE governing-body
+│   │                     seat, never a permission. Detail: root `CLAUDE.md` and `docs/03_Solution/modules/finance/`.
 │   └── audit.py          Tier 5 — 5 endpoints under /api/v1/audit: `GET /change-log`,
 │                          `GET /events` (+ `/events/facets`, `/events/{pk}`: system_event_log explorer, default
 │                          last-24 h window, count capped at 10,000) and `GET /live-change-markers`
@@ -349,7 +355,7 @@ api/
 │   │                    reads, on the *write* connection the trigger actually runs on)
 │   └── rbac.py          `require_permission(code)` / `require_any_permission(*codes)` —
 │                        wrap `get_current_user()` and additionally 403 on missing permission
-├── services/
+├── services/            (this tree lists the older ones; every service incl. the `finance_*` modules is in `api/services/README.md`)
 │   ├── family_graph.py  BFS graph-traversal relationship computation over `nss.family_link`
 │   │                    edges (`FamilyGraph`, `PersonNode`, `build_family_graph()`, a
 │   │                    `PATH_LABELS` kinship lookup) — first file in this layer, distinct from

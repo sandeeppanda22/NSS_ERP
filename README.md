@@ -736,7 +736,7 @@ Completed:
   values, shared across modules) — now consumed by the Tier 2 Organization API (see below). This
   diverges from the frozen 3-table module design — see `docs/PROJECT_DOCUMENTATION.md` →
   Gotchas. Combined with Foundation, Bootstrap RBAC, Person, Family, Membership, Authentication +
-  Administration (Tier 5) and Governance + Correspondence (Tier 6) and Attendance and Sakha re-parent approvals (Tier 6) and Assets & Property (Module #22, Tier 6) and the live-refresh marker table and Finance (Tier 12, on `feature/tier12-finance`): **91 tables implemented** — see `database/README.md`)
+  Administration (Tier 5) and Governance + Correspondence (Tier 6) and Attendance and Sakha re-parent approvals (Tier 6) and Assets & Property (Module #22, Tier 6) and the live-refresh marker table and Finance (Tier 12, on `develop`, unreleased): **105 tables implemented** (counted from `CREATE TABLE` names, 2026-12-02) — see `database/README.md`)
 * Bootstrap RBAC DDL (`role_master`/`permission_master`/`role_permission`, `SOL-BOOT-001`/
   `SOL-ARCH-011` — DDL implemented and committed; `role_master` seeded with 11 roles
   (incl. `NSS_ERP_ADVISORY_BOARD_ADMIN` and `NSS_ERP_ATTENDANCE_MARKER`, Tier 6); `permission_master` (30 permissions, incl. `ASSET_VIEW`/`ASSET_MANAGE` from the idempotent `05_assets_property_permissions_patch.sql`, 12 grants - Anchalika/Zilla admins view-only, Mahila admin none, the 4 withdrawn grants soft-deleted by `06_assets_property_permissions_revoke_patch.sql`;
@@ -922,7 +922,7 @@ Completed:
   Two new routers: `governance.py` (56 endpoints, `GOVERNANCE_VIEW`/`GOVERNANCE_MANAGE`) and
   `membership_change_request.py` (5 endpoints, Sakha Transfer / Apply for Darshak workflow) and
   `correspondence.py` (19 endpoints, Correspondence Register, `CORRESPONDENCE_VIEW`/`CORRESPONDENCE_MANAGE`) —
-  **284 endpoints, 19 routers, 79 tables on `develop` (71 tables / 252 endpoints / 17 routers at the first Tier 6 merge; since then the Assets & Property module: `assets_property.py` + 7 tables, the live-refresh feed `live.py` + marker table `live_change_marker`, and the extra `audit.py` endpoints) (incl. Tier 6 `attendance.py` + 4 attendance tables, `correspondence_approval_step`, and `org_reparent.py` + 2 re-parent approval tables)**. New role `NSS_ERP_ADVISORY_BOARD_ADMIN`
+  **413 endpoints, 31 router modules, 105 tables on `develop` as of 2026-12-02 (earlier: 284 endpoints, 19 routers, 79 tables (71 tables / 252 endpoints / 17 routers at the first Tier 6 merge; since then the Assets & Property module: `assets_property.py` + 7 tables, the live-refresh feed `live.py` + marker table `live_change_marker`, and the extra `audit.py` endpoints; since then Tier 12 Finance (11 routers, 25 tables) and `membership_status.py`) (incl. Tier 6 `attendance.py` + 4 attendance tables, `correspondence_approval_step`, and `org_reparent.py` + 2 re-parent approval tables))**. New role `NSS_ERP_ADVISORY_BOARD_ADMIN`
   (auto-granted by `rbac_service.load_composite_grants`); 28 permissions (adds `CORRESPONDENCE_*`, `GEO_ENTRY_APPROVE`, `ATTENDANCE_*`), 11 roles (adds `NSS_ERP_ATTENDANCE_MARKER`).
 
 Current Focus:
@@ -931,11 +931,11 @@ Current Focus:
 * Reconciling Solution-layer design docs with actual SQL/API implementation across all 22
   documented modules — every module has a complete (or largely complete) design, and
   several groups have real SQL: Bootstrap RBAC (3 tables), Foundation (15), Organization (1, plus the 2 re-parent approval tables counted below), Person
-  (2), Family (6), Membership (16), Authentication (5), Administration (2) and Governance (10), Correspondence (5), Attendance (4) and Organization re-parent approval (2, within the Organization module)
-  and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop` — 79 tables.
+  (2), Family (6), Membership (17), Authentication (5), Administration (2) and Governance (10), Correspondence (5), Attendance (4) and Organization re-parent approval (2, within the Organization module)
+  and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop`, and Finance (25, Tier 12, on `develop`, unreleased) — 105 tables in total.
   Released API/UI slices: Tier 0 (v0.6.0), Foundation (v0.7.0), Organization (v0.8.0), Person
   (v0.9.0), Family + Membership (v0.10.0, hotfixes through v0.10.4). The pytest suite has grown
-  well beyond its v0.10.4 size (410 tests; 7312 collected on 2026-11-25: api 3916, db 540, security 1696, ui 1160; the owner's last full DB run (2026-11-20) was 5430 passed, 198 skipped, 55 failed — since fixed, unconfirmed) — see `tests/README.md` for current counts and the
+  well beyond its v0.10.4 size (410 tests; 7645 collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; the owner's last full DB run (2026-11-20) was 5430 passed, 198 skipped, 55 failed — since fixed, unconfirmed) — see `tests/README.md` for current counts and the
   per-file breakdown and fixture architecture.
 
 ---
@@ -958,7 +958,7 @@ Each tier follows the vertical slice pattern: **DB -> API -> Web UI -> Flutter M
 | **9** | Kumari Sangha, Kishor Puja, Sevak Sangha | Youth/seva modules — KM/KH identity, annual events, guardian assignment, SS transition, Sevak volunteer/training/seva | Not started | Not started | Not started | -- |
 | **10** | Mahila Sangha | Mahila governance (unified body model) | Not started | Not started | Not started | -- |
 | **11** | Publications, UPBS | Publication catalogue + UPBS event operations (registration, delegate cards, prasad patra) | Not started | Not started | Not started | -- |
-| **12** | Finance | Financial transactions — Pranami, event fees, publication sales, property income (deliberately late, references upstream domains) | Not started | Not started | Not started | -- |
+| **12** | Finance | Financial transactions — Pranami, event fees, publication sales, property income (deliberately late, references upstream domains) | Built (25 tables, `ddl/14_finance/`; on `develop`, unreleased) | Built (122 endpoints, 11 routers) | Built (admin Finance tabs, member Pranami + Finance approvals tabs; never opened in a browser) | -- |
 | **13** | Reports, Backup & Technical | Cross-cutting — reporting metadata/analytics, backup/restore records, technical administration | Not started | Not started | Not started | -- |
 
 **Legend:**

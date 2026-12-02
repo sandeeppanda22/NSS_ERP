@@ -21,9 +21,8 @@ Public URL (after deployment): `https://nss-erp.onrender.com/`
 
 See `TECH_STACK_DECISIONS.md` §6 for architectural rationale.
 
-> **Status:** not yet run in production. The latest release is `v0.11.0` (Tier 5, Authentication +
-> Administration), and `render_build.sh`/`render.yaml` already carry its changes (writer role,
-> JWT secret, admin bootstrap, audit trigger). This guide describes the build as it exists on `main`.
+> **Status:** not yet run in production (PROD not rebuilt); a DEV build on Render + Neon succeeded on 2026-11-09. The latest release is `v0.12.0` (Tier 6, 2026-11-10; Tier 5 was `v0.11.0`), and `render_build.sh`/`render.yaml` carry its changes (writer role,
+> JWT secret, admin bootstrap, audit trigger, Tier 6 phases 11b-11h). Tier 12 Finance (Phase 11i, 25 tables) is on `develop` only and is in `render_build.sh` but not in a release. This guide describes the build as it exists on `develop`/`main`.
 
 ---
 
