@@ -3,7 +3,7 @@ Sakha approval chain (owner decision 2026-11-17): the Treasurer approves first, 
 is seated); the Treasurer alone approves a spend within the head's limit; income on a head flagged "no approval" posts when it is
 submitted; every spend carries bills that add up to its amount; the authority is the SEAT, never a permission.
 
-Real integration tests (nothing mocked) against a database built with Phase 11i, 14_finance_head_fixed_amount_patch.sql,
+Real integration tests (nothing mocked) against a database built with Phase 11i,
 15_finance_head_approval_patch.sql and the three new tables. The cast is tests/finance_approval_support.py.
 """
 

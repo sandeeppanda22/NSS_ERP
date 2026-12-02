@@ -1,7 +1,7 @@
 """
 Security of the Finance contributions feature (owner decision 2026-11-15): who may add a contribution, who may touch a Sakha's
 copy, what a member can see and pay, and what never leaks. Real integration tests (nothing mocked); they need the Phase 11i DDL
-and ddl/14_finance/14_finance_head_fixed_amount_patch.sql applied.
+(the head columns are in 05_finance_head.sql).
 """
 
 import json

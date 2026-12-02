@@ -879,17 +879,11 @@ def test_terminal_custody_patch_leaves_nothing_active_on_the_live_database(write
         assert cur.fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("fname", [
-    "10_assets_property_belongs_to_patch.sql", "11_assets_property_acquisition_method_patch.sql",
-])
-def test_ddl_patches_are_written_idempotently(fname):
-    """The writer role cannot run DDL, so check the patch text: every statement is guarded."""
+def test_no_alter_table_patches_remain_in_the_assets_property_ddl():
+    """The two columns live in the CREATE TABLE files (hard rebuild): no ALTER-based patch is left."""
     import re
-    sql = (_DDL_DIR / fname).read_text()
-    code = "\n".join(l for l in sql.splitlines() if not l.strip().startswith("--"))
-    assert "ADD COLUMN IF NOT EXISTS" in code
-    assert not re.search(r"ALTER TABLE[^;]*ADD CONSTRAINT[^;]*;", code.split("DO $$")[0]), "constraints must sit in the guarded DO block"
-    assert "IF NOT EXISTS (SELECT 1 FROM pg_constraint" in code
-    for stmt in re.findall(r"CREATE (?:UNIQUE )?INDEX [^\n]*", code):
-        assert "IF NOT EXISTS" in stmt, stmt
-    assert not re.search(r"\bDROP\b|\bDELETE\b|\bTRUNCATE\b", code)
+    for fname in ("10_assets_property_belongs_to_patch.sql", "11_assets_property_acquisition_method_patch.sql"):
+        assert not (_DDL_DIR / fname).exists(), fname
+    for fname in ("01_property.sql", "02_asset.sql"):
+        code = "\n".join(l for l in (_DDL_DIR / fname).read_text().splitlines() if not l.strip().startswith("--"))
+        assert not re.search(r"ALTER TABLE", code), fname

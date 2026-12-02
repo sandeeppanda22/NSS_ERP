@@ -128,9 +128,8 @@ def test_ddl_check_lists_match_the_api_catalogues(file, constraint, values):
 
 
 def test_there_is_no_fixed_transaction_category_list_any_more():
-    """Heads are data: the category CHECK is gone from the DDL, dropped by the patch, and absent from the API."""
+    """Heads are data: the category CHECK is gone from the DDL and absent from the API."""
     assert "chk_financial_transaction_category" not in _code_only(_ddl("06_financial_transaction.sql"))
-    assert "DROP CONSTRAINT IF EXISTS chk_financial_transaction_category" in _ddl("12_finance_heads_patch.sql")
     for name in ("INCOME_CATEGORIES", "EXPENSE_CATEGORIES", "TRANSACTION_CATEGORIES", "PRANAMI_CATEGORIES"):
         assert not hasattr(S, name), name
 
@@ -278,16 +277,12 @@ def test_head_templates_carry_the_right_rules():
     assert "allow_upi" not in sql and "collection_" not in sql, "a template is a blueprint: it never collects money"
 
 
-def test_heads_structure_patch_is_idempotent_and_maps_old_rows_losslessly():
-    sql = _ddl("12_finance_heads_patch.sql")
-    code = _code_only(sql)
-    assert "ADD COLUMN IF NOT EXISTS finance_head_pk" in code and "DROP CONSTRAINT IF EXISTS chk_financial_transaction_category" in code
-    assert "CREATE INDEX IF NOT EXISTS idx_financial_transaction_head" in code
-    assert re.search(r"h\.organization_pk IS NULL\s+AND h\.head_code = t\.transaction_category", code)     # map by the old category code
-    assert "t.finance_head_pk IS NULL" in code                                                          # only unmapped rows are touched
-    # tightening to NOT NULL is guarded: an unexpected old category must never fail a build
-    assert re.search(r"IF NOT EXISTS \(SELECT 1 FROM nss\.financial_transaction WHERE finance_head_pk IS NULL\) THEN\s+ALTER TABLE nss\.financial_transaction ALTER COLUMN finance_head_pk SET NOT NULL", code)
-    assert "RAISE WARNING" in code
+def test_heads_structure_is_in_the_transaction_table():
+    code = _code_only(_ddl("06_financial_transaction.sql"))
+    assert re.search(r"^\s+finance_head_pk UUID NOT NULL", code, re.M)
+    assert "fk_financial_transaction_head" in code and "idx_financial_transaction_head" in code
+    assert re.search(r"^\s+transaction_category VARCHAR\(50\) NOT NULL", code, re.M)
+    assert "ALTER TABLE" not in code
 
 
 def test_permission_patch_content():
@@ -329,8 +324,7 @@ def test_build_scripts_run_every_finance_file_in_dependency_order(rel):
         assert m, f"{rel} does not build {table} from {file}"
         positions.append(m.start())
     assert positions == sorted(positions), f"{rel}: Finance tables are not built in dependency order"
-    for patch in ("01_finance_reference_data_patch", "02_finance_head_templates_patch", "12_finance_heads_patch",
-                  "14_finance_head_fixed_amount_patch"):
+    for patch in ("01_finance_reference_data_patch", "02_finance_head_templates_patch"):
         assert re.search(rf"^(?:run_sql|Invoke-Sql) .*{patch}", text, re.M), f"{rel} does not run {patch}"
 
 
@@ -338,10 +332,13 @@ def test_build_scripts_run_every_finance_file_in_dependency_order(rel):
 def test_patches_run_in_the_order_they_depend_on(rel):
     text = _script(rel)
     idx = lambda needle: re.search(rf"^(?:run_sql|Invoke-Sql|run_ddl|Invoke-Ddl) .*{needle}", text, re.M).start()
-    # reference data (PAYMENT_METHOD, id sequences) and the table it needs, then the templates, THEN the patch that maps old rows onto them
-    assert idx('"finance_gateway_event"') < idx("01_finance_reference_data_patch") < idx("02_finance_head_templates_patch") < idx("12_finance_heads_patch")
-    assert idx("12_finance_heads_patch") < idx("14_finance_head_fixed_amount_patch") < idx('"live_change_triggers"')
+    # reference data (PAYMENT_METHOD, id sequences) and the table it needs, then the templates
+    assert idx('"finance_gateway_event"') < idx("01_finance_reference_data_patch") < idx("02_finance_head_templates_patch")
+    assert idx("02_finance_head_templates_patch") < idx('"live_change_triggers"')
     assert idx("08_finance_permissions_patch") < idx('"financial_year"')            # permissions are Phase 0
+    for gone in ("12_finance_heads_patch", "14_finance_head_fixed_amount_patch", "15_finance_head_approval_patch",
+                 "20_finance_head_due_date_patch", "23_finance_budget_letters_patch"):
+        assert gone not in text, f"{rel} still runs the folded patch {gone}"
 
 
 def test_live_triggers_are_installed_after_the_last_finance_table_is_built():
@@ -371,11 +368,10 @@ def test_validate_scripts_check_every_finance_table_and_the_patches(rel):
 
 
 def test_ddl_folder_has_no_orphan_file():
-    """Every .sql in the folder is a table file or a known patch, and all of them are named in the build scripts."""
+    """Every .sql in the folder is a table file (no ALTER-based patch is left), and all are named in the build scripts."""
     files = {p.name for p in DDL.glob("*.sql")}
-    assert files == {f for f, _ in TABLE_FILES} | {"12_finance_heads_patch.sql", "14_finance_head_fixed_amount_patch.sql",
-                                                   "15_finance_head_approval_patch.sql", "20_finance_head_due_date_patch.sql",
-                                                   "23_finance_budget_letters_patch.sql"}
+    assert files == {f for f, _ in TABLE_FILES}
+
     for rel in BUILD_SCRIPTS:
         text = _script(rel)
         for f in files:
@@ -647,17 +643,17 @@ class TestHeadConstraints:
             _expect(cur, psycopg2.errors.UniqueViolation, self._sql(), (None, "TMPLCODE_X", "INCOME"))   # NULL organizations are still unique among templates
 
 
-def test_head_fixed_amount_columns_are_in_the_table_and_the_patch():
-    table, patch = _code_only(_ddl("05_finance_head.sql")), _code_only(_ddl("14_finance_head_fixed_amount_patch.sql"))
+def test_head_fixed_amount_columns_are_in_the_table():
+    table = _code_only(_ddl("05_finance_head.sql"))
     for column in ("fixed_amount", "due_period", "allow_part_payment", "applies_to_all_sakhas"):
-        assert re.search(rf"^\s+{column} ", table, re.M), f"{column} missing from the CREATE TABLE (fresh builds)"
-        assert f"ADD COLUMN IF NOT EXISTS {column}" in patch, f"{column} missing from the patch (existing databases)"
+        assert re.search(rf"^\s+{column} ", table, re.M), f"{column} missing from the CREATE TABLE"
     for constraint in ("chk_finance_head_fixed_amount", "chk_finance_head_due_period", "chk_finance_head_amount_period",
                        "chk_finance_head_all_sakhas"):
-        assert constraint in table and constraint in patch, constraint
+        assert constraint in table, constraint
     for period in S.DUE_PERIODS:                                  # one list of periods: the CHECK carries exactly the schema's
         assert f"'{period}'" in table
-    assert "WHERE conname =" in patch and "IF NOT EXISTS" in patch  # idempotent: safe on every build
+    assert "idx_finance_head_source" in table
+    assert "ALTER TABLE" not in table
 
 
 @db

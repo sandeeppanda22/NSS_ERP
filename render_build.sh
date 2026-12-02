@@ -429,7 +429,6 @@ run_sql "family_move_transition_guard" "${DDL_BASE}/04_family/07_family_move_tra
 # Audit columns the API already writes (updated_at) but the original CREATE
 # TABLE lacked; 03_family_head_history.sql is existence-gated, so this
 # idempotent patch carries them to existing databases.
-run_sql "family_head_history_audit_columns" "${DDL_BASE}/04_family/08_family_head_history_audit_columns.sql"
 
 echo ""
 echo "--- Phase 7: Membership — DDL (16 tables + Sakha-only trigger + Local Sakha ID allocator + home-affiliation guard) ---"
@@ -502,7 +501,6 @@ run_ddl "user_account"           "user_account"         "${DDL_BASE}/06_authenti
 run_ddl "password_history"       "password_history"     "${DDL_BASE}/06_authentication/02_password_history.sql"
 run_ddl "registration_claim"     "registration_claim"   "${DDL_BASE}/06_authentication/03_registration_claim.sql"
 # Idempotent patch (GDR-009, owner 2026-11-01): the legacy-vs-new Local Sakha Number flags (is_legacy_member / darshak_is_legacy_member + agreement CHECKs) for a registration_claim table that already exists (03_ is existence-gated); existing claims default to legacy iff they already carry a number.
-run_sql "registration_claim_legacy_member_patch" "${DDL_BASE}/06_authentication/06_registration_claim_legacy_member_patch.sql"
 run_ddl "password_reset_token"   "password_reset_token" "${DDL_BASE}/06_authentication/04_password_reset_token.sql"
 run_ddl "user_session"           "user_session"         "${DDL_BASE}/06_authentication/05_user_session.sql"
 
@@ -573,7 +571,6 @@ echo "--- Phase 11f: Organization re-parent approval — DDL (2 tables: organiza
 run_ddl "organization_reparent_request" "organization_reparent_request" "${DDL_BASE}/02_organization/06_organization_reparent_request.sql"
 run_ddl "organization_reparent_step"    "organization_reparent_step"    "${DDL_BASE}/02_organization/07_organization_reparent_step.sql"
 # Idempotent patch (owner 2026-10-31): widens the existing organization_reparent_step CHECKs for the new SOURCE_PARENT_PRESIDENT step (step_role + step_order 1..4); the table DDL above is existence-gated.
-run_sql "organization_reparent_step source-role patch" "${DDL_BASE}/02_organization/09_organization_reparent_step_source_role_patch.sql"
 # membership_status_change_request (Membership module) FKs user_account (Phase 10), so it is built here, after authentication, not in the Phase 7 membership block.
 run_ddl "membership_status_change_request" "membership_status_change_request" "${DDL_BASE}/05_membership/21_membership_status_change_request.sql"
 
@@ -590,9 +587,7 @@ run_sql "assets_property_guards" "${DDL_BASE}/11_assets_property/08_assets_prope
 # Idempotent patch (2026-11-02, GDR-010 §2C owner rule): the single SQL definition of custodian-eligible (physical) org types + BEFORE INSERT/UPDATE trigger on nss.custodianship; CREATE TRIGGER does not scan existing rows.
 run_sql "asset_custodian_org_type_function" "${DDL_BASE}/11_assets_property/09_asset_custodian_org_type_function.sql"
 # Idempotent patch (2026-11-02, GDR-010 item 4): nullable belongs_to_organization_pk (FK + index) on property and asset for databases built before the column existed; no-op on fresh builds (01/02 DDL already carry it).
-run_sql "assets_property_belongs_to_patch" "${DDL_BASE}/11_assets_property/10_assets_property_belongs_to_patch.sql"
 # Idempotent patch (2026-11-03, GDR-010 §2E): nullable acquisition_method_master_data_pk (FK + index) on property and asset for databases built before the column existed; no-op on fresh builds (01/02 DDL already carry it).
-run_sql "assets_property_acquisition_method_patch" "${DDL_BASE}/11_assets_property/11_assets_property_acquisition_method_patch.sql"
 # Idempotent patch (2026-11-02, GDR-010): PROPERTY/ASSET id sequences + the 7 Assets & Property master categories/values (incl. ACQUISITION_METHOD and the DISPOSED/RETIRED end reasons); the Foundation seeds are existence-gated.
 run_sql "assets_property reference data patch" "${SEED_BASE}/11_assets_property/01_assets_property_reference_data_patch.sql"
 # Idempotent patch (2026-11-03, GDR-010 §2F): ENDs the still-ACTIVE custodianship of already DISPOSED properties / RETIRED assets (end reason DISPOSED / RETIRED, seeded by the reference data patch above, so it MUST run after it); no-op on fresh builds.
@@ -632,12 +627,7 @@ run_ddl "finance_approval_rule_change" "finance_approval_rule_change" "${DDL_BAS
 run_sql "finance reference data patch" "${SEED_BASE}/12_finance/01_finance_reference_data_patch.sql"
 # Kendra template finance heads (the 12 former fixed categories), THEN the structure patch that maps existing transactions onto them.
 run_sql "finance head templates patch" "${SEED_BASE}/12_finance/02_finance_head_templates_patch.sql"
-run_sql "finance heads structure patch" "${DDL_BASE}/14_finance/12_finance_heads_patch.sql"
 # Fixed amount / due period / part payment / applies-to-all-Sakhas columns on finance_head (owner decision 2026-11-15).
-run_sql "finance head fixed amount patch" "${DDL_BASE}/14_finance/14_finance_head_fixed_amount_patch.sql"
-run_sql "finance head approval patch" "${DDL_BASE}/14_finance/15_finance_head_approval_patch.sql"
-run_sql "finance head due date patch" "${DDL_BASE}/14_finance/20_finance_head_due_date_patch.sql"
-run_sql "finance budget letters patch" "${DDL_BASE}/14_finance/23_finance_budget_letters_patch.sql"
 # Head flags AFTER the columns: pre-defined income heads skip approval; the member-reimbursement template.
 run_sql "finance head approval flags patch" "${SEED_BASE}/12_finance/04_finance_head_approval_patch.sql"
 # Bye-Law-permitted disbursement purposes (DISBURSEMENT_PURPOSE master_data) for the Kendra / Mahila disbursement authority.

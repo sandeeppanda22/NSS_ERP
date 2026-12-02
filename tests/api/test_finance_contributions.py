@@ -1,7 +1,7 @@
 """
 Finance contributions (owner decision 2026-11-15): the simple "add a contribution" form, a Kendra head that every Sakha receives
 as its own copy, and the member's contribution cards with paid / due. Real integration tests (nothing mocked; the MOCK gateway
-is the project's own adapter): they need the Phase 11i DDL AND ddl/14_finance/14_finance_head_fixed_amount_patch.sql applied.
+is the project's own adapter): they need the Phase 11i DDL (the head columns are in 05_finance_head.sql).
 
 The register Sakha / the other Sakha are shared by the whole module, so every test that depends on WHICH account a copy collects
 into creates its own default account first (the newest default is the one a new copy is linked to).

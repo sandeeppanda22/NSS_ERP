@@ -138,3 +138,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_finance_budget_year_org
     ON nss.finance_budget (financial_year_pk, organization_pk) WHERE is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_finance_budget_organization
     ON nss.finance_budget (organization_pk);
+CREATE INDEX IF NOT EXISTS idx_finance_budget_referral_letter
+    ON nss.finance_budget (referral_correspondence_pk) WHERE referral_correspondence_pk IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_finance_budget_views_letter
+    ON nss.finance_budget (views_correspondence_pk) WHERE views_correspondence_pk IS NOT NULL;

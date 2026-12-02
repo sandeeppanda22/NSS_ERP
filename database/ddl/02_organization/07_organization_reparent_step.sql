@@ -6,7 +6,7 @@
 -- Depth: 3 (depends on organization_reparent_request [Depth 2],
 --          body_master, position_master, organization, person)
 -- Version: 1.1 (2026-10-31: SOURCE_PARENT_PRESIDENT step added, step_order 1..4;
---          existing DBs get 09_organization_reparent_step_source_role_patch.sql)
+--          hard rebuild, no ALTER patch)
 -- Authority: Owner rule (2026-10-30) — see 06_organization_reparent_request.sql.
 --
 -- Approval chain, in all cases:

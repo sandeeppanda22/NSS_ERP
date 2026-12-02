@@ -143,13 +143,10 @@ class TestOwnerDecisionPatchesWiring:
         assert re.search(r'(run_sql|Invoke-Sql) "assets_property permissions revoke patch"', text)
 
     @pytest.mark.parametrize("script", SCRIPTS)
-    def test_belongs_to_patch_runs_after_the_tables_and_guards(self, script):
+    def test_belongs_to_has_no_separate_patch_any_more(self, script):
         text = (REPO / script).read_text(encoding="utf-8")
-        fn = text.index('09_asset_custodian_org_type_function.sql"')
-        bt = text.index('10_assets_property_belongs_to_patch.sql"')
-        ref = text.index('01_assets_property_reference_data_patch.sql"')
-        assert fn < bt < ref
-        assert re.search(r'(run_sql|Invoke-Sql) "assets_property_belongs_to_patch"', text)
+        assert "belongs_to_patch" not in text
+        assert not (REPO / "database/ddl/11_assets_property/10_assets_property_belongs_to_patch.sql").exists()
 
     def test_grant_patch_no_longer_inserts_the_withdrawn_pairs(self):
         sql = (REPO / "database/seed/00_bootstrap/05_assets_property_permissions_patch.sql").read_text(encoding="utf-8")
@@ -166,15 +163,12 @@ class TestOwnerDecisionPatchesWiring:
         assert "is_active  = FALSE" in code and "deleted_at = NOW()" in code
         assert "rp.is_active           = TRUE" in code            # idempotent: only still-active rows
 
-    def test_belongs_to_is_in_both_the_table_ddl_and_the_patch(self):
+    def test_belongs_to_is_in_the_table_ddl(self):
         for table, ddl in (("property", "01_property.sql"), ("asset", "02_asset.sql")):
             text = (REPO / "database/ddl/11_assets_property" / ddl).read_text(encoding="utf-8")
             assert "belongs_to_organization_pk UUID NULL" in text
             assert f"fk_{table}_belongs_to_org" in text and f"idx_{table}_belongs_to_org" in text
-        patch = (REPO / "database/ddl/11_assets_property/10_assets_property_belongs_to_patch.sql").read_text(encoding="utf-8")
-        assert patch.count("ADD COLUMN IF NOT EXISTS belongs_to_organization_pk UUID NULL") == 2
-        assert patch.count("CREATE INDEX IF NOT EXISTS") == 2
-        assert "REFERENCES nss.organization (organization_pk)" in patch
+            assert "ADD COLUMN" not in text
 
     def test_validate_sh_and_ps1_carry_the_same_new_checks(self):
         sh = (REPO / "database/scripts/03_validate.sh").read_text(encoding="utf-8")
@@ -204,13 +198,10 @@ class TestAcquisitionAndTerminalCustodyWiring:
     TERMINAL = "12_assets_property_terminal_custody_patch.sql"
 
     @pytest.mark.parametrize("script", SCRIPTS)
-    def test_acquisition_patch_runs_after_belongs_to_and_before_the_reference_patch(self, script):
+    def test_acquisition_has_no_separate_patch_any_more(self, script):
         text = (REPO / script).read_text(encoding="utf-8")
-        bt = text.index('10_assets_property_belongs_to_patch.sql"')
-        acq = text.index(self.ACQ + '"')
-        ref = text.index('01_assets_property_reference_data_patch.sql"')
-        assert bt < acq < ref
-        assert re.search(r'(run_sql|Invoke-Sql) "assets_property_acquisition_method_patch"', text)
+        assert "acquisition_method_patch" not in text
+        assert not (self.DDL / self.ACQ).exists()
 
     @pytest.mark.parametrize("script", SCRIPTS)
     def test_terminal_custody_patch_runs_after_the_reference_patch_that_seeds_its_end_reasons(self, script):
@@ -221,19 +212,15 @@ class TestAcquisitionAndTerminalCustodyWiring:
         assert re.search(r'(run_sql|Invoke-Sql) "assets_property_terminal_custody_patch"', text)
 
     @pytest.mark.parametrize("script", SCRIPTS[:2])
-    def test_build_header_lists_both_patches(self, script):
+    def test_build_header_lists_the_terminal_patch(self, script):
         text = (REPO / script).read_text(encoding="utf-8")
-        assert f"ddl/11_assets_property/{self.ACQ}" in text and f"ddl/11_assets_property/{self.TERMINAL}" in text
+        assert f"ddl/11_assets_property/{self.TERMINAL}" in text
 
-    def test_acquisition_column_is_in_both_table_ddl_and_the_patch(self):
+    def test_acquisition_column_is_in_the_table_ddl(self):
         for table, ddl in (("property", "01_property.sql"), ("asset", "02_asset.sql")):
             text = (self.DDL / ddl).read_text(encoding="utf-8")
             assert "acquisition_method_master_data_pk UUID NULL" in text
             assert f"fk_{table}_acquisition_method" in text and f"idx_{table}_acquisition_method" in text
-        patch = (self.DDL / self.ACQ).read_text(encoding="utf-8")
-        assert patch.count("ADD COLUMN IF NOT EXISTS acquisition_method_master_data_pk UUID NULL") == 2
-        assert patch.count("CREATE INDEX IF NOT EXISTS") == 2
-        assert "REFERENCES nss.master_data (master_data_pk)" in patch
 
     def test_reference_patch_seeds_the_category_and_the_two_terminal_end_reasons(self):
         sql = (REPO / "database/seed/11_assets_property/01_assets_property_reference_data_patch.sql").read_text(encoding="utf-8")

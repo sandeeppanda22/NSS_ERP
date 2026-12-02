@@ -42,7 +42,6 @@ from tests.api.test_local_sakha_id import (  # noqa: F401
 pytestmark = pytest.mark.integration
 
 REPO = Path(__file__).resolve().parents[2]
-PATCH_SQL = REPO / "database/ddl/06_authentication/06_registration_claim_legacy_member_patch.sql"
 
 
 # ── the shared validator (pure; no DB) ────────────────────────────────────
@@ -386,41 +385,21 @@ class TestRegistrationClaimLegacyColumns:
         cur.execute("ROLLBACK TO SAVEPOINT chk")
         cur.close()
 
-    def test_patch_is_idempotent_on_an_already_patched_table(self, write_conn):
-        cur = write_conn.cursor()
-        cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE is_legacy_member) FROM nss.registration_claim")
-        before = cur.fetchone()
-        cur.execute(PATCH_SQL.read_text())
-        cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE is_legacy_member) FROM nss.registration_claim")
-        assert cur.fetchone() == before
-        cur.close()
-
-    def test_patch_defaults_existing_claims_by_whether_they_carry_a_number(self):
-        """Source check of the default-derivation (a pre-existing-DB-only path
-        that cannot be exercised on an already-patched database)."""
-        sql = PATCH_SQL.read_text()
-        assert "SET is_legacy_member = TRUE" in sql and "claimed_local_sakha_number IS NOT NULL" in sql
-        assert "SET darshak_is_legacy_member = TRUE" in sql and "darshak_local_sakha_number IS NOT NULL" in sql
-        assert "NULLIF(BTRIM(claimed_local_sakha_number), '')" in sql, "blank numbers normalised first"
-        # The data change happens only when the column is first added.
-        assert sql.index("ADD COLUMN is_legacy_member") < sql.index("SET is_legacy_member = TRUE")
-        assert "IF NOT EXISTS" in sql
+    def test_the_table_ddl_carries_the_columns_and_checks_and_no_patch_remains(self):
+        sql = (REPO / "database/ddl/06_authentication/03_registration_claim.sql").read_text()
+        assert "is_legacy_member BOOLEAN NOT NULL DEFAULT FALSE" in sql
+        assert "darshak_is_legacy_member BOOLEAN NOT NULL DEFAULT FALSE" in sql
         assert "chk_registration_claim_legacy_home" in sql and "chk_registration_claim_legacy_darshak" in sql
+        assert "ADD COLUMN" not in sql
+        assert not (REPO / "database/ddl/06_authentication/06_registration_claim_legacy_member_patch.sql").exists()
 
 
 # ── build wiring (source) ──────────────────────────────────────────────────
 
 class TestPatchWiring:
-    @pytest.mark.parametrize("script,needle", [
-        ("database/scripts/02_build.sh", "06_authentication/06_registration_claim_legacy_member_patch.sql"),
-        ("render_build.sh", "06_authentication/06_registration_claim_legacy_member_patch.sql"),
-        ("database/scripts/02_build.ps1", "06_authentication\\06_registration_claim_legacy_member_patch.sql"),
-    ])
-    def test_patch_is_wired_after_the_registration_claim_ddl(self, script, needle):
-        # Code lines only: build-script headers list the patch files in comments.
-        text = "\n".join(l for l in (REPO / script).read_text().splitlines() if not l.lstrip().startswith("#"))
-        assert needle in text
-        assert text.index("03_registration_claim.sql") < text.index(needle)
+    @pytest.mark.parametrize("script", ["database/scripts/02_build.sh", "render_build.sh", "database/scripts/02_build.ps1"])
+    def test_no_separate_patch_is_run_any_more(self, script):
+        assert "06_registration_claim_legacy_member_patch" not in (REPO / script).read_text()
 
     @pytest.mark.parametrize("script", ["database/scripts/03_validate.sh", "database/scripts/03_validate.ps1"])
     def test_validate_checks_the_columns_and_constraints(self, script):

@@ -1,7 +1,7 @@
 """
 NSS ERP — Finance: the Kendra annual budget (Bye-Law, FIN-BR-041).
 
-``/api/v1/finance`` (9 endpoints). The rules live in ``api/services/finance_budget.py`` (one place); this router checks permission +
+``/api/v1/finance`` (10 endpoints). The rules live in ``api/services/finance_budget.py`` (one place); this router checks permission +
 admin scope, calls them and audits every change.
 
   GET    /budgets                              list (filters: financial_year_pk, organization_pk, status)  FINANCE_VIEW + scope

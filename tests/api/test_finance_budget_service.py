@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DDL = ROOT / "database" / "ddl" / "14_finance"
 BUDGET_DDL = (DDL / "21_finance_budget.sql").read_text(encoding="utf-8")
 LINE_DDL = (DDL / "22_finance_budget_line.sql").read_text(encoding="utf-8")
-PATCH_DDL = (DDL / "23_finance_budget_letters_patch.sql").read_text(encoding="utf-8")
 TODAY = date(2026, 11, 22)
 
 
@@ -362,22 +361,19 @@ class TestLetterWiring:
                       "views_correspondence_pk", "views_inward_reference"):
             assert field in S.BudgetResponse.model_fields, field
 
-    def test_the_ddl_and_the_patch_carry_the_two_letter_links(self):
+    def test_the_ddl_carries_the_two_letter_links(self):
         for column in ("referral_correspondence_pk", "views_correspondence_pk"):
             assert re.search(rf"^\s+{column} UUID NULL", BUDGET_DDL, re.M), column
-            assert f"ADD COLUMN IF NOT EXISTS {column} UUID NULL" in PATCH_DDL
         for fk in ("fk_finance_budget_referral_letter", "fk_finance_budget_views_letter"):
-            assert f"CONSTRAINT {fk}" in BUDGET_DDL and fk in PATCH_DDL and "REFERENCES nss.correspondence (correspondence_pk)" in BUDGET_DDL
-        assert "IF NOT EXISTS (SELECT 1 FROM pg_constraint" in PATCH_DDL                     # the constraints are idempotent too
+            assert f"CONSTRAINT {fk}" in BUDGET_DDL and "REFERENCES nss.correspondence (correspondence_pk)" in BUDGET_DDL
+        for idx in ("idx_finance_budget_referral_letter", "idx_finance_budget_views_letter"):
+            assert idx in BUDGET_DDL
+        assert "ADD COLUMN" not in BUDGET_DDL
 
-    @pytest.mark.parametrize("script,needle", [("database/scripts/02_build.sh", 'run_sql "finance budget letters patch"'),
-                                                ("render_build.sh", 'run_sql "finance budget letters patch"'),
-                                                ("database/scripts/02_build.ps1", 'Invoke-Sql "finance budget letters patch"')])
-    def test_the_patch_runs_on_every_build_after_the_budget_tables(self, script, needle):
-        text = (ROOT / script).read_text(encoding="utf-8")
-        assert needle in text and "23_finance_budget_letters_patch.sql" in text
-        assert text.index("22_finance_budget_line.sql") < text.index("23_finance_budget_letters_patch.sql")
-        assert text.index("09_correspondence") < text.index("23_finance_budget_letters_patch.sql")        # the Correspondence tables exist first
+    @pytest.mark.parametrize("script", ["database/scripts/02_build.sh", "render_build.sh", "database/scripts/02_build.ps1"])
+    def test_there_is_no_separate_letters_patch_any_more(self, script):
+        assert "23_finance_budget_letters_patch" not in (ROOT / script).read_text(encoding="utf-8")
+        assert not (DDL / "23_finance_budget_letters_patch.sql").exists()
 
     def test_the_budget_files_its_letters_through_the_one_correspondence_function(self):
         router = (ROOT / "api/routers/finance_budget.py").read_text(encoding="utf-8")

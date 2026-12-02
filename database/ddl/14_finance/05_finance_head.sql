@@ -208,6 +208,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_finance_head_template_code
     ON nss.finance_head (head_code)
     WHERE organization_pk IS NULL;
 
+CREATE INDEX IF NOT EXISTS idx_finance_head_source
+    ON nss.finance_head (template_head_pk) WHERE template_head_pk IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_finance_head_org
     ON nss.finance_head (organization_pk) WHERE organization_pk IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_finance_head_pranami

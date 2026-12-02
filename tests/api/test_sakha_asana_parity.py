@@ -208,22 +208,14 @@ class TestPatchWiring:
         assert fn < membership and fn < governance
 
     @pytest.mark.parametrize("script", _BUILD_SCRIPTS)
-    def test_step_role_patch_is_wired_after_the_step_table(self, script):
-        # Code lines only: the script headers also LIST the patch files (comments),
-        # which would otherwise match before the real run_sql/Invoke-Sql lines.
-        text = "\n".join(l for l in (REPO / script).read_text().splitlines() if not l.lstrip().startswith("#"))
-        ddl = text.index("07_organization_reparent_step.sql")
-        patch = text.index("09_organization_reparent_step_source_role_patch.sql")
-        assert patch > ddl
+    def test_no_step_role_patch_is_run_any_more(self, script):
+        assert "09_organization_reparent_step_source_role_patch" not in (REPO / script).read_text()
 
-    def test_step_ddl_and_patch_allow_the_new_role_and_four_steps(self):
-        for rel in (
-            "database/ddl/02_organization/07_organization_reparent_step.sql",
-            "database/ddl/02_organization/09_organization_reparent_step_source_role_patch.sql",
-        ):
-            text = (REPO / rel).read_text()
-            assert "'SOURCE_PARENT_PRESIDENT'" in text, rel
-            assert "BETWEEN 1 AND 4" in text, rel
+    def test_step_ddl_allows_the_new_role_and_four_steps(self):
+        text = (REPO / "database/ddl/02_organization/07_organization_reparent_step.sql").read_text()
+        assert "'SOURCE_PARENT_PRESIDENT'" in text
+        assert "BETWEEN 1 AND 4" in text
+        assert not (REPO / "database/ddl/02_organization/09_organization_reparent_step_source_role_patch.sql").exists()
 
     def test_service_roles_are_all_in_the_ddl_check(self):
         from api.services import org_reparent_service as svc

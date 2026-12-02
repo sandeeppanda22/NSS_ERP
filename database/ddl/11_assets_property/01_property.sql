@@ -34,12 +34,10 @@
 --   - No financial columns of any kind (AP-060/061/063).
 --
 -- belongs_to_organization_pk (GDR-010 item 4, 2026-11-02): added to this file
---   for fresh builds; existing databases get it from
---   10_assets_property_belongs_to_patch.sql (this file is existence-gated).
+--   in the CREATE TABLE (hard rebuild, no ALTER patch).
 --
 -- acquisition_method_master_data_pk (GDR-010 §2E (open question 4), 2026-11-03): added here for
---   fresh builds; existing databases get it from
---   11_assets_property_acquisition_method_patch.sql.
+--   in the CREATE TABLE (hard rebuild, no ALTER patch).
 --
 -- Note: Audit actor FKs (*_by_sangha_sevi_pk) are NULLABLE columns; their FK
 --       constraints are deferred to Pass 2 per the project-wide convention.

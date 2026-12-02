@@ -296,11 +296,11 @@ class TestDueDateAndWhatMembersSee:
         closing = inspect.getsource(finance_setup.set_head_portal).split("else:\n            # Closing")[1]
         assert 'values = {"allow_upi": False}' in closing and '"is_pranami"' not in closing.split("F._update_row")[0]
 
-    def test_the_column_and_its_patch_are_wired_into_every_build_script(self):
+    def test_the_column_is_in_the_table_ddl_and_no_patch_remains(self):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[2]
         assert "due_date DATE NULL" in (root / "database/ddl/14_finance/05_finance_head.sql").read_text()
-        assert "ADD COLUMN IF NOT EXISTS due_date" in (root / "database/ddl/14_finance/20_finance_head_due_date_patch.sql").read_text()
+        assert not (root / "database/ddl/14_finance/20_finance_head_due_date_patch.sql").exists()
         for script in ("database/scripts/02_build.sh", "database/scripts/02_build.ps1", "render_build.sh"):
-            assert "20_finance_head_due_date_patch.sql" in (root / script).read_text(), script
+            assert "20_finance_head_due_date_patch.sql" not in (root / script).read_text(), script

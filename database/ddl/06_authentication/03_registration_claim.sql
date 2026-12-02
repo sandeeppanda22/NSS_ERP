@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS nss.registration_claim
 
     -- Legacy flag and number always agree: legacy <=> a number is stored.
     -- (The API reports a mismatch as a clear 422 first; these are the
-    -- backstop. Patch: 06_registration_claim_legacy_member_patch.sql.)
+    -- backstop.)
     CONSTRAINT chk_registration_claim_legacy_home
         CHECK (is_legacy_member = (claimed_local_sakha_number IS NOT NULL)),
 
