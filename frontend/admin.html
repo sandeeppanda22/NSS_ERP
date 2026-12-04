@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/assets/css/nss-combobox.css">
     <link rel="stylesheet" href="/assets/css/nss-theme.css">
     <script src="/assets/js/nss-config.js"></script>
+    <script src="/assets/js/nss-person-info.js"></script>
     <script src="/assets/js/nss-location.js"></script>
     <script src="/assets/js/nss-dialog.js"></script>
     <script src="/assets/js/auth.js"></script>
@@ -3519,15 +3520,9 @@
 <div class="data-card-body md-body">
                                                             <div class="data-rows md-facts">
                                                                 <div class="data-row"><span class="data-label">Person ID</span><span class="data-value mono" x-text="pdSelected && pdSelected.person_id"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.date_of_birth"><span class="data-label">Date of Birth</span><span class="data-value" x-text="pdSelected && NSS.formatDate ? NSS.formatDate(pdSelected.date_of_birth) : (pdSelected && pdSelected.date_of_birth)"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.gender_name"><span class="data-label">Gender</span><span class="data-value" x-text="pdSelected && pdSelected.gender_name"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.marital_status_name"><span class="data-label">Marital Status</span><span class="data-value" x-text="pdSelected && pdSelected.marital_status_name"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.blood_group_name"><span class="data-label">Blood Group</span><span class="data-value" x-text="pdSelected && pdSelected.blood_group_name"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.mobile_number"><span class="data-label">Mobile</span><span class="data-value mono" x-text="pdSelected ? ((pdSelected.country_phone_code || '') + ' ' + (pdSelected.mobile_number || '')) : ''"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.email"><span class="data-label">Email</span><span class="data-value" x-text="pdSelected && pdSelected.email"></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.emergency_contact_name"><span class="data-label">Emergency Contact</span><span class="data-value" style="text-align: right;"><span x-text="pdSelected && pdSelected.emergency_contact_name"></span><span style="color:#64748b;" x-show="pdSelected && pdSelected.emergency_relationship_name" x-text="pdSelected && pdSelected.emergency_relationship_name ? ' (' + pdSelected.emergency_relationship_name + ')' : ''"></span><span class="mono" style="display:block; color:#64748b; font-size:0.78rem;" x-show="pdSelected && pdSelected.emergency_contact_phone" x-text="pdSelected && pdSelected.emergency_contact_phone"></span></span></div>
+                                                                <!-- Shared personal-information rows (nss-person-info.js); display:contents keeps them in this grid -->
+                                                                <div style="display: contents;" x-person-info.hide-empty.no-name.no-code="NSSPersonInfo.fromPerson(pdSelected)"></div>
                                                                 <div class="data-row" x-show="pdSelected && pdSelected.aadhaar_last4"><span class="data-label">Aadhaar</span><span class="data-value"><span class="mono" x-text="pdSelected ? NSS.aadhaar.mask(pdSelected.aadhaar_last4) : ''"></span><span style="font-size:0.75rem;color:#6b7280;" x-show="pdSelected && pdSelected.aadhaar_full_on_file"> (full number on file)</span><button type="button" class="btn-action" style="margin-left:0.5rem;" x-show="canViewSensitive && pdSelected && pdSelected.aadhaar_full_on_file" @click="revealAadhaar(pdSelected.person_pk, pdSelected.person_name)">Reveal Aadhaar</button></span></div>
-                                                                <div class="data-row" x-show="pdSelected && pdSelected.remarks"><span class="data-label">Remarks</span><span class="data-value" x-text="pdSelected && pdSelected.remarks"></span></div>
                                                             </div>
 
                                                             <div class="md-section" x-show="pdAddresses.length">
@@ -12289,50 +12284,8 @@
                                         <!-- Read-only view -->
                                         <template x-if="!profileEdit.loading && !profileEdit.error && !profileEdit.editing">
                                             <div class="data-rows">
-                                                <div class="data-row">
-                                                    <span class="data-label">Full Name</span>
-                                                    <span class="data-value" x-text="[profileEdit.form.first_name, profileEdit.form.middle_name, profileEdit.form.last_name].filter(Boolean).join(' ') || '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Date of Birth</span>
-                                                    <span class="data-value" x-text="formatDate(profileEdit.form.date_of_birth) || '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Gender</span>
-                                                    <span class="data-value" x-text="(genders.find(g => g.master_data_pk === profileEdit.form.gender_master_data_pk) || {}).value_name || '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Marital Status</span>
-                                                    <span class="data-value" x-text="(maritalStatuses.find(g => g.master_data_pk === profileEdit.form.marital_status_master_data_pk) || {}).value_name || '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Blood Group</span>
-                                                    <span class="data-value" x-text="(bloodGroups.find(g => g.master_data_pk === profileEdit.form.blood_group_master_data_pk) || {}).value_name || '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Mobile</span>
-                                                    <span class="data-value mono" x-text="profileEdit.form.mobile_number ? (profileEdit.form.country_phone_code + ' ' + profileEdit.form.mobile_number) : '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Email</span>
-                                                    <span class="data-value" x-text="profileEdit.form.email || '—'"></span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Emergency Contact</span>
-                                                    <span class="data-value">
-                                                        <span x-text="profileEdit.form.emergency_contact_name || '—'"></span>
-                                                        <template x-if="profileEdit.form.emergency_contact_phone">
-                                                            <span class="mono" x-text="' (' + profileEdit.form.emergency_contact_phone + ')'"></span>
-                                                        </template>
-                                                        <template x-if="profileEdit.form.emergency_relationship_master_data_pk">
-                                                            <span style="font-size: 0.75rem; color: #6b7280;" x-text="' — ' + ((relationships.find(g => g.master_data_pk === profileEdit.form.emergency_relationship_master_data_pk) || {}).value_name || '')"></span>
-                                                        </template>
-                                                    </span>
-                                                </div>
-                                                <div class="data-row">
-                                                    <span class="data-label">Remarks</span>
-                                                    <span class="data-value" x-text="profileEdit.form.remarks || '—'"></span>
-                                                </div>
+                                                <!-- Shared personal-information rows (nss-person-info.js) -->
+                                                <div class="data-rows" style="padding: 0;" x-person-info="NSSPersonInfo.fromForm(profileEdit.form, { genders, maritalStatuses, bloodGroups, relationships })"></div>
                                                 <div class="data-row" x-show="profileEdit.aadhaar.last4">
                                                     <span class="data-label">Aadhaar</span>
                                                     <span class="data-value">
@@ -12352,91 +12305,8 @@
                                                 <template x-if="profileEdit.saveError">
                                                     <div class="alert-msg alert-error" x-text="profileEdit.saveError"></div>
                                                 </template>
-                                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem;">
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">First Name *</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.first_name">
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Middle Name</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.middle_name">
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Last Name</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.last_name">
-                                                    </div>
-                                                </div>
-                                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-top: 0.25rem;">
-                                                    <div class="form-group" style="margin-bottom: 0.25rem; position: relative;" x-data="nssDatePicker('profileEdit.form.date_of_birth', { maxToday: true })">
-                                                        <label class="form-label">Date of Birth</label>
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Gender</label>
-                                                        <select class="nss-select" x-model="profileEdit.form.gender_master_data_pk">
-                                                            <option value="">Select...</option>
-                                                            <template x-for="g in genders" :key="g.master_data_pk">
-                                                                <option :value="g.master_data_pk" x-text="g.value_name"></option>
-                                                            </template>
-                                                        </select>
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Marital Status</label>
-                                                        <select class="nss-select" x-model="profileEdit.form.marital_status_master_data_pk">
-                                                            <option value="">Select...</option>
-                                                            <template x-for="g in maritalStatuses" :key="g.master_data_pk">
-                                                                <option :value="g.master_data_pk" x-text="g.value_name"></option>
-                                                            </template>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-top: 0.25rem;">
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Blood Group</label>
-                                                        <select class="nss-select" x-model="profileEdit.form.blood_group_master_data_pk">
-                                                            <option value="">Select...</option>
-                                                            <template x-for="g in bloodGroups" :key="g.master_data_pk">
-                                                                <option :value="g.master_data_pk" x-text="g.value_name"></option>
-                                                            </template>
-                                                        </select>
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Country Code</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.country_phone_code" placeholder="+91">
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Mobile</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.mobile_number">
-                                                    </div>
-                                                </div>
-                                                <div style="display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin-top: 0.25rem;">
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Email</label>
-                                                        <input type="email" class="form-input" x-model="profileEdit.form.email">
-                                                    </div>
-                                                </div>
-                                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-top: 0.25rem;">
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Emergency Contact Name</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.emergency_contact_name">
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Emergency Contact Phone</label>
-                                                        <input type="text" class="form-input" x-model="profileEdit.form.emergency_contact_phone">
-                                                    </div>
-                                                    <div class="form-group" style="margin-bottom: 0.25rem;">
-                                                        <label class="form-label">Relationship</label>
-                                                        <select class="nss-select" x-model="profileEdit.form.emergency_relationship_master_data_pk">
-                                                            <option value="">Select...</option>
-                                                            <template x-for="g in relationships" :key="g.master_data_pk">
-                                                                <option :value="g.master_data_pk" x-text="g.value_name"></option>
-                                                            </template>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="form-group" style="margin-bottom: 0.25rem; margin-top: 0.25rem;">
-                                                    <label class="form-label">Remarks</label>
-                                                    <textarea class="form-input" rows="2" x-model="profileEdit.form.remarks"></textarea>
-                                                </div>
+                                                <!-- Shared personal-information fields (nss-person-info.js) -->
+                                                <div x-person-form="'profileEdit.form'" data-layout="grid"></div>
                                                 <div class="form-group" style="margin-bottom: 0.25rem; margin-top: 0.25rem;">
                                                     <label class="form-label">Aadhaar number (optional)</label>
                                                     <div class="form-hint" x-show="profileEdit.aadhaar.last4" x-text="'Currently on file: ' + NSS.aadhaar.mask(profileEdit.aadhaar.last4) + (profileEdit.aadhaar.fullOnFile ? ' (full number on file). Leave blank to keep it.' : '')"></div>

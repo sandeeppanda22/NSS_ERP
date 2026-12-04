@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/assets/css/nss-combobox.css">
     <link rel="stylesheet" href="/assets/css/nss-theme.css">
     <script src="/assets/js/nss-config.js"></script>
+    <script src="/assets/js/nss-person-info.js"></script>
     <script src="/assets/js/nss-location.js"></script>
     <script src="/assets/js/nss-dialog.js"></script>
     <script src="/assets/js/auth.js"></script>
@@ -1340,46 +1341,8 @@
 
                                 <!-- View mode -->
                                 <div class="data-rows" x-show="!editingProfile">
-                                    <div class="data-row">
-                                        <span class="data-label">Full Name</span>
-                                        <span class="data-value" x-text="person.display_name || user.person_name || '—'"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.person_id">
-                                        <span class="data-label">Person Code</span>
-                                        <span class="data-value mono" x-text="person.person_id || '—'"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.gender_name">
-                                        <span class="data-label">Gender</span>
-                                        <span class="data-value" x-text="person.gender_name || '—'"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.date_of_birth">
-                                        <span class="data-label">Date of Birth</span>
-                                        <span class="data-value" x-text="formatDate(person.date_of_birth)"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.marital_status_name">
-                                        <span class="data-label">Marital Status</span>
-                                        <span class="data-value" x-text="person.marital_status_name || '—'"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.blood_group_name">
-                                        <span class="data-label">Blood Group</span>
-                                        <span class="data-value" x-text="person.blood_group_name || '—'"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.mobile_number">
-                                        <span class="data-label">Mobile</span>
-                                        <span class="data-value mono" x-text="formatPhone(person.country_phone_code, person.mobile_number)"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.email">
-                                        <span class="data-label">Email</span>
-                                        <span class="data-value" x-text="person.email || '—'"></span>
-                                    </div>
-                                    <div class="data-row" x-show="person.emergency_contact_name || person.emergency_contact_phone">
-                                        <span class="data-label">Emergency Contact</span>
-                                        <span class="data-value" style="text-align: right;">
-                                            <span x-text="person.emergency_contact_name || '—'"></span>
-                                            <span style="color: #64748b;" x-show="person.emergency_relationship_name" x-text="person.emergency_relationship_name ? ' (' + person.emergency_relationship_name + ')' : ''"></span>
-                                            <span class="mono" style="display: block; color: #64748b; font-size: 0.78rem;" x-show="person.emergency_contact_phone" x-text="person.emergency_contact_phone"></span>
-                                        </span>
-                                    </div>
+                                    <!-- Shared personal-information rows (nss-person-info.js) -->
+                                    <div style="display: contents;" x-person-info.hide-empty="NSSPersonInfo.fromPerson(person, { fullName: user.person_name })"></div>
                                     <div class="data-row" x-show="member.organization_name">
                                         <span class="data-label">Sakha Sangha</span>
                                         <span class="data-value" x-text="member.organization_name || '—'"></span>
@@ -1399,25 +1362,8 @@
                                         <div class="alert-msg alert-success" x-text="profileSuccess" style="margin-bottom: 0.75rem;"></div>
                                     </template>
 
-                                    <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.5rem;">
-                                        <div>
-                                            <label class="form-label">Mobile Number</label>
-                                            <div style="display: flex; gap: 0.35rem;">
-                                                <input type="text" class="form-input" x-model="profileForm.country_phone_code"
-                                                       placeholder="+91" style="width: 5rem;">
-                                                <input type="text" class="form-input" x-model="profileForm.mobile_number"
-                                                       placeholder="Mobile number" style="flex: 1;">
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <label class="form-label">Email</label>
-                                            <input type="email" class="form-input" x-model="profileForm.email"
-                                                   placeholder="Email address">
-                                        </div>
-                                        <div x-data="nssDatePicker('profileForm.date_of_birth', { maxToday: true })" style="position: relative;" data-dp-input-class="form-input nss-dp-input">
-                                            <label class="form-label">Date of Birth</label>
-                                        </div>
-                                    </div>
+                                    <!-- Shared personal-information fields (nss-person-info.js); a member edits only these three -->
+                                    <div x-person-form="'profileForm'" data-fields="mobile,email,date_of_birth" data-layout="stack" style="margin-top: 0.5rem;"></div>
 
                                     <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
                                         <button class="btn-action primary" @click="saveProfile()" :disabled="profileSaving"
@@ -1989,7 +1935,7 @@
                                                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.375rem 0.75rem;font-size:0.75rem;">
                                                         <div>
                                                             <span class="detail-label">DOB</span>
-                                                            <div style="font-weight:500;color:#374151;" x-text="formatDate(selectedPersonDetail.date_of_birth)"></div>
+                                                            <div style="font-weight:500;color:#374151;" x-text="NSS.formatDob(selectedPersonDetail.date_of_birth)"></div>
                                                         </div>
                                                         <div>
                                                             <span class="detail-label">Gender</span>
@@ -2432,7 +2378,7 @@
                                                                     <td style="padding:0.4rem 0.5rem;font-family:ui-monospace,monospace;white-space:nowrap;color:#374151;" x-text="r.person_id"></td>
                                                                     <td style="padding:0.4rem 0.5rem;font-weight:500;white-space:nowrap;color:#1e293b;" x-text="[r.first_name, r.middle_name, r.last_name].filter(Boolean).join(' ')"></td>
                                                                     <td style="padding:0.4rem 0.5rem;white-space:nowrap;color:#64748b;" x-text="r.gender_name || '—'"></td>
-                                                                    <td style="padding:0.4rem 0.5rem;white-space:nowrap;color:#64748b;" x-text="r.date_of_birth || '—'"></td>
+                                                                    <td style="padding:0.4rem 0.5rem;white-space:nowrap;color:#64748b;" x-text="NSS.formatDob(r.date_of_birth) || '—'"></td>
                                                                     <td style="padding:0.4rem 0.5rem;white-space:nowrap;color:#64748b;" x-text="formatPhone(r.country_phone_code, r.mobile_number)"></td>
                                                                     <td style="padding:0.4rem 0.5rem;white-space:nowrap;">
                                                                         <span class="badge badge-xs" :class="r.is_active ? 'badge-status-active' : 'badge-status-inactive'" x-text="r.is_active ? 'Active' : 'Inactive'"></span>
@@ -5604,7 +5550,7 @@
                                                                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.375rem 0.75rem;font-size:0.75rem;">
                                                                                 <div>
                                                                                     <span class="detail-label">DOB</span>
-                                                                                    <div style="font-weight:500;color:#374151;" x-text="formatDate(orgSelectedPersonDetail.date_of_birth)"></div>
+                                                                                    <div style="font-weight:500;color:#374151;" x-text="NSS.formatDob(orgSelectedPersonDetail.date_of_birth)"></div>
                                                                                 </div>
                                                                                 <div>
                                                                                     <span class="detail-label">Gender</span>

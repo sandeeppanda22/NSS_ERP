@@ -1292,9 +1292,26 @@ const NSS = {
      */
     formatDate(dateStr) {
         if (!dateStr) return "";
+        // A plain calendar date (YYYY-MM-DD) is formatted from its own parts: new Date() reads it as
+        // midnight UTC, which a time-zone shift can move to another day (or show as a time).
+        const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr).slice(0, 10));
+        if (plain && String(dateStr).length <= 10) {
+            return Number(plain[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(plain[2]) - 1] + " " + plain[1];
+        }
         return new Date(dateStr).toLocaleDateString("en-GB", {
             day: "numeric", month: "short", year: "numeric"
         });
+    },
+
+    /**
+     * Date of birth (and any other calendar date) as "28 May 1992" — never a time. Accepts a date
+     * or a datetime string and keeps only its date part, so no time-zone can shift it.
+     * @param {string} dateStr
+     * @returns {string} "" when empty
+     */
+    formatDob(dateStr) {
+        if (!dateStr) return "";
+        return NSS.formatDate(String(dateStr).slice(0, 10));
     },
 
     /**
