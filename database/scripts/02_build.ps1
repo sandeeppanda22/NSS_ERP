@@ -732,6 +732,7 @@ Invoke-Ddl "guide_step" "guide_step" "$DdlBase\15_guide\02_guide_step.sql"
 Invoke-Ddl "guide_faq" "guide_faq" "$DdlBase\15_guide\03_guide_faq.sql"
 Invoke-Sql "guide content (en)" "$SeedBase\15_guide\01_guide_content_en.sql"
 Invoke-Sql "guide content (en) organizations" "$SeedBase\15_guide\02_guide_content_en_organizations.sql"
+Invoke-Sql "guide content (en) member profile" "$SeedBase\15_guide\03_guide_content_en_member_profile.sql"
 Write-Host ""
 
 # -------------------------------------------------
