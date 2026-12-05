@@ -1,0 +1,361 @@
+/* NSS ERP — User Guide page (guide.html). Large, plain, high-contrast styling for readers
+ * who are not technical. Every rule is prefixed guide- or scoped to .guide-page so it
+ * cannot disturb the other pages. No !important. */
+
+.guide-page {
+    background: #f5f7fb;
+    color: #1f2937;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    min-height: 100vh;
+}
+
+.guide-header {
+    background: #1e3a5f;
+    color: #ffffff;
+    padding: 1.5rem 1rem;
+}
+
+.guide-header-inner {
+    max-width: 62rem;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.guide-kicker {
+    font-size: 0.95rem;
+    opacity: 0.85;
+    margin: 0;
+}
+
+.guide-title {
+    font-size: 2.1rem;
+    font-weight: 700;
+    margin: 0.1rem 0 0.25rem;
+}
+
+.guide-lead {
+    margin: 0;
+    opacity: 0.95;
+}
+
+.guide-header-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.guide-main {
+    max-width: 62rem;
+    margin: 0 auto;
+    padding: 1.25rem 1rem 3rem;
+}
+
+.guide-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+}
+
+.guide-search {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1 1 22rem;
+}
+
+.guide-label {
+    font-weight: 600;
+}
+
+.guide-help {
+    font-size: 0.95rem;
+    color: #4b5563;
+}
+
+.guide-input {
+    font-size: 1.1rem;
+    padding: 0.7rem 0.9rem;
+    border: 2px solid #9ca3af;
+    border-radius: 0.5rem;
+    background: #ffffff;
+    color: #111827;
+    width: 100%;
+}
+
+.guide-input:focus {
+    outline: 3px solid #93c5fd;
+    outline-offset: 1px;
+}
+
+.guide-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.guide-button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.65rem 1.1rem;
+    border-radius: 0.5rem;
+    border: 2px solid #1e3a5f;
+    background: #ffffff;
+    color: #1e3a5f;
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.guide-header .guide-button {
+    background: #ffffff;
+    color: #1e3a5f;
+    border-color: #ffffff;
+}
+
+.guide-button:hover {
+    background: #e0ecff;
+}
+
+.guide-button:focus-visible,
+.guide-topic-head:focus-visible,
+.guide-tab:focus-visible,
+.guide-faq-q:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.guide-state {
+    padding: 1rem;
+    background: #ffffff;
+    border-radius: 0.5rem;
+    border: 1px solid #d1d5db;
+}
+
+.guide-state-error {
+    border-color: #b91c1c;
+    color: #991b1b;
+    background: #fef2f2;
+}
+
+.guide-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.guide-tab {
+    padding: 0.75rem 1.25rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    border-radius: 0.5rem 0.5rem 0 0;
+    border: 2px solid #9ca3af;
+    border-bottom: none;
+    background: #e5e7eb;
+    color: #374151;
+    cursor: pointer;
+}
+
+.guide-tab-active {
+    background: #ffffff;
+    color: #1e3a5f;
+    border-color: #1e3a5f;
+}
+
+.guide-admin-note {
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.guide-section {
+    margin-bottom: 2rem;
+}
+
+.guide-section-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1e3a5f;
+    margin: 0 0 0.75rem;
+}
+
+.guide-topic {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+}
+
+.guide-topic-head {
+    width: 100%;
+    text-align: left;
+    background: #ffffff;
+    border: none;
+    padding: 1rem 1.25rem;
+    display: grid;
+    gap: 0.2rem;
+    cursor: pointer;
+    color: #111827;
+}
+
+.guide-topic-head:hover {
+    background: #f1f5f9;
+}
+
+.guide-topic-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+}
+
+.guide-topic-summary {
+    font-size: 1.05rem;
+    color: #374151;
+}
+
+.guide-topic-action {
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: #1d4ed8;
+}
+
+.guide-topic-body {
+    padding: 0 1.25rem 1.25rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.guide-steps {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    counter-reset: guide-step;
+}
+
+.guide-step {
+    counter-increment: guide-step;
+    position: relative;
+    padding: 0 0 1rem 3rem;
+    margin-bottom: 0.5rem;
+}
+
+.guide-step::before {
+    content: counter(guide-step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 9999px;
+    background: #1e3a5f;
+    color: #ffffff;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.guide-step-text {
+    margin: 0.3rem 0 0.5rem;
+}
+
+.guide-figure {
+    margin: 0.5rem 0 0;
+}
+
+.guide-shot {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid #94a3b8;
+    border-radius: 0.5rem;
+}
+
+.guide-caption {
+    font-size: 0.95rem;
+    color: #4b5563;
+    margin-top: 0.25rem;
+}
+
+/* The caption is shown only when the picture failed to load (guide.js pictureFailed). */
+.guide-picture-note {
+    display: none;
+}
+
+.guide-picture-missing .guide-shot {
+    display: none;
+}
+
+.guide-picture-missing .guide-picture-note {
+    display: block;
+    border: 2px dashed #94a3b8;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    text-align: center;
+    background: #f8fafc;
+}
+
+.guide-faq {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    margin-bottom: 0.6rem;
+    padding: 0 1.25rem;
+}
+
+.guide-faq-q {
+    cursor: pointer;
+    font-weight: 700;
+    padding: 0.9rem 0;
+    font-size: 1.15rem;
+    list-style-position: outside;
+}
+
+.guide-faq-a {
+    padding: 0 0 1rem;
+    margin: 0;
+}
+
+/* Larger text (reader's choice, remembered in localStorage) */
+.guide-large.guide-page {
+    font-size: 1.35rem;
+}
+
+.guide-large .guide-section-title {
+    font-size: 1.85rem;
+}
+
+.guide-large .guide-topic-title {
+    font-size: 1.6rem;
+}
+
+.guide-large .guide-title {
+    font-size: 2.6rem;
+}
+
+/* Printing: keep the text, drop the chrome and the search box */
+@media print {
+    .guide-header-links,
+    .guide-toolbar,
+    .guide-tabs {
+        display: none;
+    }
+
+    .guide-page {
+        background: #ffffff;
+    }
+
+    .guide-topic-action {
+        display: none;
+    }
+}

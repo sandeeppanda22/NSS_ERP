@@ -721,6 +721,19 @@ Invoke-Sql "live_change_triggers" "$DdlBase\12_live_refresh\02_live_change_trigg
 Write-Host ""
 
 # -------------------------------------------------
+# Phase 11j: User Guide (3 tables, in-app help - owner request 2026-12-04)
+# guide_topic / guide_step / guide_faq depend only on permission_master (Phase 0).
+# The English content is an idempotent Invoke-Sql patch (ON CONFLICT DO NOTHING):
+# it runs every build, so new rows reach existing DBs and admin edits survive.
+# -------------------------------------------------
+Write-Host "[Phase 11j] User Guide - DDL (3 tables) + English content" -ForegroundColor Cyan
+Invoke-Ddl "guide_topic" "guide_topic" "$DdlBase\15_guide\01_guide_topic.sql"
+Invoke-Ddl "guide_step" "guide_step" "$DdlBase\15_guide\02_guide_step.sql"
+Invoke-Ddl "guide_faq" "guide_faq" "$DdlBase\15_guide\03_guide_faq.sql"
+Invoke-Sql "guide content (en)" "$SeedBase\15_guide\01_guide_content_en.sql"
+Write-Host ""
+
+# -------------------------------------------------
 # Phase 12: Grant nss_db_writer write access (Tier 5)
 # Must run AFTER Auth + Admin DDL so the tables exist.
 # Grants SELECT on ALL tables (login lookups) +

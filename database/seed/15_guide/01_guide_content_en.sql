@@ -1,0 +1,178 @@
+-- =====================================================
+-- NSS ERP
+-- Module: User Guide — English content (Tier 1: getting started, your details, admin basics)
+-- File: 01_guide_content_en.sql
+-- Authority: SOL-GUIDE-001 (docs/03_Solution/modules/guide/01_user_guide_solution.md)
+-- Idempotent patch (run_sql, every build): ON CONFLICT DO NOTHING, so an admin's
+-- later edits in the database are never overwritten, and new rows added to this
+-- file reach existing databases on the next build.
+-- Plain English for members with no technical background. Screenshot file names
+-- point into frontend/assets/img/guide/ (a missing file shows "picture coming soon").
+-- =====================================================
+
+-- ── Topics ───────────────────────────────────────────────
+
+INSERT INTO nss.guide_topic
+    (topic_code, audience, section_title, title, summary, permission_code, language_code, sort_order)
+VALUES
+    ('MEMBER_SIGN_IN', 'MEMBER', 'Getting started', 'Signing in for the first time',
+     $t$Use the Login ID and the password the Sangha office gave you.$t$, NULL, 'en', 10),
+    ('MEMBER_FORGOT_PASSWORD', 'MEMBER', 'Getting started', 'I forgot my password',
+     $t$The app cannot send you a code yet. The Sangha office can reset your password for you.$t$, NULL, 'en', 20),
+    ('MEMBER_REGISTER', 'MEMBER', 'Getting started', 'Registering as a new member',
+     $t$Fill in the form in four steps. The Sangha office then checks it and approves it.$t$, NULL, 'en', 30),
+    ('MEMBER_DASHBOARD', 'MEMBER', 'Getting started', 'Finding your way around your dashboard',
+     $t$The menu on the left lists every page you can open.$t$, NULL, 'en', 40),
+    ('MEMBER_PERSONAL', 'MEMBER', 'Your details', 'Updating your personal details',
+     $t$Open Personal, press Edit, change what you need and save.$t$, NULL, 'en', 50),
+    ('MEMBER_MEMBERSHIP', 'MEMBER', 'Your details', 'Your membership and your Patra cards',
+     $t$Membership shows your Sangha membership, your Parichaya Patra and, where issued, your Anumati Patra.$t$, NULL, 'en', 60),
+    ('MEMBER_FAMILY', 'MEMBER', 'Your details', 'Your family',
+     $t$Family shows the people linked to you in the Sangha records.$t$, NULL, 'en', 70),
+    ('MEMBER_DOCUMENTS', 'MEMBER', 'Documents and messages', 'Your documents',
+     $t$Documents shows the papers the Sangha holds for you.$t$, NULL, 'en', 80),
+    ('MEMBER_SEND_APPLICATION', 'MEMBER', 'Documents and messages', 'Sending a request to the Sangha office',
+     $t$Use Send Application to write to the Sangha office.$t$, NULL, 'en', 90),
+    ('ADMIN_ACCESS_EXPLAINED', 'ADMIN', 'Admin basics', 'How your admin access works',
+     $t$Your admin access has two parts: what you may do (your role) and where you may do it (your scope).$t$,
+     NULL, 'en', 100),
+    ('ADMIN_APPROVE_REGISTRATION', 'ADMIN', 'Admin basics', 'Approving new member registrations',
+     $t$Check each new registration, then approve it or refuse it with a reason.$t$,
+     'MEMBERSHIP_APPROVE', 'en', 110),
+    ('ADMIN_FIND_MEMBER', 'ADMIN', 'Admin basics', 'Finding a member',
+     $t$Search the Member Directory by name, Sangha Sevi ID or Sakha.$t$,
+     'MEMBERSHIP_VIEW', 'en', 120),
+    ('ADMIN_FIND_PERSON', 'ADMIN', 'Admin basics', 'Finding a person on the register',
+     $t$The Person Directory lists everyone in the records, including people who are not yet members.$t$,
+     'PERSON_VIEW', 'en', 130),
+    ('ADMIN_USER_ACCOUNTS', 'ADMIN', 'Admin basics', 'Managing user accounts',
+     $t$Activate or deactivate sign-in, reset a password and assign a role.$t$,
+     'ADMIN_USER_MANAGE', 'en', 140),
+    ('ADMIN_ORGANIZATION_HIERARCHY', 'ADMIN', 'Admin basics', 'Looking at the organization structure',
+     $t$The Organization Hierarchy shows how each Sakha and body sits under the others.$t$,
+     'ORGANIZATION_VIEW', 'en', 150)
+ON CONFLICT (topic_code, language_code) DO NOTHING;
+
+-- ── Steps ────────────────────────────────────────────────
+
+INSERT INTO nss.guide_step
+    (guide_topic_pk, step_no, step_text, screenshot_file, screenshot_alt)
+SELECT t.guide_topic_pk, v.step_no, v.step_text, v.screenshot_file, v.screenshot_alt
+FROM (VALUES
+    ('MEMBER_SIGN_IN', 1, $s$Open the Nilachala Saraswata Sangha website in Chrome, Edge or Safari.$s$, 'member-sign-in-1.png', 'The sign-in screen'),
+    ('MEMBER_SIGN_IN', 2, $s$In the box called Login ID, type your Sangha Sevi ID or Person ID, for example SS1 or P1.$s$, 'member-sign-in-2.png', 'The Login ID box'),
+    ('MEMBER_SIGN_IN', 3, $s$In the box called Password, type your password. Press the eye icon to check what you typed.$s$, 'member-sign-in-3.png', 'The Password box with the eye icon'),
+    ('MEMBER_SIGN_IN', 4, $s$Press Sign In.$s$, NULL, NULL),
+    ('MEMBER_SIGN_IN', 5, $s$If the screen asks you to create a new password, type one with at least 8 characters, including one capital letter and one number. Type it again, then press save.$s$, NULL, NULL),
+    ('MEMBER_SIGN_IN', 6, $s$You are now on your dashboard, the home page for members.$s$, 'member-dashboard-1.png', 'The member dashboard'),
+
+    ('MEMBER_FORGOT_PASSWORD', 1, $s$On the sign-in screen, press Forgot Password?$s$, 'member-forgot-password-1.png', 'The Forgot Password link'),
+    ('MEMBER_FORGOT_PASSWORD', 2, $s$Type your Login ID, for example SS1, and press the button to continue.$s$, NULL, NULL),
+    ('MEMBER_FORGOT_PASSWORD', 3, $s$Contact the Sangha office and ask them to reset your password. They will give you a temporary password.$s$, NULL, NULL),
+    ('MEMBER_FORGOT_PASSWORD', 4, $s$Sign in with the temporary password. The app will then ask you to create your own password.$s$, NULL, NULL),
+
+    ('MEMBER_REGISTER', 1, $s$Open the registration page. Use the link the Sangha office gave you, or press Register on the sign-in screen.$s$, NULL, NULL),
+    ('MEMBER_REGISTER', 2, $s$Step 1, Personal Details: type your name, contact details and address as the form asks. Press Next.$s$, NULL, NULL),
+    ('MEMBER_REGISTER', 3, $s$Step 2, Membership Claim Details: choose your Sakha. If you were a member before this app existed, type your existing membership number as the form asks. Press Next.$s$, NULL, NULL),
+    ('MEMBER_REGISTER', 4, $s$Step 3, Password Creation: choose your password and press Next.$s$, NULL, NULL),
+    ('MEMBER_REGISTER', 5, $s$Step 4, Success, Pending Approval: your request is saved. You cannot sign in until the Sangha office approves it.$s$, NULL, NULL),
+
+    ('MEMBER_DASHBOARD', 1, $s$The menu on the left lists your pages: Pending Items, Personal, Membership, Family, Find Organization, Member Directory, Attendance, Governance, Pranami, Documents and Send Application.$s$, 'member-dashboard-1.png', 'The dashboard with its left menu'),
+    ('MEMBER_DASHBOARD', 2, $s$Pending Items shows anything that is waiting for you.$s$, NULL, NULL),
+    ('MEMBER_DASHBOARD', 3, $s$Press any item in the menu to open that page. You do not need to sign in again.$s$, NULL, NULL),
+    ('MEMBER_DASHBOARD', 4, $s$On a phone or small screen, press the menu icon at the top to open the menu.$s$, NULL, NULL),
+
+    ('MEMBER_PERSONAL', 1, $s$Press Personal in the left menu.$s$, 'member-personal-1.png', 'The Personal page'),
+    ('MEMBER_PERSONAL', 2, $s$Read your details: your name, date of birth, contact details and address.$s$, NULL, NULL),
+    ('MEMBER_PERSONAL', 3, $s$Press Edit to change your details.$s$, NULL, NULL),
+    ('MEMBER_PERSONAL', 4, $s$Change the details you need and press save.$s$, NULL, NULL),
+    ('MEMBER_PERSONAL', 5, $s$If something is wrong and you cannot change it yourself, tell the Sangha office.$s$, NULL, NULL),
+
+    ('MEMBER_MEMBERSHIP', 1, $s$Press Membership in the left menu.$s$, 'member-membership-1.png', 'The Membership page'),
+    ('MEMBER_MEMBERSHIP', 2, $s$The page shows your membership and the Sakha you belong to.$s$, NULL, NULL),
+    ('MEMBER_MEMBERSHIP', 3, $s$The Parichaya Patra and Anumati Patra sections show the number and date of each card you hold.$s$, NULL, NULL),
+    ('MEMBER_MEMBERSHIP', 4, $s$If a card is missing or wrong, ask the Sangha office.$s$, NULL, NULL),
+
+    ('MEMBER_FAMILY', 1, $s$Press Family in the left menu.$s$, NULL, NULL),
+    ('MEMBER_FAMILY', 2, $s$You see the family members linked to you and how each one is related to you.$s$, NULL, NULL),
+    ('MEMBER_FAMILY', 3, $s$To add or change a family link, ask the Sangha office.$s$, NULL, NULL),
+
+    ('MEMBER_DOCUMENTS', 1, $s$Press Documents in the left menu.$s$, NULL, NULL),
+    ('MEMBER_DOCUMENTS', 2, $s$The list shows the papers the Sangha holds for you. Press a paper to open it.$s$, NULL, NULL),
+
+    ('MEMBER_SEND_APPLICATION', 1, $s$Press Send Application in the left menu.$s$, NULL, NULL),
+    ('MEMBER_SEND_APPLICATION', 2, $s$Type a short subject, for example "Request for renewal of Parichaya Patra".$s$, NULL, NULL),
+    ('MEMBER_SEND_APPLICATION', 3, $s$Write your message and press send.$s$, NULL, NULL),
+
+    ('ADMIN_ACCESS_EXPLAINED', 1, $s$Your role decides what you may do. For example, one role may approve registrations and another may only look at records.$s$, NULL, NULL),
+    ('ADMIN_ACCESS_EXPLAINED', 2, $s$Your scope decides where you may do it. For example, a Sakha admin can act for that one Sakha only.$s$, NULL, NULL),
+    ('ADMIN_ACCESS_EXPLAINED', 3, $s$The NSS ERP Administrator, and the Kendra Governing Body roles, can act across all of NSS. Other admins act only inside their own scope.$s$, NULL, NULL),
+    ('ADMIN_ACCESS_EXPLAINED', 4, $s$If a menu item or button is missing, you do not hold that role for it. Ask the NSS ERP Administrator to check your access.$s$, NULL, NULL),
+
+    ('ADMIN_APPROVE_REGISTRATION', 1, $s$Press Registration Approvals in the left menu of the Admin Console.$s$, 'admin-registration-approvals-1.png', 'The Registration Approvals list'),
+    ('ADMIN_APPROVE_REGISTRATION', 2, $s$The list shows the people waiting for a decision. Press a name to open it.$s$, NULL, NULL),
+    ('ADMIN_APPROVE_REGISTRATION', 3, $s$Check the personal details, the Sakha and the membership type. Press Edit if something needs correcting.$s$, NULL, NULL),
+    ('ADMIN_APPROVE_REGISTRATION', 4, $s$To accept, press Approve & Activate. The member then gets a Sangha Sevi ID and can sign in.$s$, 'admin-registration-approvals-2.png', 'The Approve & Activate button'),
+    ('ADMIN_APPROVE_REGISTRATION', 5, $s$To refuse, type the reason in Remarks first, then press Reject. The reason is required.$s$, NULL, NULL),
+
+    ('ADMIN_FIND_MEMBER', 1, $s$Press Member Directory in the Admin Console.$s$, 'admin-member-directory-1.png', 'The Member Directory'),
+    ('ADMIN_FIND_MEMBER', 2, $s$Type a name, Sangha Sevi ID or Sakha in the search box. Part of a name is enough.$s$, NULL, NULL),
+    ('ADMIN_FIND_MEMBER', 3, $s$Press a row to open the member's record.$s$, NULL, NULL),
+    ('ADMIN_FIND_MEMBER', 4, $s$Press a column heading to sort the list. Press it again to reverse the order.$s$, NULL, NULL),
+
+    ('ADMIN_FIND_PERSON', 1, $s$Press Person Directory in the Admin Console.$s$, NULL, NULL),
+    ('ADMIN_FIND_PERSON', 2, $s$Search by name or ID, then press a row to open the record.$s$, NULL, NULL),
+
+    ('ADMIN_USER_ACCOUNTS', 1, $s$Press User Accounts in the Admin Console.$s$, 'admin-user-accounts-1.png', 'The User Accounts list'),
+    ('ADMIN_USER_ACCOUNTS', 2, $s$Find the user and press their row.$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 3, $s$To let someone sign in again, press Activate.$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 4, $s$To give someone a temporary password, press Reset Password.$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 5, $s$To give someone a role, press Assign Role, choose the role and where it applies, then save.$s$, NULL, NULL),
+
+    ('ADMIN_ORGANIZATION_HIERARCHY', 1, $s$Press Organization Hierarchy in the Admin Console.$s$, NULL, NULL),
+    ('ADMIN_ORGANIZATION_HIERARCHY', 2, $s$The tree shows how each Sakha and body sits under the others.$s$, NULL, NULL),
+    ('ADMIN_ORGANIZATION_HIERARCHY', 3, $s$Press a name to open that organization.$s$, NULL, NULL)
+) AS v(topic_code, step_no, step_text, screenshot_file, screenshot_alt)
+JOIN nss.guide_topic t
+  ON t.topic_code = v.topic_code AND t.language_code = 'en'
+ON CONFLICT (guide_topic_pk, step_no) DO NOTHING;
+
+-- ── Frequently asked questions ───────────────────────────
+
+INSERT INTO nss.guide_faq
+    (faq_code, audience, permission_code, question, answer, language_code, sort_order)
+VALUES
+    ('MEMBER_FAQ_CANNOT_SIGN_IN', 'MEMBER', NULL,
+     $q$I cannot sign in. What do I do?$q$,
+     $a$Check that you typed your Login ID and password exactly as given, including capital letters. If you registered recently, your request may still be waiting for approval. Ask the Sangha office.$a$, 'en', 10),
+    ('MEMBER_FAQ_PASSWORD', 'MEMBER', NULL,
+     $q$My password does not work. What now?$q$,
+     $a$Ask the Sangha office to reset it for you. The app cannot send you a code yet.$a$, 'en', 20),
+    ('MEMBER_FAQ_SAFE', 'MEMBER', NULL,
+     $q$Is my information safe?$q$,
+     $a$Your details are seen only by you and by Sangha office staff who need them. If you gave an Aadhaar number, the screen shows only its last four digits, and the full number is never shown to members.$a$, 'en', 30),
+    ('MEMBER_FAQ_WHO_TO_ASK', 'MEMBER', NULL,
+     $q$Who do I ask if something is wrong?$q$,
+     $a$Ask the Sangha office. They can correct your records.$a$, 'en', 40),
+    ('MEMBER_FAQ_PHONE', 'MEMBER', NULL,
+     $q$Can I use the app on a phone?$q$,
+     $a$Yes. Pages open on phones and tablets too. On a phone, press the menu icon at the top to open the menu.$a$, 'en', 50),
+    ('MEMBER_FAQ_PRINT', 'MEMBER', NULL,
+     $q$How do I print this guide?$q$,
+     $a$Press the Print button at the top of the guide page.$a$, 'en', 60),
+    ('ADMIN_FAQ_NOT_SEE_PERSON', 'ADMIN', NULL,
+     $q$Why can I not see a Sakha or a person?$q$,
+     $a$Your scope decides which Sakhas and people you can see. If you need more reach, ask the NSS ERP Administrator.$a$, 'en', 110),
+    ('ADMIN_FAQ_APPROVE_GREYED', 'ADMIN', 'MEMBERSHIP_APPROVE',
+     $q$Why is Approve & Activate greyed out?$q$,
+     $a$Usually the Sakha on the request has no short code yet. Ask the NSS ERP Administrator to add it to that Sakha's record.$a$, 'en', 120),
+    ('ADMIN_FAQ_REJECT_GREYED', 'ADMIN', 'MEMBERSHIP_APPROVE',
+     $q$Why is Reject greyed out?$q$,
+     $a$Rejecting needs a reason. Type it in Remarks first, then press Reject.$a$, 'en', 130),
+    ('ADMIN_FAQ_RECORDED', 'ADMIN', NULL,
+     $q$Are my actions recorded?$q$,
+     $a$Yes. Every change is recorded with your name, the date and the time, so it can be checked later.$a$, 'en', 140),
+    ('ADMIN_FAQ_NO_MENU', 'ADMIN', NULL,
+     $q$Why is a menu item missing?$q$,
+     $a$You do not hold the role or permission for that page. Ask the NSS ERP Administrator if you need it.$a$, 'en', 150)
+ON CONFLICT (faq_code, language_code) DO NOTHING;

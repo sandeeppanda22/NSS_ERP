@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Guide — Nilachala Saraswata Sangha</title>
+    <link rel="stylesheet" href="/assets/css/tailwind.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js" integrity="sha384-X9kJyAubVxnP0hcA+AMMs21U445qsnqhnUF8EBlEpP3a42Kh/JwWjlv2ZcvGfphb" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/badges.css">
+    <link rel="stylesheet" href="/assets/css/nss-layout.css">
+    <link rel="stylesheet" href="/assets/css/nss-theme.css">
+    <link rel="stylesheet" href="/assets/css/guide.css">
+    <script src="/assets/js/nss-config.js"></script>
+    <script src="/assets/js/auth.js"></script>
+    <script src="/assets/js/guide.js"></script>
+</head>
+<body class="nss-theme guide-page" :class="largeText ? 'guide-large' : ''" x-data="guidePage()">
+
+    <header class="guide-header">
+        <div class="guide-header-inner">
+            <div>
+                <p class="guide-kicker">Nilachala Saraswata Sangha</p>
+                <h1 class="guide-title">User Guide</h1>
+                <p class="guide-lead">Find out how to do something in the app. Choose a topic below and follow the numbered steps.</p>
+            </div>
+            <nav class="guide-header-links" aria-label="Back to your pages">
+                <a class="guide-button" href="/dashboard">My dashboard</a>
+                <template x-if="data && data.show_admin_guide">
+                    <a class="guide-button" href="/admin">Admin Console</a>
+                </template>
+            </nav>
+        </div>
+    </header>
+
+    <main class="guide-main">
+
+        <div class="guide-toolbar">
+            <label class="guide-search">
+                <span class="guide-label">Search the guide</span>
+                <input type="search" class="guide-input" x-model="query"
+                       placeholder="For example: password, approve, patra"
+                       aria-describedby="guide-search-help">
+                <span id="guide-search-help" class="guide-help">Type a word. The list shows only matching topics and questions.</span>
+            </label>
+            <div class="guide-tools">
+                <button type="button" class="guide-button" @click="toggleLargeText()"
+                        :aria-pressed="largeText ? 'true' : 'false'">
+                    <span x-text="largeText ? 'Normal text' : 'Larger text'"></span>
+                </button>
+                <button type="button" class="guide-button" @click="printPage()">Print this page</button>
+            </div>
+        </div>
+
+        <div x-show="loading" class="guide-state" role="status">Loading the guide…</div>
+        <div x-show="!loading && error" class="guide-state guide-state-error" role="alert" x-text="error"></div>
+
+        <template x-if="data && !loading && !error">
+            <div>
+                <!-- Tabs: the Admin Guide appears only for people with admin access -->
+                <div class="guide-tabs" role="tablist" aria-label="Which guide">
+                    <button type="button" role="tab" class="guide-tab"
+                            :class="tab === 'member' ? 'guide-tab-active' : ''"
+                            :aria-selected="tab === 'member' ? 'true' : 'false'"
+                            @click="showTab('member')">Member Guide</button>
+                    <template x-if="data.show_admin_guide">
+                        <button type="button" role="tab" class="guide-tab"
+                                :class="tab === 'admin' ? 'guide-tab-active' : ''"
+                                :aria-selected="tab === 'admin' ? 'true' : 'false'"
+                                @click="showTab('admin')">Admin Guide</button>
+                    </template>
+                </div>
+
+                <!-- ═════════ MEMBER GUIDE ═════════ -->
+                <section x-show="tab === 'member'" aria-label="Member Guide">
+
+                    <template x-for="section in memberSections()" :key="section.title">
+                        <div class="guide-section">
+                            <h2 class="guide-section-title" x-text="section.title"></h2>
+                            <template x-for="topic in section.topics" :key="topic.topic_code">
+                                <div class="guide-topic">
+                                    <button type="button" class="guide-topic-head"
+                                            :aria-expanded="isOpen(topic) ? 'true' : 'false'"
+                                            @click="toggleTopic(topic)">
+                                        <span class="guide-topic-title" x-text="topic.title"></span>
+                                        <span class="guide-topic-summary" x-text="topic.summary"></span>
+                                        <span class="guide-topic-action" x-text="isOpen(topic) ? 'Hide steps' : 'Show steps'"></span>
+                                    </button>
+                                    <div class="guide-topic-body" x-show="isOpen(topic)">
+                                        <ol class="guide-steps">
+                                            <template x-for="step in topic.steps" :key="step.step_no">
+                                                <li class="guide-step">
+                                                    <p class="guide-step-text" x-text="step.text"></p>
+                                                    <template x-if="step.screenshot_url">
+                                                        <figure class="guide-figure">
+                                                            <img class="guide-shot" :src="step.screenshot_url"
+                                                                 :alt="step.screenshot_alt || step.text"
+                                                                 loading="lazy" @error="pictureFailed($event)">
+                                                            <figcaption class="guide-caption guide-picture-note">Picture coming soon</figcaption>
+                                                        </figure>
+                                                    </template>
+                                                </li>
+                                            </template>
+                                        </ol>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <div class="guide-section">
+                        <h2 class="guide-section-title">Questions people often ask</h2>
+                        <template x-for="faq in memberFaqs()" :key="faq.faq_code">
+                            <details class="guide-faq">
+                                <summary class="guide-faq-q" x-text="faq.question"></summary>
+                                <p class="guide-faq-a" x-text="faq.answer"></p>
+                            </details>
+                        </template>
+                        <p x-show="memberFaqs().length === 0" class="guide-state">No questions match your search.</p>
+                    </div>
+                </section>
+
+                <!-- ═════════ ADMIN GUIDE ═════════ -->
+                <section x-show="tab === 'admin' && data.show_admin_guide" aria-label="Admin Guide">
+                    <p class="guide-admin-note">
+                        This part is for people with admin access. You see only the topics for the
+                        roles and areas you hold.
+                    </p>
+
+                    <template x-for="section in adminSections()" :key="section.title">
+                        <div class="guide-section">
+                            <h2 class="guide-section-title" x-text="section.title"></h2>
+                            <template x-for="topic in section.topics" :key="topic.topic_code">
+                                <div class="guide-topic">
+                                    <button type="button" class="guide-topic-head"
+                                            :aria-expanded="isOpen(topic) ? 'true' : 'false'"
+                                            @click="toggleTopic(topic)">
+                                        <span class="guide-topic-title" x-text="topic.title"></span>
+                                        <span class="guide-topic-summary" x-text="topic.summary"></span>
+                                        <span class="guide-topic-action" x-text="isOpen(topic) ? 'Hide steps' : 'Show steps'"></span>
+                                    </button>
+                                    <div class="guide-topic-body" x-show="isOpen(topic)">
+                                        <ol class="guide-steps">
+                                            <template x-for="step in topic.steps" :key="step.step_no">
+                                                <li class="guide-step">
+                                                    <p class="guide-step-text" x-text="step.text"></p>
+                                                    <template x-if="step.screenshot_url">
+                                                        <figure class="guide-figure">
+                                                            <img class="guide-shot" :src="step.screenshot_url"
+                                                                 :alt="step.screenshot_alt || step.text"
+                                                                 loading="lazy" @error="pictureFailed($event)">
+                                                            <figcaption class="guide-caption guide-picture-note">Picture coming soon</figcaption>
+                                                        </figure>
+                                                    </template>
+                                                </li>
+                                            </template>
+                                        </ol>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <div class="guide-section">
+                        <h2 class="guide-section-title">Admin questions</h2>
+                        <template x-for="faq in adminFaqs()" :key="faq.faq_code">
+                            <details class="guide-faq">
+                                <summary class="guide-faq-q" x-text="faq.question"></summary>
+                                <p class="guide-faq-a" x-text="faq.answer"></p>
+                            </details>
+                        </template>
+                        <p x-show="adminFaqs().length === 0" class="guide-state">No questions match your search.</p>
+                    </div>
+                </section>
+            </div>
+        </template>
+    </main>
+</body>
+</html>

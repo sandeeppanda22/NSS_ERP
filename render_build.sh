@@ -641,6 +641,14 @@ run_sql "finance approval rule seed" "${SEED_BASE}/12_finance/08_finance_approva
 # Idempotent, runs EVERY deploy: the watched-table list may grow; must run after every table it names exists.
 run_sql "live_change_triggers" "${DDL_BASE}/12_live_refresh/02_live_change_triggers.sql"
 
+# Phase 11j: User Guide (3 tables, in-app help, owner request 2026-12-04).
+# Same as 02_build.sh: DDL existence-gated, English content an idempotent run_sql patch.
+echo "--- Phase 11j: User Guide (3 tables + English content) ---"
+run_ddl "guide_topic" "guide_topic" "${DDL_BASE}/15_guide/01_guide_topic.sql"
+run_ddl "guide_step" "guide_step" "${DDL_BASE}/15_guide/02_guide_step.sql"
+run_ddl "guide_faq" "guide_faq" "${DDL_BASE}/15_guide/03_guide_faq.sql"
+run_sql "guide content (en)" "${SEED_BASE}/15_guide/01_guide_content_en.sql"
+
 echo ""
 echo "--- Phase 12: Grant nss_db_writer write access ---"
 run_sql "create_writer_role" "${REPO_ROOT}/database/scripts/05_create_writer_role.sql"

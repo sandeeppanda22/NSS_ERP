@@ -81,6 +81,7 @@ from api.routers import org_reparent
 from api.routers import assets_property
 from api.routers import finance, finance_approval, finance_approval_rules, finance_audit, finance_authority, finance_budget, finance_closing, finance_receipt_pdf, finance_setup, finance_sinking, finance_upi
 from api.routers import live
+from api.routers import guide
 
 _FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -352,6 +353,7 @@ app.include_router(finance_audit.router)
 app.include_router(finance_closing.router)
 app.include_router(finance_sinking.router)
 app.include_router(live.router)
+app.include_router(guide.router)
 
 # ── Frontend ─────────────────────────────────────────────────────────────
 # Serve static assets at /assets/*, index.html at /
@@ -422,6 +424,14 @@ if _FRONTEND_DIR.is_dir():
         async def serve_register():
             """Serve the Registration page."""
             return _serve_page(_register_path)
+
+    _guide_path = _FRONTEND_DIR / "guide.html"
+    if _guide_path.is_file():
+
+        @app.get("/guide", include_in_schema=False)
+        async def serve_guide():
+            """Serve the User Guide (members, and admins when they hold admin access)."""
+            return _serve_page(_guide_path)
 
     # Note: there is intentionally no standalone /forgot-password page. The
     # forgot-password + reset-password flow lives inline on the Login page
