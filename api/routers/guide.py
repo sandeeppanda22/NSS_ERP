@@ -73,7 +73,7 @@ def _load_topics(cur, admin_access: bool, perms: list[str]) -> tuple[list[GuideT
         SELECT s.guide_topic_pk, s.step_no, s.step_text, s.screenshot_file, s.screenshot_alt
         FROM   nss.guide_step s
         WHERE  s.is_active = TRUE
-          AND  s.guide_topic_pk = ANY(%s)
+          AND  s.guide_topic_pk = ANY(%s::uuid[])
         ORDER  BY s.guide_topic_pk, s.step_no
         """,
         (topic_pks,),
