@@ -21,6 +21,8 @@ MEMBER_HAS_A_TOPIC = {
     "family": "MEMBER_FAMILY",
     "documents": "MEMBER_DOCUMENTS",
     "sendApplication": "MEMBER_SEND_APPLICATION",
+    "findOrg": "MEMBER_FIND_SAKHA",
+    "memberDirectory": "MEMBER_DIRECTORY",
 }
 ADMIN_HAS_A_TOPIC = {
     "claims": "ADMIN_APPROVE_REGISTRATION",
@@ -34,7 +36,7 @@ ADMIN_HAS_A_TOPIC = {
 # Screens whose guide topics are still to be written. Remove a key from here when its topic is added.
 MEMBER_STILL_TO_WRITE = {
     "attendance", "governance", "pendingItems", "pranami", "finApprovals",
-    "attendanceRegister", "memberDirectory", "findOrg",
+    "attendanceRegister",
 }
 ADMIN_STILL_TO_WRITE = {
     "detail", "create", "createSS", "password", "createOrg", "changeRequests", "assignSakha",

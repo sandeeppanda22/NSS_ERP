@@ -447,14 +447,24 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
                         problems.append(f"the email on record ({email}) is not in the Email box")
                     if not any(v[1] == "DD/MM/YYYY" for v in values):
                         problems.append("there is no Date of Birth box")
+                    elif (info.get("profileForm") or {}).get("date_of_birth") and not any(
+                            v[1] == "DD/MM/YYYY" and v[2] for v in values):
+                        problems.append("the Date of Birth box is empty although a date of birth is on record")
                     if problems:
                         FAILED.append("Personal > Edit form: " + "; ".join(problems))
                         print("  FAILED: Personal > Edit form: " + "; ".join(problems))
                 target = None
                 if card_title:
+                    # A tall screen, so a long card fits without scrolling: scrolling it into view would slide it under the
+                    # page's fixed top bar and hide its heading.
+                    page.set_viewport_size({"width": VIEWPORT["width"], "height": 1900})
+                    page.evaluate("document.querySelectorAll('*').forEach(e => { if (e.scrollTop) e.scrollTop = 0; })")
+                    page.wait_for_timeout(400)
                     target = (page.locator(".data-card:visible")
                               .filter(has=page.locator("h2", has_text=card_title)).last)
                 shot(page, out, name, target)
+                if card_title:
+                    page.set_viewport_size(VIEWPORT)
                 page.locator("button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(cancel_label)}\s*$")).first.click()
             except Exception as exc:  # noqa: BLE001 - report it, keep going
                 FAILED.append(f"{name}: {type(exc).__name__}")

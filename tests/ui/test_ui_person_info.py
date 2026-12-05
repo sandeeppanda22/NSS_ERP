@@ -153,6 +153,19 @@ def test_the_built_edit_form_is_wired_to_alpine_and_its_date_picker_is_expanded(
     assert after.index("_x_ignoreSelf = true") < after.index("Alpine.initTree(el)") < after.index("delete el._x_ignoreSelf")
 
 
+def test_the_members_edit_form_is_built_after_edit_is_pressed_so_the_date_picker_shows_the_date():
+    """
+    The date picker reads its value once, when it is created. The member's form therefore sits inside an x-if tied to
+    editingProfile, so it is created after startEditProfile() has filled profileForm (otherwise the Date of Birth
+    box opens empty although the date is on record).
+    """
+    block = re.search(r'<template x-if="editingProfile">\s*<div x-person-form="\'profileForm\'"', DASH_HTML)
+    assert block, "the member's x-person-form must be inside <template x-if=\"editingProfile\">"
+    js = (JS / "dashboard.js").read_text(encoding="utf-8")
+    start = js[js.index("startEditProfile() {"):]
+    assert start.index("this.profileForm = {") < start.index("this.editingProfile = true;")
+
+
 def test_the_datepicker_file_loads_before_the_person_form_runs():
     """nssDatePickerExpand is a plain global from nss-datepicker.js; it must exist when the directive runs."""
     assert "function nssDatePickerExpand(" in (JS / "nss-datepicker.js").read_text(encoding="utf-8")
