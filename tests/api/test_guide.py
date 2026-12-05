@@ -56,10 +56,10 @@ def test_member_steps_are_numbered_in_order(make_roleless_member, sakha_pk):
         assert numbers and numbers[0] == 1, topic["topic_code"]
 
 
-def test_admin_with_admin_access_sees_admin_part(client):
+def test_admin_with_admin_access_sees_admin_part(authed_client):
     # The shared admin test login holds the four _VIEW permissions, so it has admin access
     # and sees the admin topics that name one of them.
-    body = client.get(URL).json()
+    body = authed_client.get(URL).json()
     assert body["show_admin_guide"] is True
     admin_codes = _codes(body["admin_topics"])
     assert "ADMIN_ACCESS_EXPLAINED" in admin_codes
@@ -77,8 +77,8 @@ def test_admin_topic_is_hidden_from_a_member_without_its_permission(make_roleles
     assert "ADMIN_USER_ACCOUNTS" not in everything
 
 
-def test_screenshot_urls_point_into_the_guide_folder(client):
-    body = client.get(URL).json()
+def test_screenshot_urls_point_into_the_guide_folder(authed_client):
+    body = authed_client.get(URL).json()
     for topic in body["member_topics"] + body["admin_topics"]:
         for step in topic["steps"]:
             if step["screenshot_url"] is not None:
