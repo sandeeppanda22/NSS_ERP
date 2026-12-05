@@ -292,8 +292,9 @@ def visible_text(page, text):
 
 
 def click_nav(page, label):
-    """Sidebar entries are <a> elements without an address, so they are not 'links' to Playwright."""
-    page.locator("a.nav-item").filter(has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")).first.click()
+    """Sidebar entries are <a> elements without an address, so they are not 'links' to Playwright.
+    Some entries carry a count badge after the name (Pending Items 3), so the match is on the opening words."""
+    page.locator("a.nav-item").filter(has_text=re.compile(rf"^\s*{re.escape(label)}\b")).first.click()
 
 
 def shot(page, out, name, locator=None):
@@ -390,6 +391,10 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
         # The dummy member
         ctx = browser.new_context(viewport=VIEWPORT)
         page = ctx.new_page()
+        # Show what the browser itself complains about while the member's pages load and are used.
+        page.on("pageerror", lambda err: print(f"  page error: {str(err)[:300]}"))
+        page.on("console", lambda msg: print(f"  console {msg.type}: {msg.text[:300]}")
+                if msg.type in ("error", "warning") else None)
         sign_in(page, base, person_id, MEMBER_PASSWORD)
         page.goto(base + "/dashboard")
         click_nav(page, "Personal")
@@ -401,21 +406,63 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
         shot(page, out, "member-membership-1.png")
 
         # Task pictures for Personal and Membership: each opens a form or window, takes the picture, and closes it again.
-        def task_shot(name, nav, open_label, cancel_label="Cancel"):
+        def task_shot(name, nav, open_label, cancel_label="Cancel", card_title=None, report_fields=False):
+            """Open a form or window, photograph it (the whole card when card_title is given, so a long form is not
+            cut at the screen edge), optionally print what its fields hold, then close it again."""
             try:
                 click_nav(page, nav)
                 settle(page)
                 page.locator("button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(open_label)}")).first.click()
-                page.wait_for_timeout(600)
-                shot(page, out, name)
+                page.wait_for_timeout(1500)
+                if report_fields:
+                    values = page.eval_on_selector_all(
+                        "input:visible, textarea:visible, select:visible",
+                        "els => els.map(e => [e.tagName.toLowerCase(), e.placeholder || e.name || '', e.value || ''])")
+                    print(f"  fields shown after '{open_label}': {values}")
+                    # What the page itself holds at this moment: is the form's data filled, and are its boxes wired to it?
+                    info = page.evaluate("""() => {
+                        const host = document.querySelector('[x-person-form]');
+                        const data = (window.Alpine && host) ? Alpine.$data(host) : null;
+                        const input = host ? host.querySelector('input') : null;
+                        return {
+                            formHostFound: !!host,
+                            pageDataFound: !!data,
+                            editingProfile: data ? data.editingProfile : null,
+                            profileForm: data ? JSON.parse(JSON.stringify(data.profileForm || null)) : null,
+                            personEmailOnRecord: data && data.person ? data.person.email : null,
+                            inputsInForm: host ? host.querySelectorAll('input').length : 0,
+                            firstInputWiredToAlpine: input ? ('_x_model' in input) : null,
+                            datePickerInside: host ? !!host.querySelector('[x-data]') : null,
+                            datePickerHasInput: host ? !!host.querySelector('[x-data] input') : null,
+                            formHtmlStart: host ? host.innerHTML.slice(0, 260) : null,
+                        };
+                    }""")
+                    print(f"  edit-form probe: {info}")
+                    # A real check, not only a printout: the form must open filled in, wired to the page, with a date box.
+                    problems = []
+                    if not info.get("firstInputWiredToAlpine"):
+                        problems.append("its boxes are not wired to the page's data")
+                    email = info.get("personEmailOnRecord")
+                    if email and not any(v[2] == email for v in values):
+                        problems.append(f"the email on record ({email}) is not in the Email box")
+                    if not any(v[1] == "DD/MM/YYYY" for v in values):
+                        problems.append("there is no Date of Birth box")
+                    if problems:
+                        FAILED.append("Personal > Edit form: " + "; ".join(problems))
+                        print("  FAILED: Personal > Edit form: " + "; ".join(problems))
+                target = None
+                if card_title:
+                    target = (page.locator(".data-card:visible")
+                              .filter(has=page.locator("h2", has_text=card_title)).last)
+                shot(page, out, name, target)
                 page.locator("button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(cancel_label)}\s*$")).first.click()
             except Exception as exc:  # noqa: BLE001 - report it, keep going
                 FAILED.append(f"{name}: {type(exc).__name__}")
                 print(f"  FAILED {name}: {type(exc).__name__}")
                 page.keyboard.press("Escape")
 
-        task_shot("member-personal-edit-1.png", "Personal", "Edit")
-        task_shot("member-address-form-1.png", "Personal", "Add address")
+        task_shot("member-personal-edit-1.png", "Personal", "Edit", card_title="Personal Information", report_fields=True)
+        task_shot("member-address-form-1.png", "Personal", "Add address", card_title="Address")
         try:
             click_nav(page, "Personal")
             settle(page)

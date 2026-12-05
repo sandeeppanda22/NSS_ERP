@@ -33,7 +33,7 @@ FROM (VALUES
     ('MEMBER_PERSONAL_EDIT', 2, $s$On the Personal Information card, press Edit. The card turns into a small form.$s$, 'member-personal-edit-1.png', 'The Personal Information card in edit mode'),
     ('MEMBER_PERSONAL_EDIT', 3, $s$You can change three things. Mobile Number has two boxes: the small one is the country code (it starts as +91) and the long one is the number. Email is your email address. Date of Birth is picked from a calendar; a date in the future cannot be chosen.$s$, NULL, NULL),
     ('MEMBER_PERSONAL_EDIT', 4, $s$Your name, gender and other details are not in this form. If they are wrong, ask the Sangha office to correct them.$s$, NULL, NULL),
-    ('MEMBER_PERSONAL_EDIT', 5, $s$Press Save. While it works the button reads "Saving...". When it is done the form closes by itself and the card shows your new details. No message appears, so check the card to see the change.$s$, NULL, NULL),
+    ('MEMBER_PERSONAL_EDIT', 5, $s$Press Save. While it works the button reads "Saving...". When it is done the form closes, a green message at the top of the card confirms the change, and the card shows your new details. The message stays until you press Edit again.$s$, NULL, NULL),
     ('MEMBER_PERSONAL_EDIT', 6, $s$If you pressed Save without changing anything, a red message says "No changes detected." If the mobile number or email is not valid, a red message above the form says what to correct. Fix it and press Save again.$s$, NULL, NULL),
     ('MEMBER_PERSONAL_EDIT', 7, $s$To leave without saving, press Cancel.$s$, NULL, NULL),
 

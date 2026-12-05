@@ -130,3 +130,42 @@ def test_the_edit_fields_cover_what_each_page_saves():
     assert 'data-fields="mobile,email,date_of_birth"' in DASH_HTML        # a member edits only these three
     # no raw HTML from data: values are written with textContent
     assert "innerHTML" in PERSON_JS and PERSON_JS.count("innerHTML") == 1  # only the constant-built edit form
+
+
+# ── the edit form must come alive after it is built (found 2026-12-05 by the guide's screenshot run) ───────────
+
+def test_the_built_edit_form_is_wired_to_alpine_and_its_date_picker_is_expanded():
+    """
+    A custom directive runs after Alpine has walked past its element, so boxes written with innerHTML stay plain:
+    empty, deaf to typing, and the date picker never gets its input. The directive must (1) expand any date picker it
+    created (nssDatePickerExpand is otherwise page-load only) and (2) initialise its new children, skipping itself
+    (_x_ignoreSelf) so it does not run in a loop: the same pattern as Alpine's own x-html.
+    """
+    directive = PERSON_JS[PERSON_JS.index('Alpine.directive("person-form"'):]
+    assert "el.innerHTML = buildForm(" in directive
+    after = directive[directive.index("el.innerHTML = buildForm("):]
+    assert "nssDatePickerExpand(el)" in after
+    assert "el._x_ignoreSelf = true" in after
+    assert "Alpine.initTree(el)" in after
+    assert "delete el._x_ignoreSelf" in after
+    # in that order: expand the picker first, then let Alpine compile what was written
+    assert after.index("nssDatePickerExpand(el)") < after.index("Alpine.initTree(el)")
+    assert after.index("_x_ignoreSelf = true") < after.index("Alpine.initTree(el)") < after.index("delete el._x_ignoreSelf")
+
+
+def test_the_datepicker_file_loads_before_the_person_form_runs():
+    """nssDatePickerExpand is a plain global from nss-datepicker.js; it must exist when the directive runs."""
+    assert "function nssDatePickerExpand(" in (JS / "nss-datepicker.js").read_text(encoding="utf-8")
+    assert '/assets/js/nss-datepicker.js"' in DASH_HTML
+
+
+def test_saving_personal_details_shows_its_confirmation_outside_the_closing_form():
+    """The edit form closes on save, so the green message must not live inside it (it was hidden the moment it was set)."""
+    assert 'x-if="profileSuccess && !editingProfile"' in DASH_HTML
+    assert 'x-if="profileSuccess"' not in DASH_HTML.replace('x-if="profileSuccess && !editingProfile"', "")
+
+
+def test_the_attendance_register_heading_does_not_fail_on_an_empty_list():
+    """x-text is evaluated even while x-show hides the element, so an empty list needs a safe lookup."""
+    assert "attRegSakhaOptions[0]?.organization_name" in DASH_HTML
+    assert "attRegSakhaOptions[0].organization_name" not in DASH_HTML

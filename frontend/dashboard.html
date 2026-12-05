@@ -1334,6 +1334,12 @@
                                     <button class="btn-action" x-show="!editingProfile" @click="startEditProfile()">Edit</button>
                                 </div>
 
+                                <!-- Saved: the form closes on save, so this confirmation sits OUTSIDE it (it used to live inside the
+                                     edit form and was hidden the moment it was set). It stays until the next Edit. -->
+                                <template x-if="profileSuccess && !editingProfile">
+                                    <div class="alert-msg alert-success" x-text="profileSuccess" style="margin: 0 1.25rem 0.75rem;"></div>
+                                </template>
+
                                 <!-- Compact avatar + badge accent — identity at a glance,
                                      without repeating the name as its own heading (that lives
                                      in the Full Name row below, same style as every other
@@ -1366,12 +1372,13 @@
                                     <template x-if="profileError">
                                         <div class="alert-msg alert-error" x-text="profileError" style="margin-bottom: 0.75rem;"></div>
                                     </template>
-                                    <template x-if="profileSuccess">
-                                        <div class="alert-msg alert-success" x-text="profileSuccess" style="margin-bottom: 0.75rem;"></div>
-                                    </template>
 
-                                    <!-- Shared personal-information fields (nss-person-info.js); a member edits only these three -->
-                                    <div x-person-form="'profileForm'" data-fields="mobile,email,date_of_birth" data-layout="stack" style="margin-top: 0.5rem;"></div>
+                                    <!-- Shared personal-information fields (nss-person-info.js); a member edits only these three.
+                                         Built each time Edit is pressed (x-if): the date picker reads its value once, when it is
+                                         created, so it must be created AFTER startEditProfile() has filled profileForm. -->
+                                    <template x-if="editingProfile">
+                                        <div x-person-form="'profileForm'" data-fields="mobile,email,date_of_birth" data-layout="stack" style="margin-top: 0.5rem;"></div>
+                                    </template>
 
                                     <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
                                         <button class="btn-action primary" @click="saveProfile()" :disabled="profileSaving"
@@ -3528,7 +3535,7 @@
                         <!-- Sakha picker — a plain line when there is only one
                              (the common case), a dropdown when a marker or
                              Sakha admin holds several. -->
-                        <p class="text-sm font-medium mb-4" x-show="attRegSakhaOptions.length === 1" x-text="attRegSakhaOptions[0].organization_name"></p>
+                        <p class="text-sm font-medium mb-4" x-show="attRegSakhaOptions.length === 1" x-text="attRegSakhaOptions[0]?.organization_name"></p>
                         <div class="data-card mb-4" x-show="attRegSakhaOptions.length > 1">
                             <div class="card-body p-4">
                                 <label class="form-label" for="attRegSakhaSelect">Sakha</label>

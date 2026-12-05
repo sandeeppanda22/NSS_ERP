@@ -210,8 +210,17 @@
             const fields = wanted.length ? wanted : ALL_FIELDS;
             const unknown = fields.filter((f) => !FIELDS[f]);
             if (unknown.length) throw new Error("x-person-form: unknown field(s) " + unknown.join(", "));
-            // The children are created here, before Alpine walks them, so their x-model / x-data bind normally.
+            // Build the boxes, then make them live. Alpine has already walked past this element by the time a custom
+            // directive runs, so boxes written here would stay plain (no x-model, no date picker, empty and deaf to typing).
+            // 1) The date picker's input and calendar are added by nssDatePickerExpand(), which otherwise runs only once
+            //    at page load; it is safe to run again on new HTML (it skips what it already built).
+            // 2) Alpine's own x-html does the same for what it inserts: initialise the new children, not this element
+            //    again (_x_ignoreSelf), or this directive would run itself in a loop.
             el.innerHTML = buildForm(path, fields, el.getAttribute("data-layout") || "grid");
+            if (typeof nssDatePickerExpand === "function") nssDatePickerExpand(el);
+            el._x_ignoreSelf = true;
+            Alpine.initTree(el);
+            delete el._x_ignoreSelf;
         });
     });
 
