@@ -165,7 +165,7 @@ VALUES
      $a$Your scope decides which Sakhas and people you can see. If you need more reach, ask the NSS ERP Administrator.$a$, 'en', 110),
     ('ADMIN_FAQ_APPROVE_GREYED', 'ADMIN', 'MEMBERSHIP_APPROVE',
      $q$Why is Approve & Activate greyed out?$q$,
-     $a$Usually the Sakha on the request has no short code yet. Ask the NSS ERP Administrator to add it to that Sakha's record.$a$, 'en', 120),
+     $a$Usually the Sakha on the request has no short code yet. Set one first: see "Setting a Sakha's short code" in this guide.$a$, 'en', 120),
     ('ADMIN_FAQ_REJECT_GREYED', 'ADMIN', 'MEMBERSHIP_APPROVE',
      $q$Why is Reject greyed out?$q$,
      $a$Rejecting needs a reason. Type it in Remarks first, then press Reject.$a$, 'en', 130),
