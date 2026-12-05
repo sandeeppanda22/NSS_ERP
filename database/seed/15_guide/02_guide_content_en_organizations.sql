@@ -22,11 +22,11 @@ INSERT INTO nss.guide_step
 SELECT t.guide_topic_pk, v.step_no, v.step_text, v.shot, v.alt
 FROM (VALUES
     ('ADMIN_SET_SAKHA_SHORT_CODE', 1, $s$Press Organizations in the left menu of the Admin Console.$s$, NULL, NULL),
-    ('ADMIN_SET_SAKHA_SHORT_CODE', 2, $s$Type the Sakha's name in the search box and press Search. The Sakha appears as a card. A dash (—) next to its name means no short code has been set yet.$s$, 'admin-short-code-1.png', 'The Organizations list showing a Sakha with no short code'),
-    ('ADMIN_SET_SAKHA_SHORT_CODE', 3, $s$Press Short Code on that Sakha's card. A small box opens next to its name.$s$, 'admin-short-code-2.png', 'The short code box open on the Sakha card'),
+    ('ADMIN_SET_SAKHA_SHORT_CODE', 2, $s$Type the Sakha's name in the search box and press Search. The Sakha appears as a card. A dash (—) at the top right of the card, beside the View Dashboard button, means no short code has been set yet.$s$, 'admin-short-code-1.png', 'The Organizations list showing a Sakha with no short code'),
+    ('ADMIN_SET_SAKHA_SHORT_CODE', 3, $s$Press Short Code on that Sakha's card. A small box with Save and Cancel buttons opens at the top right of the card.$s$, 'admin-short-code-2.png', 'The short code box open on the Sakha card'),
     ('ADMIN_SET_SAKHA_SHORT_CODE', 4, $s$Type the code: 3 to 5 letters or numbers, with no spaces. Small letters turn into capitals by themselves.$s$, NULL, NULL),
     ('ADMIN_SET_SAKHA_SHORT_CODE', 5, $s$If a red message says "Already used by" another organization, choose a different code. Each code can belong to one organization only.$s$, NULL, NULL),
-    ('ADMIN_SET_SAKHA_SHORT_CODE', 6, $s$Press Save. The code now shows on the card instead of the dash.$s$, 'admin-short-code-3.png', 'The Sakha card showing its new short code'),
+    ('ADMIN_SET_SAKHA_SHORT_CODE', 6, $s$Press Save. A green message confirms it, and the code now shows on the card instead of the dash.$s$, 'admin-short-code-3.png', 'The Sakha card showing its new short code'),
     ('ADMIN_SET_SAKHA_SHORT_CODE', 7, $s$You can now approve new members for that Sakha in Registration Approvals. To change the code later, press Short Code again.$s$, NULL, NULL)
 ) AS v(topic_code, step_no, step_text, shot, alt)
 JOIN nss.guide_topic t
