@@ -69,6 +69,14 @@ The guide must cover every screen, button and feature: about 13 member screens a
 
 Pace: one area per round, shown to the owner before the next.
 
+### Tooling for "everything" (owner approved 2026-12-05)
+
+- `scripts/ui_inventory.py` reads `admin.html` / `dashboard.html` and lists, per screen, every button, link, clickable row or chip, field (with its choices), table column, heading and helper text, each with the permission / role flags that show it (`needs`) and whether it repeats per row. `--screen <key>` prints one screen; `--json FILE` writes all. **Limit:** a few areas are drawn by scripts at run time (shared directives such as `x-person-form`); the inventory lists those under `script_rendered` and the matching script in `frontend/assets/js` must be read for that part. Tests: `tests/ui/test_ui_inventory.py` (every app screen must be found).
+- `scripts/guide_gap_report.py` compares that inventory with the guide text and reports, per screen, which buttons and fields the guide does not mention yet. The match is by words, so common labels (Edit, Save, Cancel) are counted as covered anywhere: treat the figure as an upper bound, not proof.
+- `scripts/capture_guide_screenshots.py --only screens` photographs every screen of a tier in one run (`SCREEN_TIERS`), the base picture of each screen's tour topic.
+
+Method per area: run the inventory and the gap report, read the screen's code for the rules behind each button (who may use it), look at its picture, write the topic from those, then re-run the gap report.
+
 ## 8. Known gaps and decisions
 
 - **Password reset code is not delivered.** CLAUDE.md records that forgot-password OTPs are never sent. The guide therefore tells members to ask the Sangha office for a reset, and does not promise a code. Fix the delivery, then update the topic.

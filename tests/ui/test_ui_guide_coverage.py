@@ -82,3 +82,20 @@ def test_every_mapped_topic_exists_in_the_seed_files():
     for mapping in (MEMBER_HAS_A_TOPIC, ADMIN_HAS_A_TOPIC):
         for screen, topic in mapping.items():
             assert topic in codes, f"{screen} points at {topic}, which no guide seed file defines"
+
+
+def test_the_screenshot_survey_only_names_screens_that_exist():
+    """scripts/capture_guide_screenshots.py photographs every screen of a tier; a renamed or removed screen must not linger there."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("capture_guide_screenshots", REPO / "scripts" / "capture_guide_screenshots.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    member_screens = _label_keys("dashboard.js", "TAB_LABELS")
+    admin_screens = _label_keys("admin.js", "ADMIN_TAB_LABELS")
+    for tier, sets in module.SCREEN_TIERS.items():
+        for key, _label in sets["member"]:
+            assert key in member_screens, f"tier {tier}: member screen '{key}' is not in dashboard.js TAB_LABELS"
+        for key, _full_page in sets["admin"]:
+            assert key in admin_screens, f"tier {tier}: admin screen '{key}' is not in admin.js ADMIN_TAB_LABELS"

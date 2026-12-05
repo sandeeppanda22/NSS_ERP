@@ -31,6 +31,14 @@ Usage (the app must already be running; use a spare port so it never clashes):
 Options:
     --reset-short-code   clear the test Sakha's short code first, so the three
                          "set a short code" pictures can be retaken.
+    --only core|screens|all
+                         core    = the task pictures named in the guide steps (the steps above);
+                         screens = ONE picture of EVERY screen of the chosen tier(s): all member
+                                   screens, then all Admin Console screens, in a single run;
+                         all     = both (default).
+    --tier N             which screen-survey tier(s) to photograph (repeatable; default: every tier
+                         defined in SCREEN_TIERS). A later tier is added by listing its screens there.
+A picture that cannot be taken is reported at the end (the run goes on) and the exit code is 1.
 
 The seeded administrator is SS1 / Admin@123 unless NSS_ADMIN_LOGIN / NSS_ADMIN_PASSWORD say
 otherwise. Needs Playwright with Chromium (pip install playwright && playwright install
@@ -61,6 +69,7 @@ VIEWPORT = {"width": 1280, "height": 800}
 
 TAKEN: list[str] = []
 SKIPPED: list[str] = []
+FAILED: list[str] = []
 
 
 # ── small HTTP helpers (standard library) ──────────────────────────────
@@ -390,6 +399,114 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
         click_nav(page, "Membership")
         page.get_by_text("Sakha Affiliations").first.wait_for(timeout=20000)
         shot(page, out, "member-membership-1.png")
+
+        # Task pictures for Personal and Membership: each opens a form or window, takes the picture, and closes it again.
+        def task_shot(name, nav, open_label, cancel_label="Cancel"):
+            try:
+                click_nav(page, nav)
+                settle(page)
+                page.locator("button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(open_label)}")).first.click()
+                page.wait_for_timeout(600)
+                shot(page, out, name)
+                page.locator("button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(cancel_label)}\s*$")).first.click()
+            except Exception as exc:  # noqa: BLE001 - report it, keep going
+                FAILED.append(f"{name}: {type(exc).__name__}")
+                print(f"  FAILED {name}: {type(exc).__name__}")
+                page.keyboard.press("Escape")
+
+        task_shot("member-personal-edit-1.png", "Personal", "Edit")
+        task_shot("member-address-form-1.png", "Personal", "Add address")
+        try:
+            click_nav(page, "Personal")
+            settle(page)
+            shot(page, out, "member-sessions-1.png", page.locator(".data-card:visible").filter(has=page.locator("h2", has_text="Active Sessions")).last)
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"member-sessions-1.png: {type(exc).__name__}")
+            print(f"  FAILED member-sessions-1.png: {type(exc).__name__}")
+        task_shot("member-apply-darshak-1.png", "Membership", "Apply for Darshak")
+        task_shot("member-sakha-transfer-1.png", "Membership", "Request Sakha Transfer")
+        ctx.close()
+        browser.close()
+
+
+# ── Screen survey: one picture of EVERY screen, per guide tier ─────────────────
+# Each entry is (screen key, sidebar label) for the member side and (tab key, full-page?) for the Admin Console.
+# Keys are the ones in dashboard.js TAB_LABELS / admin.js ADMIN_TAB_LABELS (tests/ui/test_ui_guide_coverage.py reads
+# the same lists). A later tier adds its screens here and is captured by the same command.
+# Files: member-screen-<key>.png and admin-screen-<key>.png, the base picture of each screen's "tour" topic.
+SCREEN_TIERS = {
+    1: {
+        "member": [
+            ("pendingItems", "Pending Items"), ("personal", "Personal"), ("membership", "Membership"),
+            ("family", "Family"), ("findOrg", "Find a Sakha"), ("memberDirectory", "Member Directory"),
+            ("attendance", "Attendance"), ("governance", "Governance"), ("pranami", "Pranami"),
+            ("documents", "Documents"), ("sendApplication", "Applications"),
+        ],
+        "admin": [
+            ("users", False), ("create", True), ("createSS", True), ("claims", False), ("changeRequests", False),
+            ("credentials", False), ("organizations", False), ("createOrg", True), ("assignSakha", False),
+            ("personDir", False), ("memberDir", False), ("orgHierarchy", False), ("password", False),
+        ],
+    },
+}
+
+
+def settle(page):
+    """Let the screen finish loading: no requests for a moment, then a short pause for the cards to draw."""
+    try:
+        page.wait_for_load_state("networkidle", timeout=15000)
+    except Exception:
+        pass  # a page that keeps polling never goes fully idle; the pause below still lets it draw
+    page.wait_for_timeout(900)
+
+
+def take_screen(page, out, name, full_page=False):
+    """One screen picture; a failure is recorded and the run goes on."""
+    try:
+        settle(page)
+        page.screenshot(path=str(out / name), full_page=full_page)
+        TAKEN.append(name)
+        print(f"  saved {name}")
+    except Exception as exc:  # noqa: BLE001 - report every failure, never stop the survey
+        FAILED.append(f"{name}: {type(exc).__name__}")
+        print(f"  FAILED {name}: {type(exc).__name__}")
+
+
+def capture_screens(base, out, person_id, tiers):
+    """Every screen of the chosen tiers, in one browser run: all member screens, then all admin screens."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+
+        ctx = browser.new_context(viewport=VIEWPORT)
+        page = ctx.new_page()
+        sign_in(page, base, person_id, MEMBER_PASSWORD)
+        page.goto(base + "/dashboard")
+        for tier in tiers:
+            for key, label in SCREEN_TIERS[tier]["member"]:
+                try:
+                    click_nav(page, label)
+                except Exception as exc:  # noqa: BLE001
+                    FAILED.append(f"member-screen-{key}.png: menu '{label}' not found ({type(exc).__name__})")
+                    print(f"  FAILED member-screen-{key}.png: menu '{label}' not found")
+                    continue
+                take_screen(page, out, f"member-screen-{key}.png")
+        ctx.close()
+
+        ctx = browser.new_context(viewport=VIEWPORT)
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+        for tier in tiers:
+            for key, full_page in SCREEN_TIERS[tier]["admin"]:
+                try:
+                    page = open_admin_tab(ctx, base, key)
+                except Exception as exc:  # noqa: BLE001
+                    FAILED.append(f"admin-screen-{key}.png: {type(exc).__name__}")
+                    continue
+                take_screen(page, out, f"admin-screen-{key}.png", full_page)
+                page.close()
         ctx.close()
         browser.close()
 
@@ -400,21 +517,37 @@ def main():
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--reset-short-code", action="store_true",
                         help="clear the test Sakha's short code first so its three pictures can be retaken")
+    parser.add_argument("--only", choices=["all", "core", "screens"], default="all",
+                        help="core = the task pictures named in the guide steps; screens = one picture of every "
+                             "screen of the chosen tiers; all = both (default)")
+    parser.add_argument("--tier", type=int, action="append", choices=sorted(SCREEN_TIERS),
+                        help="screen-survey tier(s) to photograph; repeat for several; default every tier defined")
     args = parser.parse_args()
 
     base = args.base_url.rstrip("/")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    tiers = args.tier or sorted(SCREEN_TIERS)
 
     print("Setting up the test Sakha and the dummy member")
     token = admin_token(base)  # fails early with a clear message when the admin cannot sign in
     sakha = ensure_test_sakha(base, token)
     person_id, is_pending = ensure_sample_member(base, token, sakha)
-    print("Taking the pictures")
-    capture(base, out, person_id, is_pending, sakha, args.reset_short_code)
+    if args.only in ("all", "core"):
+        print("Taking the task pictures")
+        capture(base, out, person_id, is_pending, sakha, args.reset_short_code)
+    if args.only in ("all", "screens"):
+        if args.only == "screens" and is_pending:
+            sys.exit("The sample member is still pending: run once without --only screens so it is approved first.")
+        print(f"Taking one picture of every screen (tier {', '.join(map(str, tiers))})")
+        capture_screens(base, out, person_id, tiers)
     print(f"Done. {len(TAKEN)} pictures saved in {out}")
     for line in SKIPPED:
         print(f"  skipped: {line}")
+    for line in FAILED:
+        print(f"  FAILED: {line}")
+    if FAILED:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
