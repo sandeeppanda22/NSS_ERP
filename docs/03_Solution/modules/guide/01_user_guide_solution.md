@@ -56,9 +56,18 @@ Build wiring: Phase 11j in `02_build.sh`, `02_build.ps1` and `render_build.sh`, 
 - **Tier 2 onwards:** Governance, Correspondence, Attendance, Assets & Property, then Finance (owner choice: tier by tier).
 - **Wording rule:** every step names only what is on the screen today; checked against the templates (`dashboard.html`, `admin.html`, `login.html`, `register.html`). Where a label could not be confirmed, the step says so in plain words rather than guessing.
 
-## 7. Screenshots (next step, not done)
+## 7. Screenshots
 
-Planned: a Playwright script that signs in with a test account and captures each named file into `frontend/assets/img/guide/`. It needs a running local app and the test accounts (`@example.com`, dummy names, no Aadhaar). The file names are already in the seed (`<topic>-<step>.png`), so a re-capture replaces the picture without a code change.
+`scripts/capture_guide_screenshots.py` (Playwright, standard-library HTTP) writes the pictures named in the seed files into `frontend/assets/img/guide/`. It never changes a real Sakha: it creates a separate test Sakha ("Guide Sample Sakha"), registers one dummy member (`Guide Sample`, `@example.com`, no Aadhaar), sets the test Sakha's short code the way an administrator does (this also produces the pictures for the "Setting a Sakha's short code" topic), approves the member, and photographs the member and admin screens. Re-runnable; `--reset-short-code` retakes the short-code pictures. The dummy rows stay until the database is rebuilt (the app has no hard delete).
+
+## 7a. Scope (owner decision 2026-12-05): everything
+
+The guide must cover every screen, button and feature: about 13 member screens and about 40 admin screens, built area by area (members, people and organizations, reference data, governance / correspondence / attendance, assets, finance, audit). Per screen: a "screen tour" topic naming every button and field as shown, plus how-to topics for each task, plus questions and pictures. Two rules keep it honest:
+
+- **One seed file per area** in `database/seed/15_guide/` (`01_…` members and admin basics, `02_…` organizations, …). Every file is wired into all three build scripts; `tests/db/test_guide_schema.py` checks every file in the folder automatically.
+- **Coverage test** `tests/ui/test_ui_guide_coverage.py`: every screen in `ADMIN_TAB_LABELS` / `TAB_LABELS` must have a guide topic or be on its "still to write" list, so a new screen cannot ship undocumented and the list only shrinks. "Has a topic" does not yet mean every button is covered; the screen tours come next.
+
+Pace: one area per round, shown to the owner before the next.
 
 ## 8. Known gaps and decisions
 

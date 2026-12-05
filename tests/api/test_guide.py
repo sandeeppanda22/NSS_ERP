@@ -25,6 +25,7 @@ EXPECTED_MEMBER_TOPICS = {
 EXPECTED_ADMIN_TOPICS = {
     "ADMIN_ACCESS_EXPLAINED", "ADMIN_APPROVE_REGISTRATION", "ADMIN_FIND_MEMBER",
     "ADMIN_FIND_PERSON", "ADMIN_USER_ACCOUNTS", "ADMIN_ORGANIZATION_HIERARCHY",
+    "ADMIN_SET_SAKHA_SHORT_CODE",
 }
 
 
@@ -83,3 +84,15 @@ def test_screenshot_urls_point_into_the_guide_folder(authed_client):
         for step in topic["steps"]:
             if step["screenshot_url"] is not None:
                 assert step["screenshot_url"].startswith("/assets/img/guide/")
+
+
+def test_screenshot_url_is_versioned_by_the_file_time_so_the_one_day_cache_cannot_hide_a_new_picture(tmp_path, monkeypatch):
+    """DB-free: /assets/ responses are cached for a day (a 404 too), so the address changes when the file does."""
+    from api.routers import guide
+
+    monkeypatch.setattr(guide, "SCREENSHOT_DIR", tmp_path)
+    (tmp_path / "there.png").write_bytes(b"x")
+    versioned = guide._shot_url("there.png")
+    assert versioned.startswith("/assets/img/guide/there.png?v=")
+    assert guide._shot_url("not-made-yet.png") == "/assets/img/guide/not-made-yet.png"
+    assert guide._shot_url(None) is None

@@ -117,10 +117,17 @@ function guidePage() {
             this.openTopicCode = this.isOpen(topic) ? null : topic.topic_code;
         },
 
-        // A missing picture shows a short text instead of a broken image.
+        // A missing picture shows a short text instead of a broken image. The flag is cleared again
+        // if the picture does load, so one early error can never hide a picture that works.
         pictureFailed(event) {
+            console.warn("Guide picture did not load:", event.target.currentSrc || event.target.src);
             const figure = event.target.closest("figure");
             if (figure) figure.classList.add("guide-picture-missing");
+        },
+
+        pictureLoaded(event) {
+            const figure = event.target.closest("figure");
+            if (figure) figure.classList.remove("guide-picture-missing");
         },
 
         printPage() {

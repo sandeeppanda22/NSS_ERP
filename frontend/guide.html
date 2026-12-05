@@ -86,7 +86,7 @@
                                         <span class="guide-topic-summary" x-text="topic.summary"></span>
                                         <span class="guide-topic-action" x-text="isOpen(topic) ? 'Hide steps' : 'Show steps'"></span>
                                     </button>
-                                    <div class="guide-topic-body" x-show="isOpen(topic)">
+                                    <template x-if="isOpen(topic)"><div class="guide-topic-body">
                                         <ol class="guide-steps">
                                             <template x-for="step in topic.steps" :key="step.step_no">
                                                 <li class="guide-step">
@@ -95,14 +95,14 @@
                                                         <figure class="guide-figure">
                                                             <img class="guide-shot" :src="step.screenshot_url"
                                                                  :alt="step.screenshot_alt || step.text"
-                                                                 loading="lazy" @error="pictureFailed($event)">
+                                                                 @load="pictureLoaded($event)" @error="pictureFailed($event)">
                                                             <figcaption class="guide-caption guide-picture-note">Picture coming soon</figcaption>
                                                         </figure>
                                                     </template>
                                                 </li>
                                             </template>
                                         </ol>
-                                    </div>
+                                    </div></template>
                                 </div>
                             </template>
                         </div>
@@ -139,7 +139,7 @@
                                         <span class="guide-topic-summary" x-text="topic.summary"></span>
                                         <span class="guide-topic-action" x-text="isOpen(topic) ? 'Hide steps' : 'Show steps'"></span>
                                     </button>
-                                    <div class="guide-topic-body" x-show="isOpen(topic)">
+                                    <template x-if="isOpen(topic)"><div class="guide-topic-body">
                                         <ol class="guide-steps">
                                             <template x-for="step in topic.steps" :key="step.step_no">
                                                 <li class="guide-step">
@@ -148,14 +148,14 @@
                                                         <figure class="guide-figure">
                                                             <img class="guide-shot" :src="step.screenshot_url"
                                                                  :alt="step.screenshot_alt || step.text"
-                                                                 loading="lazy" @error="pictureFailed($event)">
+                                                                 @load="pictureLoaded($event)" @error="pictureFailed($event)">
                                                             <figcaption class="guide-caption guide-picture-note">Picture coming soon</figcaption>
                                                         </figure>
                                                     </template>
                                                 </li>
                                             </template>
                                         </ol>
-                                    </div>
+                                    </div></template>
                                 </div>
                             </template>
                         </div>

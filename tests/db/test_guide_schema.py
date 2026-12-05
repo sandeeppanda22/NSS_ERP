@@ -17,13 +17,14 @@ from tests.api.test_guide import EXPECTED_ADMIN_TOPICS, EXPECTED_MEMBER_TOPICS
 
 REPO = Path(__file__).resolve().parents[2]
 GUIDE_DDL = ["15_guide/01_guide_topic.sql", "15_guide/02_guide_step.sql", "15_guide/03_guide_faq.sql"]
-GUIDE_SEED = "15_guide/01_guide_content_en.sql"
+# Every guide content file in the seed folder (one per area); a new file is picked up automatically.
+GUIDE_SEEDS = sorted(p.name for p in (REPO / "database" / "seed" / "15_guide").glob("*.sql"))
 
 EXPECTED_FAQS = {
     "MEMBER_FAQ_CANNOT_SIGN_IN", "MEMBER_FAQ_PASSWORD", "MEMBER_FAQ_SAFE",
     "MEMBER_FAQ_WHO_TO_ASK", "MEMBER_FAQ_PHONE", "MEMBER_FAQ_PRINT",
     "ADMIN_FAQ_NOT_SEE_PERSON", "ADMIN_FAQ_APPROVE_GREYED", "ADMIN_FAQ_REJECT_GREYED",
-    "ADMIN_FAQ_RECORDED", "ADMIN_FAQ_NO_MENU",
+    "ADMIN_FAQ_RECORDED", "ADMIN_FAQ_NO_MENU", "ADMIN_FAQ_SHORT_CODE_RULES",
 }
 
 
@@ -34,27 +35,34 @@ EXPECTED_FAQS = {
     "database/scripts/02_build.ps1",
     "render_build.sh",
 ])
-def test_build_script_runs_the_guide_ddl_and_seed(script):
+def test_build_script_runs_the_guide_ddl_and_every_seed_file(script):
     text = (REPO / script).read_text(encoding="utf-8")
     assert "Phase 11j" in text, script
     for ddl in GUIDE_DDL:
         # 02_build.ps1 uses Windows path separators
         assert ddl in text or ddl.replace("/", "\\") in text, f"{script} does not run {ddl}"
-    assert GUIDE_SEED in text or GUIDE_SEED.replace("/", "\\") in text, f"{script} does not run {GUIDE_SEED}"
+    for seed in GUIDE_SEEDS:
+        rel = f"15_guide/{seed}"
+        assert rel in text or rel.replace("/", "\\") in text, f"{script} does not run {rel}"
 
 
-def test_guide_ddl_and_seed_files_exist():
+def test_there_is_at_least_one_guide_seed_file():
+    assert GUIDE_SEEDS, "database/seed/15_guide has no content files"
+
+
+def test_guide_ddl_files_exist():
     for rel in GUIDE_DDL:
         assert (REPO / "database" / "ddl" / rel).is_file(), rel
-    assert (REPO / "database" / "seed" / GUIDE_SEED).is_file()
 
 
-def test_guide_seed_is_idempotent_on_every_build():
-    """The content runs on every build, so every insert must be ON CONFLICT (...) DO NOTHING;."""
-    text = (REPO / "database" / "seed" / GUIDE_SEED).read_text(encoding="utf-8")
-    assert text.count("INSERT INTO") == 3
-    assert text.count("ON CONFLICT (") == 3
-    assert text.count("DO NOTHING;") == 3
+@pytest.mark.parametrize("seed", GUIDE_SEEDS)
+def test_guide_seed_is_idempotent_on_every_build(seed):
+    """The content runs on every build, so every INSERT must end in ON CONFLICT (...) DO NOTHING;."""
+    text = (REPO / "database" / "seed" / "15_guide" / seed).read_text(encoding="utf-8")
+    inserts = text.count("INSERT INTO")
+    assert inserts >= 1
+    assert text.count("ON CONFLICT (") == inserts
+    assert text.count("DO NOTHING;") == inserts
 
 
 # ── DB: tables, constraints and seeded content ─────────────────────────

@@ -648,6 +648,7 @@ run_ddl "guide_topic" "guide_topic" "${DDL_BASE}/15_guide/01_guide_topic.sql"
 run_ddl "guide_step" "guide_step" "${DDL_BASE}/15_guide/02_guide_step.sql"
 run_ddl "guide_faq" "guide_faq" "${DDL_BASE}/15_guide/03_guide_faq.sql"
 run_sql "guide content (en)" "${SEED_BASE}/15_guide/01_guide_content_en.sql"
+run_sql "guide content (en) organizations" "${SEED_BASE}/15_guide/02_guide_content_en_organizations.sql"
 
 echo ""
 echo "--- Phase 12: Grant nss_db_writer write access ---"

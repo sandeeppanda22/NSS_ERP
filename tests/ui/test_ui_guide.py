@@ -57,3 +57,26 @@ def test_guide_route_is_registered_in_main():
     main = _read("api/main.py")
     assert '@app.get("/guide"' in main
     assert "app.include_router(guide.router)" in main
+
+
+def test_pictures_are_not_lazy_loaded_and_steps_exist_only_for_the_open_topic():
+    """
+    Pictures sit inside topics that are closed until opened. A lazy image with no declared size in a
+    hidden box can stay blank, so the page creates a topic's steps (and pictures) only when it is open
+    (x-if), and never sets loading="lazy".
+    """
+    html = _read("frontend/guide.html")
+    assert 'loading="lazy"' not in html
+    assert html.count('<template x-if="isOpen(topic)"><div class="guide-topic-body">') == 2  # member + admin
+    assert 'x-show="isOpen(topic)"' not in html
+
+
+def test_every_picture_named_in_the_guide_content_exists():
+    """A picture named in the seed but missing on disk would show 'Picture coming soon'."""
+    seed_dir = REPO / "database" / "seed" / "15_guide"
+    named = set()
+    for seed in seed_dir.glob("*.sql"):
+        named |= set(re.findall(r"'([a-z0-9-]+\.png)'", seed.read_text(encoding="utf-8")))
+    assert named, "no pictures are named in the guide content"
+    missing = sorted(n for n in named if not (FRONTEND / "assets" / "img" / "guide" / n).is_file())
+    assert missing == [], f"pictures named in the guide content but not on disk: {missing}"

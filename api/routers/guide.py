@@ -18,6 +18,8 @@ text even if they call the API directly. Login only; no module permission is
 needed to read the guide itself (it describes access, it does not grant it).
 """
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends
 
 from api.database import get_connection
@@ -38,10 +40,24 @@ GUIDE_LANGUAGE = "en"
 
 # Folder (served by the app) that holds the screenshot files named in guide_step.
 SCREENSHOT_URL_PREFIX = "/assets/img/guide/"
+SCREENSHOT_DIR = Path(__file__).resolve().parents[2] / "frontend" / "assets" / "img" / "guide"
 
 
 def _shot_url(file_name: str | None) -> str | None:
-    return f"{SCREENSHOT_URL_PREFIX}{file_name}" if file_name else None
+    """
+    The picture's address, with ?v=<file modification time>.
+
+    Every /assets/ response is cached by the browser for a day (api/middleware.py), a "not found"
+    included. Without a version, a picture requested before its file existed, or retaken later,
+    would stay stale for 24 hours. The version changes whenever the file does.
+    """
+    if not file_name:
+        return None
+    url = f"{SCREENSHOT_URL_PREFIX}{file_name}"
+    try:
+        return f"{url}?v={int((SCREENSHOT_DIR / file_name).stat().st_mtime)}"
+    except OSError:
+        return url  # file not made yet: the page shows "Picture coming soon"
 
 
 def _load_topics(cur, admin_access: bool, perms: list[str]) -> tuple[list[GuideTopicOut], list[GuideTopicOut]]:
