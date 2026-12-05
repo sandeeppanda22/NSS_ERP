@@ -285,6 +285,10 @@ Phase 11g (Module #22, GDR-010) runs `ddl/11_assets_property/01..07` (`property`
 
 `ddl/12_live_refresh/01_live_change_marker.sql` (existence-gated `run_ddl`: table `live_change_marker` + sequence `live_change_seq`), then `02_live_change_triggers.sql` (`run_sql`, idempotent, EVERY build): `fn_live_change_marker()` (SECURITY DEFINER), one `trg_live_change_marker` statement-level trigger per table in the literal `watched` array (65 tables incl. 10 Finance tables; an entry `'table!col,col'` lists routine-churn columns that must NOT bump the marker — today only `user_account`, login bookkeeping — and the trigger becomes `UPDATE OF <all other columns>`; must equal `api/routers/live.py::LIVE_FEED_TABLES`; tables that do not exist yet are skipped, triggers on tables removed from the list are dropped), seeded marker rows (an existing DB gets new triggers/rows by re-running this file, which every build does), and `GRANT SELECT` to `nss_db_backend`. The marker table is created in Phase 11h, but the trigger file is invoked at the END of Phase 11i (after the Finance tables, the last watched tables, exist: it skips tables that do not exist yet) and before Phase 12/14; Phase 14's audit trigger excludes `live_change_marker`. `03_validate` checks existence, key columns, that the triggers exist, that every trigger has a marker row (WARN) and that the marker table is not audited.
 
+### Phase 11j — User Guide (3 tables, owner request 2026-12-04)
+
+`ddl/15_guide/01..03` (existence-gated `run_ddl`/`Invoke-Ddl`: `guide_topic`, `guide_step`, `guide_faq`), then every file of `seed/15_guide/` (`01_guide_content_en.sql` … , one file per area) via `run_sql`/`Invoke-Sql` on EVERY build. Each content file is idempotent (`ON CONFLICT (...) DO NOTHING`), so new rows reach an existing database, an administrator's edits survive, and **a reworded sentence in a seed file does not change an existing database until it is rebuilt**. Every content file must be listed in all three scripts (`02_build.sh`, `02_build.ps1`, `render_build.sh`); `tests/db/test_guide_schema.py` checks that for every file in the folder. Runs after the live-refresh triggers (end of Phase 11i) and before Phase 12, so the writer grant and the Phase 14 audit trigger cover the three tables. `03_validate` checks the tables and columns, the foreign keys to `permission_master`, that every active topic has at least one step, that English topics and FAQs exist, the content counts (WARN only) and the unique (code, language) pairs.
+
 ### Phase 11i — Finance DDL (21 tables, Tier 12)
 
 Latest addition (2026-12-01): `ddl/14_finance/28_finance_transfer_approval_step.sql`, `29_finance_approval_rule.sql`, `30_finance_approval_rule_change.sql` (existence-gated `run_ddl` in that order, after `27_`; also in `03_validate` and, for the live feed, `02_live_change_triggers.sql`) then `run_sql` `seed/12_finance/08_finance_approval_rule_seed.sql` (wired identically in `02_build.sh`/`.ps1`/`render_build.sh`). The CHECKs of `finance_approval_step` / `finance_approval_policy` changed too, so an existing database needs a full rebuild.
@@ -399,6 +403,7 @@ Phase 13, the admin-bootstrap rows and all seed data are not audited.
 | 11f | Organization re-parent approval | 2 |
 | 11g | Assets & Property | 7 |
 | 11h | Live refresh (`live_change_marker`) | 1 |
+| 11j | User Guide (`guide_topic`, `guide_step`, `guide_faq`) | 3 |
 | 11i | Finance (`ddl/14_finance/` files 01-30; table list in its README) | 25 |
 | 14 | Audit (Foundation) | 1 |
 | | **Total** | **105** (distinct `CREATE TABLE` names, 2026-12-02) |

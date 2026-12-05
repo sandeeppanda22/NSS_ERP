@@ -96,6 +96,7 @@ Build phases (authoritative detail in `scripts/README.md`):
 | 11f | Organization re-parent approval DDL — 2 tables (`02_organization/06`-`07`) + source-role patch (`09_`) |
 | 11g | Assets & Property DDL — 7 tables (`11_assets_property/`) + idempotent guard triggers `08_assets_property_guards.sql` + idempotent `09_asset_custodian_org_type_function.sql` (custodian-eligible org types function + `trg_custodianship_custodian_guard`) + idempotent patch `12_…terminal_custody_patch.sql` (GDR-010 §2F, after the reference data; the `belongs_to` and `acquisition_method` columns are in `01_property.sql`/`02_asset.sql`, their former patches removed 2026-12-02) + idempotent reference-data patch (`seed/11_assets_property/01_…_patch.sql`: `PROPERTY`/`ASSET` id sequences, 7 master categories incl. `ACQUISITION_METHOD`, 38 values incl. the `DISPOSED`/`RETIRED` custodianship end reasons) |
 | 11h | Live refresh DDL — 1 table `live_change_marker` + sequence `live_change_seq` (`12_live_refresh/01_`, existence-gated) and the idempotent statement-level change-marker triggers on the watched tables (`02_live_change_triggers.sql`, `run_sql` every build; owner decision 2026-11-03). `live_change_marker` is excluded from `fn_audit_trigger()` (Phase 14) |
+| 11j | User Guide DDL — 3 tables `guide_topic`, `guide_step`, `guide_faq` (`15_guide/01_`-`03_`, existence-gated) and the English guide content (`seed/15_guide/*.sql`, one file per area, `run_sql` on EVERY build, `ON CONFLICT DO NOTHING` so an administrator's edits survive; owner request 2026-12-04). Runs after the live-refresh triggers (end of Phase 11i) and before Phase 12, so the writer grant and the Phase 14 audit trigger cover the three tables |
 | 12 | Grant `nss_db_writer` |
 | 13 | Admin bootstrap (`scripts/bootstrap_admin.py`) |
 | 13b | Geo attribution backfill of bulk-seeded geography rows |
@@ -148,9 +149,9 @@ Depth/Seq# breakdown lives in their own module READMEs rather than being duplica
   `festival_master`/`festival_calendar_date`, and Phase 14's
   `system_event_log` (15th Foundation table) and `fn_audit_trigger()`
 
-**Total implemented: 105 tables** — 3 Bootstrap RBAC + 15 Foundation (12 reference/geography + 2 festival + `system_event_log`) +
-3 Organization (`organization` + `organization_reparent_request`/`organization_reparent_step`) + 2 Person + 6 Family + 17 Membership + 5 Authentication + 2 Administration + 10 Governance + 5 Correspondence + 4 Attendance + 7 Assets & Property + 1 Live refresh + 25 Finance (Tier 12, `ddl/14_finance/` files 01-30, Phase 11i; `ddl/14_finance/README.md`)
-(`live_change_marker` is the live-refresh one; verified 2026-12-02 by counting distinct `CREATE TABLE ... nss.<t>` across `database/ddl/**`: 3+15+3+2+6+17+5+2+10+5+4+7+1+25 = 105). Of those, 11 are Tier 5 additions
+**Total implemented: 108 tables** — 3 Bootstrap RBAC + 15 Foundation (12 reference/geography + 2 festival + `system_event_log`) +
+3 Organization (`organization` + `organization_reparent_request`/`organization_reparent_step`) + 2 Person + 6 Family + 17 Membership + 5 Authentication + 2 Administration + 10 Governance + 5 Correspondence + 4 Attendance + 7 Assets & Property + 1 Live refresh + 25 Finance (Tier 12, `ddl/14_finance/` files 01-30, Phase 11i; `ddl/14_finance/README.md`) + 3 User Guide (`ddl/15_guide/`, Phase 11j)
+(`live_change_marker` is the live-refresh one; verified 2026-12-05 by counting distinct `CREATE TABLE ... nss.<t>` across `database/ddl/**`: 3+15+3+2+6+17+5+2+10+5+4+7+1+25+3 = 108; it was 105 on 2026-12-02 before the guide tables). Of those, 11 are Tier 5 additions
 (see the banner above), 3 more Foundation tables arrived on the same branch, 16+1 are Tier 6 (10 Governance + 5 Correspondence incl. `correspondence_approval_step` + 2 Membership) 4 are Tier 6 (Attendance) 7 are Assets & Property (Module #22, Tier 6) and 1 is the live-refresh marker; the v0.10.4
 baseline was 34.
 **Organization type/status moved to Foundation `master_data` — standalone tables retired.**
@@ -222,7 +223,8 @@ database/
 │   ├── 10_attendance/    4 tables: weekly_sangha_puja, weekly_sangha_puja_attendance, attendance_exception, attendance_review (Tier 6)
 │   └── 11_assets_property/ 7 tables (property, asset, custodianship, property_statutory_record, maintenance_record, property_document, asset_document) + `08_assets_property_guards.sql` (idempotent lifecycle/history triggers) + `09_asset_custodian_org_type_function.sql` (physical-organization custodian guard) + patches `10`/`11` (columns) and `12` (terminal custody) (Module #22, Tier 6)
 │   ├── 12_live_refresh/  1 table (`live_change_marker` + sequence `live_change_seq`) + `02_live_change_triggers.sql` (idempotent, every build; Phase 11h)
-│   └── 13_audit_actor_fk/ `01_audit_actor_fk_patch.sql` — idempotent catalog-driven audit-actor FK patch, no table (Phase 13c)
+│   ├── 13_audit_actor_fk/ `01_audit_actor_fk_patch.sql` — idempotent catalog-driven audit-actor FK patch, no table (Phase 13c)
+│   └── 15_guide/         3 tables: guide_topic, guide_step, guide_faq (in-app User Guide, Phase 11j; see its README)
 ├── seed/
 │   ├── 00_bootstrap/     11 roles, 28 permissions, 166 role-permission mappings (+ patches 04, 05 = ASSET_VIEW/ASSET_MANAGE, 30/178, and 06 = revoke of 4 withdrawn asset grants)
 │   ├── 01_foundation/    reference + bulk geography data (files 01-11b; `09_sakha_postal_codes.sql` runs in Phase 4)
@@ -233,6 +235,7 @@ database/
 │   ├── 05_membership/    no seed data (README only)
 │   ├── 08_governance/    8 body types, 10 positions, 3 NSS-wide bodies + Sakha Asana governing-body patch (Tier 6)
 │   ├── 11_assets_property/ idempotent reference-data patch only: `PROPERTY`/`ASSET` id sequences, 7 master categories, 38 master-data values (Module #22)
+│   ├── 15_guide/         the English User Guide text, one idempotent `run_sql` file per area (Phase 11j; see its README)
 │   └── demo/             optional local-only demo seed (gitignored; RUN_DEMO_SEED)
 │                         (no seed folders for 06_authentication/07_administration)
 └── README.md             this file

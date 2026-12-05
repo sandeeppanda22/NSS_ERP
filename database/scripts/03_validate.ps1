@@ -658,6 +658,35 @@ Check-NoDuplicates "financial_transaction" "transaction_reference"
 Check-NoDuplicates "financial_year" "year_code"
 Write-Host ""
 
+# User Guide (Phase 11j, ddl/15_guide + seed/15_guide) - owner request 2026-12-04
+Write-Host "--- User Guide (Phase 11j) ---" -ForegroundColor Cyan
+Write-Host "  Tables and columns:"
+Check-TableExists "guide_topic"
+Check-TableExists "guide_step"
+Check-TableExists "guide_faq"
+Check-ColumnExists "guide_topic" "topic_code"
+Check-ColumnExists "guide_topic" "audience"
+Check-ColumnExists "guide_topic" "permission_code"
+Check-ColumnExists "guide_step" "guide_topic_pk"
+Check-ColumnExists "guide_step" "screenshot_file"
+Check-ColumnExists "guide_faq" "faq_code"
+Check-ColumnExists "guide_faq" "permission_code"
+Write-Host "  Foreign keys:"
+Check-FkIntegrity "guide_step -> guide_topic" "SELECT COUNT(*) FROM nss.guide_step s LEFT JOIN nss.guide_topic t ON s.guide_topic_pk = t.guide_topic_pk WHERE t.guide_topic_pk IS NULL;"
+Check-FkIntegrity "guide_topic -> permission_master" "SELECT COUNT(*) FROM nss.guide_topic t LEFT JOIN nss.permission_master p ON t.permission_code = p.permission_code WHERE t.permission_code IS NOT NULL AND p.permission_code IS NULL;"
+Check-FkIntegrity "guide_faq -> permission_master" "SELECT COUNT(*) FROM nss.guide_faq f LEFT JOIN nss.permission_master p ON f.permission_code = p.permission_code WHERE f.permission_code IS NOT NULL AND p.permission_code IS NULL;"
+Write-Host "  Content rules:"
+Check-FkIntegrity "every active guide topic has at least one step (guide content patches ran)" "SELECT COUNT(*) FROM nss.guide_topic t WHERE t.is_active AND NOT EXISTS (SELECT 1 FROM nss.guide_step s WHERE s.guide_topic_pk = t.guide_topic_pk AND s.is_active);"
+Check-FkIntegrity "English guide topics and FAQs both present (guide content patches ran)" "SELECT CASE WHEN (SELECT COUNT(*) FROM nss.guide_topic WHERE is_active AND language_code = 'en') > 0 AND (SELECT COUNT(*) FROM nss.guide_faq WHERE is_active AND language_code = 'en') > 0 THEN 0 ELSE 1 END;"
+Write-Host "  Seed (English content patches; minimums only WARN):"
+Check-RowCount "guide_topic" 30
+Check-RowCount "guide_step" 150
+Check-RowCount "guide_faq" 24
+Write-Host "  Unique constraints:"
+Check-NoDuplicates "guide_faq" "faq_code, language_code"
+Check-NoDuplicates "guide_topic" "topic_code, language_code"
+Write-Host ""
+
 
 # Summary
 Write-Host "=============================================" -ForegroundColor Cyan

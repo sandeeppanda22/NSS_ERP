@@ -1,7 +1,7 @@
 # database/ddl/
 
 Hand-written PostgreSQL DDL, run in numeric folder order (driven by `database/scripts/02_build.sh`/`.ps1`).
-105 tables in total (counted 2026-12-02 from `CREATE TABLE` statements, per-folder breakdown below).
+108 tables in total (105 counted 2026-12-02 from `CREATE TABLE` statements, plus the 3 guide tables; per-folder breakdown below).
 
 | Folder | Status |
 |---|---|
@@ -20,8 +20,9 @@ Hand-written PostgreSQL DDL, run in numeric folder order (driven by `database/sc
 | `12_live_refresh/` | **Implemented (cross-cutting, owner decision 2026-11-03)** — 1 table `live_change_marker` (+ sequence `live_change_seq`) in `01_live_change_marker.sql` (existence-gated, built in Phase 11h), plus `02_live_change_triggers.sql` (idempotent, `run_sql` every build: `fn_live_change_marker()` SECURITY DEFINER + one statement-level `trg_live_change_marker` per watched table (55) from one literal list (an entry may be `'table!ignored,columns'` = column-scoped `UPDATE OF`, used by `user_account` to skip login churn), which must equal `api/routers/live.py::LIVE_FEED_TABLES`). The table is excluded from `fn_audit_trigger()` (`CROSS_MODULE_PRINCIPLES.md` §7.1) |
 | `13_audit_actor_fk/` | **Implemented (cross-cutting, owner decision 2026-11-04)** — no table: `01_audit_actor_fk_patch.sql`, one idempotent catalog-driven patch that adds a FOREIGN KEY to `nss.sangha_sevi` on every `*_by_sangha_sevi_pk` column (build Phase 13c, runs every build). |
 | `14_finance/` | **Implemented (Tier 12, on `develop`, unreleased)** — 25 tables in files `01`-`30` (years, scopes, funds, accounts, heads, transactions, receipts, payments, transfers, UPI requests + lines, gateway events, disbursement authority, bills, approval steps / policy, transfer approval steps, approval rules + rule changes, budget + lines, Sinking Fund reimbursement + entries, year closing, year audit) the former DDL patch files `12`/`14`/`15`/`20`/`23` were folded into the table DDL on 2026-12-02; see its README |
+| `15_guide/` | **Implemented (in-app User Guide, owner request 2026-12-04, on `feature/guide`)** — 3 tables: `guide_topic`, `guide_step`, `guide_faq` (existence-gated, built in Phase 11j; the English text is in `database/seed/15_guide/`, run on every build); see its README |
 
-Tables per folder: 3 + 15 + 3 + 2 + 6 + 17 + 5 + 2 + 10 + 5 + 4 + 7 + 1 + 25 = 105 (distinct `CREATE TABLE` names, counted 2026-12-02).
+Tables per folder: 3 + 15 + 3 + 2 + 6 + 17 + 5 + 2 + 10 + 5 + 4 + 7 + 1 + 25 + 3 = 108 (distinct `CREATE TABLE` names; 105 counted 2026-12-02, plus the 3 guide tables).
 
 Build phase numbers differ from folder numbers (Foundation's `14`/`15` run as Phase 14, after
 everything else; Authentication is Phase 10, Administration Phase 11) — see

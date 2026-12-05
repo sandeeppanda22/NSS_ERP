@@ -23,6 +23,7 @@ MEMBER_HAS_A_TOPIC = {
     "sendApplication": "MEMBER_SEND_APPLICATION",
     "findOrg": "MEMBER_FIND_SAKHA",
     "memberDirectory": "MEMBER_DIRECTORY",
+    "pendingItems": "MEMBER_PENDING_ITEMS",
 }
 ADMIN_HAS_A_TOPIC = {
     "claims": "ADMIN_APPROVE_REGISTRATION",
@@ -35,7 +36,7 @@ ADMIN_HAS_A_TOPIC = {
 
 # Screens whose guide topics are still to be written. Remove a key from here when its topic is added.
 MEMBER_STILL_TO_WRITE = {
-    "attendance", "governance", "pendingItems", "pranami", "finApprovals",
+    "attendance", "governance", "pranami", "finApprovals",
     "attendanceRegister",
 }
 ADMIN_STILL_TO_WRITE = {

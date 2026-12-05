@@ -820,6 +820,7 @@ run_sql "guide content (en)" "${SEED_BASE}/15_guide/01_guide_content_en.sql"
 run_sql "guide content (en) organizations" "${SEED_BASE}/15_guide/02_guide_content_en_organizations.sql"
 run_sql "guide content (en) member profile" "${SEED_BASE}/15_guide/03_guide_content_en_member_profile.sql"
 run_sql "guide content (en) member lookup" "${SEED_BASE}/15_guide/04_guide_content_en_member_lookup.sql"
+run_sql "guide content (en) member family and applications" "${SEED_BASE}/15_guide/05_guide_content_en_member_family_apps.sql"
 echo ""
 
 # -------------------------------------------------

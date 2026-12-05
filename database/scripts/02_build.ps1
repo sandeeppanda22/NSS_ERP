@@ -734,6 +734,7 @@ Invoke-Sql "guide content (en)" "$SeedBase\15_guide\01_guide_content_en.sql"
 Invoke-Sql "guide content (en) organizations" "$SeedBase\15_guide\02_guide_content_en_organizations.sql"
 Invoke-Sql "guide content (en) member profile" "$SeedBase\15_guide\03_guide_content_en_member_profile.sql"
 Invoke-Sql "guide content (en) member lookup" "$SeedBase\15_guide\04_guide_content_en_member_lookup.sql"
+Invoke-Sql "guide content (en) member family and applications" "$SeedBase\15_guide\05_guide_content_en_member_family_apps.sql"
 Write-Host ""
 
 # -------------------------------------------------

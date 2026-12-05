@@ -888,6 +888,42 @@ check_no_duplicates "financial_year" "year_code"
 echo ""
 
 # =====================================================
+# User Guide (Phase 11j, ddl/15_guide + seed/15_guide) — owner request 2026-12-04
+# =====================================================
+echo -e "${CYAN}--- User Guide (Phase 11j) ---${NC}"
+echo "  Tables and columns:"
+check_table_exists "guide_topic"
+check_table_exists "guide_step"
+check_table_exists "guide_faq"
+check_column_exists "guide_topic" "topic_code"
+check_column_exists "guide_topic" "audience"
+check_column_exists "guide_topic" "permission_code"
+check_column_exists "guide_step" "guide_topic_pk"
+check_column_exists "guide_step" "screenshot_file"
+check_column_exists "guide_faq" "faq_code"
+check_column_exists "guide_faq" "permission_code"
+echo "  Foreign keys:"
+check_fk_integrity "guide_step -> guide_topic" \
+    "SELECT COUNT(*) FROM nss.guide_step s LEFT JOIN nss.guide_topic t ON s.guide_topic_pk = t.guide_topic_pk WHERE t.guide_topic_pk IS NULL;"
+check_fk_integrity "guide_topic -> permission_master" \
+    "SELECT COUNT(*) FROM nss.guide_topic t LEFT JOIN nss.permission_master p ON t.permission_code = p.permission_code WHERE t.permission_code IS NOT NULL AND p.permission_code IS NULL;"
+check_fk_integrity "guide_faq -> permission_master" \
+    "SELECT COUNT(*) FROM nss.guide_faq f LEFT JOIN nss.permission_master p ON f.permission_code = p.permission_code WHERE f.permission_code IS NOT NULL AND p.permission_code IS NULL;"
+echo "  Content rules:"
+check_fk_integrity "every active guide topic has at least one step (guide content patches ran)" \
+    "SELECT COUNT(*) FROM nss.guide_topic t WHERE t.is_active AND NOT EXISTS (SELECT 1 FROM nss.guide_step s WHERE s.guide_topic_pk = t.guide_topic_pk AND s.is_active);"
+check_fk_integrity "English guide topics and FAQs both present (guide content patches ran)" \
+    "SELECT CASE WHEN (SELECT COUNT(*) FROM nss.guide_topic WHERE is_active AND language_code = 'en') > 0 AND (SELECT COUNT(*) FROM nss.guide_faq WHERE is_active AND language_code = 'en') > 0 THEN 0 ELSE 1 END;"
+echo "  Seed (English content patches; minimums only WARN):"
+check_row_count "guide_topic" 30
+check_row_count "guide_step" 150
+check_row_count "guide_faq" 24
+echo "  Unique constraints:"
+check_no_duplicates "guide_faq" "faq_code, language_code"
+check_no_duplicates "guide_topic" "topic_code, language_code"
+echo ""
+
+# =====================================================
 # Summary
 # =====================================================
 echo -e "${CYAN}=============================================${NC}"

@@ -482,6 +482,9 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
             print(f"  FAILED member-sessions-1.png: {type(exc).__name__}")
         task_shot("member-apply-darshak-1.png", "Membership", "Apply for Darshak")
         task_shot("member-sakha-transfer-1.png", "Membership", "Request Sakha Transfer")
+        # The sample member has no family, so the Family page offers Create My Family. Open the window and close it again
+        # without creating anything. (The Add member / Head / Admin windows need a family; they have no pictures yet.)
+        task_shot("member-create-family-1.png", "Family", "Create My Family")
         ctx.close()
         browser.close()
 
