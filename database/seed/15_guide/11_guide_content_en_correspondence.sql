@@ -100,7 +100,7 @@ FROM (VALUES
 
     -- ===== Receive =====
     ('ADMIN_CORR_RECEIVE', 1, $s$Use this for a letter that has come to your organization, for example by post, e-mail or hand. Press "+ Receive Application" at the top right of the Correspondence Register. Only an administrator who may manage the register sees this button.$s$, NULL, NULL),
-    ('ADMIN_CORR_RECEIVE', 2, $s$The list and filters are replaced by a card titled "Receive Application", with Cancel at its top right. Under the title a strip reads From, an arrow and To. From says "Fill in the sender below" until you have named the sender. To shows your register's organization.$s$, NULL, NULL),
+    ('ADMIN_CORR_RECEIVE', 2, $s$The list and filters are replaced by a card titled "Receive Application", with Cancel at its top right. Under the title a strip reads From, an arrow and To. From says "Fill in the sender below" until you have named the sender. To shows your register's organization.$s$, 'admin-corr-receive-1.png', 'The Receive Application card'),
     ('ADMIN_CORR_RECEIVE', 3, $s$Settle the register as described in "Choosing which register to file in". The page does not ask for the direction: Receive Application always files an INWARD letter.$s$, NULL, NULL),
     ('ADMIN_CORR_RECEIVE', 4, $s$"Date *" is filled with today's date. Change it to the date of the letter if it is different. A date in the future is refused and a red message says so.$s$, NULL, NULL),
     ('ADMIN_CORR_RECEIVE', 5, $s$Choose the "Medium *": how the letter arrived. The first choice is filled in for you. The list starts with Post, Email, Hand Delivery, Circular, Fax and Courier.$s$, NULL, NULL),
@@ -117,7 +117,7 @@ FROM (VALUES
 
     -- ===== Send =====
     ('ADMIN_CORR_SEND', 1, $s$Use this for a letter that your organization is sending out. Press "+ Send Application" at the top right of the Correspondence Register. Only an administrator who may manage the register sees this button.$s$, NULL, NULL),
-    ('ADMIN_CORR_SEND', 2, $s$A card titled "Send Application" opens, with Cancel at its top right. The strip under the title reads From, an arrow and To. From shows your register's organization ("Your organization" until one is chosen). To says "Choose the recipient below" until the recipient is chosen. The page does not ask for the direction: Send Application always files an OUTWARD letter.$s$, NULL, NULL),
+    ('ADMIN_CORR_SEND', 2, $s$A card titled "Send Application" opens, with Cancel at its top right. The strip under the title reads From, an arrow and To. From shows your register's organization ("Your organization" until one is chosen). To says "Choose the recipient below" until the recipient is chosen. The page does not ask for the direction: Send Application always files an OUTWARD letter.$s$, 'admin-corr-send-1.png', 'The Send Application card'),
     ('ADMIN_CORR_SEND', 3, $s$Settle the register as described in "Choosing which register to file in". Only for a Kendra, Anchalika Sangha or Zilla Sangha register, a box also appears: "Send as a circular — one letter to every organization of a type under this one". See "Sending a circular to many organizations". Leave it unticked for an ordinary letter.$s$, NULL, NULL),
     ('ADMIN_CORR_SEND', 4, $s$Fill in "Date *" (today's date is filled in), "Medium *", "Subject *" and, if you wish, "Remarks", as in "Registering a letter you received (Receive Application)".$s$, NULL, NULL),
     ('ADMIN_CORR_SEND', 5, $s$Under the heading Recipient, choose the "Recipient Type *": Person, Organization or External. At first Organization is chosen.$s$, NULL, NULL),
@@ -141,7 +141,7 @@ FROM (VALUES
     ('ADMIN_CORR_CIRCULAR', 8, $s$If nothing can be sent, a red message tells you. "This organization has no descendant organizations to send a circular to." means there are no organizations below the register. "No active" followed by the type "organizations found under this organization." means none of that kind exists. Nothing is created in either case.$s$, NULL, NULL),
 
     -- ===== Record page tour =====
-    ('ADMIN_CORR_RECORD', 1, $s$Press a row in the Correspondence Register. A turning circle shows while the letter loads. The page opens with "← Back to list" at the top left. Press it to return to the list. If the letter cannot be loaded a red message says why.$s$, NULL, NULL),
+    ('ADMIN_CORR_RECORD', 1, $s$Press a row in the Correspondence Register. A turning circle shows while the letter loads. The page opens with "← Back to list" at the top left. Press it to return to the list. If the letter cannot be loaded a red message says why.$s$, 'admin-corr-record-1.png', 'The record page of a letter'),
     ('ADMIN_CORR_RECORD', 2, $s$The top card shows the letter's reference number in large letters and, under it, the name of the register organization it is filed in. At the right are two tags, the direction (INWARD or OUTWARD) and the status, and a Reply button. Only an administrator who may manage the register sees Reply. See "Replying to a letter".$s$, NULL, NULL),
     ('ADMIN_CORR_RECORD', 3, $s$Facts: Correspondence Date; Received/Sent Date; Follow-up Date (a dash when none was set); Medium (shown as a code, for example HAND_DELIVERY); and Subject. Remarks appears only when the letter has remarks.$s$, NULL, NULL),
     ('ADMIN_CORR_RECORD', 4, $s$Sender shows the kind (PERSON, ORGANIZATION or EXTERNAL), a colon and the name. For a person, Sender Capacity shows PERSONAL or ORGANIZATIONAL, with the organization's name in brackets for the second. "Sender Local Sakha No. (at time of filing)" appears when the number was recorded when the letter was filed.$s$, NULL, NULL),
@@ -176,7 +176,7 @@ FROM (VALUES
     ('ADMIN_CORR_DISPATCH', 6, $s$Only an outward letter addressed to an organization can be dispatched. A letter to a person or an outside party has no recipient register, so the section is not shown for it.$s$, NULL, NULL),
 
     -- ===== Responsible party =====
-    ('ADMIN_CORR_RESPONSIBLE', 1, $s$The responsible party is the person or organization that must act on the letter. Open the letter and find the card "Reassign Responsible Party". It is shown to an administrator who may manage the register.$s$, NULL, NULL),
+    ('ADMIN_CORR_RESPONSIBLE', 1, $s$The responsible party is the person or organization that must act on the letter. Open the letter and find the card "Reassign Responsible Party". It is shown to an administrator who may manage the register.$s$, 'admin-corr-responsible-1.png', 'The Reassign Responsible Party card'),
     ('ADMIN_CORR_RESPONSIBLE', 2, $s$In "Assign" choose Person, Organization or Clear.$s$, NULL, NULL),
     ('ADMIN_CORR_RESPONSIBLE', 3, $s$Person: type a name, a Person ID or a mobile number in "Person" and press the person in the list.$s$, NULL, NULL),
     ('ADMIN_CORR_RESPONSIBLE', 4, $s$Organization: type at least two letters of the name in "Organization" and press the organization in the list.$s$, NULL, NULL),
@@ -192,7 +192,7 @@ FROM (VALUES
     ('ADMIN_CORR_STATUS', 2, $s$A new letter always starts as Registered. You cannot choose another status when you file it.$s$, NULL, NULL),
     ('ADMIN_CORR_STATUS', 3, $s$Registered becomes Pending Action by itself when a responsible person or organization is assigned. See "Assigning or changing the responsible party".$s$, NULL, NULL),
     ('ADMIN_CORR_STATUS', 4, $s$Registered or Pending Action becomes Actioned by itself when a reply is filed in the same register. See "Replying to a letter".$s$, NULL, NULL),
-    ('ADMIN_CORR_STATUS', 5, $s$The other two moves are made by hand in the "Close or reopen" row of the letter. On an Actioned letter, press "Close this letter". On an Actioned or Closed letter, press "Reopen…", type why it is being reopened (required), then press "Reopen letter"; the letter goes back to Pending Action. Cancel closes the box. Only the person the letter is directed to may do this; anyone else sees the reason in a red message.$s$, NULL, NULL),
+    ('ADMIN_CORR_STATUS', 5, $s$The other two moves are made by hand in the "Close or reopen" row of the letter. On an Actioned letter, press "Close this letter". On an Actioned or Closed letter, press "Reopen…", type why it is being reopened (required), then press "Reopen letter"; the letter goes back to Pending Action. Cancel closes the box. Only the person the letter is directed to may do this; anyone else sees the reason in a red message.$s$, 'admin-corr-reopen-1.png', 'The Reopen box of an Actioned letter'),
     ('ADMIN_CORR_STATUS', 6, $s$The same people who may assign a responsible party (see that topic) are the only ones who may change a status. Moving to the same status, or to one that is not allowed, is refused. Moving a Registered letter to Pending Action needs a responsible person or organization.$s$, NULL, NULL),
     ('ADMIN_CORR_STATUS', 7, $s$Every change of status is recorded under History, in Activity.$s$, NULL, NULL),
 

@@ -20,8 +20,8 @@ What exists today:
 
 | Layer | State |
 |---|---|
-| API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 31 router modules, 413 endpoints (registered routes counted from `app.routes`, 2026-12-02 — a `@router.*` decorator grep undercounts by the 12 added by `assets_property.py::_register_entity_routes`). |
-| Database (`database/`) | Hand-written PostgreSQL DDL, 105 tables in schema `nss` (Finance, Tier 12: 25, on `develop`; counted from `CREATE TABLE` names 2026-12-02), no migration tool. |
+| API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 32 router modules, 415 endpoints (registered routes counted from `app.routes`, 2026-12-02 — a `@router.*` decorator grep undercounts by the 12 added by `assets_property.py::_register_entity_routes`). |
+| Database (`database/`) | Hand-written PostgreSQL DDL, 108 tables in schema `nss` (Finance, Tier 12: 25, on `develop`; User Guide: 3; counted from `CREATE TABLE` names 2026-12-06), no migration tool. |
 | Frontend (`frontend/`) | Four static pages (`login`, `register`, `dashboard`, `admin`), Tailwind + DaisyUI + Alpine.js, served by the same FastAPI app. |
 | Tests (`tests/`) | pytest, real-DB integration tests plus Playwright UI tests (7645 items collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; not run in this refresh). |
 | Docs (`docs/`) | A mature governance and solution-design corpus, well ahead of the code (22 module design folders; only some are implemented). |
@@ -59,7 +59,7 @@ Middleware: SlowAPI rate limit → CORS (only if configured) → security header
   │
   ├─ GET /, /login, /register, /dashboard, /admin   api/main.py::_serve_page() → frontend/*.html
   ├─ GET /assets/*                                  StaticFiles → frontend/assets/
-  └─ /api/v1/<router>/...                           api/routers/*.py (31 routers)
+  └─ /api/v1/<router>/...                           api/routers/*.py (32 routers)
         │  Depends: get_current_user / require_permission / require_org_in_scope
         │  helpers: api/helpers.py   services: api/services/
         ▼

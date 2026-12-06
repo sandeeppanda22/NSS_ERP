@@ -92,7 +92,7 @@ FROM (VALUES
 
     -- ---------------------------------------------------------------- Reference Data: add
     ('ADMIN_SETTINGS_REFDATA_ADD', 1, $s$Open Reference Data and keep Master Data on screen. If you want, first choose the Category you will add to. Then press "+ Add Value" at the top right. Only an administrator who may manage foundation data sees this button.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_REFDATA_ADD', 2, $s$A window opens, titled Add Master Data Value. The Category list is already set to the category you were looking at; choose another from "Select a category…" if needed. When a category is chosen, a grey line lists up to three values it already has, for example "Existing values: CODE — Name". Use them as a pattern.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_REFDATA_ADD', 2, $s$A window opens, titled Add Master Data Value. The Category list is already set to the category you were looking at; choose another from "Select a category…" if needed. When a category is chosen, a grey line lists up to three values it already has, for example "Existing values: CODE — Name". Use them as a pattern.$s$, 'admin-refdata-add-1.png', 'The Add Master Data Value window'),
     ('ADMIN_SETTINGS_REFDATA_ADD', 3, $s$Type the Value Code. It is stored in capital letters. The note under the box says: "Stored in upper case. Immutable after creation — referenced by other records." That means the code can never be changed afterwards.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_REFDATA_ADD', 4, $s$Type the Value Name, which is what people will read on screen.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_REFDATA_ADD', 5, $s$Description is optional: write what the value stands for. Display Order is a whole number, 0 or more, that decides where the value comes in the list (smaller numbers first). It starts as 0.$s$, NULL, NULL),
@@ -167,7 +167,7 @@ FROM (VALUES
 
     -- ---------------------------------------------------------------- Setting: add
     ('ADMIN_SETTINGS_SETTING_ADD', 1, $s$Open System Settings and press "+ Add Setting" at the top right. Only an administrator who may manage foundation data sees this button.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_SETTING_ADD', 2, $s$A window opens, titled Add Setting. Type the Key, for example CURRENT_MEMBERSHIP_YEAR. The note says: "Stored in upper case. Consumed by code using this exact key." The key can never be changed afterwards.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_SETTING_ADD', 2, $s$A window opens, titled Add Setting. Type the Key, for example CURRENT_MEMBERSHIP_YEAR. The note says: "Stored in upper case. Consumed by code using this exact key." The key can never be changed afterwards.$s$, 'admin-setting-add-1.png', 'The Add Setting window'),
     ('ADMIN_SETTINGS_SETTING_ADD', 3, $s$Choose the Data Type: STRING (any text), INTEGER (a whole number), BOOLEAN (true or false), DATE or JSON. It starts as STRING and can never be changed afterwards.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_ADD', 4, $s$Type the Value. The hint inside the box follows the data type: "true or false" for BOOLEAN, "DD/MM/YYYY" for DATE, "whole number" for INTEGER and "value" for the others.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_ADD', 5, $s$Description is optional: say what the setting controls.$s$, NULL, NULL),
@@ -183,7 +183,7 @@ FROM (VALUES
 
     -- ---------------------------------------------------------------- Sequence: add
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 1, $s$In System Settings, press "+ Add Sequence" next to the heading Sequences. Only an administrator who may manage foundation data sees it.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_SEQUENCE_ADD', 2, $s$A window opens, titled Add Sequence. Type the Sequence Code, for example SAKHA. The note says: "Stored in upper case. Immutable after creation — consumed by code using this exact code." It can never be changed afterwards.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_SEQUENCE_ADD', 2, $s$A window opens, titled Add Sequence. Type the Sequence Code, for example SAKHA. The note says: "Stored in upper case. Immutable after creation — consumed by code using this exact code." It can never be changed afterwards.$s$, 'admin-sequence-add-1.png', 'The Add Sequence window'),
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 3, $s$Type the Sequence Name, for example "Sakha Code". Type the Prefix, for example SKH. The note says: "Stored in upper case. Prepended to every generated identifier."$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 4, $s$Set the Padding Length, a whole number from 0 to 12 (it starts as 8). The note below it says: "Zero-pad width for the numeric part (0–12). Next ID would look like" followed by an example made from your prefix.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 5, $s$Description is optional: say what the sequence identifies.$s$, NULL, NULL),
@@ -207,7 +207,7 @@ FROM (VALUES
 
     -- ---------------------------------------------------------------- Festival: add
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 1, $s$In the Festival Calendar card press "+ Add Date". Only an administrator who may manage the festival calendar sees it.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_FESTIVAL_ADD', 2, $s$A window opens, titled Add Festival Date. Choose the Festival from the list (it starts as Dola Purnima). Type the Calendar Year, a number from 1900 to 2200; it starts as the current year.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_FESTIVAL_ADD', 2, $s$A window opens, titled Add Festival Date. Choose the Festival from the list (it starts as Dola Purnima). Type the Calendar Year, a number from 1900 to 2200; it starts as the current year.$s$, 'admin-festival-add-1.png', 'The Add Festival Date window'),
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 3, $s$Choose the Observed Date with the date picker. It must fall inside the Calendar Year.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 4, $s$Tick "Confirmed by Kendra Sangha" only if you already have a confirmed source. If you leave it empty, the date is saved as Provisional and you can confirm it later.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 5, $s$Source Reference is optional: say where the date comes from, for example "Panchang 2026, Kendra Sangha circular dated ...". Remarks is optional.$s$, NULL, NULL),

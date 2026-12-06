@@ -180,7 +180,7 @@ FROM (VALUES
     -- ===== Create a financial year =====
     ('ADMIN_FIN_YEARS_CREATE', 1, $s$Only an NSS-wide administrator who may approve in Finance can create a year. Another administrator is told "Only NSS-wide administrators can create a financial year."$s$, NULL, NULL),
     ('ADMIN_FIN_YEARS_CREATE', 2, $s$A new year can be created only when the latest year is Closed, and only the very next one. The first year ever created can be any year. A year always runs from 1 April to 31 March.$s$, NULL, NULL),
-    ('ADMIN_FIN_YEARS_CREATE', 3, $s$On Years & Scopes press "+ New year" in the card Financial years. A box opens with the list "Starting year". It offers one choice only: the next year, for example "2027-28 (next)".$s$, NULL, NULL),
+    ('ADMIN_FIN_YEARS_CREATE', 3, $s$On Years & Scopes press "+ New year" in the card Financial years. A box opens with the list "Starting year". It offers one choice only: the next year, for example "2027-28 (next)".$s$, 'admin-fin-year-new-1.png', 'The new financial year box'),
     ('ADMIN_FIN_YEARS_CREATE', 4, $s$The note under the list says: "A financial year always runs 1 April – 31 March, e.g. 2026-27. Only the next one can be created, and only once the last is closed."$s$, NULL, NULL),
     ('ADMIN_FIN_YEARS_CREATE', 5, $s$Press "Create year". While it saves, the button says "Saving…". A green message says "Financial year 2027-28 created (Planned). Open it to start recording." and the year appears in the table as Planned. Cancel closes the box without creating anything.$s$, NULL, NULL),
     ('ADMIN_FIN_YEARS_CREATE', 6, $s$If the year is refused, a red message appears in the box. Possible messages: "Enter a starting year between 2000 and 2100."; "Financial year 2027-28 already exists."; "The latest financial year 2026-27 is OPEN; a new financial year can be created only when the last one is CLOSED."; "The next financial year after 2026-27 is 2027-28; years are created one after another."$s$, NULL, NULL),
@@ -212,7 +212,7 @@ FROM (VALUES
 
     -- ===== New scope =====
     ('ADMIN_FIN_YEARS_SCOPE_NEW', 1, $s$Only a finance administrator can create a scope: the seated Treasurer, President or Secretary of a Sakha (for that Sakha), an admin who has been given a Finance role (within that role's reach), or the NSS ERP Administrator. Being an administrator is not enough. Anyone else does not see "+ New scope" and, if refused, is told "Only a finance administrator can create a financial scope: the Treasurer, President or Secretary of the Sakha, or an admin who has been given a Finance role."$s$, NULL, NULL),
-    ('ADMIN_FIN_YEARS_SCOPE_NEW', 2, $s$On Years & Scopes press "+ New scope". The card "New financial scope" opens. Its note says "A financial scope is a financial context — a Sakha's regular finance, a festival, a special purpose. One organization can have several."$s$, NULL, NULL),
+    ('ADMIN_FIN_YEARS_SCOPE_NEW', 2, $s$On Years & Scopes press "+ New scope". The card "New financial scope" opens. Its note says "A financial scope is a financial context — a Sakha's regular finance, a festival, a special purpose. One organization can have several."$s$, 'admin-fin-scope-new-1.png', 'The New financial scope card'),
     ('ADMIN_FIN_YEARS_SCOPE_NEW', 3, $s$Scope code is greyed out and says "Made automatically: the Sakha's code + ORG" (the short code of the type you choose). You cannot type it.$s$, NULL, NULL),
     ('ADMIN_FIN_YEARS_SCOPE_NEW', 4, $s$Type the Scope name. It is required.$s$, NULL, NULL),
     ('ADMIN_FIN_YEARS_SCOPE_NEW', 5, $s$Choose the Type: Organization, Event, Special Purpose or Restricted Fund. It starts as Organization.$s$, NULL, NULL),
@@ -251,7 +251,7 @@ FROM (VALUES
 
     -- ===== Funds: new =====
     ('ADMIN_FIN_FUNDS_NEW', 1, $s$Only a finance administrator can create a fund: the seated Treasurer, President or Secretary of the Sakha that owns the scope (for that Sakha), an admin who has been given a Finance role (within its reach), or the NSS ERP Administrator. Others do not see "+ New fund"; if refused they are told "Only a finance administrator can create a fund: the Treasurer, President or Secretary of the Sakha, or an admin who has been given a Finance role."$s$, NULL, NULL),
-    ('ADMIN_FIN_FUNDS_NEW', 2, $s$On Funds press "+ New fund". A form headed "New fund" opens above the list.$s$, NULL, NULL),
+    ('ADMIN_FIN_FUNDS_NEW', 2, $s$On Funds press "+ New fund". A form headed "New fund" opens above the list.$s$, 'admin-fin-fund-new-1.png', 'The New fund form'),
     ('ADMIN_FIN_FUNDS_NEW', 3, $s$Financial scope: choose the scope the fund belongs to. The list begins "Select the scope this fund belongs to…" and shows Draft and Active scopes as code, a dash and name (a Draft one ends "(draft)"). The note says "A fund lives in exactly one scope. Only draft and active scopes can take new funds." The page already chooses a scope when it can: the one you are filtering on, else the first Active Organization scope, else the only open scope.$s$, NULL, NULL),
     ('ADMIN_FIN_FUNDS_NEW', 4, $s$Fund code is greyed out: "Made automatically: the Sakha's code + GEN" (the short code of the type, numbered 2, 3 ... if the scope already has a fund of that type). You cannot type it.$s$, NULL, NULL),
     ('ADMIN_FIN_FUNDS_NEW', 5, $s$Type the Fund name (required).$s$, NULL, NULL),
@@ -269,7 +269,7 @@ FROM (VALUES
 
     -- ===== Funds: status =====
     ('ADMIN_FIN_FUNDS_STATUS', 1, $s$These buttons are shown only to an administrator who may approve in Finance. A fund goes from Draft to Active, and from Active to Inactive. There is no way back from Inactive.$s$, NULL, NULL),
-    ('ADMIN_FIN_FUNDS_STATUS', 2, $s$Press "Activate" on a Draft fund, or "Deactivate" on an Active fund. A window opens with the step's name as heading and a line such as "Fund EKM-GEN → Active". Remarks are optional ("Reason, resolution or order reference").$s$, NULL, NULL),
+    ('ADMIN_FIN_FUNDS_STATUS', 2, $s$Press "Activate" on a Draft fund, or "Deactivate" on an Active fund. A window opens with the step's name as heading and a line such as "Fund EKM-GEN → Active". Remarks are optional ("Reason, resolution or order reference").$s$, 'admin-fin-fund-status-1.png', 'The Activate fund window'),
     ('ADMIN_FIN_FUNDS_STATUS', 3, $s$Press the button with the step's name to confirm, or Cancel. A green message says, for example, "Fund EKM-GEN: Active."$s$, NULL, NULL),
     ('ADMIN_FIN_FUNDS_STATUS', 4, $s$A fund can be activated only inside an Active scope. Otherwise a red message in the window says "A fund can only be activated inside an ACTIVE financial scope."$s$, NULL, NULL),
 
@@ -296,7 +296,7 @@ FROM (VALUES
 
     -- ===== Budget: start =====
     ('ADMIN_FIN_BUDGET_START', 1, $s$Starting a budget is for an administrator who may record finance, inside the Sangha's administration: for the Kendra, its finance people; for a Sakha, its seated Treasurer, President or Secretary or an admin who has been given a Finance role. One Sangha has one budget a year.$s$, NULL, NULL),
-    ('ADMIN_FIN_BUDGET_START', 2, $s$On Annual Budget press "+ Start a budget". A box opens.$s$, NULL, NULL),
+    ('ADMIN_FIN_BUDGET_START', 2, $s$On Annual Budget press "+ Start a budget". A box opens.$s$, 'admin-fin-budget-start-1.png', 'The Start a budget box'),
     ('ADMIN_FIN_BUDGET_START', 3, $s$"For which Sangha": leave it empty for the Kendra's budget ("Left empty, the budget is the Kendra's."), or type a Sakha's name ("The Kendra - or search for a Sakha…") and press it. Clear removes the choice. If your administration is limited to one Sakha, it is chosen for you.$s$, NULL, NULL),
     ('ADMIN_FIN_BUDGET_START', 4, $s$"Financial year" is greyed out and shows the current year, with "The current financial year, set for you." If that year already has a budget for this Sangha it says "The current financial year already has its budget; open it from the list." If there is no current year it says "No current financial year".$s$, NULL, NULL),
     ('ADMIN_FIN_BUDGET_START', 5, $s$When the next year exists and is not Closed, and has no budget yet, a list "Or prepare in advance for" appears with two choices: the current year ("... - current") and the next ("... - next year, in advance").$s$, NULL, NULL),
@@ -402,7 +402,7 @@ FROM (VALUES
 
     -- ===== Audit: start =====
     ('ADMIN_FIN_AUDIT_START', 1, $s$This is for the Kendra only, and for an administrator who may record finance inside the Kendra's administration (the Kendra's Treasurer and Secretary hold this by their seats). Nothing is invented for other levels. The status of the financial year does not matter: any year, open, closing or closed, can be audited.$s$, NULL, NULL),
-    ('ADMIN_FIN_AUDIT_START', 2, $s$On Annual Audit press "+ Appoint the Auditor". A box opens.$s$, NULL, NULL),
+    ('ADMIN_FIN_AUDIT_START', 2, $s$On Annual Audit press "+ Appoint the Auditor". A box opens.$s$, 'admin-fin-audit-start-1.png', 'The Appoint the Auditor box'),
     ('ADMIN_FIN_AUDIT_START', 3, $s$Financial year: choose from "Choose the year to audit…". Years that already have an audit are not offered ("Any year can be audited, whether it is open, closing or closed. Each year has one audit."). If none is left it says "Every financial year already has its audit."$s$, NULL, NULL),
     ('ADMIN_FIN_AUDIT_START', 4, $s$Type the Auditor's name (required) and, if you wish, the Firm (optional).$s$, NULL, NULL),
     ('ADMIN_FIN_AUDIT_START', 5, $s$Date of the appointment: it starts as today. It cannot be in the future.$s$, NULL, NULL),

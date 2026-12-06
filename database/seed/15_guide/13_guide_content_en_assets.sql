@@ -109,8 +109,8 @@ FROM (VALUES
 
     -- ===== Register =====
     ('ADMIN_ASSET_CREATE', 1, $s$Open Properties or Assets and press "+ New property" or "+ New asset" at the top right. Only an administrator who may manage assets and property sees this button.$s$, NULL, NULL),
-    ('ADMIN_ASSET_CREATE', 2, $s$A form opens, titled "New property" or "New asset". Type the Property name or Asset name (up to 200 characters). It is required.$s$, NULL, NULL),
-    ('ADMIN_ASSET_CREATE', 3, $s$Choose the Property type or Asset type from the list "Select…". It is required. The values come from the reference data.$s$, NULL, NULL),
+    ('ADMIN_ASSET_CREATE', 2, $s$A form opens, titled "New property" or "New asset". Type the Property name or Asset name (up to 200 characters). It is required.$s$, 'admin-property-new-1.png', 'The New property form'),
+    ('ADMIN_ASSET_CREATE', 3, $s$Choose the Property type or Asset type from the list "Select…". It is required. The values come from the reference data.$s$, 'admin-asset-new-1.png', 'The New asset form'),
     ('ADMIN_ASSET_CREATE', 4, $s$Optional: Acquired on (a date), Acquisition method (starts at "Not recorded"; "How it was acquired. Informational only."), Location, and Holding arrangement (for a property: "The recorded or legal holder, as free text. This is not the custodian.") or Condition (for an asset: "Free text. No condition grading is defined."), and Notes. The text boxes take up to 2000 characters.$s$, NULL, NULL),
     ('ADMIN_ASSET_CREATE', 5, $s$Optional: "Belongs to (if different from the holder)". Type an organization's name in "Search by organization name…" and press the right one. A line says "This property belongs to ..." with a Clear link. Use this when the record belongs to one organization (for example the Mahila Sangha) but is held by a physical organization (for example the Kendra Sangha). Any kind of organization may be chosen. It is for information only: it changes nobody's access and has no effect on who holds the record.$s$, NULL, NULL),
     ('ADMIN_ASSET_CREATE', 6, $s$Under the heading Custodian, choose the Custodian organization the same way. Only physical organizations are offered: Sakha, Patha Chakra, Kendra, Nilachala Kutira, Smruti Mandira. A line says "... will hold this property." with a Clear link.$s$, NULL, NULL),
@@ -150,12 +150,12 @@ FROM (VALUES
     ('ADMIN_ASSET_TRANSFER_CUSTODY', 11, $s$Other refusals: "That organization is already the current custodian." and, for a date earlier than the current custody began, a message giving that date. They appear in red inside the window.$s$, NULL, NULL),
 
     -- ===== Lifecycle =====
-    ('ADMIN_ASSET_LIFECYCLE', 1, $s$Open the record. The Lifecycle part shows one button for each status the record may move to next. Only an administrator who may manage assets sees this part.$s$, NULL, NULL),
+    ('ADMIN_ASSET_LIFECYCLE', 1, $s$Open the record. The Lifecycle part shows one button for each status the record may move to next. Only an administrator who may manage assets sees this part.$s$, 'admin-property-detail-1.png', 'The record page of a property, with its Lifecycle part'),
     ('ADMIN_ASSET_LIFECYCLE', 2, $s$A property moves like this: Registered to Active (when a custodian is assigned); Active to Under maintenance or Disposed; Under maintenance to Active or Disposed. An asset moves like this: Registered to In custody; In custody to Under maintenance or Retired; Under maintenance to In custody or Retired.$s$, NULL, NULL),
     ('ADMIN_ASSET_LIFECYCLE', 3, $s$The buttons are named: Activate (property from Registered), "Take into custody" (asset from Registered), "Mark under maintenance", "Return to service" (from Under maintenance back to Active or In custody), "Record disposal" (property) and "Record retirement" (asset). The last two are red.$s$, NULL, NULL),
     ('ADMIN_ASSET_LIFECYCLE', 4, $s$A Registered record has no move button until it has a custodian. The line "Assign a custodian to bring this property into use." says so. Assigning the first custodian moves it on by itself. A transfer of custody never changes the status.$s$, NULL, NULL),
     ('ADMIN_ASSET_LIFECYCLE', 5, $s$For a move that is not a disposal or retirement, press the button. A box asks, for example: Activate: change this property to "Active"? Press Confirm. A green message says, for example, "Property is now active." or "Asset is now in custody."$s$, NULL, NULL),
-    ('ADMIN_ASSET_LIFECYCLE', 6, $s$For disposal or retirement, press "Record disposal" or "Record retirement". A window opens with the same title: "This is recorded here, not approved here: the decision belongs to the Governing Body. A disposed property cannot change status again." (For an asset: "A retired asset ...".)$s$, NULL, NULL),
+    ('ADMIN_ASSET_LIFECYCLE', 6, $s$For disposal or retirement, press "Record disposal" or "Record retirement". A window opens with the same title: "This is recorded here, not approved here: the decision belongs to the Governing Body. A disposed property cannot change status again." (For an asset: "A retired asset ...".)$s$, 'admin-asset-record-disposal-1.png', 'The Record disposal window'),
     ('ADMIN_ASSET_LIFECYCLE', 7, $s$Fill in "Governance decision reference (optional)" with the Governing Body meeting or resolution reference (the box shows "Governing Body meeting / resolution reference"). It is kept for the record. The system does not check it and does not approve anything itself.$s$, NULL, NULL),
     ('ADMIN_ASSET_LIFECYCLE', 8, $s$Press the red "Record disposal" or "Record retirement" button in the window. A second box asks: Record this property as disposed? This is permanent: a disposed property cannot change status again. Its current custodianship will be ended today and kept in the history; the custodian stays on the record as the last custodian. Press Record to confirm, or Cancel.$s$, NULL, NULL),
     ('ADMIN_ASSET_LIFECYCLE', 9, $s$A green message says "Property is now disposed." or "Asset is now retired." The record's custody is closed: the Custody history shows the row as Ended, and the page shows "Last custodian", "Custody ended" and a status tag. The record stays visible to the same administrators.$s$, NULL, NULL),
@@ -171,7 +171,7 @@ FROM (VALUES
 
     -- ===== Maintenance =====
     ('ADMIN_ASSET_MAINTENANCE', 1, $s$Maintenance records note what was done to a property or an asset. They do not change its status and they create nothing in Finance. Open the record and find the part Maintenance records.$s$, NULL, NULL),
-    ('ADMIN_ASSET_MAINTENANCE', 2, $s$Press "+ Add record" (only an administrator who may manage assets sees it). A small form opens and the link now reads Cancel.$s$, NULL, NULL),
+    ('ADMIN_ASSET_MAINTENANCE', 2, $s$Press "+ Add record" (only an administrator who may manage assets sees it). A small form opens and the link now reads Cancel.$s$, 'admin-asset-maintenance-form-1.png', 'The maintenance record form'),
     ('ADMIN_ASSET_MAINTENANCE', 3, $s$Choose the Maintenance type from the list "Select…". It is required. Then, optionally, "Performed on" (a date, not in the future), Description and Notes.$s$, NULL, NULL),
     ('ADMIN_ASSET_MAINTENANCE', 4, $s$Press "Add record". The form closes and the new entry appears in the list. If you did not choose a type, a red message says "Select the maintenance type."$s$, NULL, NULL),
     ('ADMIN_ASSET_MAINTENANCE', 5, $s$To correct an entry, press Edit on its row. The form opens with the entry's values. Change them and press "Save changes".$s$, NULL, NULL),
@@ -180,7 +180,7 @@ FROM (VALUES
 
     -- ===== Statutory =====
     ('ADMIN_ASSET_STATUTORY', 1, $s$Statutory records note the legal obligations of a property. They exist only for properties, not for assets. The form has no amount or date: it only identifies the obligation. Open a property and find the part Statutory records.$s$, NULL, NULL),
-    ('ADMIN_ASSET_STATUTORY', 2, $s$Press "+ Add record" (only an administrator who may manage assets sees it). The link now reads Cancel.$s$, NULL, NULL),
+    ('ADMIN_ASSET_STATUTORY', 2, $s$Press "+ Add record" (only an administrator who may manage assets sees it). The link now reads Cancel.$s$, 'admin-asset-statutory-form-1.png', 'The statutory record form'),
     ('ADMIN_ASSET_STATUTORY', 3, $s$Choose the Obligation type from the list "Select…". It is required. Then, optionally, "Reference number" (up to 100 characters), Description and Notes.$s$, NULL, NULL),
     ('ADMIN_ASSET_STATUTORY', 4, $s$Press "Add record". The form closes and the entry appears in the list. If you did not choose a type, a red message says "Select the obligation type."$s$, NULL, NULL),
     ('ADMIN_ASSET_STATUTORY', 5, $s$To correct an entry, press Edit on its row, change it and press "Save changes".$s$, NULL, NULL),
@@ -188,7 +188,7 @@ FROM (VALUES
 
     -- ===== Documents =====
     ('ADMIN_ASSET_DOCUMENTS', 1, $s$This part links a document that is already in the document registry to the record. Files are not uploaded here. The note on the form says so: "Only documents already in the registry can be attached; files are not uploaded here."$s$, NULL, NULL),
-    ('ADMIN_ASSET_DOCUMENTS', 2, $s$Open the record and, in the part Documents, press "+ Attach document" (only an administrator who may manage assets sees it). The link now reads Cancel.$s$, NULL, NULL),
+    ('ADMIN_ASSET_DOCUMENTS', 2, $s$Open the record and, in the part Documents, press "+ Attach document" (only an administrator who may manage assets sees it). The link now reads Cancel.$s$, 'admin-asset-attach-document-1.png', 'The Attach document form'),
     ('ADMIN_ASSET_DOCUMENTS', 3, $s$In the list Document, choose the document ("Select from the document registry…"). Each entry shows its name, its type and, if it has one, its number. A document already attached to this record is not offered again. If the registry has nothing to offer, the list says "No documents available".$s$, NULL, NULL),
     ('ADMIN_ASSET_DOCUMENTS', 4, $s$Optional: choose a Relationship (the list starts at "None") and type Notes.$s$, NULL, NULL),
     ('ADMIN_ASSET_DOCUMENTS', 5, $s$Press "Attach document". The form closes and the document appears in the list with the date it was attached. If you chose none, a red message says "Select a document from the registry."$s$, NULL, NULL),

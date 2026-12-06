@@ -31,11 +31,15 @@ Usage (the app must already be running; use a spare port so it never clashes):
 Options:
     --reset-short-code   clear the test Sakha's short code first, so the three
                          "set a short code" pictures can be retaken.
-    --only core|screens|all
+    --only core|screens|forms|all
                          core    = the task pictures named in the guide steps (the steps above);
                          screens = ONE picture of EVERY screen of the chosen tier(s): all member
                                    screens, then all Admin Console screens, in a single run;
-                         all     = both (default).
+                         forms   = the form that opens when an administrator presses "+ New ..." / "+ Add ..."
+                                   on each Admin Console screen (FORM_SHOTS), the dummy member's family and its
+                                   Add Member window, its three-dot menu with the Make Head / Assign Admin windows (a second dummy member, "Guide Relative", is added to the family), the sample property with its record page, add forms and disposal window, and the family attendance card (drawn from invented
+                                   sample figures, see SAMPLE_FAMILY_ATTENDANCE; nothing is stored);
+                         all     = everything (default).
     --tier N             which screen-survey tier(s) to photograph (repeatable; default: every tier
                          defined in SCREEN_TIERS). A later tier is added by listing its screens there.
 A picture that cannot be taken is reported at the end (the run goes on) and the exit code is 1.
@@ -194,8 +198,8 @@ def set_short_code(base, token, org_pk, code):
         sys.exit(f"Could not change the short code ({status}): {body}")
 
 
-def register_dummy_member(base, sakha):
-    """Register the sample member in the test Sakha's own country / state / district."""
+def register_dummy_member(base, sakha, first_name="Guide", last_name="Sample", email=MEMBER_EMAIL):
+    """Register a sample member in the test Sakha's own country / state / district."""
     sakha_pk = sakha["organization_pk"]
     _, ref = call(base, "GET", "/api/v1/register/reference-data")
     gender = first_pk(ref["genders"][0], "master_data_pk")
@@ -213,8 +217,8 @@ def register_dummy_member(base, sakha):
         district = first_pk(districts[0], "district_pk")
 
     payload = {
-        "first_name": "Guide", "last_name": "Sample", "date_of_birth": "1960-01-15",
-        "gender_master_data_pk": gender, "email": MEMBER_EMAIL,
+        "first_name": first_name, "last_name": last_name, "date_of_birth": "1960-01-15",
+        "gender_master_data_pk": gender, "email": email,
         "country_pk": country, "state_pk": state, "district_pk": district,
         "city_village_name": "Sampletown", "postal_code_value": str(random.randint(100000, 999999)),
         "address_line_1": "1 Sample Road",
@@ -229,10 +233,10 @@ def register_dummy_member(base, sakha):
     return body["person_id"]
 
 
-def find_sample_claim(base, token, claim_status):
+def find_sample_claim(base, token, claim_status, name="guide sample"):
     status, body = call(base, "GET", f"/api/v1/admin/claims?claim_status={claim_status}&page_size=100", token=token)
     for row in (body.get("claims") or []) if status == 200 and isinstance(body, dict) else []:
-        if row.get("person_name", "").strip().lower() == "guide sample":
+        if row.get("person_name", "").strip().lower() == name:
             return row
     return None
 
@@ -257,15 +261,15 @@ def ensure_sample_member(base, token, sakha):
     return register_dummy_member(base, sakha), True
 
 
-def approve_pending_claim(base, token):
-    claim = find_sample_claim(base, token, "PENDING")
+def approve_pending_claim(base, token, name="guide sample"):
+    claim = find_sample_claim(base, token, "PENDING", name)
     if claim is None:
-        sys.exit("Could not find the sample member's pending claim.")
+        sys.exit(f"Could not find the pending claim of '{name}'.")
     status, body = call(base, "POST",
                         f"/api/v1/admin/claims/{claim['registration_claim_pk']}/approve", {}, token=token)
     if status != 200:
         sys.exit(f"Approval failed ({status}): {body}")
-    print("  approved the dummy claim")
+    print(f"  approved the claim of '{name}'")
 
 
 # ── browser helpers ────────────────────────────────────────────────────
@@ -513,7 +517,12 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
         task_shot("member-sakha-transfer-1.png", "Membership", "Request Sakha Transfer")
         # The sample member has no family, so the Family page offers Create My Family. Open the window and close it again
         # without creating anything. (The Add member / Head / Admin windows need a family; they have no pictures yet.)
-        task_shot("member-create-family-1.png", "Family", "Create My Family")
+        click_nav(page, "Family")
+        settle(page)
+        if page.locator("button:visible").filter(has_text=re.compile(r"^\s*Create My Family")).count():
+            task_shot("member-create-family-1.png", "Family", "Create My Family")
+        else:
+            SKIPPED.append("member-create-family-1.png (the sample member already has a family from an earlier run)")
         ctx.close()
         browser.close()
 
@@ -572,6 +581,146 @@ def take_screen(page, out, name, full_page=False):
         print(f"  FAILED {name}: {type(exc).__name__}")
 
 
+# ── Forms and windows: the picture that follows "press + New …" ─────────────────
+# (picture file, Admin Console tab, exact button label). The guide step that shows each picture is named in the seed
+# file (database/seed/15_guide/); the button labels are the ones the guide steps quote from the page. Every shot opens a
+# FRESH page on the tab, presses the button and photographs the form it opens. Nothing is typed and nothing is saved.
+FORM_SHOTS = [
+    ("admin-refdata-add-1.png", "refData", "+ Add Value"),
+    ("admin-setting-add-1.png", "sysSettings", "+ Add Setting"),
+    ("admin-sequence-add-1.png", "sysSettings", "+ Add Sequence"),
+    ("admin-festival-add-1.png", "sysSettings", "+ Add Date"),
+    ("admin-gov-body-type-add-1.png", "govCatalog", "+ Add Body Type"),
+    ("admin-gov-position-add-1.png", "govCatalog", "+ Add Position"),
+    ("admin-gov-body-add-1.png", "govBodies", "+ Add Body"),
+    ("admin-gov-assignment-add-1.png", "govAssignments", "+ Add Assignment"),
+    ("admin-gov-acting-add-1.png", "govAssignments", "+ Add Acting Cover"),
+    ("admin-gov-election-new-1.png", "govElections", "+ New Election"),
+    ("admin-corr-send-1.png", "correspondence", "+ Send Application"),
+    ("admin-corr-receive-1.png", "correspondence", "+ Receive Application"),
+    ("admin-att-new-puja-1.png", "attPujas", "+ New Weekly Sangha Puja"),
+    ("admin-property-new-1.png", "properties", "+ New property"),
+    ("admin-asset-new-1.png", "assets", "+ New asset"),
+    ("admin-fin-year-new-1.png", "finStructure", "+ New year"),
+    ("admin-fin-scope-new-1.png", "finStructure", "+ New scope"),
+    ("admin-fin-fund-new-1.png", "finFunds", "+ New fund"),
+    ("admin-fin-budget-start-1.png", "finBudget", "+ Start a budget"),
+    ("admin-fin-audit-start-1.png", "finAudit", "+ Appoint the Auditor"),
+    ("admin-fin-transaction-new-1.png", "finTransactions", "+ New transaction"),
+    ("admin-fin-transfer-new-1.png", "finTransfers", "+ New transfer"),
+    ("admin-fin-payment-ask-1.png", "finCollections", "+ Ask for a payment"),
+    ("admin-fin-head-create-1.png", "finSetup", "+ Create head"),
+]
+
+# Sample figures for the family attendance picture. The dummy member has no relative with marks, so the card is drawn
+# from this INVENTED reply (the page's own request for it is answered with it; nothing is stored anywhere).
+SAMPLE_FAMILY_ATTENDANCE = {"members": [
+    {"sangha_sevi_id": "SS-SAMPLE-1", "person_name": "Sample Relative One", "total_records": 10, "present_count": 8,
+     "absent_count": 1, "excused_count": 1, "attendance_percentage": 88.9,
+     "recent": [{"puja_date": "2026-11-29", "attendance_status_code": "PRESENT", "attendance_status_name": "Present"},
+                {"puja_date": "2026-11-22", "attendance_status_code": "PRESENT", "attendance_status_name": "Present"},
+                {"puja_date": "2026-11-15", "attendance_status_code": "ABSENT", "attendance_status_name": "Absent"},
+                {"puja_date": "2026-11-08", "attendance_status_code": "PRESENT", "attendance_status_name": "Present"}]},
+    {"sangha_sevi_id": "SS-SAMPLE-2", "person_name": "Sample Relative Two", "total_records": 4, "present_count": 2,
+     "absent_count": 2, "excused_count": 0, "attendance_percentage": 50.0,
+     "recent": [{"puja_date": "2026-11-29", "attendance_status_code": "ABSENT", "attendance_status_name": "Absent"},
+                {"puja_date": "2026-11-22", "attendance_status_code": "PRESENT", "attendance_status_name": "Present"}]},
+]}
+
+
+def capture_forms(base, out):
+    """The 'press + New ...' pictures of the Admin Console. A failure is recorded and the run goes on."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+        for name, tab, label in FORM_SHOTS:
+            page = None
+            try:
+                page = open_admin_tab(ctx, base, tab)
+                settle(page)
+                page.locator("button:visible").filter(
+                    has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")).first.click(timeout=15000)
+                page.wait_for_timeout(1200)
+                page.screenshot(path=str(out / name))
+                TAKEN.append(name)
+                print(f"  saved {name}")
+            except Exception as exc:  # noqa: BLE001 - report every failure, never stop
+                FAILED.append(f"{name}: button '{label}' on {tab} ({type(exc).__name__})")
+                print(f"  FAILED {name}: button '{label}' on {tab} ({type(exc).__name__})")
+            finally:
+                if page is not None:
+                    page.close()
+        ctx.close()
+        browser.close()
+
+
+def capture_member_extras(base, out, person_id, sakha):
+    """Member-side pictures that need data: the family (made through the API for the dummy member), the Add Member
+    window, and the family attendance card (drawn from SAMPLE_FAMILY_ATTENDANCE)."""
+    from playwright.sync_api import sync_playwright
+
+    status, login = call(base, "POST", "/api/v1/auth/login", {"login_id": person_id, "password": MEMBER_PASSWORD})
+    member_token = login.get("access_token") if status == 200 and isinstance(login, dict) else None
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        sign_in(page, base, person_id, MEMBER_PASSWORD)
+        page.goto(base + "/dashboard")
+
+        # The family and its Add Member window
+        try:
+            click_nav(page, "Family")
+            settle(page)
+            has_create = page.locator("button:visible").filter(has_text=re.compile(r"^\s*Create My Family")).count() > 0
+            if has_create:
+                if not member_token:
+                    raise RuntimeError("could not sign the dummy member in through the API")
+                code, body = call(base, "POST", "/api/v1/family/families",
+                                  {"family_name": "Guide Sample Paribara", "sakha_organization_pk": sakha["organization_pk"]},
+                                  token=member_token)
+                if code != 201:
+                    raise RuntimeError(f"creating the sample family answered {code}: {str(body)[:150]}")
+                page.reload()
+                click_nav(page, "Family")
+                settle(page)
+            shot(page, out, "member-family-1.png")
+            page.locator("button:visible").filter(has_text=re.compile(r"^\s*Add\s*$")).first.click(timeout=15000)
+            page.wait_for_timeout(1200)
+            shot(page, out, "member-family-add-1.png")
+            page.keyboard.press("Escape")
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"member-family-1.png / member-family-add-1.png: {type(exc).__name__}: {str(exc)[:120]}")
+            print(f"  FAILED member-family pictures: {type(exc).__name__}: {str(exc)[:120]}")
+        page.close()
+
+        # The family attendance card, from the invented reply
+        page = ctx.new_page()
+        try:
+            page.route("**/api/v1/attendance/my-family",
+                       lambda route: route.fulfill(status=200, content_type="application/json",
+                                                   body=json.dumps(SAMPLE_FAMILY_ATTENDANCE)))
+            page.goto(base + "/dashboard")
+            click_nav(page, "Attendance")
+            page.get_by_text("My Family's Attendance").first.wait_for(timeout=20000)
+            settle(page)
+            card = (page.locator(".data-card:visible")
+                    .filter(has=page.locator("h2", has_text="My Family's Attendance")).last)
+            shot(page, out, "member-attendance-family-1.png", card)
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"member-attendance-family-1.png: {type(exc).__name__}")
+            print(f"  FAILED member-attendance-family-1.png: {type(exc).__name__}")
+        page.close()
+        ctx.close()
+        browser.close()
+
+
+
 def capture_screens(base, out, person_id, tiers):
     """Every screen of the chosen tiers, in one browser run: all member screens, then all admin screens."""
     from playwright.sync_api import sync_playwright
@@ -611,15 +760,573 @@ def capture_screens(base, out, person_id, tiers):
         browser.close()
 
 
+# ── Pictures that need records: the family menu, and the property / asset windows ───────────────────
+# Setup goes through the same endpoints the pages use (a second dummy member, the family, one sample property); the
+# windows are opened and photographed but never confirmed, so nothing is changed by the pictures themselves.
+SAMPLE_FAMILY_NAME = "Guide Sample Paribara"
+SAMPLE_PROPERTY_NAME = "Guide Sample Property"
+
+
+def ensure_sample_relative(base, token, sakha):
+    """person_pk of the second dummy member ('Guide Relative'), registered and approved. Re-runnable."""
+    pending = find_sample_claim(base, token, "PENDING", "guide relative")
+    if pending is None and find_sample_claim(base, token, "APPROVED", "guide relative") is None:
+        register_dummy_member(base, sakha, "Guide", "Relative", "guide.relative@example.com")
+        pending = find_sample_claim(base, token, "PENDING", "guide relative")
+    if pending is not None:
+        approve_pending_claim(base, token, "guide relative")
+    approved = find_sample_claim(base, token, "APPROVED", "guide relative")
+    return approved["person_pk"] if approved else None
+
+
+def ensure_relative_in_family(base, token, sakha, member_token, relative_pk):
+    """Add the second dummy member to the sample member's family (the member, as Head, does it). True when in."""
+    status, families = call(base, "GET", f"/api/v1/family/families?sakha_organization_pk={sakha['organization_pk']}&limit=500",
+                            token=token)
+    family = next((f for f in (families or []) if status == 200 and f.get("family_name") == SAMPLE_FAMILY_NAME), None)
+    if family is None:
+        return False
+    status, body = call(base, "POST", f"/api/v1/family/families/{family['family_group_pk']}/members",
+                        {"person_pk": relative_pk, "relationship_type_code": "BROTHER"}, token=member_token)
+    return status in (201, 409)   # 409 = already in the family from an earlier run
+
+
+def capture_family_roles(base, out, token, person_id, sakha):
+    """The three-dot menu of a family member, and the Make Head / Assign Admin windows (opened, never confirmed)."""
+    from playwright.sync_api import sync_playwright
+
+    relative_pk = ensure_sample_relative(base, token, sakha)
+    status, login = call(base, "POST", "/api/v1/auth/login", {"login_id": person_id, "password": MEMBER_PASSWORD})
+    member_token = login.get("access_token") if status == 200 and isinstance(login, dict) else None
+    if not (relative_pk and member_token and ensure_relative_in_family(base, token, sakha, member_token, relative_pk)):
+        FAILED.append("member-family-menu-1.png / -make-head-1.png / -assign-admin-1.png: could not put a second "
+                      "member in the sample family (run once with --only forms first so the family exists)")
+        print("  FAILED the family menu pictures: no second member in the sample family")
+        return
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        try:
+            sign_in(page, base, person_id, MEMBER_PASSWORD)
+            page.goto(base + "/dashboard")
+
+            def open_menu():
+                click_nav(page, "Family")
+                settle(page)
+                page.locator("label[title='Actions']:visible").first.click(timeout=15000)
+                page.wait_for_timeout(500)
+
+            open_menu()
+            shot(page, out, "member-family-menu-1.png")
+            page.locator("a:visible").filter(has_text=re.compile(r"^\s*Make Head\s*$")).first.click()
+            page.wait_for_timeout(900)
+            shot(page, out, "member-family-make-head-1.png")
+            page.locator("button:visible").filter(has_text=re.compile(r"^\s*Cancel\s*$")).first.click()
+            page.wait_for_timeout(500)
+            open_menu()
+            page.locator("a:visible").filter(has_text=re.compile(r"^\s*Assign Admin\s*$")).first.click()
+            page.wait_for_timeout(900)
+            shot(page, out, "member-family-assign-admin-1.png")
+            page.locator("button:visible").filter(has_text=re.compile(r"^\s*Cancel\s*$")).first.click()
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"family menu pictures: {type(exc).__name__}: {str(exc)[:140]}")
+            print(f"  FAILED family menu pictures: {type(exc).__name__}: {str(exc)[:140]}")
+        ctx.close()
+        browser.close()
+
+
+def ensure_sample_property(base, token, sakha):
+    """The sample property, held by the test Sakha (so it is Active and has a custodian). True when it exists."""
+    status, body = call(base, "GET", f"/api/v1/assets-property/properties?q={urllib.parse.quote(SAMPLE_PROPERTY_NAME)}",
+                        token=token)
+    if status == 200 and isinstance(body, dict) and (body.get("items") or []):
+        return True
+    status, body = call(base, "POST", "/api/v1/assets-property/properties", {
+        "property_name": SAMPLE_PROPERTY_NAME, "property_type_code": "LAND",
+        "location_description": "Sampletown (sample record for the User Guide)",
+        "custodian_organization_pk": sakha["organization_pk"],
+    }, token=token)
+    if status != 201:
+        FAILED.append(f"the sample property could not be created ({status}): {str(body)[:150]}")
+        print(f"  FAILED creating the sample property ({status}): {str(body)[:150]}")
+        return False
+    print("  created the sample property")
+    return True
+
+
+def capture_asset_windows(base, out, token, sakha):
+    """The record page of the sample property, its three 'add' forms and the disposal window."""
+    from playwright.sync_api import sync_playwright
+
+    if not ensure_sample_property(base, token, sakha):
+        return
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+        page = open_admin_tab(ctx, base, "properties")
+        try:
+            settle(page)
+            visible_text(page, SAMPLE_PROPERTY_NAME).click(timeout=20000)
+            page.get_by_text("Lifecycle").first.wait_for(timeout=20000)
+            settle(page)
+            page.screenshot(path=str(out / "admin-property-detail-1.png"), full_page=True)
+            TAKEN.append("admin-property-detail-1.png")
+            print("  saved admin-property-detail-1.png")
+
+            def cancel_form():
+                page.locator("a:visible, button:visible").filter(has_text=re.compile(r"^\s*Cancel\s*$")).first.click()
+                page.wait_for_timeout(400)
+
+            # The two '+ Add record' forms: which one it is is read from the form itself, never assumed from the order.
+            add_buttons = page.locator("a:visible, button:visible").filter(has_text=re.compile(r"^\s*\+ Add record\s*$"))
+            for i in range(add_buttons.count()):
+                add_buttons.nth(i).click()
+                page.wait_for_timeout(700)
+                if page.get_by_text("Maintenance type").first.is_visible():
+                    name = "admin-asset-maintenance-form-1.png"
+                elif page.get_by_text("Obligation type").first.is_visible():
+                    name = "admin-asset-statutory-form-1.png"
+                else:
+                    name = None
+                if name:
+                    page.screenshot(path=str(out / name), full_page=True)
+                    TAKEN.append(name)
+                    print(f"  saved {name}")
+                cancel_form()
+
+            page.locator("a:visible, button:visible").filter(
+                has_text=re.compile(r"^\s*\+ Attach document\s*$")).first.click()
+            page.wait_for_timeout(700)
+            page.screenshot(path=str(out / "admin-asset-attach-document-1.png"), full_page=True)
+            TAKEN.append("admin-asset-attach-document-1.png")
+            print("  saved admin-asset-attach-document-1.png")
+            cancel_form()
+
+            page.locator("button:visible").filter(has_text=re.compile(r"^\s*Record disposal\s*$")).first.click()
+            page.wait_for_timeout(900)
+            page.screenshot(path=str(out / "admin-asset-record-disposal-1.png"))
+            TAKEN.append("admin-asset-record-disposal-1.png")
+            print("  saved admin-asset-record-disposal-1.png")
+            page.keyboard.press("Escape")
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"property pictures: {type(exc).__name__}: {str(exc)[:140]}")
+            print(f"  FAILED property pictures: {type(exc).__name__}: {str(exc)[:140]}")
+        page.close()
+        ctx.close()
+        browser.close()
+
+
+
+# ── A sample letter in the Correspondence register ───────────────────────────────────────────────────
+SAMPLE_LETTER_SUBJECT = "Guide sample letter"
+
+
+def ensure_sample_letter(base, token, sakha):
+    """One INWARD letter in the test Sakha's register, answered by an OUTWARD reply (so the letter is ACTIONED and its
+    page shows 'Close or reopen'). Re-runnable. True when the letter exists."""
+    org = sakha["organization_pk"]
+    status, body = call(base, "GET", f"/api/v1/correspondence?register_organization_pk={org}&page_size=100", token=token)
+    if status == 200 and any(i.get("subject") == SAMPLE_LETTER_SUBJECT for i in (body.get("items") or [])):
+        return True
+    today = __import__("datetime").date.today().isoformat()
+    status, letter = call(base, "POST", "/api/v1/correspondence", {
+        "register_organization_pk": org, "direction": "INWARD",
+        "correspondence_date": today, "received_or_sent_date": today,
+        "subject": SAMPLE_LETTER_SUBJECT, "remarks": "A sample letter for the User Guide pictures.",
+        "sender_type": "EXTERNAL", "sender_external_name": "Sample Sender",
+        "recipient_type": "ORGANIZATION", "recipient_organization_pk": org,
+        "medium": "HAND_DELIVERY",
+    }, token=token)
+    if status != 201:
+        FAILED.append(f"the sample letter could not be filed ({status}): {str(letter)[:150]}")
+        print(f"  FAILED filing the sample letter ({status}): {str(letter)[:150]}")
+        return False
+    status, reply = call(base, "POST", "/api/v1/correspondence", {
+        "register_organization_pk": org, "direction": "OUTWARD",
+        "correspondence_date": today, "received_or_sent_date": today,
+        "subject": "Re: " + SAMPLE_LETTER_SUBJECT,
+        "sender_type": "ORGANIZATION", "sender_organization_pk": org,
+        "recipient_type": "EXTERNAL", "recipient_external_name": "Sample Sender",
+        "in_reply_to_correspondence_pk": letter["correspondence_pk"],
+        "medium": "HAND_DELIVERY",
+    }, token=token)
+    if status != 201:
+        FAILED.append(f"the reply to the sample letter could not be filed ({status}): {str(reply)[:150]}")
+        print(f"  FAILED filing the reply ({status}): {str(reply)[:150]}")
+        return False
+    print("  filed the sample letter and its reply")
+    return True
+
+
+def capture_correspondence_record(base, out, token, sakha):
+    """The record page of the sample letter, its Reassign Responsible Party card and the Reopen box (not confirmed)."""
+    from playwright.sync_api import sync_playwright
+
+    if not ensure_sample_letter(base, token, sakha):
+        return
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+        page = open_admin_tab(ctx, base, "correspondence")
+        try:
+            settle(page)
+            visible_text(page, SAMPLE_LETTER_SUBJECT).click(timeout=20000)
+            page.get_by_text("Back to list").first.wait_for(timeout=20000)
+            settle(page)
+            page.screenshot(path=str(out / "admin-corr-record-1.png"), full_page=True)
+            TAKEN.append("admin-corr-record-1.png")
+            print("  saved admin-corr-record-1.png")
+
+            card = (page.locator(".data-card:visible")
+                    .filter(has=page.locator("h2, h3", has_text="Reassign Responsible Party")).last)
+            shot(page, out, "admin-corr-responsible-1.png", card)
+
+            page.locator("button:visible").filter(has_text=re.compile(r"^\s*Reopen…\s*$")).first.click(timeout=15000)
+            page.wait_for_timeout(700)
+            page.screenshot(path=str(out / "admin-corr-reopen-1.png"), full_page=True)
+            TAKEN.append("admin-corr-reopen-1.png")
+            print("  saved admin-corr-reopen-1.png")
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"correspondence record pictures: {type(exc).__name__}: {str(exc)[:140]}")
+            print(f"  FAILED correspondence record pictures: {type(exc).__name__}: {str(exc)[:140]}")
+        page.close()
+        ctx.close()
+        browser.close()
+
+
+
+# ── Finance, election and Aadhaar windows (setup through the API, windows opened and never confirmed) ───────────────
+def _today():
+    return __import__("datetime").date.today().isoformat()
+
+
+def _plus_days(n):
+    d = __import__("datetime")
+    return (d.date.today() + d.timedelta(days=n)).isoformat()
+
+
+def _press(page, label, timeout=15000):
+    """Click the first VISIBLE button or link whose whole text is `label`."""
+    page.locator("button:visible, a:visible").filter(
+        has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")).first.click(timeout=timeout)
+
+
+def _cancel(page):
+    try:
+        _press(page, "Cancel", timeout=4000)
+    except Exception:  # noqa: BLE001
+        page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+
+
+def _ok(page, out, name, locator=None, full_page=False):
+    target = out / name
+    if locator is not None:
+        locator.screenshot(path=str(target))
+    else:
+        page.screenshot(path=str(target), full_page=full_page)
+    TAKEN.append(name)
+    print(f"  saved {name}")
+
+
+def _fail(label, exc):
+    FAILED.append(f"{label}: {type(exc).__name__}: {str(exc)[:150]}")
+    print(f"  FAILED {label}: {type(exc).__name__}: {str(exc)[:150]}")
+
+
+def ensure_finance_records(base, token, sakha):
+    """The scope, a head, a DRAFT income and a DRAFT fund for the test Sakha. Returns a dict or None."""
+    org = sakha["organization_pk"]
+    status, years = call(base, "GET", "/api/v1/finance/years", token=token)
+    year = next((y for y in (years or {}).get("items", []) if y.get("status") == "OPEN"), None) if status == 200 else None
+    if year is None:
+        FAILED.append("finance pictures: no OPEN financial year")
+        return None
+    year_pk = first_pk(year, "financial_year_pk")
+    status, scopes = call(base, "GET", f"/api/v1/finance/scopes?organization_pk={org}&page_size=100", token=token)
+    scope = next((s for s in (scopes or {}).get("items", []) if s.get("scope_name") == "Guide Sample Scope"), None) \
+        if status == 200 else None
+    if scope is None:
+        status, scope = call(base, "POST", "/api/v1/finance/scopes", {
+            "scope_name": "Guide Sample Scope", "scope_type": "ORGANIZATION", "organization_pk": org,
+            "financial_year_pk": year_pk, "activate": True}, token=token)
+        if status != 201:
+            FAILED.append(f"finance pictures: scope not created ({status}): {str(scope)[:150]}")
+            return None
+    scope_pk = first_pk(scope, "financial_scope_pk")
+    status, heads = call(base, "GET", f"/api/v1/finance/heads?organization_pk={org}&page_size=100", token=token)
+    head = next((h for h in (heads or {}).get("items", []) if h.get("head_name") == "Guide sample contribution"), None) \
+        if status == 200 else None
+    if head is None:
+        status, made = call(base, "POST", "/api/v1/finance/contributions", {
+            "organization_pk": org, "head_name": "Guide sample contribution", "fixed_amount": 500,
+            "due_period": "YEARLY", "open_portal": False, "collection_scope_pk": scope_pk}, token=token)
+        if status != 201:
+            FAILED.append(f"finance pictures: head not created ({status}): {str(made)[:150]}")
+            return None
+        head = made["head"]
+    head_pk = first_pk(head, "finance_head_pk")
+    status, txn = call(base, "POST", "/api/v1/finance/transactions", {
+        "financial_year_pk": year_pk, "financial_scope_pk": scope_pk, "transaction_type": "INCOME",
+        "finance_head_pk": head_pk, "amount": 500, "transaction_date": _today(),
+        "description": "Guide sample entry"}, token=token)
+    if status != 201:
+        FAILED.append(f"finance pictures: transaction not created ({status}): {str(txn)[:150]}")
+        return None
+    status, fund = call(base, "POST", "/api/v1/finance/funds", {
+        "fund_name": "Guide sample fund", "fund_type": "GENERAL", "financial_scope_pk": scope_pk,
+        "activate": False}, token=token)
+    return {"txn_pk": first_pk(txn, "financial_transaction_pk"), "txn_ref": txn.get("transaction_reference"),
+            "fund_ok": status == 201}
+
+
+def capture_finance_windows(base, out, token, sakha):
+    """The transaction page, the step window, the receipt form, the Issue receipt window and the fund status window."""
+    from playwright.sync_api import sync_playwright
+
+    rec = ensure_finance_records(base, token, sakha)
+    if rec is None:
+        return
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+
+        def open_txn():
+            pg = open_admin_tab(ctx, base, "finTransactions")
+            settle(pg)
+            visible_text(pg, rec["txn_ref"]).click(timeout=20000)
+            settle(pg)
+            return pg
+
+        # 1. the draft: record page and the "Submit for approval" window
+        page = None
+        try:
+            page = open_txn()
+            _ok(page, out, "admin-fin-txn-record-1.png", full_page=True)
+            _press(page, "Submit for approval")
+            page.wait_for_timeout(900)
+            _ok(page, out, "admin-fin-move-window-1.png")
+            _cancel(page)
+        except Exception as exc:  # noqa: BLE001
+            _fail("finance transaction pictures", exc)
+        finally:
+            if page:
+                page.close()
+
+        # 2. post it through the API, then the receipt form and the Issue receipt window
+        status, moved = call(base, "POST", f"/api/v1/finance/transactions/{rec['txn_pk']}/transition",
+                             {"status": "PENDING_APPROVAL"}, token=token)
+        if status == 200 and moved.get("status") != "POSTED":
+            for step in ("APPROVED", "POSTED"):
+                status, moved = call(base, "POST", f"/api/v1/finance/transactions/{rec['txn_pk']}/transition",
+                                     {"status": step}, token=token)
+                if status != 200:
+                    break
+        if status != 200 or moved.get("status") != "POSTED":
+            FAILED.append(f"receipt pictures: the sample entry could not be posted ({status}): {str(moved)[:150]}")
+        else:
+            page = None
+            try:
+                page = open_txn()
+                _press(page, "+ New receipt")
+                page.wait_for_timeout(900)
+                _ok(page, out, "admin-fin-receipt-form-1.png", full_page=True)
+                _cancel(page)
+            except Exception as exc:  # noqa: BLE001
+                _fail("receipt form picture", exc)
+            finally:
+                if page:
+                    page.close()
+            call(base, "POST", f"/api/v1/finance/transactions/{rec['txn_pk']}/receipts",
+                 {"receipt_date": _today(), "amount": 200, "payment_method_code": "UPI"}, token=token)
+            page = None
+            try:
+                page = open_txn()
+                _press(page, "Issue receipt")
+                page.wait_for_timeout(900)
+                _ok(page, out, "admin-fin-receipt-issue-1.png")
+                _cancel(page)
+            except Exception as exc:  # noqa: BLE001
+                _fail("Issue receipt window picture", exc)
+            finally:
+                if page:
+                    page.close()
+
+        # 3. the Draft fund's Activate window
+        if rec["fund_ok"]:
+            page = None
+            try:
+                page = open_admin_tab(ctx, base, "finFunds")
+                settle(page)
+                _press(page, "Activate")
+                page.wait_for_timeout(900)
+                _ok(page, out, "admin-fin-fund-status-1.png")
+                _cancel(page)
+            except Exception as exc:  # noqa: BLE001
+                _fail("fund status window picture", exc)
+            finally:
+                if page:
+                    page.close()
+        ctx.close()
+        browser.close()
+
+
+def ensure_sample_election(base, token, sakha):
+    """The sample election of the test Sakha, moved to NOMINATION. Returns its name, or None."""
+    org = sakha["organization_pk"]
+    name = "Guide sample election"
+    status, listed = call(base, "GET", "/api/v1/governance/elections?page_size=100", token=token)
+    existing = next((e for e in (listed or {}).get("items", []) if e.get("election_name") == name), None) \
+        if status == 200 and isinstance(listed, dict) else None
+    if existing is None:
+        status, bodies = call(base, "GET", f"/api/v1/governance/bodies?organization_pk={org}&page_size=100", token=token)
+        body = next(iter((bodies or {}).get("items", [])), None) if status == 200 else None
+        if body is None:
+            status, types = call(base, "GET", "/api/v1/governance/body-types", token=token)
+            btype = next((t for t in (types or []) if t.get("body_type_code") == "SAKHA_GOVERNING_BODY"), None) \
+                if status == 200 else None
+            if btype is None:
+                FAILED.append("election pictures: no SAKHA_GOVERNING_BODY body type")
+                return None
+            status, body = call(base, "POST", "/api/v1/governance/bodies", {
+                "body_type_master_pk": first_pk(btype, "body_type_master_pk"), "body_code": "GSS-GB",
+                "body_name": "Guide Sample Sakha Governing Body", "organization_pk": org}, token=token)
+            if status != 201:
+                FAILED.append(f"election pictures: body not created ({status}): {str(body)[:150]}")
+                return None
+        status, election = call(base, "POST", "/api/v1/governance/elections", {
+            "election_code": "GSS-GUIDE-2026", "body_master_pk": first_pk(body, "body_master_pk"),
+            "organization_pk": org, "election_name": name, "election_type": "ELECTION",
+            "election_date": _plus_days(30), "nomination_start_date": _today(), "nomination_end_date": _plus_days(7),
+            "voting_start_date": _plus_days(8), "voting_end_date": _plus_days(10), "is_secret_ballot": True},
+            token=token)
+        if status != 201:
+            FAILED.append(f"election pictures: election not created ({status}): {str(election)[:150]}")
+            return None
+        existing = election
+    pk = first_pk(existing, "election_pk")
+    if existing.get("election_status", "SCHEDULED") == "SCHEDULED":
+        call(base, "PATCH", f"/api/v1/governance/elections/{pk}/status", {"election_status": "NOMINATION"}, token=token)
+    return name
+
+
+def capture_election_windows(base, out, token, sakha):
+    """The election page, the Add Nomination and Declare Result boxes, and the Reset ballots card (none confirmed)."""
+    from playwright.sync_api import sync_playwright
+
+    name = ensure_sample_election(base, token, sakha)
+    if name is None:
+        return
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1500})
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+        page = open_admin_tab(ctx, base, "govElections")
+        try:
+            settle(page)
+            visible_text(page, name).click(timeout=20000)
+            page.get_by_text("Advance status").first.wait_for(timeout=20000)
+            settle(page)
+            _ok(page, out, "admin-gov-election-page-1.png", full_page=True)
+            for label, picture in (("+ Add Nomination", "admin-gov-nomination-add-1.png"),
+                                   ("+ Declare Result", "admin-gov-result-declare-1.png")):
+                try:
+                    _press(page, label)
+                    page.wait_for_timeout(800)
+                    _ok(page, out, picture, full_page=True)
+                    _cancel(page)
+                except Exception as exc:  # noqa: BLE001
+                    _fail(picture, exc)
+            try:
+                _press(page, "Reset…")
+                page.wait_for_timeout(800)
+                card = (page.locator(".data-card:visible")
+                        .filter(has=page.locator("h3", has_text="Reset ballots")).last)
+                _ok(page, out, "admin-gov-reset-ballots-1.png", locator=card)
+            except Exception as exc:  # noqa: BLE001
+                _fail("admin-gov-reset-ballots-1.png", exc)
+        except Exception as exc:  # noqa: BLE001
+            _fail("election page", exc)
+        page.close()
+        ctx.close()
+        browser.close()
+
+
+def _sample_aadhaar_number():
+    """An INVENTED 12-digit number that passes the app's own checksum (the app's validator is imported, not copied)."""
+    sys.path.insert(0, str(REPO))
+    from api.services.aadhaar_service import verhoeff_valid
+    base11 = "29876543210"
+    return next(base11 + str(d) for d in range(10) if verhoeff_valid(base11 + str(d)))
+
+
+def capture_aadhaar_window(base, out, token):
+    """Store an invented number for the dummy member, then open Profile Details > Reveal Aadhaar (reveal window)."""
+    from playwright.sync_api import sync_playwright
+
+    claim = find_sample_claim(base, token, "APPROVED")
+    if claim is None:
+        FAILED.append("Aadhaar pictures: the sample member is not approved")
+        return
+    status, body = call(base, "PATCH", f"/api/v1/admin/persons/{claim['person_pk']}",
+                        {"aadhaar_number": _sample_aadhaar_number()}, token=token)
+    if status != 200:
+        SKIPPED.append(f"admin-aadhaar-confirm-1.png / admin-aadhaar-reveal-1.png (storing the invented number "
+                       f"answered {status}: {str(body)[:120]}; the Aadhaar keys are probably not set in api/.env)")
+        print(f"  skipped the Aadhaar pictures ({status})")
+        return
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
+        page = ctx.new_page()
+        sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
+        page.close()
+        page = open_admin_tab(ctx, base, "personDir")
+        try:
+            settle(page)
+            visible_text(page, "Guide Sample").click(timeout=20000)
+            settle(page)
+            _press(page, "Edit details")
+            page.get_by_text("Profile Details").first.wait_for(timeout=20000)
+            settle(page)
+            _press(page, "Reveal Aadhaar")
+            page.wait_for_timeout(900)
+            _ok(page, out, "admin-aadhaar-confirm-1.png")
+            _press(page, "Reveal")
+            page.get_by_text("Aadhaar number").first.wait_for(timeout=15000)
+            page.wait_for_timeout(700)
+            _ok(page, out, "admin-aadhaar-reveal-1.png")
+            _press(page, "Close")
+        except Exception as exc:  # noqa: BLE001
+            _fail("Aadhaar pictures", exc)
+        page.close()
+        ctx.close()
+        browser.close()
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-url", default="http://127.0.0.1:8010")
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--reset-short-code", action="store_true",
                         help="clear the test Sakha's short code first so its three pictures can be retaken")
-    parser.add_argument("--only", choices=["all", "core", "screens"], default="all",
+    parser.add_argument("--only", choices=["all", "core", "screens", "forms"], default="all",
                         help="core = the task pictures named in the guide steps; screens = one picture of every "
-                             "screen of the chosen tiers; all = both (default)")
+                             "screen of the chosen tiers; forms = the 'press + New ...' forms of the Admin Console, "
+                             "the family windows and the family attendance card; all = everything (default)")
     parser.add_argument("--tier", type=int, action="append", choices=sorted(SCREEN_TIERS),
                         help="screen-survey tier(s) to photograph; repeat for several; default every tier defined")
     args = parser.parse_args()
@@ -641,6 +1348,20 @@ def main():
             sys.exit("The sample member is still pending: run once without --only screens so it is approved first.")
         print(f"Taking one picture of every screen (tier {', '.join(map(str, tiers))})")
         capture_screens(base, out, person_id, tiers)
+    if args.only in ("all", "forms"):
+        if args.only == "forms" and is_pending:
+            sys.exit("The sample member is still pending: run once without --only forms so it is approved first.")
+        print("Taking the form and window pictures")
+        capture_forms(base, out)
+        capture_member_extras(base, out, person_id, sakha)
+        print("Taking the pictures that need records (family menu, sample property)")
+        capture_family_roles(base, out, token, person_id, sakha)
+        capture_asset_windows(base, out, token, sakha)
+        capture_correspondence_record(base, out, token, sakha)
+        print("Taking the finance, election and Aadhaar pictures")
+        capture_finance_windows(base, out, token, sakha)
+        capture_election_windows(base, out, token, sakha)
+        capture_aadhaar_window(base, out, token)
     print(f"Done. {len(TAKEN)} pictures saved in {out}")
     for line in SKIPPED:
         print(f"  skipped: {line}")

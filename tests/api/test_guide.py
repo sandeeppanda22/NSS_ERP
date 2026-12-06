@@ -23,8 +23,8 @@ EXPECTED_MEMBER_TOPICS = {
     "MEMBER_SEND_APPLICATION",
 }
 EXPECTED_ADMIN_TOPICS = {
-    "ADMIN_ACCESS_EXPLAINED", "ADMIN_APPROVE_REGISTRATION", "ADMIN_FIND_MEMBER",
-    "ADMIN_FIND_PERSON", "ADMIN_USER_ACCOUNTS", "ADMIN_ORGANIZATION_HIERARCHY",
+    "ADMIN_ACCESS_EXPLAINED", "ADMIN_PEOPLE_CLAIMS_TOUR", "ADMIN_DIR_PERSON_EDIT",
+    "ADMIN_USER_ACCOUNTS", "ADMIN_ORGS_CREATE",
     "ADMIN_SET_SAKHA_SHORT_CODE",
 }
 
@@ -64,8 +64,8 @@ def test_admin_with_admin_access_sees_admin_part(authed_client):
     assert body["show_admin_guide"] is True
     admin_codes = _codes(body["admin_topics"])
     assert "ADMIN_ACCESS_EXPLAINED" in admin_codes
-    assert "ADMIN_FIND_MEMBER" in admin_codes      # needs MEMBERSHIP_VIEW
-    assert "ADMIN_FIND_PERSON" in admin_codes      # needs PERSON_VIEW
+    assert "ADMIN_DIR_MEMBER_TOUR" in admin_codes      # needs MEMBERSHIP_VIEW
+    assert "ADMIN_DIR_PERSON_TOUR" in admin_codes     # needs PERSON_VIEW
     assert EXPECTED_MEMBER_TOPICS <= _codes(body["member_topics"])
 
 
@@ -74,7 +74,7 @@ def test_admin_topic_is_hidden_from_a_member_without_its_permission(make_roleles
     member = make_roleless_member(sakha_pk)
     body = member["client"].get(URL).json()
     everything = _codes(body["member_topics"]) | _codes(body["admin_topics"])
-    assert "ADMIN_APPROVE_REGISTRATION" not in everything
+    assert "ADMIN_PEOPLE_CLAIMS_TOUR" not in everything
     assert "ADMIN_USER_ACCOUNTS" not in everything
 
 

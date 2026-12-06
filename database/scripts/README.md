@@ -406,7 +406,7 @@ Phase 13, the admin-bootstrap rows and all seed data are not audited.
 | 11j | User Guide (`guide_topic`, `guide_step`, `guide_faq`) | 3 |
 | 11i | Finance (`ddl/14_finance/` files 01-30; table list in its README) | 25 |
 | 14 | Audit (Foundation) | 1 |
-| | **Total** | **105** (distinct `CREATE TABLE` names, 2026-12-02) |
+| | **Total** | **108** (distinct `CREATE TABLE` names, 2026-12-06; 105 on 2026-12-02 before the guide tables) |
 
 ### Validation coverage (`03_validate.sh`/`.ps1`)
 

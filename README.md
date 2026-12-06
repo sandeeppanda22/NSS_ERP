@@ -736,7 +736,7 @@ Completed:
   values, shared across modules) — now consumed by the Tier 2 Organization API (see below). This
   diverges from the frozen 3-table module design — see `docs/PROJECT_DOCUMENTATION.md` →
   Gotchas. Combined with Foundation, Bootstrap RBAC, Person, Family, Membership, Authentication +
-  Administration (Tier 5) and Governance + Correspondence (Tier 6) and Attendance and Sakha re-parent approvals (Tier 6) and Assets & Property (Module #22, Tier 6) and the live-refresh marker table and Finance (Tier 12, on `develop`, unreleased): **105 tables implemented** (counted from `CREATE TABLE` names, 2026-12-02) — see `database/README.md`)
+  Administration (Tier 5) and Governance + Correspondence (Tier 6) and Attendance and Sakha re-parent approvals (Tier 6) and Assets & Property (Module #22, Tier 6) and the live-refresh marker table and Finance (Tier 12, on `develop`, unreleased): **108 tables implemented** (counted from `CREATE TABLE` names, 2026-12-06; 105 on 2026-12-02 before the 3 User Guide tables) — see `database/README.md`)
 * Bootstrap RBAC DDL (`role_master`/`permission_master`/`role_permission`, `SOL-BOOT-001`/
   `SOL-ARCH-011` — DDL implemented and committed; `role_master` seeded with 11 roles
   (incl. `NSS_ERP_ADVISORY_BOARD_ADMIN` and `NSS_ERP_ATTENDANCE_MARKER`, Tier 6); `permission_master` (30 permissions, incl. `ASSET_VIEW`/`ASSET_MANAGE` from the idempotent `05_assets_property_permissions_patch.sql`, 12 grants - Anchalika/Zilla admins view-only, Mahila admin none, the 4 withdrawn grants soft-deleted by `06_assets_property_permissions_revoke_patch.sql`;
@@ -922,7 +922,7 @@ Completed:
   Two new routers: `governance.py` (56 endpoints, `GOVERNANCE_VIEW`/`GOVERNANCE_MANAGE`) and
   `membership_change_request.py` (5 endpoints, Sakha Transfer / Apply for Darshak workflow) and
   `correspondence.py` (19 endpoints, Correspondence Register, `CORRESPONDENCE_VIEW`/`CORRESPONDENCE_MANAGE`) —
-  **413 endpoints, 31 router modules, 105 tables on `develop` as of 2026-12-02 (earlier: 284 endpoints, 19 routers, 79 tables (71 tables / 252 endpoints / 17 routers at the first Tier 6 merge; since then the Assets & Property module: `assets_property.py` + 7 tables, the live-refresh feed `live.py` + marker table `live_change_marker`, and the extra `audit.py` endpoints; since then Tier 12 Finance (11 routers, 25 tables) and `membership_status.py`) (incl. Tier 6 `attendance.py` + 4 attendance tables, `correspondence_approval_step`, and `org_reparent.py` + 2 re-parent approval tables))**. New role `NSS_ERP_ADVISORY_BOARD_ADMIN`
+  **415 endpoints, 32 router modules, 108 tables on `develop` as of 2026-12-06 (2026-12-02: 413 / 31 / 105; since then the User Guide router and `GET /attendance/my-family`) (earlier: 284 endpoints, 19 routers, 79 tables (71 tables / 252 endpoints / 17 routers at the first Tier 6 merge; since then the Assets & Property module: `assets_property.py` + 7 tables, the live-refresh feed `live.py` + marker table `live_change_marker`, and the extra `audit.py` endpoints; since then Tier 12 Finance (11 routers, 25 tables) and `membership_status.py`) (incl. Tier 6 `attendance.py` + 4 attendance tables, `correspondence_approval_step`, and `org_reparent.py` + 2 re-parent approval tables))**. New role `NSS_ERP_ADVISORY_BOARD_ADMIN`
   (auto-granted by `rbac_service.load_composite_grants`); 28 permissions (adds `CORRESPONDENCE_*`, `GEO_ENTRY_APPROVE`, `ATTENDANCE_*`), 11 roles (adds `NSS_ERP_ATTENDANCE_MARKER`).
 
 Current Focus:
@@ -932,7 +932,7 @@ Current Focus:
   documented modules — every module has a complete (or largely complete) design, and
   several groups have real SQL: Bootstrap RBAC (3 tables), Foundation (15), Organization (1, plus the 2 re-parent approval tables counted below), Person
   (2), Family (6), Membership (17), Authentication (5), Administration (2) and Governance (10), Correspondence (5), Attendance (4) and Organization re-parent approval (2, within the Organization module)
-  and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop`, and Finance (25, Tier 12, on `develop`, unreleased) — 105 tables in total.
+  and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop`, Finance (25, Tier 12, on `develop`, unreleased) and the User Guide (3, `ddl/15_guide`) — 108 tables in total.
   Released API/UI slices: Tier 0 (v0.6.0), Foundation (v0.7.0), Organization (v0.8.0), Person
   (v0.9.0), Family + Membership (v0.10.0, hotfixes through v0.10.4). The pytest suite has grown
   well beyond its v0.10.4 size (410 tests; 7645 collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; the owner's last full DB run (2026-11-20) was 5430 passed, 198 skipped, 55 failed — since fixed, unconfirmed) — see `tests/README.md` for current counts and the

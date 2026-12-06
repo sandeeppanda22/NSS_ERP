@@ -19,7 +19,7 @@
 
 # 1. Overview
 
-The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **413 endpoints** across 31 router modules (counted from the registered routes of `app.routes` on `develop` at `375d7c5`, 2026-12-02; a `@router.*` decorator grep undercounts by the 12 `add_api_route` CRUD routes of `assets_property.py`; 252 / 17 at the first Tier 6 merge). Tiers 0-4 were originally read-only and unauthenticated; **Tier 5
+The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **415 endpoints** across 32 router modules (counted from the registered routes of `app.routes` on `develop` at `375d7c5`, 2026-12-02; a `@router.*` decorator grep undercounts by the 12 `add_api_route` CRUD routes of `assets_property.py`; 252 / 17 at the first Tier 6 merge). Tiers 0-4 were originally read-only and unauthenticated; **Tier 5
 (released as v0.11.0)** added JWT authentication, RBAC, write endpoints, and gated almost everything:
 
 - **Only the 4 Tier 0 `bootstrap.py` endpoints and the 13 `/api/v1/register` endpoints (public
@@ -40,7 +40,7 @@ The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **413 endpoi
 **Tier 6 (on `feature/tier6-governance`, not yet merged or released)** adds `governance.py` (56
 endpoints, section 12c), `membership_change_request.py` (5, section 8b), `correspondence.py`
 (19, section 12d), four admin credential endpoints (the `T6` rows in section 12) and
-`membership.py`'s `GET /directory`. It also adds `attendance.py` (21, section 12e) and `org_reparent.py` (4, section 12f; the latter and the 2026-10-30/31 person-address / `/register/address-types` additions are committed on `feature/tier6-governance`).
+`membership.py`'s `GET /directory`. It also adds `attendance.py` (22, section 12e; 21 + `GET /my-family`) and `org_reparent.py` (4, section 12f; the latter and the 2026-10-30/31 person-address / `/register/address-types` additions are committed on `feature/tier6-governance`).
 
 Tier 5 endpoints (sections 10-14) are summarized here only at table level — see the routers
 (`api/routers/auth.py`, `admin.py`, `claim_approval.py`, `registration.py`, `audit.py`), their
@@ -146,7 +146,7 @@ are now seeded, so `/permissions` and `/roles/{pk}/permissions` return real rows
 |---|---|---|---|---|---|
 | 5 | GET | `/categories` | — | List master categories | `list[CategoryResponse]` |
 | 6 | GET | `/categories/{pk}` | — | Category detail | `CategoryResponse` |
-| 7 | GET | `/master-data` | `category_code`, `category_pk` | List master data | `list[MasterDataResponse]` |
+| 7 | GET | `/master-data` | `category_code`, `category_pk`, `include_inactive` (switched-off values too; only with `FOUNDATION_MANAGE`) | List master data | `list[MasterDataResponse]` |
 | 8 | GET | `/master-data/{pk}` | — | Master data detail | `MasterDataResponse` |
 | 9 | GET | `/settings` | — | List system settings | `list[SettingResponse]` |
 | 10 | GET | `/settings/{key}` | — | Setting by key | `SettingResponse` |
@@ -162,7 +162,7 @@ are now seeded, so `/permissions` and `/roles/{pk}/permissions` return real rows
 | 20 | GET | `/postal-code-mappings` | `postal_code_pk`, `city_village_pk` | List postal code mappings | `list[PostalCodeMappingResponse]` |
 | 21 | GET | `/documents` | `document_type_code` | List document masters | `list[DocumentResponse]` |
 | 47 | POST | `/master-data` | — | Add a master-data value (`FOUNDATION_MANAGE`, 201) | `MasterDataResponse` |
-| 48 | PATCH | `/master-data/{pk}` | — | Edit a master-data value (`FOUNDATION_MANAGE`) | `MasterDataResponse` |
+| 48 | PATCH | `/master-data/{pk}` | — | Edit a master-data value, or switch it off / on with `is_active` (`FOUNDATION_MANAGE`; soft: `deleted_at` is set / cleared; a switched-off value cannot be edited until switched on) | `MasterDataResponse` |
 | 49 | POST | `/settings` | — | Add a system setting (`FOUNDATION_MANAGE`, 201) | `SettingResponse` |
 | 50 | PATCH | `/settings/{key}` | — | Edit a system setting (`FOUNDATION_MANAGE`) | `SettingResponse` |
 | 51 | POST | `/sequences` | — | Add an ID sequence (`FOUNDATION_MANAGE`, 201) | `SequenceResponse` |
@@ -644,7 +644,7 @@ responsible person/organization already set on the row, and now also fires autom
 
 # 12e. Tier 6 — Attendance
 
-**Router prefix:** `/api/v1/attendance` (`api/routers/attendance.py`) — 21 endpoints. Gates: `ATTENDANCE_VIEW` / `ATTENDANCE_MANAGE` (+ admin scope; the per-Sakha `NSS_ERP_ATTENDANCE_MARKER` role holds both for marking). Attendance Review actions and exception creation additionally call `_require_review_authority()` — the live Secretary/President seat on the member's home Sakha `SAKHA_GOVERNING_BODY` (President only for escalate-to-parichalak, reopen, override, and closing a review already ESCALATED_TO_PRESIDENT); `NSS_ERP_ADMIN` overrides.
+**Router prefix:** `/api/v1/attendance` (`api/routers/attendance.py`) — 22 endpoints. Gates: `ATTENDANCE_VIEW` / `ATTENDANCE_MANAGE` (+ admin scope; the per-Sakha `NSS_ERP_ATTENDANCE_MARKER` role holds both for marking). Attendance Review actions and exception creation additionally call `_require_review_authority()` — the live Secretary/President seat on the member's home Sakha `SAKHA_GOVERNING_BODY` (President only for escalate-to-parichalak, reopen, override, and closing a review already ESCALATED_TO_PRESIDENT); `NSS_ERP_ADMIN` overrides.
 
 | Method | Path | Gate | Description |
 |---|---|---|---|
@@ -662,6 +662,7 @@ responsible person/organization already set on the row, and now also fires autom
 | GET | `/stats/organizations/{organization_pk}` | View | Organization attendance stats |
 | GET | `/stats/organizations/{organization_pk}/members` | View | Per-member attendance within an organization |
 | GET | `/stats/members/{sangha_sevi_pk}` | View | One member's attendance stats |
+| GET | `/my-family` | Login only | The caller own family group: per relative percentage, counts and the latest pujas (date + status); no remarks (ATT-045, 2026-12-06) |
 
 **Live register (several markers of one Sakha, 2026-10-31).** `AttendanceRecordResponse` (from `GET /records` and the mark response) additionally carries `marked_by_name`, `marked_by_sangha_sevi_id`, `marked_at` and `version` (`version` == `marked_at` == the row's last change, `GREATEST(created_at, COALESCE(updated_at, created_at))`).
 
@@ -1026,15 +1027,16 @@ Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Ke
 | 6 | Governance | 56 |
 | 6 | Membership Change Requests | 5 |
 | 6 | Correspondence Register | 19 |
-| 6 | Attendance | 21 |
+| 6 | Attendance | 22 (21 + `GET /my-family`, ATT-045) |
 | 6 | Sakha Re-parent Approvals | 4 |
 | 6 | Assets & Property (Module #22) | 26 |
 | 6 | Live-refresh change feed | 1 |
+| — | User Guide (`guide.py`, `GET /api/v1/guide`) | 1 |
 | 12 | Finance | 122 (`finance` 31, `finance_setup` 17, `finance_upi` 15, `finance_authority` 6, `finance_approval` 13, `finance_approval_rules` 10, `finance_receipt_pdf` 3, `finance_budget` 10, `finance_sinking` 7, `finance_closing` 2, `finance_audit` 8) |
 | 12 | Membership Status workflow | 6 |
-| **Total** | | **413** (31 router modules) |
+| **Total** | | **415** (32 router modules) |
 
-(per-router, counted from `app.routes` 2026-12-02: admin 33, assets_property 26, attendance 21, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33, geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
+(per-router, counted from `app.routes` 2026-12-02: admin 33, assets_property 26, attendance 22, guide 1, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33, geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
 
 The endpoint numbers in the tables above are stable identifiers, not path order: #1-#46 are the
 original Tier 0-4 set; #47-#137 were appended as Tier 5 endpoints landed. Tier 6 endpoints (sections 8b, 12c and the `T6` admin rows) are not numbered.

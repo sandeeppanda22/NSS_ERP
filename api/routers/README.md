@@ -1,6 +1,6 @@
 # api/routers/
 
-One FastAPI `APIRouter` per module, all included by `api/main.py`. **31 router modules, 413 endpoints**
+One FastAPI `APIRouter` per module, all included by `api/main.py`. **32 router modules, 415 endpoints**
 (registered routes counted from `app.routes` on 2026-12-02; a `@router.*` decorator grep undercounts by the 12 property/asset CRUD routes `assets_property.py::_register_entity_routes` adds with `add_api_route`). `governance.py`, `membership_change_request.py`, `correspondence.py`, `attendance.py`, `org_reparent.py` and `assets_property.py` are Tier 6 (released in v0.12.0); the eleven `finance*.py` routers are Tier 12 (on `develop`, not yet in a tagged release). Raw parameterized psycopg2 SQL, no ORM; response models live in
 `api/schemas/`. See `api/README.md` for the per-endpoint tables.
 

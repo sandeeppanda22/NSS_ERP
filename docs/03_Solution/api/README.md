@@ -1,7 +1,7 @@
 # docs/03_Solution/api/
 
 API design documentation: request/response contracts for the FastAPI service implemented at
-the root-level `api/` folder (raw psycopg2, no ORM; 31 router modules, 413 endpoints, counted 2026-12-02 — see
+the root-level `api/` folder (raw psycopg2, no ORM; 32 router modules, 415 endpoints, counted 2026-12-06 — see
 `api/README.md` for the running code). Each contract is written per-tier, as its vertical slice
 lands, and stays DRAFT until the tier's implementation is frozen. The four per-tier contracts
 were written when Tiers 0-3 were read-only and unauthenticated; in Tier 5

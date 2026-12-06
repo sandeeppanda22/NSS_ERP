@@ -61,7 +61,7 @@ psql -U postgres -d nss_erp -f database/scripts/01_extensions.sql
 ./database/scripts/03_validate.sh
 ```
 
-What the build does that is new since Tier 6: it creates **105 tables** and, on *every* run, applies a
+What the build does that is new since Tier 6: it creates **108 tables** and, on *every* run, applies a
 set of **idempotent patch files** (`run_sql`, not existence-gated — Advisory Board organization and
 role-permission rows, the organization singleton trigger, the Sakha-like org-type function, the Local
 Sakha ID allocator, the home-affiliation guard, the `registration_claim` legacy-member columns, the
@@ -507,7 +507,7 @@ For a real gateway (`RAZORPAY`, adapter not yet verified against the real/sandbo
 
 ## Build Phases (execution order)
 
-The build script executes in this order (**105 tables**). All phases run within a
+The build script executes in this order (**108 tables**, the last three being the User Guide). All phases run within a
 single `02_build.sh` / `02_build.ps1` invocation; `render_build.sh` mirrors them for Render/Neon:
 
 | Phase | Module | What |
