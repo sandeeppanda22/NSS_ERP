@@ -18,6 +18,7 @@ text even if they call the API directly. Login only; no module permission is
 needed to read the guide itself (it describes access, it does not grant it).
 """
 
+import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
@@ -41,6 +42,28 @@ GUIDE_LANGUAGE = "en"
 # Folder (served by the app) that holds the screenshot files named in guide_step.
 SCREENSHOT_URL_PREFIX = "/assets/img/guide/"
 SCREENSHOT_DIR = Path(__file__).resolve().parents[2] / "frontend" / "assets" / "img" / "guide"
+
+# Pictures made for steps that have none written in the guide text (scripts/guide_step_pictures.py):
+# {topic_code: {step_no: file name relative to the guide folder}}.
+AUTO_MANIFEST = SCREENSHOT_DIR / "auto" / "manifest.json"
+AUTO_PICTURE_ALT = "A picture of this step. The thing to use is inside a red frame."
+SCREEN_PICTURE_ALT = "The screen this step is about."
+_manifest_cache: dict = {"mtime": None, "data": {}}
+
+
+def _auto_manifest() -> dict:
+    """The per-step picture list, re-read only when the file changes. Missing or broken file = no automatic pictures."""
+    try:
+        mtime = AUTO_MANIFEST.stat().st_mtime
+    except OSError:
+        return {}
+    if _manifest_cache["mtime"] != mtime:
+        try:
+            data = json.loads(AUTO_MANIFEST.read_text(encoding="utf-8"))
+            _manifest_cache.update(mtime=mtime, data=data if isinstance(data, dict) else {})
+        except (OSError, ValueError):
+            _manifest_cache.update(mtime=mtime, data={})
+    return _manifest_cache["data"]
 
 
 def _shot_url(file_name: str | None) -> str | None:
@@ -95,7 +118,16 @@ def _load_topics(cur, admin_access: bool, perms: list[str]) -> tuple[list[GuideT
         (topic_pks,),
     )
     steps_by_topic: dict = {}
+    code_of = {r[0]: r[1] for r in topic_rows}
+    manifest = _auto_manifest()
     for topic_pk, step_no, text, shot, alt in cur.fetchall():
+        if not shot:
+            # No picture written in the guide text: use the one made for this step by
+            # scripts/guide_step_pictures.py (frontend/assets/img/guide/auto/manifest.json), if any.
+            auto = (manifest.get(code_of.get(topic_pk)) or {}).get(str(step_no))
+            if auto and (SCREENSHOT_DIR / auto).is_file():
+                shot = auto
+                alt = AUTO_PICTURE_ALT if auto.startswith("auto/") else SCREEN_PICTURE_ALT
         steps_by_topic.setdefault(topic_pk, []).append(
             GuideStepOut(step_no=step_no, text=text, screenshot_url=_shot_url(shot), screenshot_alt=alt)
         )

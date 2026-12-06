@@ -1,0 +1,89 @@
+"""
+Pictures for EVERY step (owner request 2026-12-06). DB-free tests of the pieces that need no browser and no database:
+
+  * api/routers/guide.py reads the per-step picture list (auto/manifest.json) and falls back to it ONLY when the guide text
+    names no picture of its own;
+  * scripts/guide_step_pictures.py: which screen a topic belongs to, which words of a step it frames, and which buttons
+    it may press (it must never press one that saves, sends, deletes or approves).
+"""
+
+import importlib.util
+import json
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def _script():
+    spec = importlib.util.spec_from_file_location("guide_step_pictures", REPO / "scripts" / "guide_step_pictures.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# ── the manifest reader in the API ───────────────────────────────────────────────
+
+def test_manifest_is_read_when_present_and_ignored_when_missing_or_broken(tmp_path, monkeypatch):
+    from api.routers import guide
+
+    monkeypatch.setattr(guide, "AUTO_MANIFEST", tmp_path / "manifest.json")
+    monkeypatch.setitem(guide._manifest_cache, "mtime", None)
+    assert guide._auto_manifest() == {}                                   # no file: no automatic pictures
+    (tmp_path / "manifest.json").write_text(json.dumps({"T": {"1": "auto/T-1.jpg"}}), encoding="utf-8")
+    assert guide._auto_manifest() == {"T": {"1": "auto/T-1.jpg"}}
+    (tmp_path / "manifest.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.setitem(guide._manifest_cache, "mtime", None)
+    assert guide._auto_manifest() == {}                                   # broken file: ignored, never an error
+
+
+# ── the picture script ────────────────────────────────────────────────────────
+
+def test_labels_are_the_quoted_words_then_the_word_after_press():
+    s = _script()
+    assert s.extract_labels('Press "+ New Election". A box opens.') == ["+ New Election"]
+    assert s.extract_labels("Press Organizations in the left menu.") == ["Organizations"]
+    assert s.extract_labels('Choose “Whole election” or "One post".') == ["Whole election", "One post"]
+    assert s.extract_labels("Nothing to find here.") == []
+    assert len(s.extract_labels('"aa" "bb" "cc" "dd" "ee" "ff"')) == 4
+
+
+def test_only_buttons_that_merely_open_something_may_be_pressed():
+    s = _script()
+    for ok in ("+ New Election", "+ Add Value", "Edit", "Reopen…", "Request removal", "Apply for Darshak", "Reset…"):
+        assert s.is_opener(ok), ok
+    for never in ("Save", "Save changes", "Submit Request", "Delete", "Approve removal", "Reject removal", "Send request",
+                  "Issue receipt", "Record disposal", "Switch off", "Create Family", "Create Election", "Confirm", "Cancel",
+                  "Close this letter", "Reveal", "Declare", "Nominate", "Post", "Activate"):
+        assert not s.is_opener(never), never
+
+
+def test_every_guide_topic_has_a_screen_or_is_listed_as_having_none():
+    s = _script()
+    audiences, steps = s.read_seed()
+    screens = s.topic_screens(sorted(audiences))
+    unmapped = sorted(code for code, screen in screens.items() if screen == "UNMAPPED")
+    assert unmapped == [], f"add these topics to OVERRIDES in scripts/guide_step_pictures.py: {unmapped}"
+    for code, screen in screens.items():
+        if screen is None:
+            continue
+        kind, key = screen
+        assert kind in ("admin", "member") and code.startswith(kind.upper() + "_"), (code, screen)
+
+
+def test_the_screens_named_exist_in_the_app():
+    """A renamed or removed screen must not linger in the topic -> screen mapping."""
+    import re
+
+    s = _script()
+    admin_js = (REPO / "frontend" / "assets" / "js" / "admin.js").read_text(encoding="utf-8")
+    dash_js = (REPO / "frontend" / "assets" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    admin_keys = set(re.findall(r"(\w+):\s*\"", re.search(r"const ADMIN_TAB_LABELS = \{(.*?)\n\};", admin_js, re.S).group(1)))
+    member_keys = set(re.findall(r"(\w+):\s*\"", re.search(r"const TAB_LABELS = \{(.*?)\n\};", dash_js, re.S).group(1)))
+    audiences, _ = s.read_seed()
+    for code, screen in s.topic_screens(sorted(audiences)).items():
+        if not screen or screen == "UNMAPPED":
+            continue
+        kind, key = screen
+        if key.startswith("nav:"):
+            continue
+        assert key in (admin_keys if kind == "admin" else member_keys), (code, screen)
