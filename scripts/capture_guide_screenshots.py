@@ -599,7 +599,6 @@ FORM_SHOTS = [
     ("admin-att-new-puja-1.png", "attPujas", "+ New Weekly Sangha Puja"),
     ("admin-property-new-1.png", "properties", "+ New property"),
     ("admin-asset-new-1.png", "assets", "+ New asset"),
-    ("admin-fin-year-new-1.png", "finStructure", "+ New year"),
     ("admin-fin-scope-new-1.png", "finStructure", "+ New scope"),
     ("admin-fin-fund-new-1.png", "finFunds", "+ New fund"),
     ("admin-fin-budget-start-1.png", "finBudget", "+ Start a budget"),
@@ -976,7 +975,7 @@ def capture_correspondence_record(base, out, token, sakha):
         try:
             settle(page)
             visible_text(page, SAMPLE_LETTER_SUBJECT).click(timeout=20000)
-            page.get_by_text("Back to list").first.wait_for(timeout=20000)
+            visible_text(page, "Back to list").wait_for(timeout=20000)
             settle(page)
             page.screenshot(path=str(out / "admin-corr-record-1.png"), full_page=True)
             TAKEN.append("admin-corr-record-1.png")
