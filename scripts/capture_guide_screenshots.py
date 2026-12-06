@@ -328,7 +328,9 @@ def capture_short_code_pictures(ctx, base, out):
     box.fill(TEST_SHORT_CODE)
     shot(page, out, "admin-short-code-2.png")
     card.get_by_role("button", name="Save").click()
-    page.wait_for_selector(f"text={TEST_SHORT_CODE}")
+    # Look inside the Sakha's own card, for the whole text: a page-wide "text=GSS" also matches hidden copies in other tabs
+    # (the Users table shows the local Sakha number "GSS2"), and Playwright then waits on that hidden one.
+    card.get_by_text(TEST_SHORT_CODE, exact=True).first.wait_for(timeout=15000)
     shot(page, out, "admin-short-code-3.png")
     page.close()
 
@@ -1317,13 +1319,13 @@ def capture_aadhaar_window(base, out, token):
             visible_text(page, "Guide Sample").click(timeout=20000)
             settle(page)
             _press(page, "Edit details")
-            page.get_by_text("Profile Details").first.wait_for(timeout=20000)
+            visible_text(page, "Profile Details").wait_for(timeout=20000)
             settle(page)
             _press(page, "Reveal Aadhaar")
             page.wait_for_timeout(900)
             _ok(page, out, "admin-aadhaar-confirm-1.png")
             _press(page, "Reveal")
-            page.get_by_text("Aadhaar number").first.wait_for(timeout=15000)
+            visible_text(page, "Aadhaar number").wait_for(timeout=15000)
             page.wait_for_timeout(700)
             _ok(page, out, "admin-aadhaar-reveal-1.png")
             _press(page, "Close")
