@@ -7020,10 +7020,10 @@
                                              to show here. -->
                                         <!-- Close / Reopen (owner decision 2026-12-06): a light control for the two moves the register
                                              does not make by itself. The server decides who may do it and says why when refused. -->
-                                        <div class="detail-item" x-show="canManageCorrespondence && (corrSelected?.status === 'ACTIONED' || corrSelected?.status === 'CLOSED')">
+                                        <div class="detail-item" x-show="canManageCorrespondence && (corrSelected?.status_value_code === 'ACTIONED' || corrSelected?.status_value_code === 'CLOSED')">
                                             <div class="label">Close or reopen</div>
                                             <div class="value" x-show="!corrStatusForm.reopen">
-                                                <button class="btn-action" x-show="corrSelected?.status === 'ACTIONED'" :disabled="corrStatusForm.saving"
+                                                <button class="btn-action" x-show="corrSelected?.status_value_code === 'ACTIONED'" :disabled="corrStatusForm.saving"
                                                         @click="corrChangeStatus('CLOSED')">Close this letter</button>
                                                 <button class="btn-action" :disabled="corrStatusForm.saving" @click="corrStatusForm.reopen = true; corrStatusForm.error = ''">Reopen…</button>
                                             </div>

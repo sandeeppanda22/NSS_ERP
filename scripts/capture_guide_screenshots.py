@@ -959,12 +959,29 @@ def ensure_sample_letter(base, token, sakha):
     return True
 
 
+def ensure_sample_letter_actioned(base, token, sakha):
+    """The 'Close or reopen' controls only show for an ACTIONED or CLOSED letter. The reply filed with the sample letter moves it
+    to ACTIONED by itself, so this only REPORTS the real status (the response field is status_value_code). It does not try
+    to change it: the transition endpoint accepts only the people a letter is directed at, not an admin login (403).
+    Returns True when the controls will be on the page."""
+    org = sakha["organization_pk"]
+    status, body = call(base, "GET", f"/api/v1/correspondence?register_organization_pk={org}&page_size=100", token=token)
+    letters = [i for i in (body.get("items") or []) if i.get("subject") == SAMPLE_LETTER_SUBJECT] if status == 200 else []
+    if not letters:
+        print(f"  could not read the sample letter's status ({status})")
+        return False
+    letter = letters[0]
+    print(f"  the sample letter {letter.get('reference_number')} is {letter.get('status_value_code')}")
+    return letter.get("status_value_code") in ("ACTIONED", "CLOSED")
+
+
 def capture_correspondence_record(base, out, token, sakha):
     """The record page of the sample letter, its Reassign Responsible Party card and the Reopen box (not confirmed)."""
     from playwright.sync_api import sync_playwright
 
     if not ensure_sample_letter(base, token, sakha):
         return
+    ensure_sample_letter_actioned(base, token, sakha)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
@@ -974,15 +991,19 @@ def capture_correspondence_record(base, out, token, sakha):
         page = open_admin_tab(ctx, base, "correspondence")
         try:
             settle(page)
-            visible_text(page, SAMPLE_LETTER_SUBJECT).click(timeout=20000)
+            # EXACT subject: the sample reply is "Re: <subject>", and a substring match can open that one instead. The reply is
+            # a plain REGISTERED letter; only the original is moved to ACTIONED by the reply, and only an ACTIONED / CLOSED
+            # letter shows "Close or reopen".
+            page.locator(f'text="{SAMPLE_LETTER_SUBJECT}" >> visible=true').first.click(timeout=20000)
             visible_text(page, "Back to list").wait_for(timeout=20000)
             settle(page)
             page.screenshot(path=str(out / "admin-corr-record-1.png"), full_page=True)
             TAKEN.append("admin-corr-record-1.png")
             print("  saved admin-corr-record-1.png")
 
-            card = (page.locator(".data-card:visible")
-                    .filter(has=page.locator("h2, h3", has_text="Reassign Responsible Party")).last)
+            # The title is an <h4> on a .form-section (admin.html "Reassign Responsible Party"), not a card heading.
+            card = (page.locator(".form-section:visible")
+                    .filter(has=page.locator("h4", has_text="Reassign Responsible Party")).last)
             shot(page, out, "admin-corr-responsible-1.png", card)
 
             page.locator("button:visible").filter(has_text=re.compile(r"^\s*Reopen…\s*$")).first.click(timeout=15000)
