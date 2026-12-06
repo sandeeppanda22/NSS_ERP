@@ -959,7 +959,7 @@ class TestAssignmentAuthority:
         for headers in (scoped_a_headers, nss_wide_headers):
             r = client.post(f"{BASE}/assignments/{pk}/end", json={"effective_to": "2026-02-01"}, headers=headers)
             assert r.status_code == 409, r.text
-            assert "request-removal" in r.json()["detail"]
+            assert "Request removal" in r.json()["detail"]
 
     def test_requesting_removal_of_a_foreign_seat_is_forbidden(
         self, client, write_conn, nss_wide_headers, scoped_a_headers, body_b_pk, zone_b_org_pk,
@@ -1249,7 +1249,7 @@ class TestAdvisoryBoardAuthority:
             json={"effective_to": "2026-02-01"}, headers=nss_wide_headers,
         )
         assert r.status_code == 409, r.text
-        assert "request-removal" in r.json()["detail"]
+        assert "Request removal" in r.json()["detail"]
 
     def test_another_sakhas_admin_cannot_withdraw_a_nomination(
         self, client, scoped_b_headers, nominee_a_assignment,

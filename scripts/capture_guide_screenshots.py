@@ -385,6 +385,35 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
         page = open_admin_tab(ctx, base, "users")
         visible_text(page, "Guide Sample").wait_for(timeout=20000)
         shot(page, out, "admin-user-accounts-1.png")
+
+        # Account windows and the details page (the guide topics "Creating a login...", "An account's details page",
+        # "Resetting a password" and "Giving or taking away a role"). Each opens, is photographed, and is closed again.
+        def press(label):
+            page.locator("button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")).first.click()
+
+        def window_shot(name, open_label, close_label="Cancel"):
+            try:
+                press(open_label)
+                page.wait_for_timeout(1200)
+                shot(page, out, name)
+                press(close_label)
+                page.wait_for_timeout(400)
+            except Exception as exc:  # noqa: BLE001 - report it, keep going
+                FAILED.append(f"{name}: {type(exc).__name__}")
+                print(f"  FAILED {name}: {type(exc).__name__}")
+                page.keyboard.press("Escape")
+
+        window_shot("admin-create-account-1.png", "+ Create Account")
+        try:
+            visible_text(page, "Guide Sample").click()
+            page.get_by_text("Account Details").first.wait_for(timeout=20000)
+            page.wait_for_timeout(600)
+            shot(page, out, "admin-user-detail-1.png")
+            window_shot("admin-reset-password-1.png", "Reset Password")
+            window_shot("admin-assign-role-1.png", "Assign Role")
+        except Exception as exc:  # noqa: BLE001
+            FAILED.append(f"admin-user-detail-1.png and its windows: {type(exc).__name__}")
+            print(f"  FAILED admin-user-detail-1.png and its windows: {type(exc).__name__}")
         page.close()
         ctx.close()
 
@@ -508,6 +537,17 @@ SCREEN_TIERS = {
             ("personDir", False), ("memberDir", False), ("orgHierarchy", False), ("password", False),
         ],
     },
+    # Later tiers: Admin Console screens only (the member screens of these areas are in tier 1's list or need a special
+    # role, so they have no survey picture). Each is one picture of the screen as the seeded administrator sees it.
+    2: {"member": [], "admin": [("refData", False), ("geography", False), ("geoApprovals", False), ("sysSettings", False)]},
+    3: {"member": [], "admin": [("govCatalog", False), ("govBodies", False), ("govAssignments", False), ("govElections", False)]},
+    4: {"member": [], "admin": [("correspondence", False)]},
+    5: {"member": [], "admin": [("attPujas", False), ("attReviews", False), ("attWatchList", False)]},
+    6: {"member": [], "admin": [("properties", False), ("assets", False)]},
+    7: {"member": [], "admin": [("finOverview", False), ("finStructure", False), ("finFunds", False), ("finBudget", False),
+                                ("finAudit", False), ("finRules", False), ("finSinking", False), ("finTransactions", False),
+                                ("finTransfers", False), ("finCollections", False), ("finSetup", False)]},
+    8: {"member": [], "admin": [("auditEvents", False), ("liveMarkers", False)]},
 }
 
 

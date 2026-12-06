@@ -76,7 +76,7 @@ def test_every_picture_named_in_the_guide_content_exists():
     seed_dir = REPO / "database" / "seed" / "15_guide"
     named = set()
     for seed in seed_dir.glob("*.sql"):
-        named |= set(re.findall(r"'([a-z0-9-]+\.png)'", seed.read_text(encoding="utf-8")))
+        named |= set(re.findall(r"'([A-Za-z0-9-]+\.png)'", seed.read_text(encoding="utf-8")))
     assert named, "no pictures are named in the guide content"
     missing = sorted(n for n in named if not (FRONTEND / "assets" / "img" / "guide" / n).is_file())
     assert missing == [], f"pictures named in the guide content but not on disk: {missing}"

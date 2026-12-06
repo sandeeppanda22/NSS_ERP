@@ -180,7 +180,9 @@
                     this.finBudgetStart = newStart();
                     this._finBudgetSet(detail); this.finBudgetHeads = [];
                     await this._finBudgetLoadHeads();
-                    this._finNote("Budget started. Add the budget lines, then refer the draft to the Advisory Board.");
+                    this._finNote(detail && detail.has_steps === false
+                        ? "Budget plan started. Add the budget lines."
+                        : "Budget started. Add the budget lines, then refer the draft to the Advisory Board.");
                 } catch (err) {
                     f.error = err.message || "Could not start the budget.";
                 } finally {

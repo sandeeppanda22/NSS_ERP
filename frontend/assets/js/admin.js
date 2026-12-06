@@ -211,7 +211,7 @@ const LIVE_REFRESH_CONFIG = {
         correspondence: {
             reload: (h) => (h.corrSelected ? h._reloadCorrDetail() : h.loadCorrespondence({ silent: true })),
             busy: (h) => !!(h.corrCreateForm.show || h.corrResponsibleForm.show || h.corrDocumentForm.show
-                || h.corrFinanceForm.show || h.corrDispatchForm.saving),
+                || h.corrFinanceForm.show || h.corrDispatchForm.saving || h.corrStatusForm.reopen || h.corrStatusForm.saving),
         },
         govCatalog: {
             reload: (h) => h.loadGovCatalog({ silent: true }),
@@ -232,7 +232,7 @@ const LIVE_REFRESH_CONFIG = {
                 if (h.govSelectedElectionPk) await h._reloadGovElectionDetail();
             },
             busy: (h) => !!(h.govElectionForm.show || h.govNominationForm.show || h.govVoteForm.show
-                || h.govResultForm.show || h.govResetForm.show || h.govElectionBusy),
+                || h.govResultForm.show || h.govResetForm.show || h.govRemovalForm.show || h.govElectionBusy),
         },
         orgDashboard: {
             reload: (h) => { const t = NSSLiveRefresh.target("orgDashboard"); return t ? t.liveReload() : null; },
@@ -899,6 +899,7 @@ function adminApp() {
         },
 
         corrDispatchForm: { saving: false, error: "" },
+        corrStatusForm: { reopen: false, remarks: "", saving: false, error: "" },
 
         corrResponsibleForm: {
             show: false, saving: false, error: "", mode: "person",
@@ -967,6 +968,13 @@ function adminApp() {
         get canManageCalendar() {
             return this.currentUser &&
                 this.currentUser.permissions.includes("FOUNDATION_CALENDAR_MANAGE");
+        },
+
+        // Registration Approvals menu: exactly the permission pair the /claims endpoints require
+        // (MEMBERSHIP_APPROVE or ADMIN_USER_MANAGE), so the link never leads to a refusal.
+        get canOpenClaims() {
+            const perms = this.currentUser?.permissions || [];
+            return perms.includes("MEMBERSHIP_APPROVE") || perms.includes("ADMIN_USER_MANAGE");
         },
 
         get canApproveClaims() {
@@ -3540,7 +3548,7 @@ function adminApp() {
         // with has_own_premises = FALSE, ORG-BR-098).
         get creatableOrgTypes() {
             const standard = ["ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "SAKHA_SANGHA"];
-            const allowed = [...standard];
+            const allowed = this.isNssAdmin ? [...standard] : [];
             // Kumari/Sevak Sangha follow a Sakha-gated creation path
             // (ORG-BR-096, ORG-BR-101/102): offered only to NSS admins or
             // Sakha-scoped admins, parented by a Sakha the operator is
@@ -5557,10 +5565,34 @@ function adminApp() {
             if (!cat) return;
             if (!opts.silent) this.rdValuesLoading = true;
             try {
-                const res = await NSSAuth.apiFetch(`/api/v1/foundation/master-data?category_code=${encodeURIComponent(cat)}`);
+                const more = this.canManageMasterData ? "&include_inactive=true" : "";
+                const res = await NSSAuth.apiFetch(`/api/v1/foundation/master-data?category_code=${encodeURIComponent(cat)}${more}`);
                 if (res.ok && (!opts.silent || cat === this.rdSelectedCategory)) this.rdValues = await res.json();
             } catch { /* non-fatal */ } finally {
                 if (!opts.silent) this.rdValuesLoading = false;
+            }
+        },
+
+        // Switch a reference value off (no longer offered anywhere) or back on. Nothing is deleted.
+        async toggleMasterValue(v) {
+            const turnOff = v.is_active;
+            if (turnOff && !(await NSSDialog.confirm(
+                `Switch off "${v.value_name}"? It will no longer be offered in lists. Records that already use it keep it. You can switch it on again later.`))) return;
+            try {
+                const res = await NSSAuth.apiFetch(`/api/v1/foundation/master-data/${encodeURIComponent(v.master_data_pk)}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ is_active: !turnOff }),
+                });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    this.showToast(NSS.errorMessage(data, res.status));
+                    return;
+                }
+                await this.loadMasterValues({ silent: true });
+                this.showToast(turnOff ? "Value switched off." : "Value switched on.");
+            } catch (err) {
+                this.showToast(err.message || "Could not change the value.");
             }
         },
 
@@ -7681,6 +7713,60 @@ function adminApp() {
             }
         },
 
+        // ── Governance: removal of a post holder (GOV-BR item #18) — request with the meeting's
+        //    resolution, then the body's President approves or rejects. The server decides who may.
+        govRemovalForm: { show: false, mode: "request", pk: "", holder: "", gb_resolution_reference: "", reason: "", effective_to: "", remarks: "", saving: false, error: "" },
+        govRemovalOpen(a, mode) {
+            this.govRemovalForm = {
+                show: true, mode, pk: a.body_member_assignment_pk,
+                holder: `${a.person_name || "This holder"} — ${a.position_name || "post"}`,
+                gb_resolution_reference: "", reason: "", effective_to: "", remarks: "",
+                saving: false, error: "",
+            };
+        },
+        async govRemovalSubmit() {
+            const f = this.govRemovalForm;
+            f.error = "";
+            const body = {};
+            if (f.mode === "request") {
+                if (!f.gb_resolution_reference.trim()) { f.error = "Enter the meeting's resolution reference."; return; }
+                if (!f.reason.trim()) { f.error = "Enter the reason."; return; }
+                body.gb_resolution_reference = f.gb_resolution_reference.trim();
+                body.reason = f.reason.trim();
+            } else {
+                if (f.mode === "approve") {
+                    if (!f.effective_to) { f.error = "Choose the date the removal takes effect."; return; }
+                    body.effective_to = f.effective_to;
+                }
+                if (f.remarks.trim()) body.remarks = f.remarks.trim();
+            }
+            const path = { request: "request-removal", approve: "approve-removal", reject: "reject-removal" }[f.mode];
+            f.saving = true;
+            try {
+                const res = await NSSAuth.apiFetch(`/api/v1/governance/assignments/${f.pk}/${path}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body),
+                });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    f.error = NSS.errorMessage(data, res.status);
+                    return;
+                }
+                const updated = await res.json();
+                const idx = this.govAssignments.findIndex(x => x.body_member_assignment_pk === f.pk);
+                if (idx !== -1) this.govAssignments[idx] = updated;
+                this._loadGovAllowedPositions();
+                f.show = false;
+                this.showToast(f.mode === "request" ? "Removal requested. It now waits for the President's decision."
+                    : (f.mode === "approve" ? "Removal approved." : "Removal rejected. The holder stays in the post."));
+            } catch (err) {
+                f.error = err.message || "Could not save the removal decision.";
+            } finally {
+                f.saving = false;
+            }
+        },
+
         async endGovAssignment(a) {
             const today = new Date().toISOString().slice(0, 10);
             const ok = await NSSDialog.confirm(
@@ -8667,7 +8753,7 @@ function adminApp() {
                 if (res.ok) {
                     this.corrDocumentOptions = await res.json();
                 } else if (res.status === 403) {
-                    this.corrDocumentOptionsError = "You do not have permission to browse the document catalog — enter the Document PK directly below.";
+                    this.corrDocumentOptionsError = "You do not have permission to browse the document catalog — enter the document reference number directly below.";
                 }
             } catch { /* non-fatal */ }
         },
@@ -9356,11 +9442,38 @@ function adminApp() {
         // automatic, the manual dropdown mostly just confused what was now
         // happening on its own). The POST /{pk}/transition endpoint itself is
         // UNCHANGED and still live — this only removes its one UI surface.
-        // Net effect: there is currently no UI control left for ACTIONED->
-        // CLOSED or for reopening (ACTIONED/CLOSED->PENDING_ACTION, §6.3) —
-        // those remain reachable only via direct API call. Flagged, not
-        // silently dropped — a lighter "Close"/"Reopen" control may be
-        // wanted back as a follow-up.
+        // Net effect (2026-10-26): there was no UI control for ACTIONED->CLOSED or for reopening
+        // (ACTIONED/CLOSED->PENDING_ACTION, §6.3). A lighter "Close" / "Reopen" control was brought back
+        // on 2026-12-06 (the "Close or reopen" row of the open letter, corrChangeStatus below); the
+        // manual status dropdown stays removed.
+
+        // Close / Reopen (owner decision 2026-12-06): ACTIONED -> CLOSED, and ACTIONED / CLOSED -> PENDING_ACTION
+        // with remarks (§6.3). Uses the unchanged POST /{pk}/transition; the server decides who may do it.
+        async corrChangeStatus(newStatus, remarks) {
+            const f = this.corrStatusForm;
+            f.error = "";
+            f.saving = true;
+            try {
+                const body = { new_status: newStatus };
+                if (remarks && remarks.trim()) body.remarks = remarks.trim();
+                const res = await NSSAuth.apiFetch(
+                    `/api/v1/correspondence/${this.corrSelected.correspondence_pk}/transition`,
+                    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+                );
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    f.error = NSS.errorMessage(data, res.status);
+                    return;
+                }
+                this.corrSelected = await res.json();
+                this.corrStatusForm = { reopen: false, remarks: "", saving: false, error: "" };
+                await this.loadCorrespondence();
+            } catch (err) {
+                f.error = err.message || "Could not change the status of this letter.";
+            } finally {
+                f.saving = false;
+            }
+        },
 
         // ── Dispatch (v1.1, owner-confirmed 2026-10-25) — mints the
         //    recipient organization's own linked INWARD counterpart row.
@@ -9462,7 +9575,7 @@ function adminApp() {
         async addCorrDocument() {
             const f = this.corrDocumentForm;
             f.error = "";
-            if (!f.document_master_pk.trim()) { f.error = "Select or enter a Document PK."; return; }
+            if (!f.document_master_pk.trim()) { f.error = "Select or enter a document reference number."; return; }
             if (!f.document_purpose) { f.error = "Document purpose is required."; return; }
             f.saving = true;
             try {

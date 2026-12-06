@@ -57,6 +57,11 @@ ENDPOINTS = [
     ("GET", f"{BASE}/stats/organizations/{FAKE_UUID}/members", None),
     ("GET", f"{BASE}/stats/members/{FAKE_UUID}", None),
 ]
+# Open to any signed-in member by design (ATT-045): the caller's OWN family group, read-only. Everything else
+# above needs ATTENDANCE_VIEW / MANAGE (the self-access exceptions on /records and /stats/members/{pk} aside).
+LOGIN_ONLY = [
+    ("GET", f"{BASE}/my-family", None),
+]
 IDS = [f"{m} {p.removeprefix(BASE)}" for m, p, _ in ENDPOINTS]
 
 
@@ -65,22 +70,22 @@ def _call(client, method, path, body, headers=None):
 
 
 def test_endpoint_table_covers_every_route():
-    """Guard: a new attendance route must be added to ENDPOINTS above."""
+    """Guard: a new attendance route must be added to ENDPOINTS (or LOGIN_ONLY) above."""
     import re
 
     from api.routers.attendance import router
 
     routes = {(m, re.sub(r"\{[^}]+\}", FAKE_UUID, r.path)) for r in router.routes for m in r.methods if m != "HEAD"}
-    assert routes == {(m, p) for m, p, _ in ENDPOINTS}
+    assert routes == {(m, p) for m, p, _ in ENDPOINTS + LOGIN_ONLY}
 
 
 class TestAuthentication:
 
-    @pytest.mark.parametrize("method,path,body", ENDPOINTS, ids=IDS)
+    @pytest.mark.parametrize("method,path,body", ENDPOINTS + LOGIN_ONLY, ids=IDS + ["GET /my-family"])
     def test_anonymous_is_401(self, method, path, body, anon_client):
         assert _call(anon_client, method, path, body).status_code == 401
 
-    @pytest.mark.parametrize("method,path,body", ENDPOINTS, ids=IDS)
+    @pytest.mark.parametrize("method,path,body", ENDPOINTS + LOGIN_ONLY, ids=IDS + ["GET /my-family"])
     def test_garbage_token_is_401(self, method, path, body, anon_client):
         r = _call(anon_client, method, path, body, {"Authorization": "Bearer not.a.jwt"})
         assert r.status_code == 401

@@ -670,10 +670,29 @@ function dashboardApp() {
         // sangha_sevi_pk === caller) ──
         myAttRecords: [], myAttRecordsLoading: false, myAttRecordsError: "",
         myAttStats: null, myAttStatsLoading: false, myAttStatsError: "",
+        // Family group (ATT-045): the other current members of the member's own family group;
+        // percentage, counts and the latest pujas (date + status) only. Read-only.
+        myFamilyAtt: [], myFamilyAttLoading: false, myFamilyAttError: "",
 
         async _loadMyAttendance() {
             if (!this.member || !this.member.sangha_sevi_pk) return;
-            await Promise.all([this._loadMyAttRecords(), this._loadMyAttStats()]);
+            await Promise.all([this._loadMyAttRecords(), this._loadMyAttStats(), this._loadMyFamilyAtt()]);
+        },
+
+        async _loadMyFamilyAtt() {
+            this.myFamilyAttLoading = true;
+            this.myFamilyAttError = "";
+            try {
+                const res = await NSSAuth.apiFetch("/api/v1/attendance/my-family");
+                const data = await res.json();
+                if (!res.ok) throw new Error(NSS.errorMessage(data, res.status));
+                this.myFamilyAtt = data.members || [];
+            } catch (e) {
+                this.myFamilyAttError = e.message || "Failed to load your family's attendance.";
+                this.myFamilyAtt = [];
+            } finally {
+                this.myFamilyAttLoading = false;
+            }
         },
 
         async _loadMyAttRecords() {

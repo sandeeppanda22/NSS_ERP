@@ -915,9 +915,9 @@ check_fk_integrity "every active guide topic has at least one step (guide conten
 check_fk_integrity "English guide topics and FAQs both present (guide content patches ran)" \
     "SELECT CASE WHEN (SELECT COUNT(*) FROM nss.guide_topic WHERE is_active AND language_code = 'en') > 0 AND (SELECT COUNT(*) FROM nss.guide_faq WHERE is_active AND language_code = 'en') > 0 THEN 0 ELSE 1 END;"
 echo "  Seed (English content patches; minimums only WARN):"
-check_row_count "guide_topic" 28
-check_row_count "guide_step" 150
-check_row_count "guide_faq" 24
+check_row_count "guide_topic" 240
+check_row_count "guide_step" 1900
+check_row_count "guide_faq" 135
 echo "  Unique constraints:"
 check_no_duplicates "guide_faq" "faq_code, language_code"
 check_no_duplicates "guide_topic" "topic_code, language_code"

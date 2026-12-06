@@ -62,6 +62,8 @@ Build wiring: Phase 11j in `02_build.sh`, `02_build.ps1` and `render_build.sh`, 
 
 ## 7a. Scope (owner decision 2026-12-05): everything
 
+Status 2026-12-06: **every screen of the app has a tour topic** (13 member screens, 41 admin screens, plus the organization dashboards), with task topics and FAQs: 17 content files, 244 topics, 1,947 steps, 139 FAQs (counted by `tests/db/test_guide_seed_shape.py`'s parser). The pictures for the later areas still have to be made by the capture script (31 files). The admin editor and Odia are not started.
+
 The guide must cover every screen, button and feature: about 13 member screens and about 40 admin screens, built area by area (members, people and organizations, reference data, governance / correspondence / attendance, assets, finance, audit). Per screen: a "screen tour" topic naming every button and field as shown, plus how-to topics for each task, plus questions and pictures. Two rules keep it honest:
 
 - **One seed file per area** in `database/seed/15_guide/` (`01_…` members and admin basics, `02_…` organizations, …). Every file is wired into all three build scripts; `tests/db/test_guide_schema.py` checks every file in the folder automatically.
@@ -79,6 +81,7 @@ Method per area: run the inventory and the gap report, read the screen's code fo
 
 ## 8. Known gaps and decisions
 
+- **App fixes made from the writers' report (owner "go", 2026-12-06):** Registration Approvals menu now needs `MEMBERSHIP_APPROVE` or `ADMIN_USER_MANAGE` (`canOpenClaims`); Create Organization offers a Sakha administrator only Kumari / Sevak Sangha; Reset ballots wording says the ballots are kept (soft delete); Correspondence "Close or reopen" row (uses the unchanged `/transition`); Reference Data "Switch off / Switch on" (`PATCH /foundation/master-data/{pk}` accepts `is_active`, sets/clears `deleted_at`; `GET ...?include_inactive=true` for `FOUNDATION_MANAGE`; a switched-off value is not editable until switched on); Governance "Request removal / Approve removal / Reject removal" on the Assignments rows; plain words for PK / UUID / JSON labels; a Sakha's budget plan has its own "started" message. **Not changed on purpose:** the Finance "New event" form stays off the Heads page (owner decision, `tests/ui/test_ui_finance.py` — events have their own module); organization dashboards stay for people with an admin or office scope; Create Person's menu rule is unchanged. Tests: `tests/ui/test_ui_owner_fixes_2026_12_06.py`, `TestMasterDataSwitchOffAndOn` in `tests/api/test_foundation_writes.py`. Nothing here has been opened in a browser.
 - **Password reset code is not delivered.** CLAUDE.md records that forgot-password OTPs are never sent. The guide therefore tells members to ask the Sangha office for a reset, and does not promise a code. Fix the delivery, then update the topic.
 - **Admin editor (not built).** A screen in the admin console to edit topics, steps and questions without a developer. Planned after Tier 1 content is in and reviewed.
 - **Odia.** Not started. Needs a translation pass; the schema already supports it.

@@ -36,21 +36,9 @@ VALUES
     ('ADMIN_ACCESS_EXPLAINED', 'ADMIN', 'Admin basics', 'How your admin access works',
      $t$Your admin access has two parts: what you may do (your role) and where you may do it (your scope).$t$,
      NULL, 'en', 100),
-    ('ADMIN_APPROVE_REGISTRATION', 'ADMIN', 'Admin basics', 'Approving new member registrations',
-     $t$Check each new registration, then approve it or refuse it with a reason.$t$,
-     'MEMBERSHIP_APPROVE', 'en', 110),
-    ('ADMIN_FIND_MEMBER', 'ADMIN', 'Admin basics', 'Finding a member',
-     $t$Search the Member Directory by name, Sangha Sevi ID or Sakha.$t$,
-     'MEMBERSHIP_VIEW', 'en', 120),
-    ('ADMIN_FIND_PERSON', 'ADMIN', 'Admin basics', 'Finding a person on the register',
-     $t$The Person Directory lists everyone in the records, including people who are not yet members.$t$,
-     'PERSON_VIEW', 'en', 130),
-    ('ADMIN_USER_ACCOUNTS', 'ADMIN', 'Admin basics', 'Managing user accounts',
-     $t$Activate or deactivate sign-in, reset a password and assign a role.$t$,
-     'ADMIN_USER_MANAGE', 'en', 140),
-    ('ADMIN_ORGANIZATION_HIERARCHY', 'ADMIN', 'Admin basics', 'Looking at the organization structure',
-     $t$The Organization Hierarchy shows how each Sakha and body sits under the others.$t$,
-     'ORGANIZATION_VIEW', 'en', 150)
+    ('ADMIN_USER_ACCOUNTS', 'ADMIN', 'People', 'The User Accounts list, section by section',
+     $t$Every login account, how to search and sort them, and what each column and button does.$t$,
+     'ADMIN_USER_VIEW', 'en', 140)
 ON CONFLICT (topic_code, language_code) DO NOTHING;
 
 -- ── Steps ────────────────────────────────────────────────
@@ -130,29 +118,13 @@ FROM (VALUES
     ('ADMIN_ACCESS_EXPLAINED', 3, $s$The NSS ERP Administrator, and the Kendra Governing Body roles, can act across all of NSS. Other admins act only inside their own scope.$s$, NULL, NULL),
     ('ADMIN_ACCESS_EXPLAINED', 4, $s$If a menu item or button is missing, you do not hold that role for it. Ask the NSS ERP Administrator to check your access.$s$, NULL, NULL),
 
-    ('ADMIN_APPROVE_REGISTRATION', 1, $s$Press Registration Approvals in the left menu of the Admin Console.$s$, 'admin-registration-approvals-1.png', 'The Registration Approvals list'),
-    ('ADMIN_APPROVE_REGISTRATION', 2, $s$The Pending tab lists the people waiting for a decision. Press View on a person's row to open the request. The Approved and Rejected tabs show earlier decisions.$s$, NULL, NULL),
-    ('ADMIN_APPROVE_REGISTRATION', 3, $s$Check the claimed Sakha, the membership type, whether the person was a member before this system, the numbers and the contact details. Press Edit if something needs correcting.$s$, NULL, NULL),
-    ('ADMIN_APPROVE_REGISTRATION', 4, $s$To accept, press Approve & Activate. The member then gets a Sangha Sevi ID and can sign in.$s$, 'admin-registration-approvals-2.png', 'The Approve & Activate button'),
-    ('ADMIN_APPROVE_REGISTRATION', 5, $s$To refuse, type the reason in Admin Remarks first, then press Reject. The reason is required.$s$, NULL, NULL),
-
-    ('ADMIN_FIND_MEMBER', 1, $s$Press Member Directory in the Admin Console.$s$, 'admin-member-directory-1.png', 'The Member Directory'),
-    ('ADMIN_FIND_MEMBER', 2, $s$Type a name, Sangha Sevi ID or Person ID in the Search box. Part of a name is enough. You can also narrow the list with Membership Type, Membership Status, Org Type and Org Name. Press Clear to remove the filters.$s$, NULL, NULL),
-    ('ADMIN_FIND_MEMBER', 3, $s$Press a row to open the member's record.$s$, NULL, NULL),
-    ('ADMIN_FIND_MEMBER', 4, $s$Press a column heading to sort the list. Press it again to reverse the order.$s$, NULL, NULL),
-
-    ('ADMIN_FIND_PERSON', 1, $s$Press Person Directory in the Admin Console.$s$, NULL, NULL),
-    ('ADMIN_FIND_PERSON', 2, $s$Search by name or ID, then press a row to open the record.$s$, NULL, NULL),
-
-    ('ADMIN_USER_ACCOUNTS', 1, $s$Press User Accounts in the Admin Console.$s$, 'admin-user-accounts-1.png', 'The User Accounts list'),
-    ('ADMIN_USER_ACCOUNTS', 2, $s$Type a name or ID in the search box, choose a status if you wish, and press Search. Then press the person's row.$s$, NULL, NULL),
-    ('ADMIN_USER_ACCOUNTS', 3, $s$To let someone sign in again, press Activate.$s$, NULL, NULL),
-    ('ADMIN_USER_ACCOUNTS', 4, $s$To give someone a temporary password, press Reset Password.$s$, NULL, NULL),
-    ('ADMIN_USER_ACCOUNTS', 5, $s$To give someone a role, press Assign Role, choose the role and where it applies, then save.$s$, NULL, NULL),
-
-    ('ADMIN_ORGANIZATION_HIERARCHY', 1, $s$Press Organization Hierarchy in the Admin Console.$s$, NULL, NULL),
-    ('ADMIN_ORGANIZATION_HIERARCHY', 2, $s$The tree shows how each Sakha and body sits under the others.$s$, NULL, NULL),
-    ('ADMIN_ORGANIZATION_HIERARCHY', 3, $s$Press a name to open that organization.$s$, NULL, NULL)
+    ('ADMIN_USER_ACCOUNTS', 1,$s$Press User Accounts in the left menu, under People. The card is titled "User Accounts" and shows a count such as "2 total". At its top right is "+ Create Account", shown only to admins who may manage users.$s$, 'admin-user-accounts-1.png', 'The User Accounts list'),
+    ('ADMIN_USER_ACCOUNTS', 2, $s$Type a Person ID, Sangha Sevi ID or name in the search box ("Search by ID or name..."). The list below can also be limited to one status: All statuses, Active, Pending Approval, Locked or Inactive. Press Search, or press Enter in the box.$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 3, $s$The table shows Person ID, Sangha Sevi ID, Name, Sakha Sangha, Local Sakha No., Darshak No. (Other Sakha), Status, Force PW (Yes if the person must change the password at next sign-in), Last Login, Created and Actions. Press a column heading to sort by it; press it again to reverse. Sorting starts again from page 1.$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 4, $s$A small note "(Claimed)" beside a Sakha or number means the person only claimed it when registering and has not been approved yet, so there is no Sangha Sevi ID. A note "(Darshak)" beside a Local Sakha No. means that member is a Darshaka.$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 5, $s$Press anywhere on a row to open that account's details. See "An account's details page".$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 6, $s$The Actions column, for admins who may manage users: Activate (on a Locked or Pending Approval account), Lock (on an Active account), Reset PW and Delete (on any account that is not deleted). You never see Activate, Lock or Delete on your own account, but you do see Reset PW. A deleted (Inactive) account shows "Deleted — click row to reactivate" instead. See "Activating, locking, deleting or reactivating an account" and "Resetting a password".$s$, NULL, NULL),
+    ('ADMIN_USER_ACCOUNTS', 7, $s$At the bottom are Prev and Next and "Page N of M". If nothing matches, the page says "No user accounts found."$s$, NULL, NULL)
 ) AS v(topic_code, step_no, step_text, screenshot_file, screenshot_alt)
 JOIN nss.guide_topic t
   ON t.topic_code = v.topic_code AND t.language_code = 'en'
@@ -186,7 +158,7 @@ VALUES
      $a$Your scope decides which Sakhas and people you can see. If you need more reach, ask the NSS ERP Administrator.$a$, 'en', 110),
     ('ADMIN_FAQ_APPROVE_GREYED', 'ADMIN', 'MEMBERSHIP_APPROVE',
      $q$Why is Approve & Activate greyed out?$q$,
-     $a$Usually the Sakha on the request has no short code yet. Set one first: see "Setting a Sakha's short code" in this guide.$a$, 'en', 120),
+     $a$The button stays grey while the Sakha on the request has no short code, and while a decision is being saved. Set the short code first: see "Setting a Sakha's short code" in this guide.$a$, 'en', 120),
     ('ADMIN_FAQ_REJECT_GREYED', 'ADMIN', 'MEMBERSHIP_APPROVE',
      $q$Why is Reject greyed out?$q$,
      $a$Rejecting needs a reason. Type it in Admin Remarks first, then press Reject.$a$, 'en', 130),

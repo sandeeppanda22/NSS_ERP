@@ -47,10 +47,13 @@ from api.schemas.attendance import (
     CreatePujaRequest,
     ExceptionListResponse,
     ExceptionResponse,
+    FamilyAttendanceRecentItem,
+    FamilyMemberAttendance,
     LiveAttendanceResponse,
     LiveAttendanceRow,
     MarkAttendanceRequest,
     MemberAttendanceStatsResponse,
+    MyFamilyAttendanceResponse,
     OrgAttendanceStatsResponse,
     OrgMemberAttendanceListResponse,
     OrgMemberAttendanceResponse,
@@ -1523,3 +1526,95 @@ def member_stats(
         present_count=present_c, absent_count=absent_c, excused_count=excused_c,
         attendance_percentage=pct, current_consecutive_absences=streak,
     )
+
+
+# ── GET /api/v1/attendance/my-family ────────────────────────────────────
+# ATT-045 (owner 2026-12-06): the caller's own family group, read-only, login
+# only. The caller names nobody: the relatives come from the server's own view
+# of the family group the caller currently belongs to. No remarks, no marker,
+# no review, no exception and no person pk leave this endpoint.
+
+_FAMILY_RECENT_PUJAS = 8
+
+
+@router.get("/my-family", response_model=MyFamilyAttendanceResponse)
+def my_family_attendance(
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_connection),
+) -> MyFamilyAttendanceResponse:
+    """Attendance of the other current members of the caller's family group who hold a Sangha Sevi ID."""
+    if not user.person_pk:
+        return MyFamilyAttendanceResponse(members=[])
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT DISTINCT s.sangha_sevi_pk, s.sangha_sevi_id, {_person_name_sql('p')}
+            FROM   nss.family_relationship me
+            JOIN   nss.family_relationship fr
+                   ON fr.family_group_pk = me.family_group_pk
+                  AND fr.is_current = TRUE
+                  AND fr.person_pk <> me.person_pk
+            JOIN   nss.sangha_sevi s ON s.person_pk = fr.person_pk AND s.is_active = TRUE
+            JOIN   nss.person p ON p.person_pk = fr.person_pk
+            WHERE  me.person_pk = %s AND me.is_current = TRUE
+            ORDER BY 3, 2
+            """,
+            (str(user.person_pk),),
+        )
+        relatives = cur.fetchall()
+        if not relatives:
+            return MyFamilyAttendanceResponse(members=[])
+        pks = [str(r[0]) for r in relatives]
+
+        cur.execute(
+            """
+            SELECT a.sangha_sevi_pk,
+                   COUNT(*),
+                   COUNT(*) FILTER (WHERE md.value_code = 'PRESENT'),
+                   COUNT(*) FILTER (WHERE md.value_code = 'ABSENT'),
+                   COUNT(*) FILTER (WHERE md.value_code = 'EXCUSED_ABSENCE')
+            FROM   nss.weekly_sangha_puja_attendance a
+            JOIN   nss.master_data md ON md.master_data_pk = a.attendance_status_master_data_pk
+            WHERE  a.sangha_sevi_pk = ANY(%s::uuid[]) AND a.is_active = TRUE
+            GROUP BY a.sangha_sevi_pk
+            """,
+            (pks,),
+        )
+        counts = {str(r[0]): r[1:] for r in cur.fetchall()}
+
+        cur.execute(
+            """
+            SELECT sangha_sevi_pk, puja_date, status_code, status_name
+            FROM (
+                SELECT a.sangha_sevi_pk, w.puja_date, md.value_code AS status_code, md.value_name AS status_name,
+                       ROW_NUMBER() OVER (PARTITION BY a.sangha_sevi_pk ORDER BY w.puja_date DESC) AS rn
+                FROM   nss.weekly_sangha_puja_attendance a
+                JOIN   nss.weekly_sangha_puja w ON w.weekly_sangha_puja_pk = a.weekly_sangha_puja_pk
+                JOIN   nss.master_data md ON md.master_data_pk = a.attendance_status_master_data_pk
+                WHERE  a.sangha_sevi_pk = ANY(%s::uuid[]) AND a.is_active = TRUE AND w.is_active = TRUE
+            ) x
+            WHERE rn <= %s
+            ORDER BY sangha_sevi_pk, puja_date DESC
+            """,
+            (pks, _FAMILY_RECENT_PUJAS),
+        )
+        recent: dict = {}
+        for pk, puja_date, code, name in cur.fetchall():
+            recent.setdefault(str(pk), []).append(
+                FamilyAttendanceRecentItem(
+                    puja_date=puja_date, attendance_status_code=code, attendance_status_name=name,
+                )
+            )
+
+    members = []
+    for pk, sangha_sevi_id, person_name in relatives:
+        total, present_c, absent_c, excused_c = counts.get(str(pk), (0, 0, 0, 0))
+        denom = present_c + absent_c
+        members.append(FamilyMemberAttendance(
+            sangha_sevi_id=sangha_sevi_id,
+            person_name=(person_name or "").strip(),
+            total_records=total, present_count=present_c, absent_count=absent_c, excused_count=excused_c,
+            attendance_percentage=round(present_c / denom * 100, 1) if denom else None,
+            recent=recent.get(str(pk), []),
+        ))
+    return MyFamilyAttendanceResponse(members=members)

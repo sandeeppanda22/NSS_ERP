@@ -525,7 +525,7 @@
 
                     <a class="nav-item" :class="{ active: activeTab === 'claims' }"
                        @click="activeTab = 'claims'; loadClaims(); loadClaimsPendingCount()"
-                       x-show="canManageUsers || canApproveClaims">
+                       x-show="canOpenClaims">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.745 3.745 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12Z" />
                         </svg>
@@ -4143,7 +4143,8 @@
                                                                 <span class="badge badge-xs badge-status-inactive" x-show="!v.is_active" style="margin-left: 0.4rem;">Inactive</span>
                                                                 <div style="color:#94a3b8; font-size: 0.75rem;" x-show="v.description" x-text="v.description"></div>
                                                             </span>
-                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageMasterData" @click="openEditValue(v)">Edit</button>
+                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageMasterData" @click="openEditValue(v)" :disabled="!v.is_active">Edit</button>
+                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageMasterData" @click="toggleMasterValue(v)" x-text="v.is_active ? 'Switch off' : 'Switch on'"></button>
                                                         </span>
                                                     </div>
                                                 </template>
@@ -5041,6 +5042,37 @@
                                 </div>
                                 <div class="alert-msg alert-error" x-show="govAssignmentsError" x-text="govAssignmentsError"></div>
 
+                                <!-- Removal of a post holder: request (meeting resolution), then the body's President approves or rejects -->
+                                <div class="data-card" x-show="govRemovalForm.show" x-cloak style="border-color:#f1c9b0;">
+                                    <div class="data-card-header">
+                                        <h3 class="data-card-title" style="font-size:0.95rem;"
+                                            x-text="govRemovalForm.mode === 'request' ? 'Request removal' : (govRemovalForm.mode === 'approve' ? 'Approve removal' : 'Reject removal')"></h3>
+                                    </div>
+                                    <div class="data-card-body">
+                                        <p class="form-hint" style="margin-bottom:0.6rem;">
+                                            <span x-text="govRemovalForm.holder"></span>
+                                            <template x-if="govRemovalForm.mode === 'request'"><span> — the removal must first be decided in the body's own meeting. Give the meeting's resolution reference. The holder stays in the post until the body's President approves.</span></template>
+                                            <template x-if="govRemovalForm.mode !== 'request'"><span> — only the body's sitting President (or, while that post is vacant, another sitting office bearer) may decide.</span></template>
+                                        </p>
+                                        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                                            <div x-show="govRemovalForm.mode === 'request'"><label class="form-label">Meeting resolution reference</label>
+                                                <input type="text" class="form-input" maxlength="100" x-model="govRemovalForm.gb_resolution_reference" autocomplete="off"></div>
+                                            <div x-show="govRemovalForm.mode === 'request'" style="flex:1; min-width:16rem;"><label class="form-label">Reason</label>
+                                                <input type="text" class="form-input" x-model="govRemovalForm.reason" autocomplete="off"></div>
+                                            <div x-show="govRemovalForm.mode === 'approve'"><label class="form-label">Effective to</label>
+                                                <div x-data="nssDatePicker('govRemovalForm.effective_to')" style="position:relative; max-width:11rem;" data-dp-input-class="form-input"></div></div>
+                                            <div x-show="govRemovalForm.mode !== 'request'" style="flex:1; min-width:16rem;"><label class="form-label">Remarks <span class="optional">(optional)</span></label>
+                                                <input type="text" class="form-input" x-model="govRemovalForm.remarks" autocomplete="off"></div>
+                                        </div>
+                                        <div class="alert-msg alert-error" style="margin-top:0.6rem;" x-show="govRemovalForm.error" x-text="govRemovalForm.error"></div>
+                                        <div style="display:flex; gap:0.5rem; margin-top:0.6rem;">
+                                            <button class="btn-action primary" :disabled="govRemovalForm.saving" @click="govRemovalSubmit()"
+                                                    x-text="govRemovalForm.saving ? 'Saving…' : (govRemovalForm.mode === 'request' ? 'Send request' : (govRemovalForm.mode === 'approve' ? 'Approve removal' : 'Reject removal'))"></button>
+                                            <button class="btn-action" :disabled="govRemovalForm.saving" @click="govRemovalForm.show = false">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <!-- Current assignments — rendered in the shared
                                      governance-box look (NSS.GOV_BODY_* constants +
                                      the .gov-body-table heading treatment), matching
@@ -5114,7 +5146,15 @@
                                                                 <td><span class="badge badge-sm" :class="a.is_active ? 'badge-success' : 'badge-muted'" x-text="a.assignment_status"></span></td>
                                                                 <td>
                                                                     <button class="btn-action danger" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;"
-                                                                            x-show="canManageGovernance && a.is_active" @click="endGovAssignment(a)">End</button>
+                                                                            x-show="canManageGovernance && a.is_active && a.assignment_status !== 'PENDING_REMOVAL'" @click="endGovAssignment(a)">End</button>
+                                                                    <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;"
+                                                                            x-show="canManageGovernance && a.is_active && ['ASSIGNED','ACTIVE'].includes(a.assignment_status)" @click="govRemovalOpen(a, 'request')">Request removal</button>
+                                                                    <template x-if="canManageGovernance && a.assignment_status === 'PENDING_REMOVAL'">
+                                                                        <span>
+                                                                            <button class="btn-action primary" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" @click="govRemovalOpen(a, 'approve')">Approve removal</button>
+                                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" @click="govRemovalOpen(a, 'reject')">Reject removal</button>
+                                                                        </span>
+                                                                    </template>
                                                                 </td>
                                                             </tr>
                                                         </template>
@@ -5595,7 +5635,7 @@
                                                         x-text="govResetForm.show ? 'Cancel' : 'Reset…'"></button>
                                             </div>
                                             <div class="data-card-body" x-show="govResetForm.show" x-cloak>
-                                                <p style="font-size:0.78rem; color:#6b7280; margin:0 0 0.8rem;">Hard-deletes cast ballots (the only way to clear immutable ballots). Audit-logged.</p>
+                                                <p style="font-size:0.78rem; color:#6b7280; margin:0 0 0.8rem;">Clears the cast ballots so those voters may vote again (the only way to clear immutable ballots). The cleared ballots are kept in the history and the action is audit-logged.</p>
                                                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:flex-end;">
                                                     <div><label class="form-label">Authority</label>
                                                         <select class="form-input" style="max-width:18rem;" x-model="govResetForm.reset_mode">
@@ -6978,6 +7018,27 @@
                                              addressed to recipient_type=ORGANIZATION; everything
                                              else (PERSON/EXTERNAL, or an INWARD row) has nothing
                                              to show here. -->
+                                        <!-- Close / Reopen (owner decision 2026-12-06): a light control for the two moves the register
+                                             does not make by itself. The server decides who may do it and says why when refused. -->
+                                        <div class="detail-item" x-show="canManageCorrespondence && (corrSelected?.status === 'ACTIONED' || corrSelected?.status === 'CLOSED')">
+                                            <div class="label">Close or reopen</div>
+                                            <div class="value" x-show="!corrStatusForm.reopen">
+                                                <button class="btn-action" x-show="corrSelected?.status === 'ACTIONED'" :disabled="corrStatusForm.saving"
+                                                        @click="corrChangeStatus('CLOSED')">Close this letter</button>
+                                                <button class="btn-action" :disabled="corrStatusForm.saving" @click="corrStatusForm.reopen = true; corrStatusForm.error = ''">Reopen…</button>
+                                            </div>
+                                            <div class="value" x-show="corrStatusForm.reopen" x-cloak>
+                                                <label class="form-label">Why is it being reopened? <span class="optional">(required)</span></label>
+                                                <input type="text" class="form-input" maxlength="1000" x-model="corrStatusForm.remarks" autocomplete="off">
+                                                <div style="display:flex; gap:0.5rem; margin-top:0.4rem;">
+                                                    <button class="btn-action primary" :disabled="corrStatusForm.saving || !corrStatusForm.remarks.trim()"
+                                                            @click="corrChangeStatus('PENDING_ACTION', corrStatusForm.remarks)"
+                                                            x-text="corrStatusForm.saving ? 'Reopening…' : 'Reopen letter'"></button>
+                                                    <button class="btn-action" :disabled="corrStatusForm.saving" @click="corrStatusForm.reopen = false; corrStatusForm.remarks = ''; corrStatusForm.error = ''">Cancel</button>
+                                                </div>
+                                            </div>
+                                            <div class="alert-msg alert-error" style="margin-top:0.4rem;" x-show="corrStatusForm.error" x-text="corrStatusForm.error"></div>
+                                        </div>
                                         <div class="detail-item" x-show="corrSelected?.direction === 'OUTWARD' && corrSelected?.recipient_type === 'ORGANIZATION'">
                                             <div class="label">Recipient's Own Register</div>
                                             <div class="value" x-show="corrSelected?.counterpart_correspondence_pk">
@@ -7099,7 +7160,7 @@
                                                     </select>
                                                 </template>
                                                 <template x-if="corrDocumentOptions.length === 0">
-                                                    <input type="text" class="form-input" x-model="corrDocumentForm.document_master_pk" placeholder="Document master PK (UUID)">
+                                                    <input type="text" class="form-input" x-model="corrDocumentForm.document_master_pk" placeholder="Document reference number">
                                                 </template>
                                                 <p class="form-hint" x-show="corrDocumentOptionsError" x-text="corrDocumentOptionsError"></p>
                                             </div>
@@ -7147,7 +7208,7 @@
 
                                         <div class="form-grid-3" x-show="corrFinanceForm.show" x-cloak style="align-items:flex-end;">
                                             <div>
-                                                <label class="form-label">Financial Transaction PK <span class="optional">(free-form — not validated)</span></label>
+                                                <label class="form-label">Financial transaction reference number <span class="optional">(free-form — not checked)</span></label>
                                                 <input type="text" class="form-input" x-model="corrFinanceForm.financial_transaction_pk" placeholder="UUID">
                                             </div>
                                             <div>
@@ -11129,9 +11190,9 @@
                                                placeholder="e.g. SS12" autocomplete="off">
                                     </div>
                                     <div>
-                                        <label class="form-label">Record ID (UUID)</label>
+                                        <label class="form-label">Record reference number</label>
                                         <input type="text" class="form-input" x-model="aeFilters.record" @keydown.enter="aeApply()"
-                                               placeholder="Record PK (no date limit when set)" autocomplete="off">
+                                               placeholder="Record reference number (no date limit when set)" autocomplete="off">
                                     </div>
                                     <div>
                                         <label class="form-label">Result</label>
@@ -11230,16 +11291,16 @@
                                         <div><label class="form-label">Summary</label><div style="font-size:0.82rem;" x-text="aeSelected && aeSelected.summary || '-'"></div></div>
                                         <div><label class="form-label">Module</label><div style="font-size:0.82rem;" x-text="aeSelected && aeSelected.module || '-'"></div></div>
                                         <div><label class="form-label">Actor</label><div style="font-size:0.82rem;" x-text="aeSelected ? aeActorLabel(aeSelected) : ''"></div></div>
-                                        <div><label class="form-label">Record PK</label><div class="mono" style="font-size:0.75rem;" x-text="aeSelected && aeSelected.record_pk"></div></div>
+                                        <div><label class="form-label">Record reference number</label><div class="mono" style="font-size:0.75rem;" x-text="aeSelected && aeSelected.record_pk"></div></div>
                                         <div><label class="form-label">Event ID</label><div class="mono" style="font-size:0.75rem;" x-text="aeSelected && aeSelected.system_event_log_pk"></div></div>
                                         <div><label class="form-label">Result</label>
                                             <div style="font-size:0.82rem;" x-text="aeSelected && aeSelected.is_success === true ? 'Success' : (aeSelected && aeSelected.is_success === false ? 'Failed' : 'Not applicable')"></div>
                                         </div>
                                     </div>
 
-                                    <h5 class="form-section-title" style="margin-top:1rem;">Event payload (before / after values, request context)</h5>
+                                    <h5 class="form-section-title" style="margin-top:1rem;">Details kept for this event (values before and after, and where the request came from)</h5>
                                     <div class="flex" style="justify-content:center; padding:1rem;" x-show="aeSelectedLoading"><div class="spinner"></div></div>
-                                    <p class="form-hint" x-show="!aeSelectedLoading && !aeDetailJson">This event carries no JSON payload.</p>
+                                    <p class="form-hint" x-show="!aeSelectedLoading && !aeDetailJson">This event carries no extra details.</p>
                                     <pre class="audit-json" x-show="aeDetailJson" x-text="aeDetailJson"></pre>
 
                                     <h5 class="form-section-title" style="margin-top:1rem;">Field-level changes in the same transaction</h5>

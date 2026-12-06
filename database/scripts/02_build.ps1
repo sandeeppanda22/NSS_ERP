@@ -735,6 +735,18 @@ Invoke-Sql "guide content (en) organizations" "$SeedBase\15_guide\02_guide_conte
 Invoke-Sql "guide content (en) member profile" "$SeedBase\15_guide\03_guide_content_en_member_profile.sql"
 Invoke-Sql "guide content (en) member lookup" "$SeedBase\15_guide\04_guide_content_en_member_lookup.sql"
 Invoke-Sql "guide content (en) member family and applications" "$SeedBase\15_guide\05_guide_content_en_member_family_apps.sql"
+Invoke-Sql "guide content (en) admin accounts" "$SeedBase\15_guide\06_guide_content_en_admin_accounts.sql"
+Invoke-Sql "guide content (en) admin people a" "$SeedBase\15_guide\07_guide_content_en_admin_people_a.sql"
+Invoke-Sql "guide content (en) admin people b" "$SeedBase\15_guide\08_guide_content_en_admin_people_b.sql"
+Invoke-Sql "guide content (en) admin settings" "$SeedBase\15_guide\09_guide_content_en_admin_settings.sql"
+Invoke-Sql "guide content (en) governance" "$SeedBase\15_guide\10_guide_content_en_governance.sql"
+Invoke-Sql "guide content (en) correspondence" "$SeedBase\15_guide\11_guide_content_en_correspondence.sql"
+Invoke-Sql "guide content (en) attendance" "$SeedBase\15_guide\12_guide_content_en_attendance.sql"
+Invoke-Sql "guide content (en) assets" "$SeedBase\15_guide\13_guide_content_en_assets.sql"
+Invoke-Sql "guide content (en) finance a" "$SeedBase\15_guide\14_guide_content_en_finance_a.sql"
+Invoke-Sql "guide content (en) finance b" "$SeedBase\15_guide\15_guide_content_en_finance_b.sql"
+Invoke-Sql "guide content (en) audit" "$SeedBase\15_guide\16_guide_content_en_audit.sql"
+Invoke-Sql "guide content (en) dashboards" "$SeedBase\15_guide\17_guide_content_en_dashboards.sql"
 Write-Host ""
 
 # -------------------------------------------------

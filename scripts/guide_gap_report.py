@@ -50,6 +50,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--screen")
     parser.add_argument("--all-screens", action="store_true")
+    parser.add_argument("--gaps-only", action="store_true",
+                        help="print only the screens that still have an uncovered button or field, with the labels")
     args = parser.parse_args()
 
     inv = _load("ui_inventory", "scripts/ui_inventory.py").inventory()
@@ -73,8 +75,11 @@ def main():
         b_ok = {x for x in buttons if _covered(x, guide)}
         f_ok = {x for x in fields if _covered(x, guide)}
         tb, tbm, tf, tfm = tb + len(buttons), tbm + len(b_ok), tf + len(fields), tfm + len(f_ok)
+        has_gap = len(b_ok) < len(buttons) or len(f_ok) < len(fields)
+        if args.gaps_only and not has_gap:
+            continue
         print(f"{page + ' / ' + key:28s} {len(b_ok):>5d} of {len(buttons):<4d} {len(f_ok):>5d} of {len(fields):<4d}")
-        if args.screen:
+        if args.screen or args.gaps_only:
             print("  buttons not in the guide:", sorted(buttons - b_ok))
             print("  fields not in the guide: ", sorted(fields - f_ok))
     print(f"{'TOTAL':28s} {tbm:>5d} of {tb:<4d} {tfm:>5d} of {tf:<4d}")

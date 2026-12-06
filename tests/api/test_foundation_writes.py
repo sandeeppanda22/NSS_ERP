@@ -162,6 +162,48 @@ class TestMasterDataWrites:
 # ═══════════════════════════════════════════════════════════════════════════
 
 
+class TestMasterDataSwitchOffAndOn:
+    """A reference value can be switched off (no longer offered) and back on; nothing is deleted."""
+
+    @pytest.fixture
+    def value(self, manager):
+        cats = manager.get(f"{BASE}/categories").json()
+        if not cats:
+            pytest.skip("No master-data categories.")
+        cat = cats[0]["category_code"]
+        r = manager.post(f"{BASE}/master-data", json={
+            "category_code": cat, "value_code": f"tst_{_tag()}", "value_name": "Switch Test Value",
+        })
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    def _listed(self, client, cat, pk, **params):
+        rows = client.get(f"{BASE}/master-data", params={"category_code": cat, **params}).json()
+        return any(x["master_data_pk"] == pk for x in rows)
+
+    def test_switch_off_hides_from_the_normal_list_and_on_brings_it_back(self, manager, value):
+        pk, cat = value["master_data_pk"], value["category_code"]
+        off = manager.patch(f"{BASE}/master-data/{pk}", json={"is_active": False})
+        assert off.status_code == 200, off.text
+        assert off.json()["is_active"] is False
+        assert not self._listed(manager, cat, pk)
+        assert self._listed(manager, cat, pk, include_inactive=True)
+        on = manager.patch(f"{BASE}/master-data/{pk}", json={"is_active": True})
+        assert on.status_code == 200 and on.json()["is_active"] is True
+        assert self._listed(manager, cat, pk)
+
+    def test_a_switched_off_value_cannot_be_edited_until_switched_on(self, manager, value):
+        pk = value["master_data_pk"]
+        assert manager.patch(f"{BASE}/master-data/{pk}", json={"is_active": False}).status_code == 200
+        r = manager.patch(f"{BASE}/master-data/{pk}", json={"value_name": "Nope"})
+        assert r.status_code == 422, r.text
+        assert "switched off" in r.json()["detail"].lower()
+
+    def test_unknown_value_returns_404(self, manager):
+        r = manager.patch(f"{BASE}/master-data/{uuid4()}", json={"is_active": False})
+        assert r.status_code == 404, r.text
+
+
 class TestSettingsWrites:
 
     def _create(self, manager, value, data_type="STRING", **over):

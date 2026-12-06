@@ -67,6 +67,7 @@ class UpdateMasterDataRequest(BaseModel):
     description: str | None = Field(None)
     display_order: int | None = Field(None, ge=0)
     applicable_modules: list[str] | None = Field(None)
+    is_active: bool | None = Field(None, description="false switches the value off, true switches it back on")
 
 
 # ---------------------------------------------------------------------------

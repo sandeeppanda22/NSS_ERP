@@ -443,6 +443,17 @@ oversight capability, not a substitute for Secretary/President action.
 
 ---
 
+## ATT-045 — A Member Sees Their Own and Their Family's Attendance (Amendment, 2026-12-06, owner-confirmed)
+
+An ordinary member (no Attendance permission) may read:
+
+1. their OWN attendance in full (history, status, Sakha attended, remarks of the record where shown, percentage);
+2. the attendance of the other current members of the family group they belong to, who hold a Sangha Sevi ID: for each person the percentage, the counts (Present / Absent / Excused) and the date and status of the most recent pujas.
+
+A family member's attendance NEVER includes remarks, the marker, the review status or exceptions. Nothing else about any other person is readable through this right: not the Sakha's overall percentage, not the roster, not the watch list, not people outside the family group. The right comes from being a CURRENT member of the same family group (`family_relationship.is_current`), checked on the server; the caller sends no person identifier. It is read-only. Organization dashboards are not opened to members by this rule.
+
+---
+
 # 14. Frozen Attendance Principles
 
 ```text

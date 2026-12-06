@@ -320,6 +320,33 @@ class MemberAttendanceStatsResponse(BaseModel):
 
 
 # ═══════════════════════════════════════════════════════════════════════
+# A member's own family group (ATT-045, owner 2026-12-06): per relative the
+# percentage, the counts and the date + status of the latest pujas. By design
+# there is NO remarks, marker, review or exception field, and no person pk.
+# ═══════════════════════════════════════════════════════════════════════
+
+class FamilyAttendanceRecentItem(BaseModel):
+    puja_date: date
+    attendance_status_code: str
+    attendance_status_name: str
+
+
+class FamilyMemberAttendance(BaseModel):
+    sangha_sevi_id: str
+    person_name: str
+    total_records: int
+    present_count: int
+    absent_count: int
+    excused_count: int
+    attendance_percentage: float | None
+    recent: list[FamilyAttendanceRecentItem]
+
+
+class MyFamilyAttendanceResponse(BaseModel):
+    members: list[FamilyMemberAttendance]
+
+
+# ═══════════════════════════════════════════════════════════════════════
 # Per-org Member Attendance Leaderboard (owner ask 2026-10-28) — every
 # HOME member of a Sakha with their own attendance % at that Sakha's
 # puja, for the Sakha dashboard's "Top Attendance" card (top 5) and its

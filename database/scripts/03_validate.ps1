@@ -679,9 +679,9 @@ Write-Host "  Content rules:"
 Check-FkIntegrity "every active guide topic has at least one step (guide content patches ran)" "SELECT COUNT(*) FROM nss.guide_topic t WHERE t.is_active AND NOT EXISTS (SELECT 1 FROM nss.guide_step s WHERE s.guide_topic_pk = t.guide_topic_pk AND s.is_active);"
 Check-FkIntegrity "English guide topics and FAQs both present (guide content patches ran)" "SELECT CASE WHEN (SELECT COUNT(*) FROM nss.guide_topic WHERE is_active AND language_code = 'en') > 0 AND (SELECT COUNT(*) FROM nss.guide_faq WHERE is_active AND language_code = 'en') > 0 THEN 0 ELSE 1 END;"
 Write-Host "  Seed (English content patches; minimums only WARN):"
-Check-RowCount "guide_topic" 28
-Check-RowCount "guide_step" 150
-Check-RowCount "guide_faq" 24
+Check-RowCount "guide_topic" 240
+Check-RowCount "guide_step" 1900
+Check-RowCount "guide_faq" 135
 Write-Host "  Unique constraints:"
 Check-NoDuplicates "guide_faq" "faq_code, language_code"
 Check-NoDuplicates "guide_topic" "topic_code, language_code"

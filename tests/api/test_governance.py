@@ -659,7 +659,7 @@ class TestAssignments:
             headers=admin_headers,
         )
         assert r2.status_code == 409, r2.text
-        assert "request-removal" in r2.json()["detail"]
+        assert "Request removal" in r2.json()["detail"]
 
         # The refused call must not have touched the seat.
         r_after = client.get(f"{BASE}/bodies/{body_pk}/assignments", headers=admin_headers)

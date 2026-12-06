@@ -82,7 +82,7 @@ router = APIRouter(prefix="/api/v1/foundation", tags=["foundation"])
 # drift. Each authenticated route below is now a thin wrapper over one of
 # these; behavior is unchanged.
 
-def fetch_master_data(cur, category_code: str | None = None, category_pk=None):
+def fetch_master_data(cur, category_code: str | None = None, category_pk=None, include_inactive: bool = False):
     base_sql = """
         SELECT md.master_data_pk, md.master_category_pk,
                mc.category_code, mc.category_name,
@@ -92,9 +92,10 @@ def fetch_master_data(cur, category_code: str | None = None, category_pk=None):
         FROM   nss.master_data md
         JOIN   nss.master_category mc
                ON mc.master_category_pk = md.master_category_pk
-        WHERE  md.is_active = TRUE
-          AND  mc.is_active = TRUE
+        WHERE  mc.is_active = TRUE
     """
+    if not include_inactive:
+        base_sql += " AND md.is_active = TRUE"
     params: list = []
     if category_pk is not None:
         base_sql += " AND md.master_category_pk = %s"
@@ -323,6 +324,7 @@ def get_category(
 def list_master_data(
     category_code: str | None = Query(None, description="Filter by category code"),
     category_pk: UUID | None = Query(None, description="Filter by category PK"),
+    include_inactive: bool = Query(False, description="Also list values that are switched off (needs FOUNDATION_MANAGE)"),
     conn=Depends(get_connection),
     user: UserContext = Depends(require_permission("FOUNDATION_VIEW")),
 ) -> list[MasterDataResponse]:
@@ -331,9 +333,12 @@ def list_master_data(
 
     Optionally filter by category_code or category_pk.
     If both are provided, category_pk takes precedence.
+    include_inactive=true also returns switched-off values, only for a caller
+    who may manage them (FOUNDATION_MANAGE); anyone else gets the active ones.
     """
+    show_inactive = include_inactive and user.has_permission("FOUNDATION_MANAGE")
     with conn.cursor() as cur:
-        return fetch_master_data(cur, category_code, category_pk)
+        return fetch_master_data(cur, category_code, category_pk, include_inactive=show_inactive)
 
 
 @router.get("/master-data/{master_data_pk}", response_model=MasterDataResponse)
@@ -446,9 +451,13 @@ def update_master_data(
     Edit an existing master-data value. Requires FOUNDATION_MANAGE.
 
     value_code and category are immutable (value_code is referenced by other
-    tables). Editable: value_name, description, display_order, applicable_modules.
+    tables). Editable: value_name, description, display_order, applicable_modules,
+    and is_active (false switches the value off so it is no longer offered; true
+    switches it back on; nothing is deleted).
     """
     updates: dict = {}
+    if body.is_active is not None:
+        updates["is_active"] = body.is_active
     if body.value_name is not None:
         updates["value_name"] = body.value_name.strip()
     if body.description is not None:
@@ -463,17 +472,27 @@ def update_master_data(
 
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT 1 FROM nss.master_data WHERE master_data_pk = %s AND is_active = TRUE",
+            "SELECT is_active FROM nss.master_data WHERE master_data_pk = %s",
             (str(master_data_pk),),
         )
-        if cur.fetchone() is None:
+        existing = cur.fetchone()
+        if existing is None:
             raise HTTPException(status_code=404, detail="Master data value not found.")
+        # A switched-off value can only be switched back on; it cannot be edited meanwhile.
+        if not existing[0] and set(updates) != {"is_active"}:
+            raise HTTPException(
+                status_code=422,
+                detail="This value is switched off. Switch it on before changing it.",
+            )
 
         set_parts = ["updated_at = NOW()"]
         params: list = []
         for col, val in updates.items():
             set_parts.append(f"{col} = %s")
             params.append(val)
+        if "is_active" in updates:
+            # Soft-delete rule of the table: switched off <=> deleted_at is set.
+            set_parts.append("deleted_at = NOW()" if updates["is_active"] is False else "deleted_at = NULL")
         params.append(str(master_data_pk))
 
         cur.execute(
@@ -484,7 +503,10 @@ def update_master_data(
         log_audit(
             cur, action="UPDATE", table_name="master_data", record_pk=str(master_data_pk),
             actor_pk=user.actor_pk, actor_user_account_pk=str(user.user_account_pk),
-            module="foundation", summary="Updated master data value",
+            module="foundation",
+            summary=("Switched master data value off" if updates.get("is_active") is False
+                     else "Switched master data value on" if updates.get("is_active") is True
+                     else "Updated master data value"),
         )
 
         cur.execute(_MASTER_DATA_SELECT, (str(master_data_pk),))

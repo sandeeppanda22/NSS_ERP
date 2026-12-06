@@ -2962,7 +2962,7 @@ def end_assignment(
         if _require_nominating_sakha_scope(
             cur, user, body_type_code, position_code, holder_person_pk,
             "withdraw this Advisory Board nomination",
-            breakglass_endpoint="POST /governance/assignments/{id}/request-removal",
+            breakglass_endpoint="\"Request removal\" on the row",
         ):
             pass
         else:
@@ -2974,7 +2974,7 @@ def end_assignment(
                 detail=(
                     "Removing someone from a governance body position requires that "
                     "body's own GB meeting resolution and its President's approval — "
-                    "use POST /governance/assignments/{id}/request-removal instead."
+                    "use \"Request removal\" on the row instead."
                 ),
             )
 
