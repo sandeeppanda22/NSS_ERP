@@ -1,32 +1,41 @@
 /**
- * NSS ERP — User Guide page (/guide), owner request 2026-12-04.
+ * NSS ERP — User Guide page (/guide), owner request 2026-12-04; redone 2026-12-06 in the app's own shell
+ * (sidebar, top bar, cards: the same as the dashboard and the Admin Console).
  *
- * Alpine component for guide.html. All text comes from GET /api/v1/guide
- * (database-driven); this file only lays it out, searches it and remembers
- * the reader's choices (large text). No inline event handlers: the page runs
- * under the CSP (script-src has no 'unsafe-inline').
+ * Alpine component for guide.html. All text comes from GET /api/v1/guide (database-driven); this file only
+ * lays it out, searches it and remembers the reader's choices (large text). No inline event handlers: the
+ * page runs under the CSP (script-src has no 'unsafe-inline').
  *
- * Plain-language rule for this page: no jargon in the labels, big targets,
- * one topic open at a time so a reader is never lost in a long list.
+ * ONE piece of markup serves the member guide and the admin guide: `tab` says which one is shown.
  */
 
 const GUIDE_LARGE_TEXT_KEY = "nss_guide_large_text";
+const GUIDE_FAQ_SECTION = "__questions";
 
 function guidePage() {
     return {
+        ...NSSLayout.mixin(),
+
         loading: true,
         error: "",
         data: null,
         tab: "member",
         query: "",
         openTopicCode: null,
+        activeSection: null,       // null = everything; a section title; or GUIDE_FAQ_SECTION
         largeText: false,
+        zoom: null,                // address of the picture shown full size
+        FAQ_SECTION: GUIDE_FAQ_SECTION,
 
-        init() {
-            NSSAuth.requireAuth();
+        async init() {
+            if (!NSSAuth.requireAuth()) return;
             if (!NSSAuth.isLoggedIn()) return;
             this.largeText = localStorage.getItem(GUIDE_LARGE_TEXT_KEY) === "1";
-            this.load();
+            // Close the full-size picture with the Escape key too.
+            window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.zoom = null; });
+            const signedIn = await NSSLayout.initAuth(this);
+            if (!signedIn) return;
+            await this.load();
         },
 
         async load() {
@@ -47,16 +56,35 @@ function guidePage() {
             }
         },
 
-        // ── Tabs and size ───────────────────────────────────────
+        // ── Tabs, section filter and size ───────────────────────
 
         showTab(name) {
             this.tab = name;
             this.openTopicCode = null;
+            this.activeSection = null;
         },
 
         toggleLargeText() {
             this.largeText = !this.largeText;
             localStorage.setItem(GUIDE_LARGE_TEXT_KEY, this.largeText ? "1" : "0");
+        },
+
+        // ── The data of the tab being read ──────────────────────
+
+        tabTopics() {
+            if (!this.data) return [];
+            return this.tab === "admin" ? this.data.admin_topics : this.data.member_topics;
+        },
+
+        tabFaqs() {
+            if (!this.data) return [];
+            const faqs = this.tab === "admin" ? this.data.admin_faqs : this.data.member_faqs;
+            return (faqs || []).filter((f) => this.faqMatches(f));
+        },
+
+        topicCount(which) {
+            if (!this.data) return 0;
+            return (which === "admin" ? this.data.admin_topics : this.data.member_topics).length;
         },
 
         // ── Search (plain text match on title, summary, steps, questions, answers) ──
@@ -76,7 +104,7 @@ function guidePage() {
             return this.matches(faq.question) || this.matches(faq.answer);
         },
 
-        // Topics of one audience grouped by section, in the order the server sent them.
+        // Topics grouped by section, in the order the server sent them (only the ones that match the search).
         sectionsFor(topics) {
             const sections = [];
             const byName = {};
@@ -91,20 +119,15 @@ function guidePage() {
             return sections;
         },
 
-        memberSections() {
-            return this.data ? this.sectionsFor(this.data.member_topics) : [];
+        // What the page shows: every section, or only the one chosen in the sidebar (none when "Questions" is chosen).
+        visibleSections() {
+            if (this.activeSection === GUIDE_FAQ_SECTION) return [];
+            const all = this.sectionsFor(this.tabTopics());
+            return this.activeSection === null ? all : all.filter((s) => s.title === this.activeSection);
         },
 
-        adminSections() {
-            return this.data ? this.sectionsFor(this.data.admin_topics) : [];
-        },
-
-        memberFaqs() {
-            return this.data ? (this.data.member_faqs || []).filter((f) => this.faqMatches(f)) : [];
-        },
-
-        adminFaqs() {
-            return this.data ? (this.data.admin_faqs || []).filter((f) => this.faqMatches(f)) : [];
+        showFaqs() {
+            return this.activeSection === null || this.activeSection === GUIDE_FAQ_SECTION;
         },
 
         // ── Topic accordion (one open at a time) ────────────────

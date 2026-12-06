@@ -67,8 +67,27 @@ def test_pictures_are_not_lazy_loaded_and_steps_exist_only_for_the_open_topic():
     """
     html = _read("frontend/guide.html")
     assert 'loading="lazy"' not in html
-    assert html.count('<template x-if="isOpen(topic)"><div class="guide-topic-body">') == 2  # member + admin
+    assert html.count('<template x-if="isOpen(topic)"><div class="guide-topic-body">') == 1  # ONE markup for member + admin
     assert 'x-show="isOpen(topic)"' not in html
+
+
+def test_the_guide_page_uses_the_apps_own_shell():
+    """Redone 2026-12-06 to match the app: the same sidebar, top bar, content area and cards as the dashboard."""
+    html = _read("frontend/guide.html")
+    for needle in ('<aside class="sidebar"', 'class="sidebar-nav"', 'class="topbar"', 'class="content-area"',
+                   'class="data-card', "sidebarFooterInfo()", "topbarUserInfo()", "/assets/js/nss-layout.js",
+                   "/assets/css/nss-theme.css", 'class="nss-theme guide-page"'):
+        assert needle in html, needle
+    js = _read("frontend/assets/js/guide.js")
+    assert "NSSLayout.mixin()" in js and "NSSLayout.initAuth(this)" in js
+
+
+def test_the_member_and_the_admin_guide_share_one_piece_of_markup():
+    """No duplicated markup: one list of sections serves both guides, the tab says which."""
+    html = _read("frontend/guide.html")
+    assert html.count('x-for="section in visibleSections()"') == 1
+    assert html.count('x-for="topic in section.topics"') == 1
+    assert html.count('x-for="faq in tabFaqs()"') == 1
 
 
 def test_every_picture_named_in_the_guide_content_exists():

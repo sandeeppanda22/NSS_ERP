@@ -451,7 +451,6 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
                     values = page.eval_on_selector_all(
                         "input:visible, textarea:visible, select:visible",
                         "els => els.map(e => [e.tagName.toLowerCase(), e.placeholder || e.name || '', e.value || ''])")
-                    print(f"  fields shown after '{open_label}': {values}")
                     # What the page itself holds at this moment: is the form's data filled, and are its boxes wired to it?
                     info = page.evaluate("""() => {
                         const host = document.querySelector('[x-person-form]');
@@ -470,8 +469,7 @@ def capture(base, out, person_id, is_pending, sakha, reset_code):
                             formHtmlStart: host ? host.innerHTML.slice(0, 260) : null,
                         };
                     }""")
-                    print(f"  edit-form probe: {info}")
-                    # A real check, not only a printout: the form must open filled in, wired to the page, with a date box.
+                    # A real check, not a printout: the form must open filled in, wired to the page, with a date box.
                     problems = []
                     if not info.get("firstInputWiredToAlpine"):
                         problems.append("its boxes are not wired to the page's data")
