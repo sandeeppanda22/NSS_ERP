@@ -1321,7 +1321,9 @@ def capture_aadhaar_window(base, out, token):
             _press(page, "Edit details")
             visible_text(page, "Profile Details").wait_for(timeout=20000)
             settle(page)
-            _press(page, "Reveal Aadhaar")
+            # Two "Reveal Aadhaar" buttons exist: the directory's detail card (behind the window) and the one inside the
+            # Profile Details window. Click the window's: the card's sits under the window's overlay and cannot be clicked.
+            page.locator(".modal-card button:visible").filter(has_text="Reveal Aadhaar").first.click(timeout=15000)
             page.wait_for_timeout(900)
             _ok(page, out, "admin-aadhaar-confirm-1.png")
             _press(page, "Reveal")
