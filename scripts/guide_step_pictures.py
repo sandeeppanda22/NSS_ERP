@@ -514,6 +514,10 @@ def run(base, only, force):
 
     save_manifest(manifest)
     save_state(state)
+    # What the setup helpers of capture_guide_screenshots.py could not do (the sample officer, the sample expense ...): they
+    # record their reasons in that module's own list, which would otherwise never be shown here.
+    for line in cap.FAILED:
+        failed.append(f"setup: {line}")
     (AUTO / "report.json").write_text(json.dumps(report, indent=1, sort_keys=True), encoding="utf-8")
     print(f"Done: {skipped_topics} topics were already up to date and left alone. "
           f"{stats['framed']} steps with a red frame on what the step names, {stats['state']} steps showing the "

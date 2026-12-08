@@ -1,4 +1,10 @@
 {
+ "ADMIN_ACCESS_EXPLAINED": {
+  "1": "auto/ADMIN_ACCESS_EXPLAINED-1.jpg",
+  "2": "auto/ADMIN_ACCESS_EXPLAINED-1.jpg",
+  "3": "auto/ADMIN_ACCESS_EXPLAINED-1.jpg",
+  "4": "auto/ADMIN_ACCESS_EXPLAINED-1.jpg"
+ },
  "ADMIN_ACCOUNT_STATUS": {
   "1": "auto/ADMIN_ACCOUNT_STATUS-1.jpg",
   "2": "auto/ADMIN_ACCOUNT_STATUS-2.jpg",
@@ -1929,7 +1935,22 @@
   "8": "auto/MEMBER_APPLY_DARSHAK-8.jpg",
   "9": "auto/MEMBER_APPLY_DARSHAK-9.jpg"
  },
- "MEMBER_ATT_REGISTER_TOUR": {},
+ "MEMBER_ATT_REGISTER_TOUR": {
+  "1": "auto/MEMBER_ATT_REGISTER_TOUR-1.jpg",
+  "10": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg",
+  "11": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg",
+  "12": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg",
+  "13": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg",
+  "14": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg",
+  "2": "auto/MEMBER_ATT_REGISTER_TOUR-2.jpg",
+  "3": "auto/MEMBER_ATT_REGISTER_TOUR-3.jpg",
+  "4": "auto/MEMBER_ATT_REGISTER_TOUR-4.jpg",
+  "5": "auto/MEMBER_ATT_REGISTER_TOUR-5.jpg",
+  "6": "auto/MEMBER_ATT_REGISTER_TOUR-6.jpg",
+  "7": "auto/MEMBER_ATT_REGISTER_TOUR-7.jpg",
+  "8": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg",
+  "9": "auto/MEMBER_ATT_REGISTER_TOUR-8.jpg"
+ },
  "MEMBER_ATT_REG_CONFLICTS": {
   "1": "auto/MEMBER_ATT_REG_CONFLICTS-1.jpg",
   "2": "auto/MEMBER_ATT_REG_CONFLICTS-1.jpg",
@@ -1940,10 +1961,10 @@
  },
  "MEMBER_ATT_REG_CREATE": {
   "1": "auto/MEMBER_ATT_REG_CREATE-1.jpg",
-  "2": "auto/MEMBER_ATT_REG_CREATE-1.jpg",
-  "3": "auto/MEMBER_ATT_REG_CREATE-1.jpg",
-  "4": "auto/MEMBER_ATT_REG_CREATE-1.jpg",
-  "5": "auto/MEMBER_ATT_REG_CREATE-1.jpg"
+  "2": "auto/MEMBER_ATT_REG_CREATE-2.jpg",
+  "3": "auto/MEMBER_ATT_REG_CREATE-3.jpg",
+  "4": "auto/MEMBER_ATT_REG_CREATE-4.jpg",
+  "5": "auto/MEMBER_ATT_REG_CREATE-5.jpg"
  },
  "MEMBER_ATT_REG_MARK": {
   "1": "auto/MEMBER_ATT_REG_MARK-1.jpg",
@@ -2085,15 +2106,26 @@
   "7": "auto/MEMBER_FIND_SAKHA-7.jpg",
   "8": "auto/MEMBER_FIND_SAKHA-7.jpg"
  },
- "MEMBER_FIN_APPROVALS_TOUR": {},
+ "MEMBER_FIN_APPROVALS_TOUR": {
+  "1": "auto/MEMBER_FIN_APPROVALS_TOUR-1.jpg",
+  "10": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "2": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "3": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "4": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "5": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "6": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "7": "auto/MEMBER_FIN_APPROVALS_TOUR-2.jpg",
+  "8": "auto/MEMBER_FIN_APPROVALS_TOUR-8.jpg",
+  "9": "auto/MEMBER_FIN_APPROVALS_TOUR-9.jpg"
+ },
  "MEMBER_FIN_APPROVE": {
   "1": "auto/MEMBER_FIN_APPROVE-1.jpg",
-  "2": "auto/MEMBER_FIN_APPROVE-1.jpg",
-  "3": "auto/MEMBER_FIN_APPROVE-1.jpg",
-  "4": "auto/MEMBER_FIN_APPROVE-1.jpg",
-  "5": "auto/MEMBER_FIN_APPROVE-1.jpg",
-  "6": "auto/MEMBER_FIN_APPROVE-1.jpg",
-  "7": "auto/MEMBER_FIN_APPROVE-1.jpg"
+  "2": "auto/MEMBER_FIN_APPROVE-2.jpg",
+  "3": "auto/MEMBER_FIN_APPROVE-3.jpg",
+  "4": "auto/MEMBER_FIN_APPROVE-4.jpg",
+  "5": "auto/MEMBER_FIN_APPROVE-5.jpg",
+  "6": "auto/MEMBER_FIN_APPROVE-6.jpg",
+  "7": "auto/MEMBER_FIN_APPROVE-6.jpg"
  },
  "MEMBER_FIN_HISTORY": {
   "1": "auto/MEMBER_FIN_HISTORY-1.jpg",

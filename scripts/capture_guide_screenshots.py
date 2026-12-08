@@ -1419,11 +1419,13 @@ def ensure_officer_setup(base, token, sakha):
         return None
     person_pk, login_id = claim["person_pk"], claim["person_id"]
 
-    status, users = call(base, "GET", "/api/v1/admin/users?search=Guide%20Officer&page_size=50", token=token)
+    # The user list searches a first OR a last name (not "First Last"), so ask by the last name and pick the person by their key.
+    status, users = call(base, "GET", "/api/v1/admin/users?search=Officer&page_size=100", token=token)
     account = next((u for u in (users or {}).get("users", []) if str(u.get("person_pk")) == str(person_pk)), None) \
         if status == 200 and isinstance(users, dict) else None
     if account is None:
-        FAILED.append("the sample officer's account was not found")
+        FAILED.append(f"the sample officer's account was not found (the user list answered {status}: "
+                      f"{str(users)[:120] if status != 200 else str((users or {}).get('total')) + ' accounts matched'})")
         return None
     status, body = call(base, "POST", f"/api/v1/admin/users/{account['user_account_pk']}/roles",
                         {"role_code": "NSS_ERP_ATTENDANCE_MARKER", "scope_level": "SAKHA", "organization_pk": org}, token=token)
@@ -1431,9 +1433,13 @@ def ensure_officer_setup(base, token, sakha):
         FAILED.append(f"the marker role was not given ({status}): {str(body)[:150]}")
 
     # the Treasurer seat of the test Sakha's Governing Body
-    status, found = call(base, "GET", "/api/v1/membership/search?q=Guide%20Officer&limit=50", token=token)
+    status, found = call(base, "GET", f"/api/v1/membership/search?q={urllib.parse.quote(login_id)}&limit=50", token=token)
     member = next((m for m in (found or {}).get("members", []) if str(m.get("person_pk")) == str(person_pk)), None) \
         if status == 200 and isinstance(found, dict) else None
+    if member is None:
+        status, found = call(base, "GET", "/api/v1/membership/search?q=Officer&limit=50", token=token)
+        member = next((m for m in (found or {}).get("members", []) if str(m.get("person_pk")) == str(person_pk)), None) \
+            if status == 200 and isinstance(found, dict) else None
     body_row = ensure_sakha_body(base, token, sakha)
     status, positions = call(base, "GET", "/api/v1/governance/positions", token=token)
     treasurer = next((p for p in (positions or []) if p.get("position_code") == "TREASURER"), None) if status == 200 else None
