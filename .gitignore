@@ -42,3 +42,7 @@ database/seed/demo/
 # Local Project Context file
 clipboard_image_*
 NSS_ERP_PROJECT_CONTEXT.md
+
+# User Guide step pictures: the pictures and auto/manifest.json (which step has which picture; the guide page reads it) ARE
+# committed. Only the script's debug log is ignored.
+frontend/assets/img/guide/auto/report.json
