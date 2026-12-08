@@ -69,10 +69,28 @@ OVERRIDES = {
     "MEMBER_SAKHA_TRANSFER": ("member", "membership"),
     "MEMBER_APPLICATION_DECIDE": ("member", "sendApplication"),
     "MEMBER_APPLICATION_WRITE": ("member", "sendApplication"),
-    "MEMBER_SIGN_IN": None,
-    "MEMBER_FORGOT_PASSWORD": None,
-    "MEMBER_REGISTER": None,
+    "MEMBER_SIGN_IN": ("public", "login"),
+    "MEMBER_FORGOT_PASSWORD": ("public", "login"),
+    "MEMBER_REGISTER": ("public", "register"),
+    # topics about ONE record start on the LIST that holds it (PRE_CLICK then opens the sample row). Without these the
+    # words-in-common rule picked the wrong screen: the election topics landed on the governance catalog, and the user
+    # detail topic on #detail (the record page itself, which has no list to click a row in).
+    "ADMIN_USER_DETAIL": ("admin", "users"),
+    "ADMIN_GOV_ELECTION_STATUS": ("admin", "govElections"),
+    "ADMIN_GOV_NOMINATIONS": ("admin", "govElections"),
+    "ADMIN_GOV_RESET": ("admin", "govElections"),
+    "ADMIN_GOV_RESULTS": ("admin", "govElections"),
 }
+# Topics about ONE record: the sample record is opened first (a row of the screen's list), so the steps are photographed
+# on the record's own page. (topic-code pattern, the text of the row to press).
+PRE_CLICK = (
+    (r"^ADMIN_USER_DETAIL$", "Guide Sample"),
+    (r"^ADMIN_ASSET_(ACCESS|ARCHIVE|ASSIGN_CUSTODIAN|DOCUMENTS|EDIT|LIFECYCLE|MAINTENANCE|STATUTORY|TRANSFER_CUSTODY)$",
+     "Guide Sample Property"),
+    (r"^ADMIN_CORR_(RECORD|STATUS|RESPONSIBLE|HISTORY|REPLY|DOCUMENT|FINANCE|DISPATCH)$", "Guide sample letter"),
+    (r"^ADMIN_GOV_(NOMINATIONS|RESULTS|RESET|ELECTION_STATUS)$", "Guide sample election"),
+    (r"^ADMIN_DIR_PERSON_(EDIT|AADHAAR)$", "Guide Sample"),
+)
 # Any other ADMIN_DASH_* / MEMBER_DASH* topic: the Sakha dashboard (admin) or the first screen after sign-in (member).
 PREFIX_DEFAULTS = (
     ("ADMIN_DASH_", ("admin", "nav:Sakha")),
@@ -88,10 +106,22 @@ OPENERS = re.compile(
 BLOCKED = re.compile(
     r"(save|submit|confirm|delete|remove|approve|reject|send|issue|record|switch|activate|deactivate|close|cancel|"
     r"create (head|event|family|organization|person|account|election)|post\b|settle|archive|dispose|retire|revoke|"
-    r"declare|nominate|apply →|override|escalate|defer|dispatch|register|detach|attach|overwrite|keep)", re.I)
+    r"declare|nominate|apply →|override|escalate|defer|dispatch|register|detach|attach|overwrite|keep|"
+    # a button whose WHOLE label is just "Reset" / "Add" / "Assign" is the window's own SAVE button ("Press Reset.",
+    # "Press Add.", "Press Assign."), never an opener ("Reset…", "+ Add Value", "Reset Password" stay openers)
+    r"^\s*(?:reset|add|assign)\s*$)", re.I)
 
 QUOTED = re.compile(r"\"([^\"\n]{2,90})\"|“([^”\n]{2,90})”")
 PRESS_WORD = re.compile(r"\b(?:Press|Click|Open|Choose|Tick)\s+([A-Z][\w&/+'’-]*(?:\s+[A-Z][\w&/+'’-]*){0,4})")
+# A name of something on the screen written WITHOUT quotes: "Scope name", "Search Person", "Date paid".
+PHRASE = re.compile(r"[A-Z][A-Za-z'’/&-]+(?:\s+[A-Za-z][A-Za-z'’/&-]*){0,3}")
+START_WORDS = {
+    "The", "A", "An", "Press", "Click", "Open", "Choose", "Type", "Then", "You", "Your", "If", "This", "That", "It", "Only",
+    "Next", "After", "Before", "Each", "Every", "Any", "When", "While", "Use", "Look", "See", "Fill", "Tick", "Leave", "Write",
+    "Pick", "Select", "Check", "Now", "Here", "There", "These", "Those", "Do", "Does", "Is", "Are", "No", "Not", "One", "Two",
+    "Both", "All", "Some", "Many", "Also", "Once", "Until", "Under", "Above", "Below", "For", "In", "On", "At", "To", "Or", "And",
+    "But", "So", "As", "Do", "Please", "Make", "Choose", "Enter", "Find", "Go", "Move", "Set", "Show", "Shows", "Say", "Says",
+}
 
 
 def extract_labels(text):
@@ -106,6 +136,34 @@ def extract_labels(text):
         if label and label not in found:
             found.append(label)
     return found[:4]
+
+
+def extract_phrases(text, exclude=()):
+    """Unquoted names (field and button names written as plain words), each with its shorter forms: longest first."""
+    plain = QUOTED.sub(" ", text or "")
+    groups = []
+    for m in PHRASE.finditer(plain):
+        words = m.group(0).split()
+        while words and (words[0] in START_WORDS or words[0][0].islower()):
+            words.pop(0)
+        if not words:
+            continue
+        variants = []
+        for n in range(min(len(words), 4), 0, -1):
+            phrase = " ".join(words[:n])
+            if len(phrase) >= 4 and phrase not in exclude and phrase not in variants:
+                variants.append(phrase)
+        if variants and variants not in groups:
+            groups.append(variants)
+    return groups[:6]
+
+
+def search_items(text):
+    """What to look for on the screen for one step: quoted words and 'Press X' (loose match), then plain names (strict)."""
+    labels = extract_labels(text)
+    items = [{"v": [label], "strict": False} for label in labels]
+    items += [{"v": variants, "strict": True} for variants in extract_phrases(text, exclude=labels)]
+    return items[:10]
 
 
 def is_opener(label):
@@ -176,26 +234,59 @@ def save_manifest(data):
     MANIFEST.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
 
 
+STATE = AUTO / "state.json"
+
+
+def load_state():
+    """{topic_code: fingerprint} of the topics already photographed: what tells a CHANGED topic from an unchanged one."""
+    try:
+        return json.loads(STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(data):
+    AUTO.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+
+
+def topic_fingerprint(code, screen, rows):
+    """A short code that changes when the topic's steps (text or picture names) or its screen change."""
+    import hashlib
+
+    material = json.dumps([code, list(screen) if screen else None, [[no, text, pic] for no, text, pic in sorted(rows)]],
+                          ensure_ascii=False, sort_keys=True)
+    return hashlib.sha1(material.encode("utf-8")).hexdigest()[:16]
+
+
 # ── the browser part ────────────────────────────────────────────────────────────────
 
 _FIND_AND_FRAME = """
-([labels]) => {
+([items, allowNav]) => {
   const norm = s => (s || '').replace(/\\s+/g, ' ').trim().toLowerCase();
   const visible = el => { const r = el.getBoundingClientRect(); const st = getComputedStyle(el);
     return r.width > 4 && r.height > 4 && st.visibility !== 'hidden' && st.display !== 'none'; };
-  const pool = [...document.querySelectorAll('button, a, label, th, h1, h2, h3, h4, summary, option, input, select, textarea, [role=tab], .tab-pill, .nav-item, .btn-action, .data-label, .form-label')]
-    .filter(visible);
+  // The left menu and the top bar are framed ONLY when the step talks about the menu: a word such as "Membership" in a
+  // Finance step must never land on the menu entry of the same name.
+  const pool = [...document.querySelectorAll('button, a, label, th, h1, h2, h3, h4, summary, option, input, select, textarea, [role=tab], .tab-pill, .nav-item, .btn-action, .data-label, .form-label, .data-card-title')]
+    .filter(visible)
+    .filter(e => allowNav || !e.closest('.sidebar, .topbar'));
   document.querySelectorAll('[data-guide-frame]').forEach(el => { el.style.outline = el.dataset.guideOutline || ''; el.style.boxShadow = el.dataset.guideShadow || ''; el.removeAttribute('data-guide-frame'); });
   const hits = [];
-  for (const label of labels) {
-    const want = norm(label);
-    if (want.length < 2) continue;
-    let el = pool.find(e => norm(e.innerText || e.textContent) === want || norm(e.placeholder) === want || norm(e.getAttribute('aria-label')) === want);
-    if (!el) el = pool.find(e => { const t = norm(e.innerText || e.textContent); return t.length < 140 && (t.startsWith(want) || (want.length > 5 && t.includes(want))); });
+  for (const item of items) {
+    let el = null;
+    for (const label of item.v) {
+      const want = norm(label);
+      if (want.length < 2) continue;
+      el = pool.find(e => norm(e.innerText || e.textContent) === want || norm(e.placeholder) === want || norm(e.getAttribute('aria-label')) === want);
+      // A name that merely STARTS a longer one counts only when it is long enough to be specific ("Date" must not frame "Date of Birth").
+      if (!el) el = pool.find(e => { const t = norm(e.innerText || e.textContent); return t.length < 140 && ((want.length >= 7 && t.startsWith(want)) || (!item.strict && want.length > 8 && t.includes(want))); });
+      if (el) break;
+    }
     if (el && !hits.includes(el)) hits.push(el);
   }
   const boxes = [];
-  for (const el of hits) {
+  for (const el of hits.slice(0, 4)) {
     el.dataset.guideFrame = '1'; el.dataset.guideOutline = el.style.outline; el.dataset.guideShadow = el.style.boxShadow;
     el.style.outline = '3px solid #e11d48'; el.style.boxShadow = '0 0 0 6px rgba(225,29,72,0.25)';
     boxes.push(el);
@@ -205,7 +296,8 @@ _FIND_AND_FRAME = """
   const rs = boxes.map(e => e.getBoundingClientRect());
   return {x: Math.min(...rs.map(r => r.left)), y: Math.min(...rs.map(r => r.top)),
           x2: Math.max(...rs.map(r => r.right)), y2: Math.max(...rs.map(r => r.bottom)),
-          opener: hits.map(e => (e.innerText || e.value || '').trim().slice(0, 60)), tags: hits.map(e => e.tagName)};
+          opener: boxes.map(e => (e.innerText || e.value || '').trim().slice(0, 60)), tags: boxes.map(e => e.tagName),
+          framed: boxes.map(e => (e.innerText || e.value || e.placeholder || '').trim().slice(0, 40))};
 }
 """
 
@@ -237,9 +329,16 @@ def run(base, only, force):
         by_topic.setdefault(code, []).append((no, text, picture))
     member_labels = {key: label for tier in cap.SCREEN_TIERS.values() for key, label in tier["member"]}
 
-    manifest = load_manifest()
+    # A full retake (--force without --only) starts from an empty list; retaking some topics keeps the others' entries.
+    manifest = {} if (force and not only) else load_manifest()
+    state = {} if (force and not only) else load_state()
+    skipped_topics = 0
     AUTO.mkdir(parents=True, exist_ok=True)
-    made = shared = skipped = 0
+    if force and not only:
+        for old in AUTO.glob("*.jpg"):                # a full retake starts clean: no picture of an older run is left unused
+            old.unlink()
+    stats = {"framed": 0, "state": 0, "screen": 0, "none": 0}
+    report = {}
     failed = []
 
     token = cap.admin_token(base)
@@ -255,89 +354,142 @@ def run(base, only, force):
         def session(kind):
             if kind not in sessions:
                 ctx = browser.new_context(viewport=cap.VIEWPORT)
-                page = ctx.new_page()
-                cap.sign_in(page, base, cap.ADMIN_LOGIN if kind == "admin" else person_id,
-                            cap.ADMIN_PASSWORD if kind == "admin" else cap.MEMBER_PASSWORD)
-                page.close()
+                if kind != "public":
+                    page = ctx.new_page()
+                    cap.sign_in(page, base, cap.ADMIN_LOGIN if kind == "admin" else person_id,
+                                cap.ADMIN_PASSWORD if kind == "admin" else cap.MEMBER_PASSWORD)
+                    page.close()
                 sessions[kind] = ctx
             return sessions[kind]
+
+        def press_nav(page, label):
+            """A sidebar entry by its WHOLE name (the entry "Sakha" must not be mistaken for "Sakha Transfer")."""
+            page.locator("a.nav-item").filter(has_text=re.compile(rf"^\s*{re.escape(label)}\s*\d*\s*$")).first.click(timeout=8000)
 
         for code in sorted(by_topic):
             if only and code not in only:
                 continue
             screen = screens.get(code)
             if not screen or screen == "UNMAPPED":
-                skipped += len(by_topic[code])
+                stats["none"] += len(by_topic[code])
                 if screen == "UNMAPPED":
                     failed.append(f"{code}: no screen could be worked out (add it to OVERRIDES)")
                 continue
             kind, key = screen
-            todo = [(no, text, pic) for no, text, pic in by_topic[code]
-                    if force or not (AUTO / f"{code}-{no}.jpg").exists()]
             entry = manifest.setdefault(code, {})
             base_name = base_picture(screen)
-            # steps that already have a picture of their own in the guide text keep it
-            for no, text, pic in by_topic[code]:
-                if pic:
-                    entry.pop(str(no), None)
-                elif str(no) not in entry and base_name:
-                    entry[str(no)] = base_name
-                    shared += 1
-            if not [t for t in todo if not t[2]]:
+            # A topic is retaken only when it is NEW or CHANGED (its text or its screen), when a picture of it is missing,
+            # or when asked (--force / --only). Everything else is left exactly as it is, without even opening the screen.
+            fingerprint = topic_fingerprint(code, screen, by_topic[code])
+            wanted = [str(no) for no, text, pic in by_topic[code] if not pic]
+            unchanged = (
+                state.get(code) == fingerprint
+                and all(n in entry and (IMG / entry[n]).exists() for n in wanted)
+            )
+            if unchanged and not (force or code in only):
+                skipped_topics += 1
+                for n in wanted:
+                    stats["framed"] += 1
                 continue
+            for old in AUTO.glob(f"{code}-*.jpg"):     # the topic is taken afresh: no picture of an older text is left unused
+                old.unlink()
+            entry.clear()
             page = None
             try:
                 page = session(kind).new_page()
                 page.on("dialog", lambda d: d.dismiss())
-                if kind == "admin" and key.startswith("nav:"):
+                if kind == "public":
+                    page.goto(f"{base}/{key}")
+                elif kind == "admin" and key.startswith("nav:"):
                     page.goto(f"{base}/admin")
-                    cap.click_nav(page, key[4:])
+                    press_nav(page, key[4:])
                 elif kind == "admin":
                     page.goto(f"{base}/admin#{key}")
                 else:
                     page.goto(base + "/dashboard")
                     cap.click_nav(page, member_labels.get(key, key))
                 cap.settle(page)
+                for pattern, row_text in PRE_CLICK:       # a topic about ONE record: open the sample record first
+                    if re.match(pattern, code):
+                        try:
+                            cap.visible_text(page, row_text).click(timeout=20000)
+                            cap.settle(page)
+                        except Exception as exc:  # noqa: BLE001
+                            failed.append(f"{code}: could not open the sample record '{row_text}' ({type(exc).__name__})")
+                        break
             except Exception as exc:  # noqa: BLE001
                 failed.append(f"{code}: could not open the screen {key} ({type(exc).__name__})")
                 if page:
                     page.close()
+                for no, text, pic in by_topic[code]:
+                    if not pic and base_name:
+                        entry[str(no)] = base_name
+                        stats["screen"] += 1
+                    elif not pic:
+                        stats["none"] += 1
                 continue
+
+            seen = {}                                     # picture bytes -> file already written for this topic
+            vw, vh = cap.VIEWPORT["width"], cap.VIEWPORT["height"]
             for no, text, pic in by_topic[code]:
-                if pic or (no, text, pic) not in todo:
+                if pic:                                   # the guide text names its own picture: that one wins
+                    entry.pop(str(no), None)
                     continue
-                labels = extract_labels(text)
+                name = f"{code}-{no}.jpg"
                 try:
-                    box = page.evaluate(_FIND_AND_FRAME, [labels]) if labels else None
-                    if box:
-                        vw, vh = cap.VIEWPORT["width"], cap.VIEWPORT["height"]
-                        name = f"{code}-{no}.jpg"
-                        page.screenshot(path=str(AUTO / name), type="jpeg", quality=72, clip=_clip(box, vw, vh))
-                        entry[str(no)] = f"auto/{name}"
-                        made += 1
-                        page.evaluate(_CLEAR)
-                        # open what the step tells the reader to press, if (and only if) it merely opens something
-                        if re.match(r"^\s*(press|click|open)\b", text, re.I):
-                            for label, tag in zip(box["opener"], box["tags"]):
-                                if tag in ("BUTTON", "A") and is_opener(label):
-                                    page.locator("button:visible, a:visible").filter(
-                                        has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")).first.click(timeout=3000)
-                                    page.wait_for_timeout(700)
-                                    break
+                    items = search_items(text)
+                    allow_nav = bool(re.search(r"\b(menu|sidebar|left side)\b", text, re.I))
+                    box = page.evaluate(_FIND_AND_FRAME, [items, allow_nav]) if items else None
+                    clip = _clip(box, vw, vh) if box else {"x": 0, "y": 0, "width": vw, "height": vh}
+                    data = page.screenshot(type="jpeg", quality=70, clip=clip)
+                    page.evaluate(_CLEAR)
+                    if data in seen:                      # the same picture as an earlier step: one file, shared
+                        entry[str(no)] = seen[data]
+                    else:
+                        (AUTO / name).write_bytes(data)
+                        seen[data] = entry[str(no)] = f"auto/{name}"
+                    stats["framed" if box else "state"] += 1
+                    report[f"{code}-{no}"] = {"framed": box["framed"] if box else [], "looked_for": [i["v"][0] for i in items]}
+                    # open what the step tells the reader to press, if (and only if) it merely opens something
+                    if box and re.search(r"\b(press|click)\b", text, re.I):
+                        for label, tag in zip(box["opener"], box["tags"]):
+                            if tag in ("BUTTON", "A") and is_opener(label):
+                                # A button with a title and a small subtitle ("Apply for Darshak" over "Attend at another
+                                # Sangha") has two lines in innerText, but its raw text has NO gap between them
+                                # ("...DarshakAttend..."), and a regular expression is tested against the raw text. So match
+                                # the FIRST line only, as a prefix, when there is more than one line; a one-line label
+                                # must still match in full. Any run of white space inside a line is accepted.
+                                lines = [ln for ln in label.splitlines() if ln.strip()]
+                                head_re = r"\s+".join(re.escape(word) for word in lines[0].split())
+                                pattern = rf"^\s*{head_re}" + (r"\s*$" if len(lines) == 1 else "")
+                                page.locator("button:visible, a:visible").filter(
+                                    has_text=re.compile(pattern)).first.click(timeout=3000)
+                                page.wait_for_timeout(700)
+                                break
                 except Exception as exc:  # noqa: BLE001
-                    failed.append(f"{code} step {no}: {type(exc).__name__}")
+                    first_line = (str(exc).strip().splitlines() or [""])[0][:140]
+                    failed.append(f"{code} step {no}: {type(exc).__name__}: {first_line}")
+                    if base_name:
+                        entry[str(no)] = base_name
+                        stats["screen"] += 1
                     try:
                         page.evaluate(_CLEAR)
                     except Exception:  # noqa: BLE001
                         pass
             page.close()
+            state[code] = fingerprint
             save_manifest(manifest)
+            save_state(state)
         for ctx in sessions.values():
             ctx.close()
         browser.close()
 
     save_manifest(manifest)
-    print(f"Done: {made} step pictures made, {shared} steps share their screen's picture, {skipped} steps have no screen.")
+    save_state(state)
+    (AUTO / "report.json").write_text(json.dumps(report, indent=1, sort_keys=True), encoding="utf-8")
+    print(f"Done: {skipped_topics} topics were already up to date and left alone. "
+          f"{stats['framed']} steps with a red frame on what the step names, {stats['state']} steps showing the "
+          f"screen as it is at that step, {stats['screen']} steps with the screen's own picture, {stats['none']} steps without a screen.")
     for line in failed:
         print("  note:", line)
 

@@ -74,6 +74,33 @@ VIEWPORT = {"width": 1280, "height": 800}
 TAKEN: list[str] = []
 SKIPPED: list[str] = []
 FAILED: list[str] = []
+FORCE = False   # --force: retake pictures that already exist (by default only the MISSING ones are taken)
+
+# The pictures of each part, so a run can tell what is missing and leave everything else alone. A picture that can be taken only
+# on a fresh database (the registration-approval pictures, the Create My Family window) is not listed: it is never "missing".
+CORE_PICTURES = [
+    "member-sign-in-1.png", "member-sign-in-2.png", "member-sign-in-3.png", "member-forgot-password-1.png",
+    "admin-short-code-1.png", "admin-short-code-2.png", "admin-short-code-3.png",
+    "admin-user-accounts-1.png", "admin-create-account-1.png", "admin-user-detail-1.png",
+    "admin-reset-password-1.png", "admin-assign-role-1.png", "member-dashboard-1.png", "member-personal-1.png",
+    "member-membership-1.png", "member-personal-edit-1.png", "member-address-form-1.png", "member-sessions-1.png",
+    "member-apply-darshak-1.png", "member-sakha-transfer-1.png",
+]
+MEMBER_EXTRAS_PICTURES = ["member-family-1.png", "member-family-add-1.png", "member-attendance-family-1.png"]
+FAMILY_ROLES_PICTURES = ["member-family-menu-1.png", "member-family-make-head-1.png", "member-family-assign-admin-1.png"]
+ASSET_PICTURES = ["admin-property-detail-1.png", "admin-asset-maintenance-form-1.png", "admin-asset-statutory-form-1.png",
+                  "admin-asset-attach-document-1.png", "admin-asset-record-disposal-1.png"]
+CORRESPONDENCE_PICTURES = ["admin-corr-record-1.png", "admin-corr-responsible-1.png", "admin-corr-reopen-1.png"]
+FINANCE_PICTURES = ["admin-fin-txn-record-1.png", "admin-fin-move-window-1.png", "admin-fin-receipt-form-1.png",
+                    "admin-fin-receipt-issue-1.png", "admin-fin-fund-status-1.png"]
+ELECTION_PICTURES = ["admin-gov-election-page-1.png", "admin-gov-nomination-add-1.png", "admin-gov-result-declare-1.png",
+                     "admin-gov-reset-ballots-1.png"]
+AADHAAR_PICTURES = ["admin-aadhaar-confirm-1.png", "admin-aadhaar-reveal-1.png"]
+
+
+def missing(out, names):
+    """The pictures of `names` that are not on disk yet (all of them with --force)."""
+    return [n for n in names if FORCE or not (Path(out) / n).exists()]
 
 
 # ── small HTTP helpers (standard library) ──────────────────────────────
@@ -631,13 +658,17 @@ def capture_forms(base, out):
     """The 'press + New ...' pictures of the Admin Console. A failure is recorded and the run goes on."""
     from playwright.sync_api import sync_playwright
 
+    todo = [s for s in FORM_SHOTS if missing(out, [s[0]])]
+    if not todo:
+        print("  the Admin Console form pictures are all there")
+        return
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         ctx = browser.new_context(viewport={"width": VIEWPORT["width"], "height": 1300})
         page = ctx.new_page()
         sign_in(page, base, ADMIN_LOGIN, ADMIN_PASSWORD)
         page.close()
-        for name, tab, label in FORM_SHOTS:
+        for name, tab, label in todo:
             page = None
             try:
                 page = open_admin_tab(ctx, base, tab)
@@ -724,6 +755,13 @@ def capture_screens(base, out, person_id, tiers):
     """Every screen of the chosen tiers, in one browser run: all member screens, then all admin screens."""
     from playwright.sync_api import sync_playwright
 
+    wanted = []
+    for tier in tiers:
+        wanted += [f"member-screen-{k}.png" for k, _ in SCREEN_TIERS[tier]["member"]]
+        wanted += [f"admin-screen-{k}.png" for k, _ in SCREEN_TIERS[tier]["admin"]]
+    if not missing(out, wanted):
+        print("  the screen pictures are all there")
+        return
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
 
@@ -733,6 +771,8 @@ def capture_screens(base, out, person_id, tiers):
         page.goto(base + "/dashboard")
         for tier in tiers:
             for key, label in SCREEN_TIERS[tier]["member"]:
+                if not missing(out, [f"member-screen-{key}.png"]):
+                    continue
                 try:
                     click_nav(page, label)
                 except Exception as exc:  # noqa: BLE001
@@ -748,6 +788,8 @@ def capture_screens(base, out, person_id, tiers):
         page.close()
         for tier in tiers:
             for key, full_page in SCREEN_TIERS[tier]["admin"]:
+                if not missing(out, [f"admin-screen-{key}.png"]):
+                    continue
                 try:
                     page = open_admin_tab(ctx, base, key)
                 except Exception as exc:  # noqa: BLE001
@@ -1330,7 +1372,8 @@ def capture_aadhaar_window(base, out, token):
             visible_text(page, "Aadhaar number").wait_for(timeout=15000)
             page.wait_for_timeout(700)
             _ok(page, out, "admin-aadhaar-reveal-1.png")
-            _press(page, "Close")
+            # No "Close" press: both pictures are taken and the page is closed right below. The old press timed out (after the
+            # pictures were saved); why was not investigated, as nothing after this needs the window closed.
         except Exception as exc:  # noqa: BLE001
             _fail("Aadhaar pictures", exc)
         page.close()
@@ -1351,7 +1394,11 @@ def main():
                              "the family windows and the family attendance card; all = everything (default)")
     parser.add_argument("--tier", type=int, action="append", choices=sorted(SCREEN_TIERS),
                         help="screen-survey tier(s) to photograph; repeat for several; default every tier defined")
+    parser.add_argument("--force", action="store_true",
+                        help="retake pictures that already exist (by default only the MISSING ones are taken)")
     args = parser.parse_args()
+    global FORCE
+    FORCE = args.force
 
     base = args.base_url.rstrip("/")
     out = Path(args.out)
@@ -1363,8 +1410,12 @@ def main():
     sakha = ensure_test_sakha(base, token)
     person_id, is_pending = ensure_sample_member(base, token, sakha)
     if args.only in ("all", "core"):
-        print("Taking the task pictures")
-        capture(base, out, person_id, is_pending, sakha, args.reset_short_code)
+        # A pending sample member must be approved by this part, so it runs then even if every picture exists.
+        if is_pending or args.reset_short_code or missing(out, CORE_PICTURES):
+            print("Taking the task pictures")
+            capture(base, out, person_id, is_pending, sakha, args.reset_short_code)
+        else:
+            print("The task pictures are all there")
     if args.only in ("all", "screens"):
         if args.only == "screens" and is_pending:
             sys.exit("The sample member is still pending: run once without --only screens so it is approved first.")
@@ -1375,15 +1426,22 @@ def main():
             sys.exit("The sample member is still pending: run once without --only forms so it is approved first.")
         print("Taking the form and window pictures")
         capture_forms(base, out)
-        capture_member_extras(base, out, person_id, sakha)
-        print("Taking the pictures that need records (family menu, sample property)")
-        capture_family_roles(base, out, token, person_id, sakha)
-        capture_asset_windows(base, out, token, sakha)
-        capture_correspondence_record(base, out, token, sakha)
-        print("Taking the finance, election and Aadhaar pictures")
-        capture_finance_windows(base, out, token, sakha)
-        capture_election_windows(base, out, token, sakha)
-        capture_aadhaar_window(base, out, token)
+        parts = (
+            ("the family and the family attendance card", MEMBER_EXTRAS_PICTURES,
+             lambda: capture_member_extras(base, out, person_id, sakha)),
+            ("the family menu", FAMILY_ROLES_PICTURES, lambda: capture_family_roles(base, out, token, person_id, sakha)),
+            ("the property windows", ASSET_PICTURES, lambda: capture_asset_windows(base, out, token, sakha)),
+            ("the letter record", CORRESPONDENCE_PICTURES, lambda: capture_correspondence_record(base, out, token, sakha)),
+            ("the finance windows", FINANCE_PICTURES, lambda: capture_finance_windows(base, out, token, sakha)),
+            ("the election windows", ELECTION_PICTURES, lambda: capture_election_windows(base, out, token, sakha)),
+            ("the Aadhaar windows", AADHAAR_PICTURES, lambda: capture_aadhaar_window(base, out, token)),
+        )
+        for label, pictures, run_part in parts:
+            if missing(out, pictures):
+                print(f"Taking the pictures of {label}")
+                run_part()
+            else:
+                print(f"The pictures of {label} are all there")
     print(f"Done. {len(TAKEN)} pictures saved in {out}")
     for line in SKIPPED:
         print(f"  skipped: {line}")

@@ -1,0 +1,384 @@
+{
+ "ADMIN_GOV_ELECTION_STATUS-1": {
+  "framed": [
+   "Elections",
+   "Nominations",
+   "VOTING"
+  ],
+  "looked_for": [
+   "Advance status",
+   "Elections",
+   "Election goes in",
+   "SCHEDULED",
+   "NOMINATION",
+   "VOTING",
+   "COMPLETED"
+  ]
+ },
+ "ADMIN_GOV_ELECTION_STATUS-2": {
+  "framed": [
+   "Nominations",
+   "CANCELLED"
+  ],
+  "looked_for": [
+   "No further transitions",
+   "SCHEDULED",
+   "NOMINATION or VOTING can",
+   "CANCELLED",
+   "COMPLETED or CANCELLED election"
+  ]
+ },
+ "ADMIN_GOV_ELECTION_STATUS-3": {
+  "framed": [
+   "CANCELLED"
+  ],
+  "looked_for": [
+   "Cancel this election?",
+   "Cancel Election",
+   "CANCELLED",
+   "Cancel Election asks Press"
+  ]
+ },
+ "ADMIN_GOV_ELECTION_STATUS-4": {
+  "framed": [
+   "Nominations",
+   "VOTING",
+   "Elections"
+  ],
+  "looked_for": [
+   "NOMINATION",
+   "Votes can be cast",
+   "VOTING",
+   "Ballots can be reset",
+   "Election in VOTING or",
+   "COMPLETED"
+  ]
+ },
+ "ADMIN_GOV_ELECTION_STATUS-5": {
+  "framed": [
+   "CANCELLED",
+   "Nominations"
+  ],
+  "looked_for": [
+   "Outside your reach you see",
+   "Cannot move a Election",
+   "SCHEDULED to VOTING",
+   "Allowed next",
+   "CANCELLED",
+   "NOMINATION"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-1": {
+  "framed": [
+   "Nominations"
+  ],
+  "looked_for": [
+   "Moving an election to its next stage",
+   "Nominations are not open for this election (its status is 'SCHEDULED', not 'NOMINATION')",
+   "First move the election",
+   "NOMINATION"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-3": {
+  "framed": [],
+  "looked_for": [
+   "Select",
+   "Position from"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-4": {
+  "framed": [],
+  "looked_for": [
+   "Candidate (member)",
+   "Search member",
+   "Proposer (optional)"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-5": {
+  "framed": [],
+  "looked_for": [
+   "Saving",
+   "Select a position",
+   "Select a candidate",
+   "Nominate",
+   "NOMINATED",
+   "Did you press it",
+   "Did you"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-6": {
+  "framed": [],
+  "looked_for": [
+   "Associate members may not stand for any elected post, per the Bye-Law (GOV-BR-043)",
+   "Nominating a probationary candidate (Parichalak only)",
+   "Who may stand",
+   "NSS member",
+   "Associate or Honorary",
+   "Probationary",
+   "Darshaka",
+   "Darshaka may not stand"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-7": {
+  "framed": [],
+  "looked_for": [
+   "NSS member",
+   "Sangha Sevi record",
+   "Name of the Sakha",
+   "Name of the organization"
+  ]
+ },
+ "ADMIN_GOV_NOMINATIONS-8": {
+  "framed": [
+   "Nominations"
+  ],
+  "looked_for": [
+   "Accept or Reject on",
+   "NOMINATED and the election",
+   "NOMINATION",
+   "ACCEPTED candidate",
+   "Nomination status can only",
+   "STATUS'"
+  ]
+ },
+ "ADMIN_GOV_RESET-1": {
+  "framed": [
+   "VOTING",
+   "Elections",
+   "Nominations"
+  ],
+  "looked_for": [
+   "Resetting clears the votes",
+   "VOTING",
+   "Election only",
+   "Nomination cycle"
+  ]
+ },
+ "ADMIN_GOV_RESET-3": {
+  "framed": [],
+  "looked_for": [
+   "President (unilateral)",
+   "Admin with President approval",
+   "Approving President",
+   "Search member",
+   "Authority",
+   "President of the body",
+   "President of that body",
+   "Name that President in"
+  ]
+ },
+ "ADMIN_GOV_RESET-4": {
+  "framed": [],
+  "looked_for": [
+   "Whole election",
+   "Scope"
+  ]
+ },
+ "ADMIN_GOV_RESET-5": {
+  "framed": [],
+  "looked_for": [
+   "Why are the ballots being reset?",
+   "Reason",
+   "Reason is kept"
+  ]
+ },
+ "ADMIN_GOV_RESET-6": {
+  "framed": [
+   "Reset ballots"
+  ],
+  "looked_for": [
+   "Reset ballots",
+   "This permanently deletes the cast ballots in scope. Continue?",
+   "Reset Ballots",
+   "Reset Ballots asks Press"
+  ]
+ },
+ "ADMIN_GOV_RESET-7": {
+  "framed": [],
+  "looked_for": [
+   "Reset complete (PRESIDENT_UNILATERAL): removed 4 ballot(s) and 4 participation record(s)",
+   "Ballots Reset opens"
+  ]
+ },
+ "ADMIN_GOV_RESET-8": {
+  "framed": [
+   "VOTING"
+  ],
+  "looked_for": [
+   "A reason (min 3 characters) is required",
+   "Select the approving President",
+   "PRESIDENT_UNILATERAL requires the caller to be this election body's sitting President",
+   "president_person_pk is not the sitting President of this election's body",
+   "Sometimes the system says",
+   "Ballots can only be",
+   "VOTING",
+   "STATUS'"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-2": {
+  "framed": [],
+  "looked_for": [
+   "\u2014 none (vacant/tie)",
+   "Position",
+   "Winning",
+   "ACCEPTED candidates for that"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-3": {
+  "framed": [
+   "Elections",
+   "Nominations"
+  ],
+  "looked_for": [
+   "Status",
+   "Election offers DECLARED",
+   "UNCONTESTED",
+   "TIE or VACANT",
+   "Nomination cycle offers only",
+   "UNCONTESTED or VACANT"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-4": {
+  "framed": [],
+  "looked_for": [
+   "Saving",
+   "Select a position",
+   "Declare"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-5": {
+  "framed": [
+   "Results",
+   "Elections",
+   "VOTING",
+   "Nominations"
+  ],
+  "looked_for": [
+   "A Nomination cycle sees",
+   "Another message is",
+   "A last message is",
+   "Results cannot be declared",
+   "STATUS",
+   "Election cycle declares",
+   "Voting first",
+   "Nomination cycle declares its",
+   "Nomination first"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-6": {
+  "framed": [],
+  "looked_for": [
+   "Apply \u2192 Assignment",
+   "Apply this result \u2014 create a governance assignment for Name?",
+   "Apply",
+   "Declaring a result does",
+   "Apply Result asks Press"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-7": {
+  "framed": [],
+  "looked_for": [
+   "Election result applied \u2014 body member assignment created",
+   "Result Applied says The",
+   "Today is the start",
+   "Assignments"
+  ]
+ },
+ "ADMIN_GOV_RESULTS-8": {
+  "framed": [],
+  "looked_for": [
+   "Another reason is that someone already holds the post",
+   "A third reason is that the rules of the body forbid it. These rules are listed in",
+   "Sometimes the system says",
+   "NSS member",
+   "Sangha Sevi record",
+   "End the existing one",
+   "Putting a member in",
+   "Assignments"
+  ]
+ },
+ "ADMIN_USER_DETAIL-2": {
+  "framed": [
+   "Account Details",
+   "Person ID",
+   "Sangha Sevi ID",
+   "Name"
+  ],
+  "looked_for": [
+   "Local Sakha No. (Darshak)",
+   "at",
+   "Account Details card",
+   "Person ID",
+   "Sangha Sevi ID",
+   "Name and Sakha Sangha",
+   "Sakha is a local",
+   "Local"
+  ]
+ },
+ "ADMIN_USER_DETAIL-3": {
+  "framed": [
+   "Status",
+   "Force PW Change",
+   "Failed Attempts",
+   "Locked Until"
+  ],
+  "looked_for": [
+   "Status tells if the",
+   "Force PW Change says",
+   "Yes or No",
+   "Failed Attempts counts wrong",
+   "Locked Until is the",
+   "Last Login is the"
+  ]
+ },
+ "ADMIN_USER_DETAIL-4": {
+  "framed": [
+   "Lock Account",
+   "Reset Password",
+   "Profile details"
+  ],
+  "looked_for": [
+   "Activate shows if the",
+   "Locked or Pending Approval",
+   "Lock Account shows if",
+   "Active",
+   "Reset Password",
+   "Profile details and Delete"
+  ]
+ },
+ "ADMIN_USER_DETAIL-5": {
+  "framed": [],
+  "looked_for": [
+   "This account has been deleted (INACTIVE). Set a new password to reactivate it",
+   "Activating, locking, deleting or reactivating an account",
+   "Inactive",
+   "New Password field and",
+   "Reactivate button",
+   "Read to learn how"
+  ]
+ },
+ "ADMIN_USER_DETAIL-6": {
+  "framed": [
+   "Role Assignments"
+  ],
+  "looked_for": [
+   "No roles assigned",
+   "Your role",
+   "Giving or taking away a role",
+   "Role Assignments is a",
+   "Role",
+   "Scope",
+   "Organization",
+   "Active and Assigned",
+   "Active shows a tick"
+  ]
+ },
+ "ADMIN_USER_DETAIL-7": {
+  "framed": [],
+  "looked_for": [
+   "Auto-Granted Access",
+   "President or Secretary",
+   "Revoke"
+  ]
+ }
+}

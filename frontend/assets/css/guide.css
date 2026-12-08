@@ -138,16 +138,39 @@
 
 .guide-page .guide-figure {
     margin: 0.5rem 0 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
 }
 
 .guide-page .guide-shot {
     display: block;
+    width: auto;
     max-width: 100%;
     height: auto;
     border: 1px solid #e2e8f0;
     border-radius: 0.5rem;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     cursor: zoom-in;
+}
+
+/* A flex or grid child never shrinks below its content unless told it may: without these a wide picture pushed the page
+   wider than the window and ran out of its card. */
+.guide-page .main-content,
+.guide-page .content-area,
+.guide-page .guide-body,
+.guide-page .guide-section,
+.guide-page .guide-topics,
+.guide-page .guide-topic,
+.guide-page .guide-topic-body,
+.guide-page .guide-steps,
+.guide-page .guide-step {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.guide-page .guide-topic-body {
+    overflow: hidden;
 }
 
 .guide-page .guide-caption {

@@ -47,6 +47,66 @@ def test_labels_are_the_quoted_words_then_the_word_after_press():
     assert len(s.extract_labels('"aa" "bb" "cc" "dd" "ee" "ff"')) == 4
 
 
+def test_plain_names_in_a_step_are_found_with_their_shorter_forms_and_never_the_filler_words():
+    s = _script()
+    groups = s.extract_phrases("Type the Scope name. You must fill it in. Then press Save.")
+    flat = [v for g in groups for v in g]
+    assert ["Scope name", "Scope"] in groups
+    assert "Type" not in flat and "You" not in flat and "Then" not in flat
+    items = s.search_items('Press "+ New fund". Type the Fund name.')
+    assert items[0] == {"v": ["+ New fund"], "strict": False}
+    assert any(i["strict"] and i["v"][0] == "Fund name" for i in items)
+    assert len(items) <= 10
+
+
+def test_the_public_pages_and_the_sample_record_rows_are_listed():
+    s = _script()
+    assert s.OVERRIDES["MEMBER_SIGN_IN"] == ("public", "login")
+    assert s.OVERRIDES["MEMBER_REGISTER"] == ("public", "register")
+    import re
+    assert any(re.match(p, "ADMIN_CORR_RECORD") for p, _ in s.PRE_CLICK)
+    assert any(re.match(p, "ADMIN_ASSET_LIFECYCLE") for p, _ in s.PRE_CLICK)
+    assert not any(re.match(p, "ADMIN_FIN_TXN_TOUR") for p, _ in s.PRE_CLICK)
+
+
+def test_a_topic_is_retaken_only_when_its_text_or_screen_changes():
+    s = _script()
+    rows = [(1, "Press Save.", None), (2, "Done.", None)]
+    same = s.topic_fingerprint("T", ("admin", "users"), list(reversed(rows)))
+    assert s.topic_fingerprint("T", ("admin", "users"), rows) == same            # the order of the list does not matter
+    assert s.topic_fingerprint("T", ("admin", "users"), [(1, "Press Save now.", None), (2, "Done.", None)]) != same
+    assert s.topic_fingerprint("T", ("admin", "claims"), rows) != same           # another screen
+    assert s.topic_fingerprint("T", ("admin", "users"), rows + [(3, "A new step.", None)]) != same
+
+
+def test_the_main_capture_script_takes_only_missing_pictures(tmp_path):
+    spec = importlib.util.spec_from_file_location("cap", REPO / "scripts" / "capture_guide_screenshots.py")
+    cap = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cap)
+    (tmp_path / "there.png").write_bytes(b"x")
+    assert cap.missing(tmp_path, ["there.png", "new.png"]) == ["new.png"]
+    cap.FORCE = True
+    try:
+        assert cap.missing(tmp_path, ["there.png", "new.png"]) == ["there.png", "new.png"]
+    finally:
+        cap.FORCE = False
+
+
+def test_the_picture_lists_of_each_part_name_pictures_the_guide_uses():
+    """A list that names a picture no guide step uses would make a part run again and again for nothing."""
+    import re
+
+    cap_spec = importlib.util.spec_from_file_location("cap2", REPO / "scripts" / "capture_guide_screenshots.py")
+    cap = importlib.util.module_from_spec(cap_spec)
+    cap_spec.loader.exec_module(cap)
+    named = set()
+    for seed in (REPO / "database" / "seed" / "15_guide").glob("*.sql"):
+        named |= set(re.findall(r"'([A-Za-z0-9-]+\.png)'", seed.read_text(encoding="utf-8")))
+    for names in (cap.CORE_PICTURES, cap.MEMBER_EXTRAS_PICTURES, cap.FAMILY_ROLES_PICTURES, cap.ASSET_PICTURES,
+                  cap.CORRESPONDENCE_PICTURES, cap.FINANCE_PICTURES, cap.ELECTION_PICTURES, cap.AADHAAR_PICTURES):
+        assert set(names) <= named, sorted(set(names) - named)
+
+
 def test_only_buttons_that_merely_open_something_may_be_pressed():
     s = _script()
     for ok in ("+ New Election", "+ Add Value", "Edit", "Reopen…", "Request removal", "Apply for Darshak", "Reset…"):
@@ -67,7 +127,9 @@ def test_every_guide_topic_has_a_screen_or_is_listed_as_having_none():
         if screen is None:
             continue
         kind, key = screen
-        assert kind in ("admin", "member") and code.startswith(kind.upper() + "_"), (code, screen)
+        assert kind in ("admin", "member", "public"), (code, screen)
+        if kind != "public":
+            assert code.startswith(kind.upper() + "_"), (code, screen)
 
 
 def test_the_screens_named_exist_in_the_app():
@@ -84,6 +146,6 @@ def test_the_screens_named_exist_in_the_app():
         if not screen or screen == "UNMAPPED":
             continue
         kind, key = screen
-        if key.startswith("nav:"):
+        if key.startswith("nav:") or kind == "public":
             continue
         assert key in (admin_keys if kind == "admin" else member_keys), (code, screen)
