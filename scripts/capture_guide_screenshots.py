@@ -1103,8 +1103,9 @@ def _fail(label, exc):
     print(f"  FAILED {label}: {type(exc).__name__}: {str(exc)[:150]}")
 
 
-def ensure_finance_records(base, token, sakha):
-    """The scope, a head, a DRAFT income and a DRAFT fund for the test Sakha. Returns a dict or None."""
+def ensure_finance_records(base, token, sakha, make_entry=True):
+    """The scope, a head, a DRAFT income and a DRAFT fund for the test Sakha. Returns a dict or None.
+    make_entry=False: only the OPEN year and the scope (what an expense of the sample officer needs)."""
     org = sakha["organization_pk"]
     status, years = call(base, "GET", "/api/v1/finance/years", token=token)
     year = next((y for y in (years or {}).get("items", []) if y.get("status") == "OPEN"), None) if status == 200 else None
@@ -1123,6 +1124,8 @@ def ensure_finance_records(base, token, sakha):
             FAILED.append(f"finance pictures: scope not created ({status}): {str(scope)[:150]}")
             return None
     scope_pk = first_pk(scope, "financial_scope_pk")
+    if not make_entry:
+        return {"year_pk": year_pk, "scope_pk": scope_pk}
     status, heads = call(base, "GET", f"/api/v1/finance/heads?organization_pk={org}&page_size=100", token=token)
     head = next((h for h in (heads or {}).get("items", []) if h.get("head_name") == "Guide sample contribution"), None) \
         if status == 200 else None
@@ -1251,21 +1254,9 @@ def ensure_sample_election(base, token, sakha):
     existing = next((e for e in (listed or {}).get("items", []) if e.get("election_name") == name), None) \
         if status == 200 and isinstance(listed, dict) else None
     if existing is None:
-        status, bodies = call(base, "GET", f"/api/v1/governance/bodies?organization_pk={org}&page_size=100", token=token)
-        body = next(iter((bodies or {}).get("items", [])), None) if status == 200 else None
+        body = ensure_sakha_body(base, token, sakha)
         if body is None:
-            status, types = call(base, "GET", "/api/v1/governance/body-types", token=token)
-            btype = next((t for t in (types or []) if t.get("body_type_code") == "SAKHA_GOVERNING_BODY"), None) \
-                if status == 200 else None
-            if btype is None:
-                FAILED.append("election pictures: no SAKHA_GOVERNING_BODY body type")
-                return None
-            status, body = call(base, "POST", "/api/v1/governance/bodies", {
-                "body_type_master_pk": first_pk(btype, "body_type_master_pk"), "body_code": "GSS-GB",
-                "body_name": "Guide Sample Sakha Governing Body", "organization_pk": org}, token=token)
-            if status != 201:
-                FAILED.append(f"election pictures: body not created ({status}): {str(body)[:150]}")
-                return None
+            return None
         status, election = call(base, "POST", "/api/v1/governance/elections", {
             "election_code": "GSS-GUIDE-2026", "body_master_pk": first_pk(body, "body_master_pk"),
             "organization_pk": org, "election_name": name, "election_type": "ELECTION",
@@ -1379,6 +1370,116 @@ def capture_aadhaar_window(base, out, token):
         page.close()
         ctx.close()
         browser.close()
+
+
+
+# ── The "Guide Officer": a member who holds a role, a seat and has a task waiting ─────────────────────────────────
+# The member screens "Attendance Register" (needs the marker role) and "Finance approvals" (appears only when an entry waits
+# for the member's own approval) never open for the ordinary sample member. A third dummy member, "Guide Officer", gets exactly
+# what they need, so those two screens (and the "How your admin access works" account page) can be photographed. Nothing here
+# touches P2 / P3, so their pictures keep showing an ordinary member.
+OFFICER_EMAIL = "guide.officer@example.com"
+
+
+def ensure_sakha_body(base, token, sakha):
+    """The test Sakha's Governing Body (created when it has none). Returns the body, or None."""
+    org = sakha["organization_pk"]
+    status, bodies = call(base, "GET", f"/api/v1/governance/bodies?organization_pk={org}&page_size=100", token=token)
+    items = (bodies or {}).get("items", []) if status == 200 and isinstance(bodies, dict) else []
+    body = next((b for b in items if b.get("body_type_code") == "SAKHA_GOVERNING_BODY"), None) or next(iter(items), None)
+    if body is not None:
+        return body
+    status, types = call(base, "GET", "/api/v1/governance/body-types", token=token)
+    btype = next((t for t in (types or []) if t.get("body_type_code") == "SAKHA_GOVERNING_BODY"), None) if status == 200 else None
+    if btype is None:
+        FAILED.append("no SAKHA_GOVERNING_BODY body type")
+        return None
+    status, body = call(base, "POST", "/api/v1/governance/bodies", {
+        "body_type_master_pk": first_pk(btype, "body_type_master_pk"), "body_code": "GSS-GB",
+        "body_name": "Guide Sample Sakha Governing Body", "organization_pk": org}, token=token)
+    if status != 201:
+        FAILED.append(f"the Sakha's body was not created ({status}): {str(body)[:150]}")
+        return None
+    return body
+
+
+def ensure_officer_setup(base, token, sakha):
+    """Register and approve 'Guide Officer'; give the attendance-marker role for the test Sakha; seat them as its Treasurer;
+    leave one expense waiting for their approval. Re-runnable. Returns the officer's login id (person id), or None."""
+    org = sakha["organization_pk"]
+    pending = find_sample_claim(base, token, "PENDING", "guide officer")
+    if pending is None and find_sample_claim(base, token, "APPROVED", "guide officer") is None:
+        register_dummy_member(base, sakha, "Guide", "Officer", OFFICER_EMAIL)
+        pending = find_sample_claim(base, token, "PENDING", "guide officer")
+    if pending is not None:
+        approve_pending_claim(base, token, "guide officer")
+    claim = find_sample_claim(base, token, "APPROVED", "guide officer")
+    if claim is None:
+        FAILED.append("the sample officer could not be registered and approved")
+        return None
+    person_pk, login_id = claim["person_pk"], claim["person_id"]
+
+    status, users = call(base, "GET", "/api/v1/admin/users?search=Guide%20Officer&page_size=50", token=token)
+    account = next((u for u in (users or {}).get("users", []) if str(u.get("person_pk")) == str(person_pk)), None) \
+        if status == 200 and isinstance(users, dict) else None
+    if account is None:
+        FAILED.append("the sample officer's account was not found")
+        return None
+    status, body = call(base, "POST", f"/api/v1/admin/users/{account['user_account_pk']}/roles",
+                        {"role_code": "NSS_ERP_ATTENDANCE_MARKER", "scope_level": "SAKHA", "organization_pk": org}, token=token)
+    if status not in (200, 201, 409):
+        FAILED.append(f"the marker role was not given ({status}): {str(body)[:150]}")
+
+    # the Treasurer seat of the test Sakha's Governing Body
+    status, found = call(base, "GET", "/api/v1/membership/search?q=Guide%20Officer&limit=50", token=token)
+    member = next((m for m in (found or {}).get("members", []) if str(m.get("person_pk")) == str(person_pk)), None) \
+        if status == 200 and isinstance(found, dict) else None
+    body_row = ensure_sakha_body(base, token, sakha)
+    status, positions = call(base, "GET", "/api/v1/governance/positions", token=token)
+    treasurer = next((p for p in (positions or []) if p.get("position_code") == "TREASURER"), None) if status == 200 else None
+    if member and body_row and treasurer:
+        status, body = call(base, "POST", f"/api/v1/governance/bodies/{first_pk(body_row, 'body_master_pk')}/assignments", {
+            "position_master_pk": first_pk(treasurer, "position_master_pk"), "person_pk": person_pk,
+            "sangha_sevi_pk": first_pk(member, "sangha_sevi_pk"), "effective_from": _today()}, token=token)
+        if status not in (200, 201, 409):
+            FAILED.append(f"the Treasurer seat was not given ({status}): {str(body)[:150]}")
+    else:
+        FAILED.append("the Treasurer seat could not be prepared (member, body or position not found)")
+
+    ensure_waiting_expense(base, token, sakha)
+    return login_id
+
+
+def ensure_waiting_expense(base, token, sakha):
+    """One EXPENSE of the test Sakha, with its bill, submitted: it now waits for the seated Treasurer."""
+    org = sakha["organization_pk"]
+    rec = ensure_finance_records(base, token, sakha, make_entry=False)
+    if rec is None:
+        return
+    status, heads = call(base, "GET", f"/api/v1/finance/heads?organization_pk={org}&page_size=100", token=token)
+    head = next((h for h in (heads or {}).get("items", []) if h.get("head_code") == "GUIDE_SAMPLE_EXPENSE"), None) \
+        if status == 200 else None
+    if head is None:
+        status, head = call(base, "POST", "/api/v1/finance/heads", {
+            "organization_pk": org, "head_code": "GUIDE_SAMPLE_EXPENSE", "head_name": "Guide sample expense",
+            "direction": "EXPENSE"}, token=token)
+        if status != 201:
+            FAILED.append(f"the sample expense head was not created ({status}): {str(head)[:150]}")
+            return
+    status, txn = call(base, "POST", "/api/v1/finance/transactions", {
+        "financial_year_pk": rec["year_pk"], "financial_scope_pk": rec["scope_pk"], "transaction_type": "EXPENSE",
+        "finance_head_pk": first_pk(head, "finance_head_pk"), "amount": 300, "transaction_date": _today(),
+        "description": "Guide sample expense waiting for approval"}, token=token)
+    if status != 201:
+        FAILED.append(f"the sample expense was not created ({status}): {str(txn)[:150]}")
+        return
+    pk = first_pk(txn, "financial_transaction_pk")
+    call(base, "POST", f"/api/v1/finance/transactions/{pk}/bills", {
+        "vendor_name": "Sample Shop", "bill_number": "GS-1", "bill_date": _today(), "amount": 300}, token=token)
+    status, moved = call(base, "POST", f"/api/v1/finance/transactions/{pk}/transition",
+                         {"status": "PENDING_APPROVAL"}, token=token)
+    if status != 200:
+        FAILED.append(f"the sample expense could not be submitted ({status}): {str(moved)[:150]}")
 
 
 

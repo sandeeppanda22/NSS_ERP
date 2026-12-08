@@ -39,7 +39,11 @@ sys.path.insert(0, str(REPO))
 # Topics whose screen cannot be read from their code. ("admin"|"member", screen key) or None = no screen of its own
 # (the topic is about signing in, the guide itself, ...): those steps get no automatic picture.
 OVERRIDES = {
-    "ADMIN_ACCESS_EXPLAINED": None,
+    "ADMIN_ACCESS_EXPLAINED": ("admin", "users"),     # photographed on the account page of the sample officer (role + scope)
+    "MEMBER_ATT_REG_CREATE": ("member", "attendanceRegister"),
+    "MEMBER_ATT_REG_MARK": ("member", "attendanceRegister"),
+    "MEMBER_ATT_REG_CONFLICTS": ("member", "attendanceRegister"),
+    "MEMBER_FIN_APPROVE": ("member", "finApprovals"),
     "ADMIN_SET_SAKHA_SHORT_CODE": ("admin", "organizations"),
     # accounts (the windows are opened from the Users list)
     "ADMIN_ACCOUNT_STATUS": ("admin", "users"),
@@ -81,9 +85,12 @@ OVERRIDES = {
     "ADMIN_GOV_RESET": ("admin", "govElections"),
     "ADMIN_GOV_RESULTS": ("admin", "govElections"),
 }
+OFFICER_SCREENS = {"attendanceRegister": "Attendance Register", "finApprovals": "Finance approvals"}   # key -> menu name
+
 # Topics about ONE record: the sample record is opened first (a row of the screen's list), so the steps are photographed
 # on the record's own page. (topic-code pattern, the text of the row to press).
 PRE_CLICK = (
+    (r"^ADMIN_ACCESS_EXPLAINED$", "Guide Officer"),
     (r"^ADMIN_USER_DETAIL$", "Guide Sample"),
     (r"^ADMIN_ASSET_(ACCESS|ARCHIVE|ASSIGN_CUSTODIAN|DOCUMENTS|EDIT|LIFECYCLE|MAINTENANCE|STATUTORY|TRANSFER_CUSTODY)$",
      "Guide Sample Property"),
@@ -197,6 +204,11 @@ def topic_screens(topic_codes):
                 best, best_len = screen, shared
         # ADMIN_<AREA>_... must agree at least on the area; on a tie the first tour of the area wins
         result[code] = best if best_len >= 2 else "UNMAPPED"
+    # Two member screens open only for a member who holds a task (the attendance marker; the approver with an entry waiting):
+    # they are photographed as the sample OFFICER, never as the ordinary sample member.
+    for code, screen in list(result.items()):
+        if screen and screen != "UNMAPPED" and screen[0] == "member" and screen[1] in OFFICER_SCREENS:
+            result[code] = ("officer", screen[1])
     return result
 
 
@@ -350,14 +362,24 @@ def run(base, only, force):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         sessions = {}
+        officer = {"id": None}
+
+        def officer_login():
+            """The sample officer (marker role, Treasurer seat, an expense waiting), made on first use."""
+            if officer["id"] is None:
+                officer["id"] = cap.ensure_officer_setup(base, token, sakha) or ""
+            return officer["id"]
 
         def session(kind):
             if kind not in sessions:
                 ctx = browser.new_context(viewport=cap.VIEWPORT)
                 if kind != "public":
+                    who = {"admin": cap.ADMIN_LOGIN, "member": person_id, "officer": None}[kind] or officer_login()
+                    if not who:
+                        ctx.close()
+                        raise RuntimeError("the sample officer could not be prepared")
                     page = ctx.new_page()
-                    cap.sign_in(page, base, cap.ADMIN_LOGIN if kind == "admin" else person_id,
-                                cap.ADMIN_PASSWORD if kind == "admin" else cap.MEMBER_PASSWORD)
+                    cap.sign_in(page, base, who, cap.ADMIN_PASSWORD if kind == "admin" else cap.MEMBER_PASSWORD)
                     page.close()
                 sessions[kind] = ctx
             return sessions[kind]
@@ -396,10 +418,16 @@ def run(base, only, force):
             entry.clear()
             page = None
             try:
+                if any(re.match(pattern, code) and row_text == "Guide Officer" for pattern, row_text in PRE_CLICK):
+                    officer_login()                       # the account page of the sample officer must exist first
                 page = session(kind).new_page()
                 page.on("dialog", lambda d: d.dismiss())
                 if kind == "public":
                     page.goto(f"{base}/{key}")
+                elif kind == "officer":
+                    page.goto(base + "/dashboard")
+                    cap.settle(page)
+                    press_nav(page, OFFICER_SCREENS[key])
                 elif kind == "admin" and key.startswith("nav:"):
                     page.goto(f"{base}/admin")
                     press_nav(page, key[4:])

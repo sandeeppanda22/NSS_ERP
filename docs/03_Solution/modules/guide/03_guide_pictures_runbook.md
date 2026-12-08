@@ -81,9 +81,12 @@ Run everything from the repository root.
 
 ## 7. Known gaps
 
-* Topics of the member **Attendance Register** and member **Finance approvals** have no step pictures: the sample member holds no
-  marker or approver role, so those screens never open.
-* The topic **How your admin access works** has no screen of its own.
+* The member **Attendance Register** and **Finance approvals** screens open only for a member who holds a task. The step-picture
+  script makes a third dummy member, **"Guide Officer"**, for them (`ensure_officer_setup` in `capture_guide_screenshots.py`): the
+  attendance-marker role for the test Sakha, the Treasurer seat of the test Sakha's Governing Body, and one sample expense
+  (with its bill) submitted so that it waits for the Treasurer. Those topics are photographed signed in as the officer; the
+  ordinary sample member (`P2`) is never given a role. The officer is also the person shown on the account page for the topic
+  **How your admin access works**. A rebuild removes the officer; the script makes them again when a picture is missing.
 * The "+ New year" form of Finance cannot be photographed while the current financial year is open (the button is hidden by design).
 * A step that names nothing on the screen (an explanation) shows the screen as it is at that moment, with no red frame.
 * A picture frame can still land on the wrong thing now and then: send the topic code and step number and it is fixed in

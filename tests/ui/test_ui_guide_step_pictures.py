@@ -79,6 +79,28 @@ def test_a_topic_is_retaken_only_when_its_text_or_screen_changes():
     assert s.topic_fingerprint("T", ("admin", "users"), rows + [(3, "A new step.", None)]) != same
 
 
+def test_the_two_task_gated_member_screens_are_photographed_as_the_sample_officer():
+    s = _script()
+    audiences, _ = s.read_seed()
+    screens = s.topic_screens(sorted(audiences))
+    for code in ("MEMBER_ATT_REGISTER_TOUR", "MEMBER_ATT_REG_MARK", "MEMBER_FIN_APPROVALS_TOUR", "MEMBER_FIN_APPROVE"):
+        assert screens[code][0] == "officer", code
+    # ordinary member topics stay with the ordinary sample member
+    assert screens["MEMBER_FAMILY"][0] == "member"
+    assert screens["ADMIN_ACCESS_EXPLAINED"] == ("admin", "users")
+
+
+def test_the_officer_setup_gives_only_what_the_two_screens_need():
+    spec = importlib.util.spec_from_file_location("cap3", REPO / "scripts" / "capture_guide_screenshots.py")
+    cap = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cap)
+    source = (REPO / "scripts" / "capture_guide_screenshots.py").read_text(encoding="utf-8")
+    body = source.split("def ensure_officer_setup", 1)[1].split("\ndef ensure_waiting_expense", 1)[0]
+    assert "NSS_ERP_ATTENDANCE_MARKER" in body and '"TREASURER"' in body       # the marker role and the Treasurer seat
+    assert "NSS_ERP_ADMIN" not in body                                          # never an administrator role
+    assert callable(cap.ensure_waiting_expense) and callable(cap.ensure_sakha_body)
+
+
 def test_the_main_capture_script_takes_only_missing_pictures(tmp_path):
     spec = importlib.util.spec_from_file_location("cap", REPO / "scripts" / "capture_guide_screenshots.py")
     cap = importlib.util.module_from_spec(spec)
@@ -127,9 +149,11 @@ def test_every_guide_topic_has_a_screen_or_is_listed_as_having_none():
         if screen is None:
             continue
         kind, key = screen
-        assert kind in ("admin", "member", "public"), (code, screen)
-        if kind != "public":
+        assert kind in ("admin", "member", "public", "officer"), (code, screen)
+        if kind in ("admin", "member"):
             assert code.startswith(kind.upper() + "_"), (code, screen)
+        if kind == "officer":
+            assert code.startswith("MEMBER_") and key in s.OFFICER_SCREENS, (code, screen)
 
 
 def test_the_screens_named_exist_in_the_app():
