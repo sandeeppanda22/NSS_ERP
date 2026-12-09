@@ -168,7 +168,10 @@ class TestCancelledAndDraftReceipts:
         assert text.count("CANCELLED") >= 3 and "Entered twice" in text and "not valid" in text
         assert client.get(mine(paid["receipt_pk"]), headers=plain_member_h).status_code == 404
 
-    def test_a_draft_receipt_is_not_downloadable_until_it_is_issued(self, client, paid, admin_h, plain_member_h):
+    def test_a_draft_receipt_is_not_downloadable_until_it_is_issued(self, client, paid, admin_h, plain_member_h, write_conn):
+        # A new receipt is made in THE current year (the latest OPEN one). The shared test helpers may have opened a later test-only year,
+        # while the payment was booked into the year covering today: put those back to PLANNED so today's year is the current one.
+        write_conn.cursor().execute("UPDATE nss.financial_year SET status = 'PLANNED' WHERE status = 'OPEN' AND start_date > CURRENT_DATE")
         move(client, admin_h, "receipts", paid["receipt_pk"], "CANCELLED", remarks="Replacing it")
         draft = client.post(f"{BASE}/transactions/{paid['txn_pk']}/receipts", json={"receipt_date": paid["request"]["paid_at"][:10], "amount": "300.00"}, headers=admin_h)
         assert draft.status_code == 201, draft.text

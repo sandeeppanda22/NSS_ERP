@@ -71,6 +71,8 @@ ALLOW_LIST: dict[str, list[str]] = {
     "database/seed/02_organization/06_id_sequence_org_sync.sql": ["('SAKHA_SANGHA',"],
     "database/seed/02_organization/05_sakha_branches.sql": ["= 'SAKHA_SANGHA'"],       # the 175 real branches are SAKHA_SANGHA
     "database/seed/08_governance/03_body_master.sql": ["= 'SAKHA_SANGHA'"],            # Asana shells: 04_sakha_asana_*_patch.sql
+    # ── Finance approval rules: one starting row per stored organization TYPE (the Asana has its own rows right below) ──
+    "database/seed/12_finance/08_finance_approval_rule_seed.sql": ["('SAKHA_SANGHA', 'SAKHA_GOVERNING_BODY',"],
     # ── frontend: dashboard "level" keys, creation form, wing parent map ──
     "frontend/assets/js/admin.js": [
         '{ typeCode: "SAKHA_SANGHA", label: "Sakha" },',          # DASHBOARD_LEVELS canonical Sakha level (NSS.orgLevelTypes widens it)

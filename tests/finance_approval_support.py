@@ -57,7 +57,21 @@ def name_acting(write_conn, org_pk, position_code: str, person: dict) -> None:
     )
 
 
+def end_acting(write_conn, org_pk) -> None:
+    """
+    Remove every acting-cover record on the Sakha's Governing Body. The test database is rolled back per MODULE, not per test, so a
+    delegate named by one test (name_acting) would otherwise still stand in the seat for every later test and take the step from the
+    real seat holder. Soft-deleted, because the writer role has no DELETE.
+    """
+    write_conn.cursor().execute(
+        "UPDATE nss.acting_position_assignment SET is_active = FALSE, deleted_at = CURRENT_TIMESTAMP, acting_status = 'ENDED' "
+        "WHERE is_active = TRUE AND body_master_pk IN (SELECT bm.body_master_pk FROM nss.body_master bm "
+        "JOIN nss.body_type_master bt ON bt.body_type_master_pk = bm.body_type_master_pk "
+        "WHERE bt.body_type_code = 'SAKHA_GOVERNING_BODY' AND bm.organization_pk = %s)", (str(org_pk),))
+
+
 def chain_world(client, admin_h, write_conn, org_pk, *, limit="5000.00") -> dict:
+    end_acting(write_conn, org_pk)
     world = make_world(client, admin_h, org_pk)
     heads = {
         "skip": make_head(client, admin_h, org_pk, direction="INCOME", head_name="Pranami (no approval)", skips_approval=True),

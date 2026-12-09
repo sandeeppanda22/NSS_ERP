@@ -31,9 +31,12 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
     viewer_user,
 )
 
+from tests.finance_support import single_approval_levels  # noqa: F401  (fixture)
 from tests.api.test_finance_bye_law import _authority_body, _kendra_payment, officers  # noqa: F401  (fixture + builders)
 
-pytestmark = pytest.mark.integration
+# The builders approve an entry through the ordinary lifecycle; the Kendra now has an approval rule (seats), so switch that chain off
+# here exactly as test_finance_bye_law.py does - the seat chain is tested in test_finance_approval*.py.
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("single_approval_levels")]
 
 _BODY = {"resolution_reference": "GB/1", "resolution_date": "2020-01-01", "scheme_description": "x",
          "purpose_code": "KENDRA_MANAGEMENT", "president_order_reference": "P/1", "president_order_date": "2020-01-02"}
