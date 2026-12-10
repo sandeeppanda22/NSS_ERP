@@ -9,7 +9,11 @@ before the General Body.
   APPOINTED ──report──▶ REPORT_RECEIVED ──Governing Body──▶ PLACED_BEFORE_GB ──combined meeting approves──▶ APPROVED ──General Body──▶ PLACED_BEFORE_GENERAL_BODY
 
   * Every step is a recorded FACT (a date and a reference), none can be skipped, and the dates keep that order and are never in the future.
-  * The Kendra only. Nothing is invented for any other level (FIN-BR-044); the central Mahila Sangha's audit (REF-MS-9, Section J) is a separate rule.
+  * The Kendra and (owner 2026-12-09) the central Mahila Sangha only. Nothing is invented for any other level (FIN-BR-044).
+    THE MAHILA SANGHA (REF-MS-9, clause 9: "audited every year by appointing a qualified auditor and the audit report shall be placed before the
+    Governing Body for final approval only after which ... the Secretary places it before the General Body"): FOUR facts - APPOINTED ->
+    REPORT_RECEIVED -> APPROVED (the Governing Body's own final approval) -> PLACED_BEFORE_GENERAL_BODY. No Advisory Board, no combined meeting, no
+    letter; the Governing-Body placement step of the Kendra does not exist for it (``audit_basis`` MAHILA).
   * The financial year's status gates NOTHING (owner 2026-11-26): the audit may run while the year is open, closing or closed.
   * Placing the report before the Governing Body files a numbered OUTWARD letter Kendra -> Advisory Board in the Correspondence register (the
     router does this through the same code as POST /correspondence), so the Advisory Board has the report for the combined meeting.
@@ -32,7 +36,10 @@ APPOINTED, REPORT_RECEIVED, PLACED_BEFORE_GB, APPROVED, PLACED_BEFORE_GENERAL_BO
     "APPOINTED", "REPORT_RECEIVED", "PLACED_BEFORE_GB", "APPROVED", "PLACED_BEFORE_GENERAL_BODY")
 
 # Statuses live in api/schemas/finance.py (AUDIT_STATUSES, parity-tested against the DDL CHECK); the order is the order of the steps.
-STEP_ORDER = (APPOINTED, REPORT_RECEIVED, PLACED_BEFORE_GB, APPROVED, PLACED_BEFORE_GENERAL_BODY)
+STEP_ORDER = (APPOINTED, REPORT_RECEIVED, PLACED_BEFORE_GB, APPROVED, PLACED_BEFORE_GENERAL_BODY)       # the Kendra's
+# The central Mahila Sangha's four steps: no placement before the Governing Body (the Governing Body itself gives the final approval).
+MAHILA_STEP_ORDER = (APPOINTED, REPORT_RECEIVED, APPROVED, PLACED_BEFORE_GENERAL_BODY)
+STEP_ORDERS = {FA.KENDRA: STEP_ORDER, FA.MAHILA: MAHILA_STEP_ORDER}
 
 # Bye-Law clause 17: not subject to any audit. DISBURSEMENT_PURPOSE value codes.
 EXEMPT_PURPOSES = ("KENDRA_PARICHALAK_EXPENDITURE",)
@@ -44,7 +51,7 @@ CORRECTABLE = ("auditor_name", "auditor_firm", "appointment_reference", "report_
                "approval_reference", "general_body_reference")
 
 _COLUMNS = """
-    a.finance_year_audit_pk, a.financial_year_pk, y.year_code, y.status AS year_status, a.organization_pk, o.organization_name, a.status, a.notes,
+    a.finance_year_audit_pk, a.financial_year_pk, y.year_code, y.status AS year_status, a.organization_pk, o.organization_name, a.audit_basis, a.status, a.notes,
     a.auditor_name, a.auditor_firm, a.appointed_on, a.appointment_reference,
     a.report_reference, a.report_date, a.report_link,
     a.gb_placed_on, a.gb_reference, a.advisory_correspondence_pk, ac.reference_number AS advisory_letter_reference,
@@ -72,8 +79,14 @@ def _not_found() -> HTTPException:
 # Pure rules (no database)
 # ═══════════════════════════════════════════════════════════════════════
 
-def next_step(audit_status: str) -> str | None:
+def next_step(audit_status: str, basis: str = FA.KENDRA) -> str | None:
     """What has to happen next, in words (None once the report has been placed before the General Body)."""
+    if basis == FA.MAHILA:
+        return {
+            APPOINTED: "Record the Audit Report the Auditor has delivered.",
+            REPORT_RECEIVED: "Record the Governing Body's final approval of the Audit Report.",
+            APPROVED: "The Secretary places the approved Audit Report before the General Body.",
+        }.get(audit_status)
     return {
         APPOINTED: "Record the Audit Report the Auditor has delivered.",
         REPORT_RECEIVED: "Place the Audit Report before the Governing Body.",
@@ -87,10 +100,12 @@ def check_not_future(value: date, label: str, today: date | None = None) -> None
         raise _invalid(f"{label} cannot be in the future; record it when it has happened.")
 
 
-def check_dates_in_order(*, appointed_on=None, report_date=None, gb_placed_on=None, approved_on=None, general_body_on=None) -> None:
-    """Appointment, report, Governing Body, combined meeting, General Body - never the other way round."""
+def check_dates_in_order(*, appointed_on=None, report_date=None, gb_placed_on=None, approved_on=None, general_body_on=None,
+                         approval_label: str = "approved by the combined meeting") -> None:
+    """Appointment, report, Governing Body, combined meeting, General Body - never the other way round. (The Mahila Sangha has no Governing-Body
+    placement: its *approval_label* is "approved by the Governing Body".)"""
     chain = (("appointed", appointed_on), ("the report", report_date), ("placed before the Governing Body", gb_placed_on),
-             ("approved by the combined meeting", approved_on), ("placed before the General Body", general_body_on))
+             (approval_label, approved_on), ("placed before the General Body", general_body_on))
     last_label, last = None, None
     for label, value in chain:
         if value is None:
@@ -140,6 +155,21 @@ def require_kendra(cur, organization_pk) -> None:
         raise _invalid("Only the Kendra Sangha's accounts have this audit (Bye-Law Section G); no rule is invented for other levels (FIN-BR-044).")
 
 
+def require_audit_holder(cur, organization_pk) -> str:
+    """KENDRA or MAHILA: whose Bye-Law audit this organization has. The Kendra (Section G) and the central Mahila Sangha (clause 9) only (FIN-BR-044)."""
+    basis = FA.basis_for_org(cur, organization_pk)
+    if basis not in STEP_ORDERS:
+        raise _invalid("Only the Kendra Sangha and the central Mahila Sangha have an annual audit (Bye-Law Section G; Mahila Bye-Law clause 9); "
+                       "no rule is invented for other levels (FIN-BR-044).")
+    return basis
+
+
+def require_kendra_audit(audit: dict, what: str) -> None:
+    """The placement before the Governing Body (and the letter to the Advisory Board) is the Kendra's step; the Mahila Governing Body approves directly."""
+    if audit.get("audit_basis", FA.KENDRA) != FA.KENDRA:
+        raise _invalid(f"{what} is a step of the Kendra's audit only; the Mahila Sangha's Governing Body gives its final approval directly (Mahila Bye-Law clause 9).")
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # Reading
 # ═══════════════════════════════════════════════════════════════════════
@@ -151,9 +181,11 @@ def _rows(cur) -> list[dict]:
 
 def present(audit: dict) -> dict:
     out = dict(audit)
-    out["next_step"] = next_step(audit["status"])
-    out["step_number"] = STEP_ORDER.index(audit["status"]) + 1
-    out["steps_total"] = len(STEP_ORDER)
+    basis = audit.get("audit_basis", FA.KENDRA)
+    order = STEP_ORDERS[basis]
+    out["next_step"] = next_step(audit["status"], basis)
+    out["step_number"] = order.index(audit["status"]) + 1
+    out["steps_total"] = len(order)
     return out
 
 
@@ -174,7 +206,9 @@ def list_rows(cur, where_sql: str, params: list) -> list[dict]:
 
 def exempt_payments(cur, audit: dict) -> dict:
     """The money clause 17 puts outside the audit, for information: payments (not cancelled) of the audit's year in the Kendra's scopes whose
-    permitted purpose is in ``EXEMPT_PURPOSES``. Never part of any total or step."""
+    permitted purpose is in ``EXEMPT_PURPOSES``. Never part of any total or step. The Mahila Bye-Law has no such clause: nothing is shown for it."""
+    if audit.get("audit_basis", FA.KENDRA) != FA.KENDRA:
+        return {"count": 0, "total": Decimal(0), "note": ""}
     cur.execute(
         """
         SELECT COUNT(*), COALESCE(SUM(p.amount), 0)
@@ -215,7 +249,7 @@ def validate_appoint(*, auditor_name: str, appointed_on: date, appointment_refer
     return name, reference
 
 
-def create(cur, actor_pk, *, year_pk, organization_pk, auditor_name, auditor_firm, appointed_on, appointment_reference, notes) -> str:
+def create(cur, actor_pk, *, year_pk, organization_pk, auditor_name, auditor_firm, appointed_on, appointment_reference, notes, basis: str = FA.KENDRA) -> str:
     """Start the year's audit by recording the Governing Body's appointment of the Auditor. Any year (open, closing or closed) may be audited."""
     name, reference = validate_appoint(auditor_name=auditor_name, appointed_on=appointed_on, appointment_reference=appointment_reference)
     cur.execute("SELECT 1 FROM nss.financial_year WHERE financial_year_pk = %s AND is_active = TRUE", (str(year_pk),))
@@ -224,11 +258,11 @@ def create(cur, actor_pk, *, year_pk, organization_pk, auditor_name, auditor_fir
     cur.execute("SELECT 1 FROM nss.finance_year_audit WHERE financial_year_pk = %s AND organization_pk = %s AND is_active = TRUE",
                 (str(year_pk), str(organization_pk)))
     if cur.fetchone():
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This financial year already has an audit for the Kendra.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This financial year already has an audit for this Sangha.")
     cur.execute(
-        "INSERT INTO nss.finance_year_audit (financial_year_pk, organization_pk, auditor_name, auditor_firm, appointed_on, appointment_reference, notes, "
-        "created_by_sangha_sevi_pk) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING finance_year_audit_pk",
-        (str(year_pk), str(organization_pk), name, (auditor_firm or "").strip() or None, appointed_on, reference, notes, actor_pk),
+        "INSERT INTO nss.finance_year_audit (financial_year_pk, organization_pk, audit_basis, auditor_name, auditor_firm, appointed_on, appointment_reference, notes, "
+        "created_by_sangha_sevi_pk) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING finance_year_audit_pk",
+        (str(year_pk), str(organization_pk), basis, name, (auditor_firm or "").strip() or None, appointed_on, reference, notes, actor_pk),
     )
     return cur.fetchone()[0]
 
@@ -248,6 +282,7 @@ def record_report(cur, actor_pk, audit: dict, *, reference: str, report_date: da
 
 def validate_gb(audit: dict, *, placed_on: date, reference: str) -> str:
     """Every rule of placing the report before the Governing Body, nothing written - the caller runs it BEFORE filing the letter."""
+    require_kendra_audit(audit, "Placing the report before the Governing Body")
     require_status(audit, (REPORT_RECEIVED,), "placing the report before the Governing Body")
     reference = require_blank(reference, "The Governing Body's resolution / minute reference")
     check_not_future(placed_on, "The date it was placed before the Governing Body")
@@ -262,15 +297,23 @@ def place_before_gb(cur, actor_pk, audit: dict, *, placed_on: date, reference: s
 
 
 def approve(cur, actor_pk, audit: dict, *, approved_on: date, reference: str) -> None:
-    require_status(audit, (PLACED_BEFORE_GB,), "recording the combined meeting's approval")
-    reference = require_blank(reference, "The combined meeting's resolution reference")
+    """The Kendra: the combined meeting of the Governing Body and the Advisory Board approves, after the placement. The Mahila Sangha: its Governing Body
+    gives the final approval straight after the report is received (clause 9)."""
+    mahila = audit.get("audit_basis", FA.KENDRA) == FA.MAHILA
+    if mahila:
+        require_status(audit, (REPORT_RECEIVED,), "recording the Governing Body's final approval")
+        reference = require_blank(reference, "The Governing Body's resolution reference")
+    else:
+        require_status(audit, (PLACED_BEFORE_GB,), "recording the combined meeting's approval")
+        reference = require_blank(reference, "The combined meeting's resolution reference")
     check_not_future(approved_on, "The approval date")
-    check_dates_in_order(appointed_on=audit["appointed_on"], report_date=audit["report_date"], gb_placed_on=audit["gb_placed_on"], approved_on=approved_on)
+    check_dates_in_order(appointed_on=audit["appointed_on"], report_date=audit["report_date"], gb_placed_on=audit["gb_placed_on"], approved_on=approved_on,
+                         approval_label="approved by the Governing Body" if mahila else "approved by the combined meeting")
     _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": APPROVED, "approved_on": approved_on, "approval_reference": reference})
 
 
 def place_before_general_body(cur, actor_pk, audit: dict, *, placed_on: date, reference: str) -> None:
-    require_status(audit, (APPROVED,), "placing the report before the General Body (it is placed only after the combined meeting has approved it)")
+    require_status(audit, (APPROVED,), "placing the report before the General Body (it is placed only after the Governing Body's approval)")
     reference = require_blank(reference, "The General Body's reference")
     check_not_future(placed_on, "The date it was placed before the General Body")
     check_dates_in_order(appointed_on=audit["appointed_on"], report_date=audit["report_date"], gb_placed_on=audit["gb_placed_on"],

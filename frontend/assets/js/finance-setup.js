@@ -103,6 +103,14 @@
                 if (this.isNssAdmin || this.isGovNssWideAdmin) return null;
                 const named = new Map();
                 for (const sc of (this.currentUser?.scopes || [])) if (sc.organization_pk) named.set(sc.organization_pk, sc);
+                // Reaches the central Mahila Sangha (a scope with no organization of its own: the Mahila Governing Body's Treasurer / Secretary by seat) and nothing
+                // else: that one Sangha is chosen and locked for them (owner 2026-12-09).
+                if (named.size === 0) {
+                    const m = this.finMahilaOrg;
+                    return m && !this.finKendraSide
+                        ? { organization_pk: m.organization_pk, organization_name: m.organization_name, organization_type_code: "MAHILA_SANGHA", type_name: NSS.codeLabel("MAHILA_SANGHA") }
+                        : null;
+                }
                 if (named.size !== 1) return null;
                 const sc = [...named.values()][0];
                 return { organization_pk: sc.organization_pk, organization_name: sc.organization_name,
@@ -115,7 +123,7 @@
             get finControlsLocked() {
                 const roles = ((this.currentUser && this.currentUser.scopes) || []).map((s) => s.role_code);
                 // Whoever also holds a Finance role (the President / Secretary by seat, or an admin given one) or is the NSS ERP Administrator may change them.
-                return roles.includes("NSS_ERP_SAKHA_TREASURER") && !roles.some((r) => ["NSS_ERP_ADMIN", "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN"].includes(r));
+                return roles.includes("NSS_ERP_SAKHA_TREASURER") && !roles.some((r) => ["NSS_ERP_ADMIN", "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_ADMIN"].includes(r));
             },
             async finSetupOrgChanged() { await this.finEnsureDefaultHeads(); return Promise.all([this.finSetupReload(), this.finPolicyLoad()]); },
 

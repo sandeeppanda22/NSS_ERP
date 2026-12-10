@@ -81,6 +81,17 @@ const ADMIN_TAB_MAP = {
         description: "Set up, record, configure and approve the Kendra's finance",
         adminUrl: "/admin#finOverview",
     },
+    // The central Mahila Sangha's finance (owner 2026-12-09): held by seat - the Mahila Governing Body's Treasurer and Secretary (administrator) and its President and Joint Secretary (view only).
+    NSS_ERP_MAHILA_FINANCE_ADMIN: {
+        label: "Mahila Sangha Finance",
+        description: "Set up, record and configure the Mahila Sangha's finance, its annual budget and audit",
+        adminUrl: "/admin#finOverview",
+    },
+    NSS_ERP_MAHILA_FINANCE_VIEWER: {
+        label: "Mahila Sangha Finance (view)",
+        description: "Follow the Mahila Sangha's finance",
+        adminUrl: "/admin#finOverview",
+    },
     NSS_ERP_AUDITOR: {
         label: "Audit & Compliance",
         description: "View audit trails, compliance reports",

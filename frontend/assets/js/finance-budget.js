@@ -23,7 +23,7 @@
     ];
     // organization = the picker for the Sangha the budget is for: empty means the Kendra (a Sakha's admin has it chosen and locked for them, finSetupScopeOrg).
     const newStart = () => ({ show: false, year: "", saving: false, error: "",
-        organization: { query: "", results: [], searching: false, selected: null, typeCodes: typeof NSS !== "undefined" ? NSS.SAKHA_LIKE_ORG_TYPES : [] } });
+        organization: { query: "", results: [], searching: false, selected: null, typeCodes: typeof NSS !== "undefined" ? [...(NSS.SAKHA_LIKE_ORG_TYPES || []), "MAHILA_SANGHA"] : [] } });
     // The line form and the reason box appear only in EDIT MODE (finBudgetEditing, opened by "Edit budget", closed by Cancel); the Edit button
     // itself is offered in every status. Change on a row fills the form.
     const newLine = () => ({ show: true, head: "", amount: "", notes: "", editing: false, saving: false, error: "" });

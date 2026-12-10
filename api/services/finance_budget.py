@@ -206,9 +206,14 @@ def require_kendra(cur, organization_pk) -> None:
 
 
 def holder_kind(cur, organization_pk) -> str | None:
-    """KENDRA, SAKHA (a Sakha Sangha or Sakha Asana) or None: who has an annual budget here. Every other level is unbound (FIN-BR-044)."""
-    if FA.basis_for_org(cur, organization_pk) == FA.KENDRA:
+    """KENDRA, MAHILA (the central Mahila Sangha), SAKHA (a Sakha Sangha or Sakha Asana) or None: who has an annual budget here. Every other level is
+    unbound (FIN-BR-044). Only the Kendra's budget has steps; a Sakha's and the Mahila Sangha's is a plain plan (the Mahila Bye-Law 6(ii)(e) says only that
+    the Governing Body prepares its own annual budget estimate)."""
+    basis = FA.basis_for_org(cur, organization_pk)
+    if basis == FA.KENDRA:
         return "KENDRA"
+    if basis == FA.MAHILA:
+        return "MAHILA"
     cur.execute(
         "SELECT md.value_code FROM nss.organization o JOIN nss.master_data md ON md.master_data_pk = o.organization_type_master_data_pk "
         "WHERE o.organization_pk = %s AND o.is_active = TRUE", (str(organization_pk),),
@@ -220,14 +225,14 @@ def holder_kind(cur, organization_pk) -> str | None:
 def require_budget_holder(cur, organization_pk) -> str:
     kind = holder_kind(cur, organization_pk)
     if kind is None:
-        raise _invalid("Only the Kendra and a Sakha have an annual budget (no rule is invented for the other levels, FIN-BR-044).")
+        raise _invalid("Only the Kendra, the central Mahila Sangha and a Sakha have an annual budget (no rule is invented for the other levels, FIN-BR-044).")
     return kind
 
 
 def require_steps(budget: dict) -> None:
     """The Advisory Board referral, its views, the Governing Body's resolution and their corrections belong to the Kendra's budget only."""
     if not budget.get("has_steps", True):
-        raise _invalid("A Sakha's budget is a plan with no steps to record; the Advisory Board referral and the Governing Body's resolution are the Kendra's (FIN-BR-041).")
+        raise _invalid("A Sakha's or the Mahila Sangha's budget is a plan with no steps to record; the Advisory Board referral and the Governing Body's resolution are the Kendra's (FIN-BR-041).")
 
 
 # ═══════════════════════════════════════════════════════════════════════

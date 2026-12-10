@@ -1377,6 +1377,29 @@ member's Sakha affiliation is recorded, she is automatically also affiliated to 
 Mahila Sangha, which is understood as part of the Kendra Mahila Sangha (the non-hierarchical
 wing-level relationship ORG-BR-091 already describes, distinct from `parent_organization_pk`).
 
+> **Amendment (2026-12-09, owner-directed):** the local `MAHILA_SANGHA` is created **when the first
+> female member's Sakha affiliation is recorded** (not when the Sakha is created), and a
+> **manual** creation option exists as well. Both ways produce the same organization, through ONE
+> implementation (`api/services/local_mahila_service.py`):
+>
+> 1. **Automatic.** The moment any female member (person gender `FEMALE`, the same derived rule as
+>    MBR-046) has a Sakha affiliation recorded at a Sakha Sangha or Sakha Asana - enrolment, claim
+>    approval, Sakha Transfer, Darshak attendance, promotion; every path goes through
+>    `insert_sakha_affiliation()` - that Sakha's local Mahila Sangha is created if it does not
+>    exist yet, named "<Sakha name> Mahila Sangha". A Sakha with no women never gets one. It is
+>    never created twice (one active per Sakha, like Kumari/Sevak, ORG-BR-102).
+> 2. **Manual.** Through Create Organization, exactly as for Kumari/Sevak (ORG-BR-101/102): the
+>    NSS ERP Administrator, or the target Sakha's own `NSS_ERP_SAKHA_ADMIN` for their own Sakha
+>    only. A Sakha that already has one gets 409. The central (Kendra-level) Mahila Sangha is NOT
+>    created this way (it is the seeded singleton).
+> 3. **Identity.** As ORG-BR-104: no `organization_code`, no `short_code`; address, location and
+>    contact are copied from the Sakha. **Governing body (owner 2026-12-09, same day):** the Sakha's
+>    Mahila Parichalana Mandali is created WITH it, as an empty shell, the way a Sakha gets its
+>    Governing Body - attached to the Sakha (as Governance's "Add Body" does), only when the Sakha
+>    has none, nobody seated; the President / Secretary / Treasurer are assigned through Governance.
+> 4. **Existing Sakhas.** No back-fill is written: a Sakha gets its Mahila Sangha the next time a
+>    woman's affiliation is recorded there, or when an administrator creates it.
+
 **Optional, Sakha-gated creation.** Local `KUMARI_SANGHA` and `SEVAK_SANGHA` (ORG-BR-092) are
 optional per Sakha — some Sakhas establish them, others do not — and are neither
 auto-created nor available in the standard Create Organization dropdown. Creation authority
@@ -1577,7 +1600,9 @@ not send the hidden fields.
 `SEVAK_SANGHA` via `POST /admin/organizations`. The local `MAHILA_SANGHA` is **not yet creatable
 through any API** (its `MAHILA_SANGHA` id-sequence is reserved for a future module); this rule is
 stated now so that whenever local-Mahila creation is built it follows the same no-own-code,
-inherit-from-Sakha contract. The previously-OPEN question — whether a wing should also forgo its own
+inherit-from-Sakha contract. **Update (2026-12-09):** local-Mahila creation is built - automatic on a
+woman's first Sakha affiliation and manual through `POST /admin/organizations` (see the ORG-BR-096
+amendment); it follows this contract (no code, detail inherited from the Sakha). The previously-OPEN question — whether a wing should also forgo its own
 `organization_id` — is now **resolved by ORG-BR-105**: `POST /admin/organizations` no longer mints an
 `organization_id` for any type (the org-type sequence is materialised as `organization_code`
 instead), so wings carry neither identifier. `organization_id` remains a nullable legacy column.

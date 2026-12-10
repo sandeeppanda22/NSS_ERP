@@ -22,8 +22,9 @@ Logic behind the routers/dependencies; no FastAPI route declarations here.
 | `finance_budget.py` | Kendra annual budget rules (FIN-BR-041; a Sakha's budget is a plain plan). |
 | `finance_sinking.py` | Sinking Fund reimbursement rules (FIN-BR-026), including `by_sakha`. |
 | `finance_year_closing.py` | Closing a financial year Sangha by Sangha; the single `UNFINISHED_*` definition of in-progress work. |
-| `finance_audit.py` | The Kendra annual audit workflow rules (Bye-Law Section G). |
+| `finance_audit.py` | The annual audit workflow rules: the Kendra (Bye-Law Section G, five steps) and the central Mahila Sangha (clause 9, four steps). |
 | `upi_gateway.py` | Payment gateway adapters (MOCK full, RAZORPAY unverified) and signed-webhook verification. |
+| `local_mahila_service.py` | The one creator of a Sakha's local Mahila Sangha (owner 2026-12-09): automatic when a woman's Sakha affiliation is recorded (hook in `helpers.insert_sakha_affiliation`) and manual through Create Organization; no codes, the Sakha's detail copied, one per Sakha, with its empty Mahila Parichalana Mandali body. |
 | `receipt_pdf.py`, `simple_pdf.py`, `_pdf_metrics.py` | PDF receipts / payment summary on a dependency-free PDF writer (standard Helvetica, Cp1252 only). |
 
 Constants for lockout, password policy and OTP come from `api/config.py`'s `Settings`, not from

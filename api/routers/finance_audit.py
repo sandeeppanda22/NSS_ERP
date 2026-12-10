@@ -13,8 +13,9 @@ admin scope, calls them and audits every change.
   POST   /audits/{pk}/general-body          record the Secretary placing it before the General Body (final)
   POST   /audits/{pk}/correct               correct recorded text, with a reason                               FINANCE_MANAGE + scope
 
-The Kendra only (no rule is invented for other levels, FIN-BR-044). The financial year's status gates nothing (owner 2026-11-26). No seat check on
-a step itself - the recorded facts (date + reference) are the evidence and every write is audited - but who can reach it is the Kendra finance
+The Kendra (Section G) and, since owner decision 2026-12-09, the central Mahila Sangha (clause 9: the Governing Body gives its final approval itself, so its
+audit skips ``/governing-body``, which answers 422 for it). No rule is invented for other levels (FIN-BR-044). The financial year's status gates nothing (owner 2026-11-26). No seat check on
+a step itself - the recorded facts (date + reference) are the evidence and every write is audited - but who can reach it is the Sangha's finance
 roles, the same as the annual budget. Everything written is audited.
 """
 
@@ -73,13 +74,14 @@ def create_audit(body: S.AuditCreate, user: UserContext = Depends(_MANAGE), conn
         org_pk = body.organization_pk or B.kendra_organization_pk(cur)
         if org_pk is None:
             raise F._invalid("There is no active Kendra organization to hold an audit.")
-        A.require_kendra(cur, org_pk)
-        F._require_org_access(cur, user, org_pk, "start the audit of the Kendra's accounts")
+        basis = A.require_audit_holder(cur, org_pk)                       # the Kendra, or the central Mahila Sangha
+        F._require_org_access(cur, user, org_pk, "start the audit of the accounts")
         pk = A.create(cur, user.actor_pk, year_pk=body.financial_year_pk, organization_pk=org_pk, auditor_name=body.auditor_name,
                       auditor_firm=body.auditor_firm, appointed_on=body.appointed_on, appointment_reference=body.appointment_reference,
-                      notes=F._clean(body.notes))
+                      notes=F._clean(body.notes), basis=basis)
         F._audit(cur, user, "CREATE", "finance_year_audit", pk, "The Governing Body appointed the Auditor",
-                 {"financial_year_pk": str(body.financial_year_pk), "organization_pk": str(org_pk), "auditor_name": body.auditor_name.strip(),
+                 {"financial_year_pk": str(body.financial_year_pk), "organization_pk": str(org_pk), "audit_basis": basis,
+                  "auditor_name": body.auditor_name.strip(),
                   "auditor_firm": F._clean(body.auditor_firm), "appointed_on": str(body.appointed_on), "appointment_reference": body.appointment_reference.strip()})
         return A.detail(cur, pk)
 
@@ -132,7 +134,9 @@ def record_approval(audit_pk: UUID, body: S.AuditApprovalWrite, user: UserContex
     with conn.cursor() as cur:
         audit = _locked(cur, user, audit_pk, "record the approval of the Audit Report")
         A.approve(cur, user.actor_pk, audit, approved_on=body.approved_on, reference=body.approval_reference)
-        F._audit(cur, user, "APPROVE", "finance_year_audit", audit_pk, "The combined meeting of the Governing Body and the Advisory Board approved the Audit Report",
+        mahila = audit.get("audit_basis") == "MAHILA"
+        F._audit(cur, user, "APPROVE", "finance_year_audit", audit_pk,
+                 "The Governing Body approved the Audit Report" if mahila else "The combined meeting of the Governing Body and the Advisory Board approved the Audit Report",
                  {"approved_on": str(body.approved_on), "approval_reference": body.approval_reference.strip(), "from": audit["status"], "to": A.APPROVED})
         return A.detail(cur, audit_pk)
 

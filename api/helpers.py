@@ -1339,7 +1339,7 @@ def resolve_kumari_sevak_parent_sakha(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
                 "Only NSS_ERP_ADMIN or the Sakha's own NSS_ERP_SAKHA_ADMIN "
-                "may create or update a Kumari/Sevak Sangha (ORG-BR-101)."
+                "may create or update a Kumari, Sevak or Mahila Sangha (ORG-BR-101)."
             ),
         )
 
@@ -1574,6 +1574,10 @@ def insert_sakha_affiliation(
             ),
         )
     cur.execute("RELEASE SAVEPOINT sakha_affiliation_insert")
+    # A woman's Sakha affiliation gives her Sakha its local Mahila Sangha, if it has none yet (owner 2026-12-09, ORG-BR-096 amendment). Imported here: the
+    # service needs this module's helpers. Every enrolment, transfer, Darshak and promotion path ends in this function, so this is the one place.
+    from api.services import local_mahila_service
+    local_mahila_service.ensure_for_affiliation(cur, sangha_sevi_pk=sangha_sevi_pk, organization_pk=organization_pk)
     return str(aff_pk)
 
 

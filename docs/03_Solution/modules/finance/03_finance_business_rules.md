@@ -1144,3 +1144,30 @@ project owner decided it for the **Sakha / Sakha Asana** (and nothing else, so t
 Built in `api/services/finance_approval.py` / `api/routers/finance_approval.py`; the approvals page of the Treasurer / President is the
 member dashboard tab "Finance approvals". Not covered: payments and transfers (they keep the ordinary lifecycle), file upload for bills
 (the app has none yet), the Treasurer recording an entry without an admin role, and the Kendra annual-budget / audit chains.
+
+---
+
+## Implementation note: the central Mahila Sangha's finance (owner decision 2026-12-09 - not frozen governance; no new FIN-BR numbers assigned)
+
+FIN-BR-042 (accounts and an annual budget estimate), FIN-BR-043 (expenditure support), FIN-BR-046 (fund accounts) and FIN-BR-050 / 059-061 (utilisation, sources, specific-purpose funds)
+were already modelled by the generic Finance engine plus the Bye-Law disbursement controls (`api/services/finance_authority.py`: resolution, a permitted purpose,
+the Parichalak consulted, the Treasurer starts and a different Secretary countersigns). On 2026-12-09 the owner approved closing the remaining gaps for the
+**central** Mahila Sangha only (a `MAHILA_SANGHA` whose parent is the Kendra); a local per-Sakha Mahila Sangha gets nothing new from this (FIN-BR-044 stays as it is for every other level):
+
+1. **Who may use the Mahila Sangha's Finance - by seat.** Source: Mahila Bye-Law 6(viii) (the Treasurer keeps proper accounts of all receipts and disbursements),
+   6(vi)(1) (the Secretary keeps all records and accounts), 6(ii)(d) (the Governing Body keeps the accounts), 7(ii) (funds operated jointly by the Treasurer and the Secretary).
+   - The Mahila Governing Body's **Treasurer and Secretary** hold the finance-administrator role `NSS_ERP_MAHILA_FINANCE_ADMIN` while they hold the seat (view, record and configure;
+     set up scopes and funds) - the same shape as the Kendra's. The role is also assignable.
+   - Its **President and Joint Secretary** hold the view-only role `NSS_ERP_MAHILA_FINANCE_VIEWER` while they hold the seat.
+   - Approvals stay with the seats named by the approval rule (Treasurer, then Secretary, SOL-FIN-006); no permission replaces a seat.
+2. **Annual budget estimate** (6(ii)(e), FIN-BR-042). The Bye-Law says only that the Governing Body prepares it - there is no referral and no resolution step. It is therefore
+   a **plain plan** exactly like a Sakha's: a planned amount per head against what is booked, every change audited, no steps invented.
+3. **Annual audit** (clause 9, `REF-MS-9`). The accounts are audited every year by a qualified auditor; the report goes to the Governing Body for **final approval**, and only
+   then does the **Secretary** place it before the **General Body**. Four recorded facts, never skipped or reordered, dates in that order and never in the future:
+   APPOINTED -> REPORT_RECEIVED -> APPROVED (the Governing Body's own approval; there is no Advisory Board and no combined meeting, so no letter is filed) ->
+   PLACED_BEFORE_GENERAL_BODY. Like the Kendra's audit, the financial year's status gates nothing. One audit per Sangha per year.
+4. **Member Pranami.** A **female member** (the same derived rule that decides Mahila membership: gender FEMALE) may pay the central Mahila Sangha's online-payable Pranami
+   heads, next to those of her own Sakha and of the Kendra; the money lands in the Mahila Sangha's receiving account. A member who is not female does not see them.
+
+Not covered: the "State Bank of India / postal savings" rule of 7(ii) is not enforced (the ERP cannot see where an account is held; FIN-BR-047 stays pending); landed properties held
+in the President's name (7(i)(g)) stay in Assets & Property; local Mahila Sanghas.

@@ -130,6 +130,9 @@
             },
             // The Kendra's own procedures (annual budget, Sinking Fund dues) are shown only to someone whose admin scope reaches the Kendra (finRef.kendra_side).
             get finKendraSide() { return !!(this.finRef && this.finRef.kendra_side); },
+            // The central Mahila Sangha {organization_pk, organization_name} when the caller's scope reaches it (owner 2026-12-09): its annual budget and audit
+            // are shown to them, and a user who reaches no other Sangha has it chosen and locked in the forms (finSetupScopeOrg, finance-setup.js).
+            get finMahilaOrg() { return (this.finRef && this.finRef.mahila_organization) || null; },
             get finPaymentMethods() { return (this.finRef && this.finRef.payment_methods) || []; },
             get finFundTypes() { return (this.finRef && this.finRef.fund_types) || []; },
             get finScopeTypes() { return (this.finRef && this.finRef.scope_types) || []; },

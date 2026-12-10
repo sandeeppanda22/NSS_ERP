@@ -484,10 +484,10 @@ the last column (`any of`).
 | 97a | POST | `/sangha-sevi/{person_pk}/restore` | Reactivate a deactivated Sangha Sevi (same ID) and reopen the affiliations its deactivation closed; the login is not restored. 404 none / 409 already active or nothing to reopen | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` + scope |
 | 98 | GET | `/sangha-sevi/without-account` | Paginated list of Sangha Sevis who can't log in yet | view set above |
 | 99 | GET | `/organizations` | Org list for admin screens | view set above |
-| 100 | POST | `/organizations` | Create an organization (ORG-BR-099/101-103 rules) | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
+| 100 | POST | `/organizations` | Create an organization (ORG-BR-099/101-103 rules); type `MAHILA_SANGHA` (owner 2026-12-09) makes the Sakha's local Mahila Sangha - the Administrator for any Sakha, a Sakha admin for their own; 409 when it exists; no codes, the Sakha's detail copied; the system also creates it automatically on a woman's first Sakha affiliation | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
 | 101 | PATCH | `/organizations/{pk}` | Edit an org incl. `parent_organization_pk` re-parenting (a MAHILA_SANGHA moved under a Kendra is 422 when the central Mahila Sangha already exists); subtree-scoped (ADMIN-BR-076/077) | `ORGANIZATION_MANAGE`, `ORGANIZATION_VIEW` |
 | 102 | PATCH | `/organizations/{pk}/short-code` | Edit the org short code; same subtree scoping | `ORGANIZATION_MANAGE`, `ORGANIZATION_VIEW` |
-| 103 | GET | `/organizations/kumari-sevak-sakha-options` | Sakha choices for Kumari/Sevak orgs (ORG-BR-101/102) | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
+| 103 | GET | `/organizations/kumari-sevak-sakha-options` | Sakha choices for Kumari/Sevak/Mahila orgs (ORG-BR-101/102; `type_code` KUMARI_SANGHA, SEVAK_SANGHA or MAHILA_SANGHA) | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
 | 104 | GET | `/sakha-scope-options` | Sakha scope choices (ORG-BR-103) | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
 | 105 | GET | `/organizations/code-availability` | Is an org code free | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
 | 106 | GET | `/organizations/next-code` | Sequence-driven code preview | `ADMIN_USER_MANAGE`, `PERSON_MANAGE` |
@@ -842,7 +842,7 @@ Frontend routes are excluded from OpenAPI schema (`include_in_schema=False`).
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/reference` | Pick-lists (payment methods from `master_data`), status sets and the lifecycle table the UI renders its buttons from |
+| GET | `/reference` | Pick-lists (payment methods from `master_data`), status sets and the lifecycle table the UI renders its buttons from; `finance_admin`, `kendra_side` and (owner 2026-12-09) `mahila_organization` {organization_pk, organization_name} when the caller's scope reaches the central Mahila Sangha |
 | GET | `/summary` | Posted income/expense, pending work, per-fund balances, per-category totals (`financial_year_pk`, `financial_scope_pk` optional) |
 | GET | `/my-pranami` | **Login only** (any member): the caller's OWN posted/settled income under Pranami heads (`finance_head.is_pranami`) linked to them, newest first, each with its ISSUED receipts. No id parameter (identity from the token); returns no descriptions, funds or other members. Backs the member dashboard's "Pranami" tab |
 | GET / POST | `/years` | List / create (`start_year` -> 01 Apr..31 Mar). **A new year is created only when the latest year is `CLOSED`, and only the very next one** (422 "…is OPEN; a new financial year can be created only when the last one is CLOSED" / "…one after another"; an existing year is still 409; the first year may be any). Global authority only |
@@ -922,7 +922,7 @@ Submitting a Sakha spend (`/transition` DRAFT -> PENDING_APPROVAL) needs the bil
 | POST | `/payment-requests/{pk}/post` | Book a PAID_NEEDS_REVIEW request as income of the amount actually received (`FINANCE_APPROVE`) |
 | POST | `/payment-requests/{pk}/mock-pay` | MOCK provider only: simulate a signed payment for demos |
 | POST | `/gateway/webhook/{provider}` | Provider callback: signature check, idempotent on `(provider, event_id)`, auto-books matching payments (system actor); amount mismatch / closed year / inactive scope / paid-after-cancel -> PAID_NEEDS_REVIEW, never auto-booked |
-| GET | `/my-pranami/heads` | Login only: the caller's contribution CARDS — the member-flagged heads (Pranami, Parichaya/Anumati Patra, events) of their OWN Sakha and of the Kendra, own Sakha first, each with the destination Sangha (`organization_name`, `is_kendra`) and `event_name` for an event. No other Sakha is ever offered |
+| GET | `/my-pranami/heads` | Login only: the caller's contribution CARDS — the member-flagged heads (Pranami, Parichaya/Anumati Patra, events) of their OWN Sakha and of the Kendra, own Sakha first, each with the destination Sangha (`organization_name`, `is_kendra`) and `event_name` for an event. A FEMALE member (the derived Mahila-membership rule, owner 2026-12-09) also gets the central Mahila Sangha's heads. No other Sakha is ever offered |
 | POST | `/my-pranami/pay-multiple` | **Login only.** Pay SEVERAL of the caller's own contributions in ONE UPI payment: body `{items: [{finance_head_pk, amount}, ...]}` (1-12). Every item passes the single-payment rules; all items must collect into the same receiving account (own Sakha or the Kendra, not both); one gateway order for the total; one line per item. The signed webhook books each item as its own transaction + ISSUED receipt, all or nothing, only for exactly the amount asked. Response is the member payment view with `items` (head, amount, own receipt) |
 | GET | `/my-pranami/requests/{request_pk}/summary-pdf` | **Login only.** The caller's OWN paid payment as a one-page summary PDF: every contribution it covered with that contribution's own receipt number, and the total. A printout only — no receipt number of its own. Someone else's, an unpaid / unbooked one or an unknown id: a plain 404. |
 | GET | `/my-pranami/receipts/{receipt_pk}/pdf` | **Login only.** The caller's OWN receipt as a PDF (`application/pdf`, `Content-Disposition: attachment; filename="NSS-Receipt-<number>.pdf"`, `no-store`), whenever they want it: NSS logo, Sangha name and registration, receipt number and date, who paid (name, Sangha Sevi ID, member Sakha), what for (finance head, financial year), mode and reference, who received it, the amount in figures and in words (Indian numbering), a PAID stamp. Only an ISSUED receipt of a counted (POSTED/SETTLED) entry linked to the caller; anything else (someone else's, a draft, a cancelled one, an unknown id) is the same plain 404 |
@@ -951,7 +951,7 @@ The Kendra Governing Body passes an annual budget; the draft is referred to the 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/budgets` | List (filters `financial_year_pk`, `organization_pk`, `status`), newest year first, limited to the caller's scope |
-| POST | `/budgets` | Start a budget for a year (`organization_pk` optional: the one active Kendra by default, or a Sakha Sangha / Sakha Asana - a plain PLAN with `has_steps: false`, no referral / resolution / reason; 422 for any other level, FIN-BR-044); 409 when the year already has one, 422 for a CLOSED year (a PLANNED next year is allowed: the Kendra may prepare it in advance, owner 2026-11-24) |
+| POST | `/budgets` | Start a budget for a year (`organization_pk` optional: the one active Kendra by default, a Sakha Sangha / Sakha Asana, or (owner 2026-12-09) the central Mahila Sangha - a plain PLAN with `has_steps: false`, no referral / resolution / reason; 422 for any other level, FIN-BR-044); 409 when the year already has one, 422 for a CLOSED year (a PLANNED next year is allowed: the Kendra may prepare it in advance, owner 2026-11-24) |
 | GET | `/budgets/{pk}` | The budget, its lines with `actual` / `remaining` / `over_budget`, the `unbudgeted` heads, `totals`, `next_step`, `changes_need_reason` |
 | PUT | `/budgets/{pk}/lines` | Set the planned amount of an ACTIVE Kendra head (adds the line, or changes the amount) in **any** status; once the budget has left `DRAFT` a `reason` is required (422 otherwise) and is kept in the audit event with the old amount |
 | DELETE | `/budgets/{pk}/lines/{line_pk}` | Remove a line (soft delete) in **any** status; `?reason=` required once past `DRAFT`; returns the budget |
@@ -981,11 +981,11 @@ Bye-Law Section G (REF-003-G): the Kendra's accounts are audited every year by a
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/finance/audits` | List (filters `financial_year_pk`, `organization_pk`, `status`), newest year first |
-| POST | `/finance/audits` | Record the Governing Body's appointment of the Auditor (name, optional firm, date, resolution reference): starts the audit (`APPOINTED`); 409 when the year already has one; 422 for a Sakha |
+| POST | `/finance/audits` | Record the Governing Body's appointment of the Auditor (name, optional firm, date, resolution reference): starts the audit (`APPOINTED`); `organization_pk` = the Kendra (default) or the central Mahila Sangha (owner 2026-12-09; `audit_basis` `MAHILA`, four steps); 409 when the year already has one; 422 for any other level |
 | GET | `/finance/audits/{pk}` | The audit, its next step and `not_subject_to_audit` {count, total, note} (Bye-Law clause 17: the Parichalak's personal expenditure is shown, never counted) |
 | POST | `/finance/audits/{pk}/report` | Record the Audit Report (reference, date, optional https link) -> `REPORT_RECEIVED` |
-| POST | `/finance/audits/{pk}/governing-body` | Place it before the Governing Body (date defaults to today, resolution / minute reference) -> `PLACED_BEFORE_GB`; files a numbered OUTWARD letter Kendra -> Advisory Board in Correspondence (the Board gets its INWARD copy); a refused step files no letter |
-| POST | `/finance/audits/{pk}/approval` | Record the combined meeting's approval (date + reference) -> `APPROVED` |
+| POST | `/finance/audits/{pk}/governing-body` | Place it before the Governing Body (date defaults to today, resolution / minute reference) -> `PLACED_BEFORE_GB`; files a numbered OUTWARD letter Kendra -> Advisory Board in Correspondence (the Board gets its INWARD copy); a refused step files no letter. The Kendra's audit only: 422 for the Mahila Sangha's, whose Governing Body approves directly |
+| POST | `/finance/audits/{pk}/approval` | Record the approval (date + reference) -> `APPROVED`: the combined meeting's for the Kendra (after the placement); the Governing Body's own final approval for the Mahila Sangha (straight after `REPORT_RECEIVED`) |
 | POST | `/finance/audits/{pk}/general-body` | Record the Secretary placing it before the General Body (date + reference) -> `PLACED_BEFORE_GENERAL_BODY` (final) |
 | POST | `/finance/audits/{pk}/correct` | Correct recorded TEXT (auditor, firm, references, link) with a required reason; status and dates never move; old / new text in the audit event |
 

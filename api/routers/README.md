@@ -36,7 +36,7 @@ One FastAPI `APIRouter` per module, all included by `api/main.py`. **32 router m
 | `finance_budget.py` | `/api/v1/finance` | 10 (annual budgets, Kendra steps + Sakha plans) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope |
 | `finance_sinking.py` | `/api/v1/finance` | 7 (Sinking Fund reimbursement) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope, Kendra side only |
 | `finance_closing.py` | `/api/v1/finance` | 2 (`/years/{pk}/closings` GET/POST) | `FINANCE_MANAGE` + scope + finance administrator |
-| `finance_audit.py` | `/api/v1/finance` | 8 (Kendra annual audit, Section G) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope on the Kendra |
+| `finance_audit.py` | `/api/v1/finance` | 8 (annual audit: Kendra Section G, central Mahila Sangha clause 9) | `FINANCE_VIEW`/`FINANCE_MANAGE` + scope on the Kendra or the central Mahila Sangha |
 
 ## Non-obvious wiring
 

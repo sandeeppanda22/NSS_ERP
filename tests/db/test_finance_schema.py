@@ -490,7 +490,8 @@ def test_permissions_are_seeded(write_conn):
                        JOIN nss.role_master rm ON rm.role_master_pk = rp.role_master_pk
                        WHERE pm.permission_code LIKE 'FINANCE\\_%' AND rp.is_active""")
         assert {r[0] for r in cur.fetchall()} == {"NSS_ERP_ADMIN", "NSS_ERP_AUDITOR", "NSS_ERP_REPORT_VIEWER", "NSS_ERP_SAKHA_TREASURER",
-                                                   "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN"}      # no Kendra / Sakha / Anchalika / Zilla / Patha Chakra admin role
+                                                   "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN",
+                                                   "NSS_ERP_MAHILA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_VIEWER"}      # no Kendra / Sakha / Anchalika / Zilla / Patha Chakra admin role
 
 
 @db

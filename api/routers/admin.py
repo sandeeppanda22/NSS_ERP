@@ -100,7 +100,7 @@ from api.services.rbac_service import (
     require_account_in_scope as _require_account_in_scope,
     load_composite_grants as _load_composite_grants,
 )
-from api.services import finance_contribution, org_reparent_service
+from api.services import finance_contribution, local_mahila_service, org_reparent_service
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
 from api.services.person_scope import gate_aadhaar_fields
 from api.services.org_reparent_service import ALLOWED_PARENT_TYPES
@@ -2419,7 +2419,7 @@ def list_organizations_admin(
 
 @router.get("/organizations/kumari-sevak-sakha-options")
 def get_kumari_sevak_sakha_options(
-    type_code: str = Query(..., description="KUMARI_SANGHA or SEVAK_SANGHA"),
+    type_code: str = Query(..., description="KUMARI_SANGHA, SEVAK_SANGHA or MAHILA_SANGHA"),
     # Bug fix: NSS_ERP_SAKHA_ADMIN only holds PERSON_MANAGE (see seed
     # database/seed/00_bootstrap/03_role_permission.sql), not
     # ADMIN_USER_MANAGE. Gating on ADMIN_USER_MANAGE alone made the
@@ -2451,10 +2451,10 @@ def get_kumari_sevak_sakha_options(
     logic but never raises on ambiguity — it always returns a pickable
     list, since the point of this endpoint is to render that choice.
     """
-    if type_code not in ("KUMARI_SANGHA", "SEVAK_SANGHA"):
+    if type_code not in _SAKHA_GATED_TYPES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="type_code must be KUMARI_SANGHA or SEVAK_SANGHA.",
+            detail="type_code must be KUMARI_SANGHA, SEVAK_SANGHA or MAHILA_SANGHA.",
         )
 
     is_nss_admin = any(s.role_code == "NSS_ERP_ADMIN" for s in user.scopes)
@@ -2469,7 +2469,7 @@ def get_kumari_sevak_sakha_options(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
                 "Only NSS_ERP_ADMIN or a Sakha's own NSS_ERP_SAKHA_ADMIN may "
-                "create or update a Kumari/Sevak Sangha (ORG-BR-101)."
+                "create or update a Kumari, Sevak or Mahila Sangha (ORG-BR-101)."
             ),
         )
 
@@ -2826,11 +2826,13 @@ _SINGLETON_ORG_TYPES = SINGLETON_ORG_TYPES
 # each (a real gap the "shared helper" rule below is meant to catch).
 _NO_ADDRESS_TYPES = {"ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA"}
 
-# ORG-BR-101/102: the two "wing" types a Sakha's own NSS_ERP_SAKHA_ADMIN may
+# ORG-BR-101/102: the "wing" types a Sakha's own NSS_ERP_SAKHA_ADMIN may
 # also create/preview for their own Sakha, in addition to NSS_ERP_ADMIN.
+# MAHILA_SANGHA joined them on 2026-12-09 (owner: a manual option next to the
+# automatic one - api/services/local_mahila_service.py).
 # Module-level — shared by create_organization and the next-code preview
 # endpoint (previously duplicated identically in each).
-_SAKHA_GATED_TYPES = {"KUMARI_SANGHA", "SEVAK_SANGHA"}
+_SAKHA_GATED_TYPES = {"KUMARI_SANGHA", "SEVAK_SANGHA", "MAHILA_SANGHA"}
 
 
 class UpdateOrganizationRequest(BaseModel):
@@ -3351,6 +3353,39 @@ def create_organization(
                     f"standard Create Organization flow (ORG-BR-096)."
                 ),
             )
+
+        # ── The Sakha's local Mahila Sangha (owner 2026-12-09, ORG-BR-096 amendment) ──
+        # The same organization the system creates automatically when a woman's Sakha affiliation is recorded, through the same code
+        # (local_mahila_service): no codes, the Sakha's detail copied, one per Sakha (409). The parent Sakha was resolved and locked
+        # above (a Sakha administrator may only name their own). The central Mahila Sangha (parent: the Kendra) is a seeded singleton.
+        if body.organization_type_code == "MAHILA_SANGHA":
+            cur.execute(
+                """
+                SELECT md.value_code FROM nss.organization o
+                  JOIN nss.master_data md ON md.master_data_pk = o.organization_type_master_data_pk
+                 WHERE o.organization_pk = %s AND o.is_active = TRUE
+                """,
+                (body.parent_organization_pk,),
+            )
+            parent_row = cur.fetchone()
+            if parent_row is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent Sakha not found.")
+            if parent_row[0] not in SAKHA_LIKE_ORG_TYPES:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="A local Mahila Sangha belongs to a Sakha Sangha or Sakha Asana. The central Mahila Sangha is not created here.",
+                )
+            new_mahila_pk = local_mahila_service.create_local_mahila_sangha(
+                cur, sakha_pk=body.parent_organization_pk, name=body.organization_name, actor_pk=user.actor_pk,
+                actor_user_account_pk=str(user.user_account_pk), module="admin",
+            )
+            return {
+                "organization_pk": new_mahila_pk,
+                "organization_id": None,
+                "organization_code": None,
+                "organization_name": body.organization_name.strip(),
+                "message": f"Organization '{body.organization_name.strip()}' created successfully.",
+            }
 
         # ── Physical premises address prohibited for non-physical types
         # (ORG-BR-099, narrowed 2026-09-28) ──────────────────────────

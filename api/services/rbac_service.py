@@ -362,6 +362,9 @@ def load_user_context(conn, user_account_pk: UUID) -> UserContext | None:
 # (C(i)(5)(b),(e)); the funds are operated jointly by the Secretary and the Treasurer (F[b]). The PRESIDENT does not keep or operate the funds: he
 # gives the written order for a disbursement of a scheme the Governing Body approved (C(i)(7)(b)) - recorded as a fact on the disbursement, not
 # a finance role. The rest of the Kendra GB keep NSS_ERP_KENDRA_ADMIN without finance.
+# The central MAHILA Parichalana Mandali (owner 2026-12-09, Mahila Bye-Law 6(viii), 6(vi)(1), 7(ii)): its TREASURER and SECRETARY, who keep the accounts and operate
+# the funds jointly, hold NSS_ERP_MAHILA_FINANCE_ADMIN; its PRESIDENT and JOINT_SECRETARY the view-only NSS_ERP_MAHILA_FINANCE_VIEWER. Only the central body
+# (requires_org_null TRUE): a local per-Sakha Mahila body gets no finance role.
 # Certain governance body positions carry automatic RBAC authority — this is
 # the deferred §63 composite rule: "every admin role will get auto assigned
 # to its concerned body's President, Secretary — except Kendra GB, where all
@@ -403,6 +406,10 @@ _COMPOSITE_GRANT_RULES_SQL = """
                 'NSS_ERP_SAKHA_FINANCE_ADMIN',        'BODY_ORG'),
             ('KENDRA_GOVERNING_BODY',       NULL,  ARRAY['TREASURER','SECRETARY','ASSISTANT_SECRETARY'],
                 'NSS_ERP_KENDRA_FINANCE_ADMIN',       'NULL'),
+            ('MAHILA_PARICHALANA_MANDALI',  TRUE,  ARRAY['TREASURER','SECRETARY'],
+                'NSS_ERP_MAHILA_FINANCE_ADMIN',       'NULL'),
+            ('MAHILA_PARICHALANA_MANDALI',  TRUE,  ARRAY['PRESIDENT','JOINT_SECRETARY'],
+                'NSS_ERP_MAHILA_FINANCE_VIEWER',      'NULL'),
             ('SEVAK_SANGHA_EXECUTIVE',      NULL,  ARRAY['PRESIDENT','SECRETARY'],
                 'NSS_ERP_SAKHA_ADMIN',                'BODY_ORG'),
             ('ANCHALIKA_GOVERNING_BODY',    NULL,  ARRAY['PRESIDENT','SECRETARY'],

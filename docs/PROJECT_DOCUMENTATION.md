@@ -95,7 +95,7 @@ All mounted in `api/main.py` with the prefix shown. Auth model is **per router**
 | `membership_status.py` | `/api/v1/membership-status` | 6 | login; Membership status change requests filed by a Governing Body member / admin in scope, decided by seat (`membership_status_service.py`) |
 | `finance.py` + `finance_setup.py` + `finance_upi.py` + `finance_authority.py` | `/api/v1/finance` | 31 + 17 + 15 + 6 | `FINANCE_VIEW/MANAGE/APPROVE/CONFIGURE` + admin scope on the scope's organization; member `my-pranami/*` login only; Bye-Law disbursement authority by live seat |
 | `finance_approval.py` + `finance_approval_rules.py` | `/api/v1/finance` | 13 + 10 | approving an entry / transfer and deciding a rule change are login-only and decided by the live governing-body SEAT (never a permission or `NSS_ERP_ADMIN`); the rule rows are `finance_approval_rule` (SOL-FIN-006) |
-| `finance_receipt_pdf.py`, `finance_budget.py`, `finance_sinking.py`, `finance_closing.py`, `finance_audit.py` | `/api/v1/finance` | 3, 10, 7, 2, 8 | PDF receipts; Kendra annual budget (and a Sakha's plan); Sinking Fund reimbursement (Kendra side); closing the year Sangha by Sangha; Kendra annual audit |
+| `finance_receipt_pdf.py`, `finance_budget.py`, `finance_sinking.py`, `finance_closing.py`, `finance_audit.py` | `/api/v1/finance` | 3, 10, 7, 2, 8 | PDF receipts; Kendra annual budget (and a Sakha's or the central Mahila Sangha's plan); Sinking Fund reimbursement (Kendra side); closing the year Sangha by Sangha; annual audit (Kendra; central Mahila Sangha) |
 
 Endpoint-level contract: `docs/03_Solution/api/API_CONTRACT.md`. Per-file layer reference:
 `api/README.md`, `api/routers/README.md`, `api/services/README.md`.

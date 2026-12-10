@@ -56,12 +56,13 @@ class TestWiring:
 
 
 class TestTheKendraOnly:
-    def test_the_sidebar_link_and_the_tab_are_shown_only_to_the_kendra_side(self):
-        assert re.search(r'<a class="nav-item" x-show="finKendraSide"[^>]*finEnterTab\(\'finAudit\'\)', ADMIN_HTML)
-        assert "activeTab === 'finAudit' && finKendraSide" in _panel()
+    def test_the_sidebar_link_and_the_tab_are_shown_only_to_the_kendra_side_or_the_mahila_sangha(self):
+        # the Kendra's side, and (owner 2026-12-09) whoever's scope reaches the central Mahila Sangha - nobody else
+        assert re.search(r'<a class="nav-item" x-show="finKendraSide \|\| finMahilaOrg"[^>]*finEnterTab\(\'finAudit\'\)', ADMIN_HTML)
+        assert "activeTab === 'finAudit' && (finKendraSide || finMahilaOrg)" in _panel()
 
-    def test_writing_needs_permission_and_the_kendra_side(self):
-        assert "get finAuditCanAct() { return this.canManageFinance && this.finKendraSide; }" in AUDIT_JS
+    def test_writing_needs_permission_and_the_kendra_side_or_the_mahila_sangha(self):
+        assert "get finAuditCanAct() { return this.canManageFinance && (this.finKendraSide || !!this.finMahilaOrg); }" in AUDIT_JS
 
 
 class TestMarkup:

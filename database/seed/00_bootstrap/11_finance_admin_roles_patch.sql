@@ -17,6 +17,13 @@
 --                               recorded on the disbursement itself - he holds no finance role by seat.
 -- Neither carries any ADMIN_* permission: a Finance role is not an admin role. The NSS ERP Administrator (super administrator) is a finance
 -- administrator by role and needs nothing assigned. INSERT ... ON CONFLICT DO NOTHING; never removes or re-activates anything.
+--
+-- THE CENTRAL MAHILA SANGHA (owner decision 2026-12-09; Mahila Bye-Law 6(viii), 6(vi)(1), 6(ii)(d), 7(ii): the Treasurer and the Secretary keep the accounts and
+-- operate the funds jointly):
+-- NSS_ERP_MAHILA_FINANCE_ADMIN  scope KENDRA_MAHILA_SANGHA (the Mahila Sangha organizations): the same as the Sakha's - sets up scopes and funds, views, records and
+--                               configures. HELD BY SEAT (rbac_service composite rule) by the Mahila Governing Body's TREASURER and SECRETARY; also assignable. It carries
+--                               no FINANCE_APPROVE: entries and transfers are approved by the seats the approval rule names (Treasurer, then Secretary), never by permission.
+-- NSS_ERP_MAHILA_FINANCE_VIEWER view only (FINANCE_VIEW): HELD BY SEAT by the Mahila Governing Body's PRESIDENT and JOINT_SECRETARY, who see the accounts but do not keep them.
 -- =====================================================
 
 INSERT INTO nss.role_master (role_code, role_name, role_class, scope_level, description, display_order)
@@ -33,7 +40,20 @@ VALUES
      'ORGANIZATIONAL',
      'KENDRA',
      'Sets up financial scopes and funds under the Kendra, and views, records, configures and approves its finance. Given by assignment.',
-     14)
+     14),
+    ('NSS_ERP_MAHILA_FINANCE_ADMIN',
+     'Mahila Sangha Finance Administrator',
+     'ORGANIZATIONAL',
+     'KENDRA_MAHILA_SANGHA',
+     'Sets up financial scopes and funds of the Mahila Sangha, and views, records and configures its finance. Held by seat by the Mahila Governing '
+     'Body''s Treasurer and Secretary; also given by assignment.',
+     15),
+    ('NSS_ERP_MAHILA_FINANCE_VIEWER',
+     'Mahila Sangha Finance Viewer',
+     'ORGANIZATIONAL',
+     'KENDRA_MAHILA_SANGHA',
+     'Views the Mahila Sangha''s finance (read only). Held by seat by the Mahila Governing Body''s President and Joint Secretary.',
+     16)
 ON CONFLICT (role_code) DO NOTHING;
 
 WITH mappings (role_code, permission_code) AS (
@@ -44,7 +64,11 @@ WITH mappings (role_code, permission_code) AS (
     ('NSS_ERP_KENDRA_FINANCE_ADMIN', 'FINANCE_VIEW'),
     ('NSS_ERP_KENDRA_FINANCE_ADMIN', 'FINANCE_MANAGE'),
     ('NSS_ERP_KENDRA_FINANCE_ADMIN', 'FINANCE_CONFIGURE'),
-    ('NSS_ERP_KENDRA_FINANCE_ADMIN', 'FINANCE_APPROVE')
+    ('NSS_ERP_KENDRA_FINANCE_ADMIN', 'FINANCE_APPROVE'),
+    ('NSS_ERP_MAHILA_FINANCE_ADMIN', 'FINANCE_VIEW'),
+    ('NSS_ERP_MAHILA_FINANCE_ADMIN', 'FINANCE_MANAGE'),
+    ('NSS_ERP_MAHILA_FINANCE_ADMIN', 'FINANCE_CONFIGURE'),
+    ('NSS_ERP_MAHILA_FINANCE_VIEWER', 'FINANCE_VIEW')
 )
 INSERT INTO nss.role_permission (role_master_pk, permission_master_pk)
 SELECT r.role_master_pk, p.permission_master_pk

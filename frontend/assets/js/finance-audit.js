@@ -24,8 +24,15 @@
         { key: "APPROVED", label: "Approved by the combined meeting" },
         { key: "PLACED_BEFORE_GENERAL_BODY", label: "Placed before the General Body" },
     ];
+    // The central Mahila Sangha's audit (Mahila Bye-Law clause 9, owner 2026-12-09): the Governing Body gives its final approval itself - no placement, no combined meeting.
+    const MAHILA_STEPS = [
+        { key: "APPOINTED", label: "Auditor appointed by the Governing Body" },
+        { key: "REPORT_RECEIVED", label: "Audit Report received" },
+        { key: "APPROVED", label: "Approved by the Governing Body" },
+        { key: "PLACED_BEFORE_GENERAL_BODY", label: "Placed before the General Body" },
+    ];
     const today = () => new Date().toISOString().slice(0, 10);
-    const newStart = () => ({ show: false, year: "", name: "", firm: "", date: "", reference: "", notes: "", saving: false, error: "" });
+    const newStart = () => ({ show: false, org: "", year: "", name: "", firm: "", date: "", reference: "", notes: "", saving: false, error: "" });
     const newReport = () => ({ reference: "", date: "", link: "", saving: false, error: "" });
     const newGb = () => ({ date: "", reference: "", saving: false, error: "" });
     const newApproval = () => ({ date: "", reference: "", saving: false, error: "" });
@@ -42,16 +49,27 @@
 
             finAuditLabel(state) { return NSS.financeStatusLabel(state); },
             get finAuditToday() { return today(); },
-            // The whole tab is the Kendra's (the sidebar shows it only when finKendraSide); the server checks scope on every call.
-            get finAuditCanAct() { return this.canManageFinance && this.finKendraSide; },
-            get finAuditSteps() {
-                const at = this.finAudit ? STEPS.findIndex((s) => s.key === this.finAudit.status) : -1;
-                const last = STEPS.length - 1;
-                return STEPS.map((s, i) => ({ ...s, done: i < at || (i === at && i === last), current: i === at && i !== last }));
+            // The tab is the Kendra's and the central Mahila Sangha's (the sidebar shows it only to someone whose scope reaches one of them); the server checks scope on every call.
+            get finAuditCanAct() { return this.canManageFinance && (this.finKendraSide || !!this.finMahilaOrg); },
+            get finAuditIsMahila() { return !!this.finAudit && this.finAudit.audit_basis === "MAHILA"; },
+            // Whose audit may be started here: the Kendra (empty value = the server's default Kendra) and / or the central Mahila Sangha, whichever the caller's scope reaches.
+            get finAuditHolders() {
+                const out = [];
+                if (this.finKendraSide) out.push({ value: "", label: "The Kendra" });
+                if (this.finMahilaOrg) out.push({ value: this.finMahilaOrg.organization_pk, label: this.finMahilaOrg.organization_name });
+                return out;
             },
-            // Any year may be audited (owner 2026-11-26), but each year has one audit: the years without one yet, newest first.
+            get finAuditSteps() {
+                const list = this.finAuditIsMahila ? MAHILA_STEPS : STEPS;
+                const at = this.finAudit ? list.findIndex((s) => s.key === this.finAudit.status) : -1;
+                const last = list.length - 1;
+                return list.map((s, i) => ({ ...s, done: i < at || (i === at && i === last), current: i === at && i !== last }));
+            },
+            // Any year may be audited (owner 2026-11-26), but each Sangha has one audit a year: the years the chosen Sangha has none for yet, newest first.
             get finAuditYearChoices() {
-                const taken = new Set(this.finAudits.map((a) => a.financial_year_pk));
+                const org = this.finAuditStart.org || (this.finKendraSide ? "" : (this.finMahilaOrg ? this.finMahilaOrg.organization_pk : ""));
+                const kendraRows = (a) => a.audit_basis !== "MAHILA";
+                const taken = new Set(this.finAudits.filter((a) => (org ? a.organization_pk === org : kendraRows(a))).map((a) => a.financial_year_pk));
                 return [...(this.finYears || [])].filter((y) => !taken.has(y.financial_year_pk))
                     .sort((a, b) => String(b.year_code).localeCompare(String(a.year_code)));
             },
@@ -92,7 +110,9 @@
 
             // ── Start: the Governing Body appoints the Auditor ─────
             finAuditStartOpen() {
-                this.finAuditStart = { ...newStart(), show: true, date: today() };
+                // A caller who reaches only the Mahila Sangha starts ITS audit (the server's default would be the Kendra).
+                const only = !this.finKendraSide && this.finMahilaOrg ? this.finMahilaOrg.organization_pk : "";
+                this.finAuditStart = { ...newStart(), show: true, date: today(), org: only };
             },
             async finAuditStartSubmit() {
                 const f = this.finAuditStart;
@@ -103,7 +123,7 @@
                 f.saving = true; f.error = "";
                 try {
                     const detail = await this._finSend("POST", "/audits", {
-                        financial_year_pk: f.year, auditor_name: f.name.trim(), auditor_firm: f.firm.trim() || null, appointed_on: f.date,
+                        financial_year_pk: f.year, organization_pk: f.org || null, auditor_name: f.name.trim(), auditor_firm: f.firm.trim() || null, appointed_on: f.date,
                         appointment_reference: f.reference.trim(), notes: f.notes.trim() || null,
                     });
                     this.finAuditStart = newStart();
@@ -145,9 +165,11 @@
             },
             finAuditApprovalSubmit() {
                 const f = this.finAuditApproval;
+                const mahila = this.finAuditIsMahila;
+                const body = mahila ? "the Governing Body" : "the combined meeting";
                 return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/approval`, { approved_on: f.date, approval_reference: f.reference.trim() }),
-                    "The combined meeting's approval is on record.",
-                    () => !f.date ? "Enter the date of the combined meeting." : !f.reference.trim() ? "Enter the combined meeting's resolution / minute reference." : "");
+                    mahila ? "The Governing Body's approval is on record." : "The combined meeting's approval is on record.",
+                    () => !f.date ? `Enter the date of ${body}'s approval.` : !f.reference.trim() ? `Enter ${body}'s resolution / minute reference.` : "");
             },
             async finAuditGeneralSubmit() {
                 const f = this.finAuditGeneral;

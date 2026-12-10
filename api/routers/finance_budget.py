@@ -84,7 +84,7 @@ def create_budget(body: S.BudgetCreate, user: UserContext = Depends(_MANAGE), co
         org_pk = body.organization_pk or B.kendra_organization_pk(cur)
         if org_pk is None:
             raise F._invalid("There is no active Kendra organization to hold a budget.")
-        B.require_budget_holder(cur, org_pk)                                     # the Kendra, or a Sakha (a plain plan)
+        B.require_budget_holder(cur, org_pk)                                     # the Kendra, the central Mahila Sangha or a Sakha (the last two: a plain plan)
         F._require_org_access(cur, user, org_pk, "start a budget for this Sangha")
         pk = B.create(cur, user.actor_pk, year_pk=body.financial_year_pk, organization_pk=org_pk, notes=F._clean(body.notes))
         F._audit(cur, user, "CREATE", "finance_budget", pk, "Started the annual budget",

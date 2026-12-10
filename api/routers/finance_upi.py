@@ -52,6 +52,7 @@ from api.rate_limit import limiter, user_or_ip_key
 from api.routers import finance as F
 from api.routers.finance_setup import account_ready
 from api.schemas import finance as S
+from api.services import finance_authority as authority_service
 from api.services import finance_contribution as FC
 from api.services import finance_year_closing as closing_service
 from api.services import upi_gateway
@@ -716,7 +717,8 @@ def _member_org(cur, user: UserContext):
 
 
 def _member_destinations(cur, user: UserContext) -> list[str]:
-    """The Sangha a member may pay: their OWN Sakha and the Kendra (owner decision 2026-11-10) - never another Sakha."""
+    """The Sangha a member may pay: their OWN Sakha and the Kendra (owner decision 2026-11-10) - never another Sakha - and, for a FEMALE member (the derived
+    rule that makes a Mahila member, owner 2026-12-09), the central Mahila Sangha."""
     home = str(_member_org(cur, user))
     cur.execute(
         """
@@ -725,7 +727,15 @@ def _member_destinations(cur, user: UserContext) -> list[str]:
          WHERE md.value_code = 'KENDRA' AND o.is_active = TRUE
         """
     )
-    return [home] + [str(r[0]) for r in cur.fetchall() if str(r[0]) != home]
+    out = [home] + [str(r[0]) for r in cur.fetchall() if str(r[0]) != home]
+    cur.execute(
+        "SELECT 1 FROM nss.person p JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk "
+        "WHERE p.person_pk = %s AND g.value_code = 'FEMALE'", (str(user.person_pk),))
+    if cur.fetchone():
+        mahila = authority_service.central_mahila_organization(cur)
+        if mahila is not None and str(mahila["organization_pk"]) not in out:
+            out.append(str(mahila["organization_pk"]))
+    return out
 
 
 # The member's Pranami cards: every ACTIVE INCOME head of their OWN Sakha and of the Kendra whose payment portal is OPEN (allow_upi; a closed
@@ -919,7 +929,7 @@ def pay_my_pranami_multiple(request: Request, body: S.MyPayMultipleRequest, user
     """
     A member pays SEVERAL of their own contributions in ONE UPI payment (owner request 2026-11-17). Each item passes exactly the
     checks of a single payment (visible, payable, amount against what is due), the items must all collect into the same receiving
-    account (one Sangha: the member's own Sakha, or the Kendra, never both in one payment), and the gateway gets one order for the
+    account (one Sangha: the member's own Sakha, the Kendra or the central Mahila Sangha, never two in one payment), and the gateway gets one order for the
     total. When the signed webhook says it is paid, every item is booked as its own transaction with its own ISSUED receipt - all or
     nothing - and the member can download each receipt. The payer is the token, never a field.
     """

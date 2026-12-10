@@ -231,7 +231,8 @@ def test_every_role_that_still_carries_finance_is_a_finance_role_or_a_system_rol
     carrying = set()
     for name in ("08_finance_permissions_patch.sql", "09_finance_configure_permission_patch.sql", "10_sakha_treasurer_role_patch.sql", "11_finance_admin_roles_patch.sql"):
         carrying |= {r for r, _ in _grants((BOOT / name).read_text(encoding="utf-8"))}
-    assert carrying == {"NSS_ERP_ADMIN", "NSS_ERP_AUDITOR", "NSS_ERP_REPORT_VIEWER", "NSS_ERP_SAKHA_TREASURER", "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN"}
+    assert carrying == {"NSS_ERP_ADMIN", "NSS_ERP_AUDITOR", "NSS_ERP_REPORT_VIEWER", "NSS_ERP_SAKHA_TREASURER", "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN",
+                        "NSS_ERP_MAHILA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_VIEWER"}      # the last two: the central Mahila Sangha (owner 2026-12-09)
 
 
 def test_the_page_unlocks_the_treasurers_controls_only_for_a_finance_role():

@@ -104,6 +104,24 @@ def basis_for_org(cur, organization_pk) -> str | None:
     return None
 
 
+def central_mahila_organization(cur) -> dict | None:
+    """{organization_pk, organization_name} of the central Mahila Sangha (the one active MAHILA_SANGHA whose parent is the Kendra), else None."""
+    cur.execute(
+        """
+        SELECT o.organization_pk, o.organization_name
+          FROM nss.organization o
+          JOIN nss.master_data md ON md.master_data_pk = o.organization_type_master_data_pk
+          JOIN nss.organization po ON po.organization_pk = o.parent_organization_pk
+          JOIN nss.master_data pmd ON pmd.master_data_pk = po.organization_type_master_data_pk
+         WHERE md.value_code = %s AND pmd.value_code = %s AND o.is_active = TRUE
+         ORDER BY o.created_at LIMIT 1
+        """,
+        (CENTRAL_MAHILA_ORG_TYPE, CENTRAL_MAHILA_PARENT_TYPE),
+    )
+    row = cur.fetchone()
+    return {"organization_pk": row[0], "organization_name": row[1]} if row else None
+
+
 def seat_holder(cur, basis: str, position_code: str) -> str | None:
     """person_pk of whoever CURRENTLY sits in *position_code* on the governing body of *basis*, else None."""
     body_pk = seat_service.find_body_master_pk(cur, BODY_TYPE[basis], None)

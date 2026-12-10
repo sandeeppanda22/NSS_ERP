@@ -87,6 +87,7 @@ class FinanceReference(BaseModel):
 
     finance_admin: bool                     # the caller is a finance ADMINISTRATOR (may create scopes and funds), not only a Treasurer
     kendra_side: bool = False               # the caller's admin scope reaches the Kendra: only they see the Kendra's procedures (annual budget, Sinking Fund dues)
+    mahila_organization: dict | None = None  # the central Mahila Sangha {organization_pk, organization_name} when the caller's scope reaches it (its budget, audit; owner 2026-12-09)
     payment_methods: list[NamedCode]
     fund_types: list[str]
     fund_type_codes: dict[str, str]        # each fund type's short code (the part of an automatic fund code that names the type)
@@ -1489,7 +1490,7 @@ class AuditCreate(BaseModel):
     """The Governing Body's appointment of the qualified Auditor starts the year's audit (any financial year, whatever its status)."""
 
     financial_year_pk: UUID
-    organization_pk: UUID | None = Field(None, description="The Kendra; left out, the one active Kendra is used")
+    organization_pk: UUID | None = Field(None, description="The Kendra or the central Mahila Sangha; left out, the one active Kendra is used")
     auditor_name: str = Field(..., min_length=1, max_length=200)
     auditor_firm: str | None = Field(None, max_length=200)
     appointed_on: date
@@ -1549,6 +1550,7 @@ class AuditResponse(BaseModel):
     year_status: str
     organization_pk: UUID
     organization_name: str
+    audit_basis: str = "KENDRA"                      # KENDRA (Bye-Law Section G, five steps) or MAHILA (Mahila Bye-Law clause 9, four steps)
     status: str
     notes: str | None
     auditor_name: str

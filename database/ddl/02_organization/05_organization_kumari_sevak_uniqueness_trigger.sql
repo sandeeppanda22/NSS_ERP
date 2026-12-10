@@ -14,6 +14,10 @@
 --   exist per Sakha at a time (ORG-BR-102's "the Sakha which doesn't
 --   have this yet" auto-selection depends on this being a real
 --   invariant, not an assumption enforced only in the API).
+--   Owner 2026-12-09: the same for the local MAHILA_SANGHA (one per Sakha, created
+--   automatically on a woman's first affiliation or manually - never twice). For the
+--   central Mahila Sangha (parent = the Kendra) it is the same "one per parent" rule,
+--   which the singleton trigger already enforces.
 --
 -- "Sakha" here means ANY parent organization (the check keys on
 -- parent_organization_pk, never on the parent's type), so a SAKHA_ASANA
@@ -44,7 +48,7 @@ BEGIN
     FROM nss.master_data md
     WHERE md.master_data_pk = NEW.organization_type_master_data_pk;
 
-    IF v_org_type_code NOT IN ('KUMARI_SANGHA', 'SEVAK_SANGHA') THEN
+    IF v_org_type_code NOT IN ('KUMARI_SANGHA', 'SEVAK_SANGHA', 'MAHILA_SANGHA') THEN
         RETURN NEW;
     END IF;
 

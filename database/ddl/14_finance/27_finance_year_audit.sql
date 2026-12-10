@@ -10,8 +10,8 @@
 --            in the combined meeting of the Governing Body and the Advisory Board for their approval only after which the same will
 --            be placed before the General Body of the Kendra Sangha by the Secretary."; owner request 2026-11-26.
 -- Owner: NSS_ERP_ADMIN
--- Note: ONE audit per Kendra organization per financial year (the Kendra only: no rule is invented for other levels, FIN-BR-044).
---       Five recorded facts, never skipped or reordered:
+-- Note: ONE audit per organization per financial year, for the Kendra and (owner 2026-12-09) the central Mahila Sangha only - no rule is invented
+--       for other levels, FIN-BR-044. The Kendra's five recorded facts, never skipped or reordered:
 --         APPOINTED (the Governing Body appointed the Auditor: name, optional firm, date, resolution reference)
 --         -> REPORT_RECEIVED (the Audit Report: reference, date, optional https link - the app has no file upload)
 --         -> PLACED_BEFORE_GB (placed before the Governing Body: date + resolution / minute reference; a numbered letter to the
@@ -20,6 +20,13 @@
 --         -> PLACED_BEFORE_GENERAL_BODY (the Secretary placed it before the General Body: date + reference; final).
 --       The financial year's status does not gate any step (owner 2026-11-26: the audit may run while the year is open, closing
 --       or closed). Dates keep that order and are never in the future (also checked in the API).
+--       THE CENTRAL MAHILA SANGHA (owner 2026-12-09; Mahila Bye-Law clause 9, REF-MS-9: "The accounts of Sangha shall be audited every year
+--       by appointing a qualified auditor and the audit report shall be placed before the Governing Body for final approval only after which
+--       the same will be placed before the General Body of the Sangha by the Secretary"): audit_basis = 'MAHILA'. Four recorded facts -
+--         APPOINTED -> REPORT_RECEIVED -> APPROVED (the Governing Body's own final approval: approved_on + approval_reference)
+--         -> PLACED_BEFORE_GENERAL_BODY.
+--       There is no Advisory Board and no combined meeting, so the Governing-Body placement columns (gb_*, advisory_correspondence_pk) stay
+--       NULL and the status PLACED_BEFORE_GB is never used for it. Every other level has no audit (FIN-BR-044).
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS nss.finance_year_audit
@@ -30,6 +37,10 @@ CREATE TABLE IF NOT EXISTS nss.finance_year_audit
     financial_year_pk UUID NOT NULL,
 
     organization_pk UUID NOT NULL,
+
+    -- Which Bye-Law's audit this is: the Kendra's (Section G) or the central Mahila Sangha's (clause 9).
+    audit_basis VARCHAR(10) NOT NULL
+        DEFAULT 'KENDRA',
 
     status VARCHAR(30) NOT NULL
         DEFAULT 'APPOINTED',
@@ -99,6 +110,9 @@ CREATE TABLE IF NOT EXISTS nss.finance_year_audit
         FOREIGN KEY (advisory_correspondence_pk)
         REFERENCES nss.correspondence (correspondence_pk) ON DELETE RESTRICT,
 
+    CONSTRAINT chk_finance_year_audit_basis
+        CHECK (audit_basis IN ('KENDRA', 'MAHILA')),
+
     CONSTRAINT chk_finance_year_audit_status
         CHECK (status IN ('APPOINTED', 'REPORT_RECEIVED', 'PLACED_BEFORE_GB', 'APPROVED', 'PLACED_BEFORE_GENERAL_BODY')),
 
@@ -115,12 +129,18 @@ CREATE TABLE IF NOT EXISTS nss.finance_year_audit
              AND report_reference IS NULL AND report_date IS NULL AND report_link IS NULL)
         ),
 
+    -- The Kendra places the report before the Governing Body first (and a letter goes to the Advisory Board); the Mahila Sangha has no such step.
     CONSTRAINT chk_finance_year_audit_gb
         CHECK (
-            (status IN ('PLACED_BEFORE_GB', 'APPROVED', 'PLACED_BEFORE_GENERAL_BODY')
-             AND gb_placed_on IS NOT NULL AND gb_reference IS NOT NULL AND BTRIM(gb_reference) <> '')
+            (audit_basis = 'KENDRA' AND (
+                (status IN ('PLACED_BEFORE_GB', 'APPROVED', 'PLACED_BEFORE_GENERAL_BODY')
+                 AND gb_placed_on IS NOT NULL AND gb_reference IS NOT NULL AND BTRIM(gb_reference) <> '')
+                OR
+                (status IN ('APPOINTED', 'REPORT_RECEIVED')
+                 AND gb_placed_on IS NULL AND gb_reference IS NULL AND advisory_correspondence_pk IS NULL)
+            ))
             OR
-            (status IN ('APPOINTED', 'REPORT_RECEIVED')
+            (audit_basis = 'MAHILA' AND status <> 'PLACED_BEFORE_GB'
              AND gb_placed_on IS NULL AND gb_reference IS NULL AND advisory_correspondence_pk IS NULL)
         ),
 

@@ -227,7 +227,7 @@ def _invalid(detail: str) -> HTTPException:
 #   2. an admin who has been GIVEN a Finance role (assigned, seed/00_bootstrap/11_finance_admin_roles_patch.sql), within that role's own scope.
 # The NSS ERP Administrator (the one super administrator, by role) is a finance administrator everywhere. Any other admin role - Kendra, Sakha,
 # Anchalika, Zilla, Patha Chakra - is NOT one merely by being an admin, even though it carries finance permissions.
-FINANCE_ADMIN_ROLES = ("NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN")
+FINANCE_ADMIN_ROLES = ("NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_ADMIN")
 _ANYWHERE = object()
 
 
@@ -275,6 +275,18 @@ def kendra_side_of(cur, user: UserContext) -> bool:
         return True
     kendra = budget_service.kendra_organization_pk(cur)
     return kendra is not None and str(kendra) in reach
+
+
+def mahila_organization_of(cur, user: UserContext) -> dict | None:
+    """
+    The central Mahila Sangha ({organization_pk, organization_name}) when the caller's admin scope reaches it, else None (owner 2026-12-09). The Mahila Sangha's
+    own Finance screens (annual budget, annual audit) are shown to them; the page also selects and locks it for someone who reaches no other Sangha.
+    """
+    org = authority_service.central_mahila_organization(cur)
+    if org is None:
+        return None
+    reach = actor_scope_org_pks(cur, user)
+    return org if reach is None or str(org["organization_pk"]) in reach else None
 
 
 def _require_finance_admin(cur, user: UserContext, what: str, organization_pk=_ANYWHERE) -> None:
@@ -443,11 +455,13 @@ def reference(user: UserContext = Depends(_VIEW), conn=Depends(get_connection)):
         disbursement_purposes = authority_service.purposes(cur)
         finance_admin = _is_finance_admin(cur, user)
         kendra_side = kendra_side_of(cur, user)
+        mahila_organization = mahila_organization_of(cur, user)
         fund_type_codes = contribution_service.fund_type_codes(cur)
         scope_type_codes = contribution_service.scope_type_codes(cur)
     return {
         "finance_admin": finance_admin,
         "kendra_side": kendra_side,
+        "mahila_organization": mahila_organization,
         "payment_methods": methods,
         "fund_types": list(S.FUND_TYPES),
         "fund_type_codes": fund_type_codes,

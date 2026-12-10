@@ -3554,7 +3554,7 @@ function adminApp() {
             // Sakha-scoped admins, parented by a Sakha the operator is
             // scoped to (see loadKumariSevakScope + backend gate).
             if (this.isNssAdmin || this.hasSakhaScope) {
-                allowed.push("KUMARI_SANGHA", "SEVAK_SANGHA");
+                allowed.push("KUMARI_SANGHA", "SEVAK_SANGHA", "MAHILA_SANGHA");     // MAHILA_SANGHA: the manual option next to the automatic one (owner 2026-12-09)
             }
             return this.orgTypes.filter(t => allowed.includes(t.value_code));
         },
@@ -3585,9 +3585,9 @@ function adminApp() {
         get isParentAutoResolved() {
             return this.addressProhibitedForType(this.createOrgForm.organization_type_code);
         },
-        // ORG-BR-101/102: Kumari/Sevak Sangha are parented by a scoped Sakha.
+        // ORG-BR-101/102: Kumari/Sevak Sangha (and, since 2026-12-09, the Sakha's local Mahila Sangha) are parented by a scoped Sakha.
         get isKumariSevakType() {
-            return ["KUMARI_SANGHA", "SEVAK_SANGHA"].includes(
+            return ["KUMARI_SANGHA", "SEVAK_SANGHA", "MAHILA_SANGHA"].includes(
                 this.createOrgForm.organization_type_code
             );
         },
