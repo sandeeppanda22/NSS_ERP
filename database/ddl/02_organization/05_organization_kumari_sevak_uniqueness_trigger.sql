@@ -15,9 +15,9 @@
 --   have this yet" auto-selection depends on this being a real
 --   invariant, not an assumption enforced only in the API).
 --   Owner 2026-12-09: the same for the local MAHILA_SANGHA (one per Sakha, created
---   automatically on a woman's first affiliation or manually - never twice). For the
---   central Mahila Sangha (parent = the Kendra) it is the same "one per parent" rule,
---   which the singleton trigger already enforces.
+--   automatically on a woman's first affiliation or manually - never twice). The central
+--   Mahila Sangha (parent = the Kendra) is NOT covered here: it is the singleton
+--   trigger's CENTRAL_MAHILA_SANGHA rule (this function returns early for it).
 --
 -- "Sakha" here means ANY parent organization (the check keys on
 -- parent_organization_pk, never on the parent's type), so a SAKHA_ASANA
@@ -42,6 +42,7 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_org_type_code VARCHAR(50);
+    v_parent_type_code VARCHAR(50);
     v_existing_pk UUID;
 BEGIN
     SELECT md.value_code INTO v_org_type_code
@@ -54,6 +55,20 @@ BEGIN
 
     IF NEW.parent_organization_pk IS NULL OR NEW.is_active IS NOT TRUE THEN
         RETURN NEW;
+    END IF;
+
+    -- The CENTRAL Mahila Sangha (parent = the Kendra) is a singleton with its own rule and its own message
+    -- (trg_enforce_organization_singleton, rule CENTRAL_MAHILA_SANGHA). This trigger fires first (its name sorts
+    -- before it), so without this exit a second central one was reported here, as a "Sakha" violation.
+    IF v_org_type_code = 'MAHILA_SANGHA' THEN
+        SELECT pmd.value_code INTO v_parent_type_code
+        FROM nss.organization p
+        JOIN nss.master_data pmd ON pmd.master_data_pk = p.organization_type_master_data_pk
+        WHERE p.organization_pk = NEW.parent_organization_pk;
+
+        IF v_parent_type_code = 'KENDRA' THEN
+            RETURN NEW;
+        END IF;
     END IF;
 
     SELECT o.organization_pk INTO v_existing_pk

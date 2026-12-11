@@ -892,8 +892,9 @@ balances, bank accounts, budgeting) remain deferred — see SOL-FIN-004 §19
 (donor/member, inter-org transfer, event-finance, authorization) are
 partially addressed via `person_pk`/`sangha_sevi_pk` FKs on
 `financial_transaction` (SOL-FIN-004 §10) and the authorization rules in
-SOL-FIN-003 §11; the exact matrix for non-Kendra organizational levels
-remains PENDING (FIN-BR-044). See also SOL-FIN-003 §21 "Resolved Design
+SOL-FIN-003 §11; the approval matrix for non-Kendra organizational levels
+was PENDING (FIN-BR-044) and is decided by SOL-FIN-006 (owner-approved
+2026-12-01, FIN-BR-044 marked superseded for approvals 2026-12-10). See also SOL-FIN-003 §21 "Resolved Design
 Decisions" for the equivalent business-rules-level resolution of items
 1–7.
 

@@ -453,15 +453,24 @@ class TestAsanaHostsWings:
         assert w["wing"]("MAHILA_SANGHA", w["asana"])
         assert w["wing"]("PARIBARIK_ASANA", w["asana"])
 
-    def test_local_mahila_under_an_asana_is_not_a_singleton(self, write_conn, asana_wing_world):
-        """Only the Kendra-parented Mahila Sangha is unique; two under Asanas (or one
-        under the same Asana twice) are legal, and the API mirror agrees."""
+    def test_local_mahila_under_an_asana_is_one_per_asana_not_a_singleton(self, write_conn, asana_wing_world):
+        """Only the Kendra-parented Mahila Sangha is a SINGLETON (the API mirror agrees). A local one is one ACTIVE per Sakha / Asana
+        (owner 2026-12-09, ORG-BR-102): a second under the SAME Asana is refused by the database; one under ANOTHER Asana is legal."""
+        import psycopg2.errors
         from api.helpers import find_active_singleton_org_pk
 
         w = asana_wing_world
-        w["wing"]("MAHILA_SANGHA", w["asana"])
-        assert find_active_singleton_org_pk(write_conn.cursor(), "MAHILA_SANGHA", w["asana"]) is None
-        w["wing"]("MAHILA_SANGHA", w["asana"])  # a second one does not trip the DB singleton trigger
+        # A FRESH Asana: the fixture is module-scoped, and the test above already put a Mahila Sangha under w["asana"].
+        asana = w["wing"]("SAKHA_ASANA", w["wparent"])
+        w["wing"]("MAHILA_SANGHA", asana)
+        assert find_active_singleton_org_pk(write_conn.cursor(), "MAHILA_SANGHA", asana) is None
+        cur = write_conn.cursor()
+        cur.execute("SAVEPOINT asana_second_local_mahila")
+        with pytest.raises(psycopg2.errors.UniqueViolation, match="ORG-BR-102"):
+            w["wing"]("MAHILA_SANGHA", asana)
+        cur.execute("ROLLBACK TO SAVEPOINT asana_second_local_mahila")
+        other_asana = w["wing"]("SAKHA_ASANA", w["wparent"])
+        w["wing"]("MAHILA_SANGHA", other_asana)               # another Asana may have its own
 
     def test_wing_can_be_reparented_from_a_sangha_sakha_to_an_asana(self, client, write_conn, asana_wing_world):
         from tests.reparent_support import create_org, location_pks, parent_of, patch_parent

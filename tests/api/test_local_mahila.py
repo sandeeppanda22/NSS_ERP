@@ -34,7 +34,7 @@ def _new_sakha(write_conn, label="MahilaHost") -> str:
                    WHERE md.value_code IN ('ANCHALIKA_SANGHA', 'ZILLA_SANGHA') AND o.is_active LIMIT 1""")
     row = cur.fetchone()
     parent = str(row[0]) if row else kendra_pks(write_conn)[0]
-    return create_test_organization(write_conn, name_prefix=label, type_code="SAKHA_SANGHA", parent_pk=parent, short_code="MH" + uuid4().hex[:4].upper())
+    return create_test_organization(write_conn, name_prefix=label, type_code="SAKHA_SANGHA", parent_pk=parent, short_code="MH" + uuid4().hex[:3].upper())   # short_code is VARCHAR(5)
 
 
 def _gender(write_conn, person_pk, code):

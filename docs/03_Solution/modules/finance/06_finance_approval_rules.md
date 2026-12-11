@@ -66,6 +66,8 @@ Where a level uses it, the Treasurer alone approves a spend (entry or transfer) 
 
 A payment has no approval steps of its own. If it is for more than the approved entry, or for a different person than the entry names, the Treasurer must record a note saying why; without it the payment is refused. At the Kendra and central Mahila Sangha the Bye-Law disbursement controls still apply to the payment.
 
+*Confirmed by the owner 2026-12-10* (asked whether a payment should get approval steps of its own: "no, as it is card based now" - the payment is evidence on an entry that was already approved). Nothing more is to be built for it.
+
 ## 8. Transfers (FIN-AR-007, OWNER RULE)
 
 A transfer is approved by the SENDING organization's seats. The receiving organization takes no part.

@@ -713,7 +713,14 @@ Source: MS-7(iii)(i), MS-7(iii)(j)
 
 ## FIN-BR-044 — Other Organizational Levels
 
-**Classification:** PENDING
+**Classification:** PENDING — **SUPERSEDED for approvals (owner 2026-12-10, on the owner's instruction)**
+
+> **Status note (2026-12-10):** the approval matrix this rule left pending was decided and approved by the owner
+> (2026-11-30, revised 2026-12-01) in SOL-FIN-006, `06_finance_approval_rules.md`: the approvers of an entry or a transfer at EVERY level
+> are rows of data (Treasurer, then President / Secretary by level; the Bye-Law rows of the Kendra and the central Mahila Sangha locked).
+> For the **approval matrix** this rule is therefore closed. It still stands, unchanged, for everything else it names: no annual budget
+> steps, audit workflow or other procedure is invented for a level the Bye-Law does not cover (the annual budget and the annual audit are
+> built only for the levels recorded in their own implementation notes). The original text is kept below.
 
 The exact Finance authorization matrix for:
 
