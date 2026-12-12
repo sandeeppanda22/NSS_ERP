@@ -7,6 +7,7 @@
 # modules only.
 #
 # Authority: SOL-ARCH-010, SOL-ARCH-011
+# Version: 2.15 - comment-only: Phase 11i is 25 tables and the total 108 (Phase 11j User Guide, 3 tables, included) (2026-12-12).
 # Version: 2.10 - Phase 11i Finance (12 tables, 91 total; + disbursement authority) + Phase 0 FINANCE_* permissions patch + Finance reference-data patch (2026-11-10);
 #          desk-checked by analogy with 02_build.sh only (no PowerShell host available).
 # Version: 2.9  - Phase 11h live-refresh change marker (1 table, 79 total) (2026-11-03);
@@ -82,9 +83,10 @@
 #              triggers + reference-data patch (GDR-010)
 #   Phase 11h- Live refresh DDL (1 table: live_change_marker + sequence live_change_seq;
 #              idempotent statement-level triggers on the watched tables)
-#   Phase 11i- Finance DDL (12 tables: financial_year, financial_scope, fund_master, financial_account,
+#   Phase 11i- Finance DDL (25 tables, listed in ddl/14_finance/README.md; the first: financial_year, financial_scope, fund_master, financial_account,
 #              finance_head, financial_transaction, financial_receipt, financial_payment, financial_transfer,
 #              upi_payment_request, finance_gateway_event — Module Finance, Tier 12)
+#   Phase 11j- User Guide DDL (3 tables: guide_topic, guide_step, guide_faq) + English content
 #   Phase 12 - Grant nss_db_writer write access (Tier 5)
 #   Phase 13 - Admin bootstrap seed (NSS Admin superuser)
 #   Phase 13b- Geo attribution backfill (city_village/postal_code/
@@ -116,7 +118,7 @@
 #             ddl/11_assets_property/09_asset_custodian_org_type_function.sql
 #             seed/11_assets_property/01_assets_property_reference_data_patch.sql
 #             ddl/11_assets_property/12_assets_property_terminal_custody_patch.sql
-# Table count: 90 (3+14+1+2+6+16+5+2+10+5+4+2+7+1+11+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11i,14).
+# Table count: 108 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11i,11j,14).
 #
 # NOT executed:
 #   - database/seed/03_person/ (no seed data - Person data lives in
@@ -674,10 +676,10 @@ Invoke-Ddl "live_change_marker" "live_change_marker" "$DdlBase\12_live_refresh\0
 Write-Host ""
 
 # -------------------------------------------------
-# Phase 11i: Finance DDL (12 tables, Tier 12) - DRAFT, owner approval pending
+# Phase 11i: Finance DDL (25 tables, Tier 12) - DRAFT, owner approval pending
 # Same order and placement as 02_build.sh Phase 11i.
 # -------------------------------------------------
-Write-Host "[Phase 11i] Finance - DDL (12 tables)" -ForegroundColor Cyan
+Write-Host "[Phase 11i] Finance - DDL (25 tables)" -ForegroundColor Cyan
 Invoke-Ddl "financial_year" "financial_year" "$DdlBase\14_finance\01_financial_year.sql"
 Invoke-Ddl "financial_scope" "financial_scope" "$DdlBase\14_finance\02_financial_scope.sql"
 Invoke-Ddl "fund_master" "fund_master" "$DdlBase\14_finance\03_fund_master.sql"

@@ -9,6 +9,7 @@
 #
 # Authority: SOL-ARCH-010 (DDL Creation Order),
 #            SOL-ARCH-011 (Bootstrap Architecture)
+# Version: 2.15 — comment-only: Phase 11i is 25 tables and the total 108 (Phase 11j User Guide, 3 tables, included) (2026-12-12).
 # Version: 2.14 — Phase 11i Finance (+ finance_sinking_reimbursement, finance_sinking_reimbursement_entry: the Sinking Fund reimbursement, FIN-BR-026) (2026-11-24).
 # Version: 2.13 — Phase 11i Finance (18 tables, 97 total; + finance_budget, finance_budget_line: the Kendra annual budget, FIN-BR-041) (2026-11-22).
 # Version: 2.12 — Phase 11i Finance (16 tables, 95 total; + upi_payment_request_line for paying several contributions at once) (2026-11-17).
@@ -88,9 +89,10 @@
 #              triggers + reference-data patch (GDR-010)
 #   Phase 11h— Live refresh DDL (1 table: live_change_marker + sequence live_change_seq;
 #              idempotent statement-level triggers on the watched tables)
-#   Phase 11i— Finance DDL (12 tables: financial_year, financial_scope, fund_master, financial_account,
+#   Phase 11i— Finance DDL (25 tables, listed in ddl/14_finance/README.md; the first: financial_year, financial_scope, fund_master, financial_account,
 #              finance_head, financial_transaction, financial_receipt, financial_payment, financial_transfer,
 #              upi_payment_request, finance_gateway_event — Module Finance, Tier 12)
+#   Phase 11j— User Guide DDL (3 tables: guide_topic, guide_step, guide_faq) + English content
 #   Phase 12 — Grant nss_db_writer write access (Tier 5)
 #   Phase 13 — Admin bootstrap seed (NSS Admin superuser)
 #   Phase 13b— Geo attribution backfill (city_village/postal_code/
@@ -131,7 +133,7 @@
 #             seed/12_finance/05_fund_type_code_patch.sql (master category FUND_TYPE_CODE: the short code of each fund type, e.g. GEN, SINK)
 #             seed/12_finance/06_scope_type_code_patch.sql (master category SCOPE_TYPE_CODE: the short code of each scope type, e.g. ORG, EVT)
 #   Phase 13c ddl/13_audit_actor_fk/01_audit_actor_fk_patch.sql (FK on every *_by_sangha_sevi_pk, NOT VALID then VALIDATE)
-# Table count: 95 (3+14+1+2+6+16+5+2+10+5+4+2+7+1+15+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11i,14).
+# Table count: 108 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11i,11j,14).
 #
 # NOT executed:
 #   - database/seed/03_person/ (no seed data — Person data lives in
@@ -755,13 +757,13 @@ run_ddl "live_change_marker" "live_change_marker" "${DDL_BASE}/12_live_refresh/0
 echo ""
 
 # -------------------------------------------------
-# Phase 11i: Finance DDL (12 tables, Tier 12) — DRAFT, owner approval pending
+# Phase 11i: Finance DDL (25 tables, Tier 12) — DRAFT, owner approval pending
 # financial_year (Depth 1) -> financial_scope (FK organization, financial_year)
 # -> fund_master -> financial_transaction (FK person, sangha_sevi)
 # -> financial_receipt / financial_payment; financial_transfer (FK scope, fund).
 # Placed before Phase 12/14 so the writer grant and audit trigger cover them.
 # -------------------------------------------------
-echo -e "${CYAN}[Phase 11i] Finance — DDL (12 tables)${NC}"
+echo -e "${CYAN}[Phase 11i] Finance — DDL (25 tables)${NC}"
 run_ddl "financial_year" "financial_year" "${DDL_BASE}/14_finance/01_financial_year.sql"
 run_ddl "financial_scope" "financial_scope" "${DDL_BASE}/14_finance/02_financial_scope.sql"
 run_ddl "fund_master" "fund_master" "${DDL_BASE}/14_finance/03_fund_master.sql"

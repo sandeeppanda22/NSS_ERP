@@ -24,7 +24,7 @@
 # that still reported a clean build. Fixed by moving the gate down to
 # wrap only the Phase 13 call.
 #
-# Finance (Tier 12, 2026-11-10): Phase 11i (12 tables, 91 total) + the FINANCE_* permissions patch (Phase 0) and the Finance
+# Finance (Tier 12, 2026-11-10): Phase 11i (25 tables, 108 total with Phase 11j) + the FINANCE_* permissions patch (Phase 0) and the Finance
 # reference-data patch (after Phase 11i) are mirrored below from 02_build.sh, same order.
 #
 # Existence-gated bootstrap (Version 3.0, 2026-10-05) —
@@ -171,7 +171,7 @@
 #
 # Keep phase order in sync with database/scripts/02_build.sh
 # if it changes. Verified identical on 2026-11-09: every DDL/seed/patch file
-# below is run in the same order as 02_build.sh (91 tables, Phase 11i Finance added; Phase 11g
+# below is run in the same order as 02_build.sh (108 tables at 2026-12-12; Phase 11i Finance added; Phase 11g
 # Assets & Property + the ASSET_* permissions patch added 2026-11-02; Phase 11h
 # live-refresh change marker added 2026-11-03; Phase 13c audit-actor FK patch;
 # the Aadhaar audit-trigger redaction ships inside the audit trigger file, which
@@ -598,7 +598,7 @@ echo "--- Phase 11h: Live refresh — DDL (1 table: live_change_marker + idempot
 run_ddl "live_change_marker" "live_change_marker" "${DDL_BASE}/12_live_refresh/01_live_change_marker.sql"
 
 echo ""
-echo "--- Phase 11i: Finance — DDL (7 tables, Tier 12: financial_year, financial_scope, fund_master, financial_transaction, financial_receipt, financial_payment, financial_transfer) ---"
+echo "--- Phase 11i: Finance — DDL (25 tables, Tier 12; the first: financial_year, financial_scope, fund_master, financial_transaction, financial_receipt, financial_payment, financial_transfer) ---"
 run_ddl "financial_year" "financial_year" "${DDL_BASE}/14_finance/01_financial_year.sql"
 run_ddl "financial_scope" "financial_scope" "${DDL_BASE}/14_finance/02_financial_scope.sql"
 run_ddl "fund_master" "fund_master" "${DDL_BASE}/14_finance/03_fund_master.sql"

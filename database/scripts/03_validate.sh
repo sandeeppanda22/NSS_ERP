@@ -32,7 +32,7 @@
 #   - Governance (10 tables — existence only, no seed)
 #   - Correspondence (5), Attendance (4), Organization re-parent approval (2),
 #     Assets & Property (7 — existence, key columns, FK integrity, XOR / one-active-custodian invariants)
-#   - Finance (12 — existence, key columns, FK integrity, uniqueness; the PAYMENT_METHOD master data and the
+#   - Finance (25 — existence, key columns, FK integrity, uniqueness; the PAYMENT_METHOD master data and the
 #     FINANCE_* permissions are FAIL checks because they are delivered by idempotent patches)
 #   - Patch-delivered objects (a patch that did not run FAILs here): Advisory
 #     Board org + singleton trigger, fn_is_sakha_like_org_type, Sakha Asana
@@ -758,7 +758,7 @@ check_warn_count "audit actor FKs still NOT VALID (dangling actor values exist; 
 echo ""
 
 # =====================================================
-# Module 10: Finance (7 tables, Tier 12 — existence only; the initial Financial Year, PAYMENT_METHOD
+# Module 10: Finance (25 tables, Tier 12 — existence and key columns; the initial Financial Year, PAYMENT_METHOD
 # master data and FINANCE_* permissions come from the idempotent patches)
 # =====================================================
 echo -e "${CYAN}Module 10: Finance${NC}"
