@@ -51,8 +51,9 @@ longer exist. Run as Phase 3 of `02_build.sh`/`.ps1`.
     (`address_line_1`/`address_line_2`/`city_village_pk`/`postal_code_pk`/`latitude`/`longitude`
     must be NULL), but **may** carry `country_pk`/`state_pk`/`district_pk` (administrative
     jurisdiction).
-  - `05_…kumari_sevak_uniqueness_trigger.sql` (ORG-BR-102) — at most one active `KUMARI_SANGHA`
-    and one active `SEVAK_SANGHA` per Sakha; a BEFORE trigger rather than a partial unique index
+  - `05_…kumari_sevak_uniqueness_trigger.sql` (ORG-BR-102; extended owner 2026-12-09) — at most one active `KUMARI_SANGHA`,
+    one active `SEVAK_SANGHA` and one active local `MAHILA_SANGHA` per Sakha (the central Mahila Sangha, parent = the
+    Kendra, is exempt here and is the singleton trigger's rule instead); a BEFORE trigger rather than a partial unique index
     because the predicate needs `master_data.value_code`, and Postgres forbids subqueries in
     index predicates.
 

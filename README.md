@@ -54,7 +54,7 @@ design philosophy, ensuring that business rules are frozen before implementation
   (CDN) — no frontend framework. Node.js is only needed to rebuild CSS after a class change
   (`npm install && npm run css:build`); the built CSS is committed, so a fresh clone runs
   without Node.js.
-* `frontend/` consists of exactly four pages: `login.html` (at `/login`, which `/` also
+* `frontend/` consists of exactly five pages (the fifth is `guide.html` at `/guide`, the in-app User Guide, logic `assets/js/guide.js`, text from `GET /api/v1/guide`): `login.html` (at `/login`, which `/` also
   302-redirects to), `register.html` (at `/register`), `dashboard.html` (at `/dashboard` — the
   role-aware member dashboard, see `docs/03_Solution/architecture/MEMBER_DASHBOARD.md`; tabs:
   Personal, Membership, Family, Attendance, Governance, Documents, plus role-based admin tabs
@@ -935,7 +935,7 @@ Current Focus:
   and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop`, Finance (25, Tier 12, on `develop`, unreleased) and the User Guide (3, `ddl/15_guide`) — 108 tables in total.
   Released API/UI slices: Tier 0 (v0.6.0), Foundation (v0.7.0), Organization (v0.8.0), Person
   (v0.9.0), Family + Membership (v0.10.0, hotfixes through v0.10.4). The pytest suite has grown
-  well beyond its v0.10.4 size (410 tests; 7645 collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; the owner's last full DB run (2026-11-20) was 5430 passed, 198 skipped, 55 failed — since fixed, unconfirmed) — see `tests/README.md` for current counts and the
+  well beyond its v0.10.4 size (410 tests; 7645 collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; source count of test functions 2026-12-12: api 3365, db 269, security 497, ui 1053; the owner's last full DB run (2026-11-20) was 5430 passed, 198 skipped, 55 failed — since fixed, unconfirmed) — see `tests/README.md` for current counts and the
   per-file breakdown and fixture architecture.
 
 ---

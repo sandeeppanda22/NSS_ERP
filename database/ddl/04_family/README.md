@@ -26,7 +26,7 @@ references `organization`, and `family_relationship`/`family_head_history`/
 | 06 | `06_family_admin.sql` | `family_admin` | 3 | — |
 | 07 | `07_family_move_transition_guard.sql` | *(no table — `fn_family_move_requires_transition()` + constraint trigger on `family_relationship`)* | 4 | — |
 
-Run as Phase 6 of `database/scripts/02_build.sh`/`.ps1` (6 tables + the guard + the `08` patch).
+Run as Phase 6 of `database/scripts/02_build.sh`/`.ps1` (6 tables + the guard; the former `08` head-history patch is folded into `03_family_head_history.sql`).
 
 ## The move-transition guard (`07_family_move_transition_guard.sql`)
 

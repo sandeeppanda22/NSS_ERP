@@ -37,7 +37,7 @@ SOL-ARCH-011 (Bootstrap Architecture), module table-design documents
 > `request_source`), `02_admin_scope.sql` v1.1 / `role_master` (`ADVISORY_BOARD` scope level), a
 > 10th role (`NSS_ERP_ADVISORY_BOARD_ADMIN`, auto-granted at runtime; 8 `role_permission` rows since 2026-10-30), the 11th role `NSS_ERP_ATTENDANCE_MARKER`, and permissions
 > `GOVERNANCE_*`, `CORRESPONDENCE_*`, `ATTENDANCE_*`, `GEO_ENTRY_APPROVE` (28 in total) — plus `ddl/09_correspondence/` (5 tables), `ddl/10_attendance/` (4 tables) and
-> the Sakha re-parent approval tables `organization_reparent_request`/`_step` (`ddl/02_organization/06`-`07`, patch `09`) — **23 new tables, 71 in total at that merge (79 after Assets & Property and live refresh; 105 on 2026-12-02 incl. Finance; 108 on 2026-12-06 with the 3 User Guide tables)**; also the
+> the Sakha re-parent approval tables `organization_reparent_request`/`_step` (`ddl/02_organization/06`-`07`) — **23 new tables, 71 in total at that merge (79 after Assets & Property and live refresh; 105 on 2026-12-02 incl. Finance; 108 on 2026-12-06 with the 3 User Guide tables)**; also the
 > organization singleton trigger (`08_`), `nss.fn_is_sakha_like_org_type()` (`10_`), the `ADVISORY_BOARD` org type + organization patch, and an
 > optional local-only demo seed (Phase 15, `RUN_DEMO_SEED`, `seed/demo/`, not in `render_build.sh`).
 
@@ -76,10 +76,10 @@ Build phases (authoritative detail in `scripts/README.md`):
 
 | Phase | Content |
 |------:|---------|
-| 0 | Bootstrap RBAC — 3 tables + seed (11 roles, 28 permissions, 166 mappings incl. the idempotent `04_role_permission_mahila_advisory_board_patch.sql`), then the idempotent `05_assets_property_permissions_patch.sql` (`ASSET_VIEW`/`ASSET_MANAGE` + 12 grants → 30 permissions, 178 mappings), then `06_assets_property_permissions_revoke_patch.sql` (soft-deletes the 4 grants the original 16-row `05` created: Mahila VIEW+MANAGE, Anchalika/Zilla MANAGE), then `07_person_view_sensitive_auditor_revoke_patch.sql` (soft-deletes the Auditor's `PERSON_VIEW_SENSITIVE` grant, GDR-011: 178 rows, 177 active) |
+| 0 | Bootstrap RBAC — 3 tables + seed (11 roles, 28 permissions, 166 mappings incl. the idempotent `04_role_permission_mahila_advisory_board_patch.sql`), then the idempotent `05_assets_property_permissions_patch.sql` (`ASSET_VIEW`/`ASSET_MANAGE` + 12 grants → 30 permissions, 178 mappings), then `06_assets_property_permissions_revoke_patch.sql` (soft-deletes the 4 grants the original 16-row `05` created: Mahila VIEW+MANAGE, Anchalika/Zilla MANAGE), then `07_person_view_sensitive_auditor_revoke_patch.sql` (soft-deletes the Auditor's `PERSON_VIEW_SENSITIVE` grant, GDR-011: 178 rows, 177 active), then the Finance patches `08` (`FINANCE_VIEW`/`_MANAGE`/`_APPROVE`), `09` (`FINANCE_CONFIGURE`), `10` (role `NSS_ERP_SAKHA_TREASURER`), `11` (Finance-administrator roles `NSS_ERP_SAKHA_FINANCE_ADMIN`/`NSS_ERP_KENDRA_FINANCE_ADMIN` and, 2026-12-09, the central Mahila Sangha's `NSS_ERP_MAHILA_FINANCE_ADMIN`/`_VIEWER`) and `12` (soft-deletes the finance grants of the Kendra/Sakha/Patha Chakra/Anchalika/Zilla admin roles) |
 | 1 | Foundation DDL — 14 tables (incl. `post_office`, `festival_master`/`festival_calendar_date`) |
 | 2 | Foundation seed (incl. all-India PINs, post offices, ~673k `city_village` rows, festival calendar) |
-| 3 | Organization DDL — 1 table + address-restriction, Kumari/Sevak, singleton triggers + `fn_is_sakha_like_org_type()` |
+| 3 | Organization DDL — 1 table + address-restriction, Kumari/Sevak/local-Mahila one-per-Sakha (`05_`, extended 2026-12-09), singleton triggers + `fn_is_sakha_like_org_type()` |
 | 4 | Organization seed — 3 unique orgs, 56 Sakha PINs, 175 Sakha branches, counter sync, then the idempotent Advisory Board organization patch (`07_`) |
 | 5 | Person DDL — 2 tables |
 | 6 | Family DDL — 6 tables + move-transition guard trigger + the `family_head_history` audit columns now in `03_family_head_history.sql` (the former patch script `08_…` was removed 2026-12-02) |
@@ -93,9 +93,10 @@ Build phases (authoritative detail in `scripts/README.md`):
 | 11c | Governance seed — body types, positions, 3 NSS-wide bodies, then the idempotent Sakha Asana governing-body patch (`04_`) |
 | 11d | Correspondence DDL — 5 tables (`09_correspondence/`) |
 | 11e | Attendance DDL — 4 tables (`10_attendance/`) + idempotent live-register index patch `05_attendance_live_version_index_patch.sql` |
-| 11f | Organization re-parent approval DDL — 2 tables (`02_organization/06`-`07`) + source-role patch (`09_`) |
+| 11f | Organization re-parent approval DDL — 2 tables (`02_organization/06`-`07`; the former source-role patch `09_` was folded into `07_`) + `membership_status_change_request` (`05_membership/21_`; built here because it FKs `user_account`, so Membership totals 17) |
 | 11g | Assets & Property DDL — 7 tables (`11_assets_property/`) + idempotent guard triggers `08_assets_property_guards.sql` + idempotent `09_asset_custodian_org_type_function.sql` (custodian-eligible org types function + `trg_custodianship_custodian_guard`) + idempotent patch `12_…terminal_custody_patch.sql` (GDR-010 §2F, after the reference data; the `belongs_to` and `acquisition_method` columns are in `01_property.sql`/`02_asset.sql`, their former patches removed 2026-12-02) + idempotent reference-data patch (`seed/11_assets_property/01_…_patch.sql`: `PROPERTY`/`ASSET` id sequences, 7 master categories incl. `ACQUISITION_METHOD`, 38 values incl. the `DISPOSED`/`RETIRED` custodianship end reasons) |
 | 11h | Live refresh DDL — 1 table `live_change_marker` + sequence `live_change_seq` (`12_live_refresh/01_`, existence-gated) and the idempotent statement-level change-marker triggers on the watched tables (`02_live_change_triggers.sql`, `run_sql` every build; owner decision 2026-11-03). `live_change_marker` is excluded from `fn_audit_trigger()` (Phase 14) |
+| 11i | Finance DDL — 25 tables (`14_finance/` files `01`-`30`, existence-gated; see `ddl/14_finance/README.md`) + the idempotent Finance seed patches `seed/12_finance/01`-`08` (reference data, head templates, disbursement purposes, head approval flags, fund / scope type codes, Sinking Fund reimbursement, approval-rule matrix); the live-refresh trigger file is invoked at the END of this phase |
 | 11j | User Guide DDL — 3 tables `guide_topic`, `guide_step`, `guide_faq` (`15_guide/01_`-`03_`, existence-gated) and the English guide content (`seed/15_guide/*.sql`, one file per area, `run_sql` on EVERY build, `ON CONFLICT DO NOTHING` so an administrator's edits survive; owner request 2026-12-04). Runs after the live-refresh triggers (end of Phase 11i) and before Phase 12, so the writer grant and the Phase 14 audit trigger cover the three tables |
 | 12 | Grant `nss_db_writer` |
 | 13 | Admin bootstrap (`scripts/bootstrap_admin.py`) |
@@ -137,7 +138,7 @@ Depth/Seq# breakdown lives in their own module READMEs rather than being duplica
 - `ddl/04_family/README.md` (6 tables: `family_group`, `family_relationship`,
   `family_head_history`, `family_transition_history`, `family_link`, `family_admin`, plus the
   move-transition guard trigger)
-- `ddl/05_membership/README.md` (16 tables, `sangha_sevi` first, plus the Sakha-only trigger)
+- `ddl/05_membership/README.md` (17 tables, `sangha_sevi` first, plus the Sakha-only trigger)
 - `ddl/06_authentication/README.md` (5 tables) and `ddl/07_administration/README.md` (2 tables) —
   Tier 5
 - `ddl/08_governance/README.md` (10 tables + immutability triggers) — Tier 6
@@ -208,12 +209,12 @@ database/
 │   │                     (`fn_audit_trigger()` attached to every other `nss.*` table) creates
 │   │                     no table. (No `01_*` file — extensions moved to scripts/01_extensions.sql)
 │   ├── 02_organization/  3 tables (`organization` + re-parent request/step, files 03, 06, 07) + triggers/function
-│   │                     (files 04, 05, 08, 10) + patch 09; no 01/02 — type/status masters retired
+│   │                     (files 04, 05, 08, 10); no 01/02 — type/status masters retired
 │   ├── 03_person/        2 tables (`person`, `person_address`); the superseded
 │   │                     `01_person_master_tables.sql` stub has been deleted
 │   ├── 04_family/        6 tables (incl. `family_admin`) + `07_family_move_transition_guard.sql`
-│   ├── 05_membership/    16 tables (`sangha_sevi` first; incl. `darshak_attendance_registration`,
-│   │                     `credential_sequence_counter`, `sakha_local_number_counter`, `membership_change_request`) + `14_sakha_only_membership_trigger.sql`, `16_foundation_audit_fk.sql` (ALTER only)
+│   ├── 05_membership/    17 tables (`sangha_sevi` first; incl. `darshak_attendance_registration`,
+│   │                     `credential_sequence_counter`, `sakha_local_number_counter`, `membership_change_request`, `membership_status_change_request`) + `14_sakha_only_membership_trigger.sql`, `16_foundation_audit_fk.sql` (ALTER only)
 │   ├── 06_authentication/ 5 tables: user_account, password_history, registration_claim,
 │   │                     password_reset_token, user_session (Tier 5) + GDR-009 legacy-member columns in `03_registration_claim.sql`
 │   │                     (idempotent `run_sql` patch, GDR-009: `is_legacy_member`/`darshak_is_legacy_member` + CHECKs)
@@ -224,9 +225,10 @@ database/
 │   └── 11_assets_property/ 7 tables (property, asset, custodianship, property_statutory_record, maintenance_record, property_document, asset_document) + `08_assets_property_guards.sql` (idempotent lifecycle/history triggers) + `09_asset_custodian_org_type_function.sql` (physical-organization custodian guard) + patches `10`/`11` (columns) and `12` (terminal custody) (Module #22, Tier 6)
 │   ├── 12_live_refresh/  1 table (`live_change_marker` + sequence `live_change_seq`) + `02_live_change_triggers.sql` (idempotent, every build; Phase 11h)
 │   ├── 13_audit_actor_fk/ `01_audit_actor_fk_patch.sql` — idempotent catalog-driven audit-actor FK patch, no table (Phase 13c)
+│   ├── 14_finance/       25 tables (files 01-30; Tier 12, Phase 11i; see its README)
 │   └── 15_guide/         3 tables: guide_topic, guide_step, guide_faq (in-app User Guide, Phase 11j; see its README)
 ├── seed/
-│   ├── 00_bootstrap/     11 roles, 28 permissions, 166 role-permission mappings (+ patches 04, 05 = ASSET_VIEW/ASSET_MANAGE, 30/178, and 06 = revoke of 4 withdrawn asset grants)
+│   ├── 00_bootstrap/     11 roles, 28 permissions, 166 role-permission mappings (+ patches 04, 05 = ASSET_VIEW/ASSET_MANAGE, 30/178, 06 = revoke of 4 withdrawn asset grants, 07 = Auditor Aadhaar revoke, 08-12 = Finance permissions and roles)
 │   ├── 01_foundation/    reference + bulk geography data (files 01-11b; `09_sakha_postal_codes.sql` runs in Phase 4)
 │   ├── 02_organization/  3 unique orgs + 175 real Sakha branches + org-code counter sync + Advisory Board patch (07)
 │   ├── 03_person/        no seed data (README only)
@@ -235,6 +237,7 @@ database/
 │   ├── 05_membership/    no seed data (README only)
 │   ├── 08_governance/    8 body types, 10 positions, 3 NSS-wide bodies + Sakha Asana governing-body patch (Tier 6)
 │   ├── 11_assets_property/ idempotent reference-data patch only: `PROPERTY`/`ASSET` id sequences, 7 master categories, 38 master-data values (Module #22)
+│   ├── 12_finance/       idempotent Finance patches `01`-`08` (reference data, head templates, purposes, type codes, approval-rule matrix; Phase 11i)
 │   ├── 15_guide/         the English User Guide text, one idempotent `run_sql` file per area (Phase 11j; see its README)
 │   └── demo/             optional local-only demo seed (gitignored; RUN_DEMO_SEED)
 │                         (no seed folders for 06_authentication/07_administration)
@@ -269,7 +272,7 @@ There is no `database/migrations/` or `database/fixes/` folder.
 | Heritage | 4 | ⬜ NOT YET | — |
 
 Table counts for the implemented modules above are the actual counts of tables created by their
-DDL files (total 105 on 2026-12-02). Family (6) and Membership (17) exceed the frozen SOL-ARCH-010 inventory
+DDL files (total 108 on 2026-12-12). Family (6) and Membership (17) exceed the frozen SOL-ARCH-010 inventory
 figures used in earlier planning (3 and 9 respectively) — the implemented slice grew during
 design; this is a known SOL-ARCH-010 inventory drift to reconcile in a future governance pass,
 not a build error. Modules not listed above have frozen table counts but are further down the
@@ -382,14 +385,16 @@ Validates the build. **Does NOT execute any DDL or seed scripts** — run `02_bu
 | Attendance (4 tables), Organization re-parent approval (2 tables) | Existence, key columns and FK-orphan checks (no seed, no row minimums) |
 | Assets & Property (7 tables) | Existence, 13 key columns, FK-orphan checks, XOR / one-ACTIVE-custodian invariants, guard triggers, `PROPERTY`/`ASSET` sequences, the 7 master categories (incl. `ACQUISITION_METHOD`; `DISPOSED`/`RETIRED` end reasons present), ≥ 4 active `ASSET_MANAGE` and ≥ 8 active `ASSET_VIEW` grants, a FAIL check that the 4 withdrawn grants are not active, the `belongs_to_organization_pk` and `acquisition_method_master_data_pk` columns + FK orphans, the terminal-record insert guard, and a FAIL check that no ACTIVE custodianship remains on a DISPOSED property / RETIRED asset (no row minimums for runtime data) |
 | Live refresh (1 table) and audit-actor FKs | `live_change_marker` existence/key columns, `trg_live_change_marker` present, WARN on watched tables without a marker row, FAIL if the marker table is audited; WARN on `*_by_sangha_sevi_pk` columns without an FK to `sangha_sevi` and on FKs still NOT VALID |
-| Family (6), Membership (16, incl. `credential_sequence_counter`, `sakha_local_number_counter`, `membership_change_request`), `system_event_log` | Existence only (no seed data, no key-column or FK checks) |
+| Family (6), Membership (17, incl. `credential_sequence_counter`, `sakha_local_number_counter`, `membership_change_request`, `membership_status_change_request`), `system_event_log` | Existence only (no seed data, no key-column or FK checks) |
+| Finance (25 tables, Module 10) | Existence of every Finance table (including `finance_year_closing`, `finance_year_audit`, `finance_transfer_approval_step`, `finance_approval_rule`, `finance_approval_rule_change`), key columns and FK-orphan checks for the newer ones; the initial year, `PAYMENT_METHOD` data and `FINANCE_*` permissions from the idempotent patches |
+| User Guide (3 tables, Phase 11j) | Existence, key columns, FK-orphan checks, every active guide topic has at least one step |
 | Governance (10 tables, Module 8) | Existence for all 10, plus 3 key columns and 3 FK-orphan checks in the `.sh` only (the `.ps1` has the table checks but not the key-column/FK checks); no seed minimums |
 | Correspondence (5 tables: `correspondence`, `correspondence_document`, `correspondence_finance_reference`, `correspondence_sequence_counter`, `correspondence_approval_step`) | Existence, key columns, FK-orphan checks, unique `correspondence.reference_number` (no seed). The `correspondence_finance_reference` -> `financial_transaction` FK is deliberately not checked (Finance not built) |
 
 Row-count checks assert `count >= expected` and only WARN when lower; the minimums track the
-current seed (`role_master` 11, `permission_master` 30, `role_permission` 178 (182 on a DB that ran the original 16-row asset patch: 4 rows inactive), 156 master_data, 26 master_category, 16 sequences, 5 settings, 179 organizations; `person` 0).
+current seed (`role_master` 11, `permission_master` 33, `role_permission` 192, 162 master_data, 27 master_category, 21 sequences, 5 settings, 179 organizations; `person` 0).
 Geography minimums: `state` 112, `district` 780, `postal_code` 17800, `city_village` 673000. The
-`.sh` and `.ps1` versions run ~156 check calls in `.sh` vs ~144 in `.ps1` (the gap is the 3 Governance key-column and 3 FK checks missing from the `.ps1`, plus minor differences), including `city_village.district_pk` existence and minimum coverage (Simplified Geography Model).
+`.sh` and `.ps1` versions run ~403 check calls in `.sh` vs ~396 in `.ps1` (counted 2026-12-12 as lines starting `check_` / `Check-`; the gap is small differences such as the Governance key-column and FK checks the `.ps1` lacks), including `city_village.district_pk` existence and minimum coverage (Simplified Geography Model).
 
 **Extend this script when new modules are added to `02_build.sh`.**
 

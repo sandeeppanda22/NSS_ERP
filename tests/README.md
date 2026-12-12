@@ -52,6 +52,9 @@ tests/
 │   ├── test_upi_gateway.py        # upi_gateway service: MOCK/RAZORPAY adapters, signing, credentials-by-reference (DB-free parts)
 │   ├── test_finance.py            # Finance (Tier 12) API: years, scopes, funds, transactions + lifecycle, restricted money, maker-checker, receipts/payments (UPI), transfers, summary, member linking by Sangha Sevi ID and the member's own `GET /finance/my-pranami` (63). NOT yet run against the DB; every query was replayed in a throwaway PostgreSQL
 │   ├── test_attendance.py         # Tier 6 — Attendance API: pujas, bulk marking, corrections, exceptions, review trigger/workflow, stats, live endpoint + concurrent-marking conflicts (126; 172). NOT yet run
+│   ├── test_guide.py              # User Guide API `GET /api/v1/guide`: member vs admin filtering by permission (7 test functions; DB needed, never run)
+│   ├── test_local_mahila.py       # automatic/manual local Mahila Sangha through the API (15 test functions; DB needed, never run); DB-free rules in `test_local_mahila_service.py` (23)
+│   ├── test_finance_mahila.py     # central Mahila Sangha finance end to end (19 test functions; DB needed, never run); DB-free rules in `test_finance_mahila_service.py` (31) and `tests/ui/test_ui_finance_mahila.py`
 │   ├── test_audit.py              # Tier 5 — field-change-log viewer (13; 23)
 │   ├── test_audit_events.py       # Audit diagnostics: /audit/events (+facets, detail) and /audit/live-change-markers — DB-free route/permission/source checks + integration filter/sort/paging/cap behaviour (27; 27). NOT yet run against a DB
 │   ├── test_auth.py               # Tier 5 — login, refresh, logout, change-password, sessions (39; 43)
@@ -98,6 +101,7 @@ tests/
 │   ├── test_home_affiliation_guard.py # deferred home-affiliation guard + fn_next_sakha_local_number (14). NOT yet run
 │   ├── test_organization_singleton.py # trg_enforce_organization_singleton: KENDRA/NILACHALA_KUTIRA/SMRUTI_MANDIRA/ADVISORY_BOARD + central Mahila Sangha (7; 13). NOT yet run
 │   └── test_live_change_marker.py # live_change_marker + trg_live_change_marker: one bump per statement, rollback, SECURITY DEFINER, backend read, not audited, column-scoped `user_account` trigger (login bookkeeping does not bump; status/password/delete/insert do) (20; 20). NOT yet run against the project DB (the SQL itself ran once in a throwaway PostgreSQL 18 single-user instance)
+│   (guide tables, Phase 11j: `test_guide_schema.py` 9, `test_guide_seed_applies.py` 5, `test_guide_seed_shape.py` 10 test functions; need a DB, never run)
 │
 ├── security/            # Cross-tier security assertions — 17 files
 │   ├── test_assets_property_security.py # Assets & Property: 401/403 matrix over all 34 (kind-expanded) route rows incl. Attendance Marker / Advisory Board admin / view-only role, custodian-scope refusals with exact messages, custodian-less records NSS-wide only, transfer needs both scopes (24; 292; incl. `include_sub_organizations` never widens scope, Mahila admin has no access, Anchalika/Zilla admins cannot write). NOT yet run
@@ -110,6 +114,7 @@ tests/
 │   ├── test_audit_diagnostics_security.py # audit diagnostics endpoints: 401/403 on all four, no write verbs, not exposed under /foundation or /live, SQL metacharacters inert (40; 40). NOT yet run against a DB
 │   ├── test_aadhaar_security.py       # GDR-011 source/OpenAPI sweeps (DB-free: no model carries ciphertext/hash, full number only in requests + PersonAadhaarResponse, last-4 only in the two gated responses) + response sweep and PERSON_VIEW_SENSITIVE footprint (DB; never run)
 │   ├── test_live_security.py          # live-refresh feed gating: anonymous 401, login-only, no ids/non-whitelisted tables disclosed (14; 14). NOT yet run
+│   ├── test_guide_security.py         # User Guide: 401 anonymous, no ADMIN text for a member (5 test functions; DB needed, never run)
 │   ├── test_attendance_security.py    # Attendance auth/permission/admin-scope gating (parametrized over every endpoint) + review authority is a body seat (22; 89). NOT yet run
 │   ├── test_audit_security.py         # Audit endpoint auth/RBAC gating (4; 4)
 │   ├── test_auth_security.py          # Auth endpoint auth gating (4; 3)
@@ -137,6 +142,7 @@ tests/
     │
     │   ── Unnumbered files (independent, any order) ──
     ├── test_ui_admin_claims.py      # Registration claims tabs, detail view (6; 6)
+    ├── test_ui_guide.py             # User Guide page source parsing (11 test functions); `test_ui_guide_coverage.py` (6, every screen has a guide topic) and `test_ui_guide_step_pictures.py` (12, the step-picture script) — DB-free
     ├── test_ui_admin_correspondence.py # Admin Correspondence tab: register switcher, send/dispatch/broadcast/reply, detail view (50; 70)
     ├── test_ui_admin_create_user.py # Create user account, reactivation (3; 3)
     ├── test_ui_legacy_local_number.py # source-level (GDR-009): register legacy question (+ Patra number inside the Yes branch, attendance hidden for a Darshaka) + admin Create User/Sangha Sevi checkbox/Patra input + Registration Approvals flag display/edit + dashboard Apply-for-Darshak hidden for PROBATIONARY (22; all run without a browser)
@@ -175,7 +181,7 @@ tests/
     └── test_ui_topbar.py            # nss-layout.js role-badge collapsing + topbar layout rules (11; 12)
 ```
 
-**Current totals** (re-counted 2026-12-02 with `python3 -m pytest --collect-only -qq` and per-suite `--collect-only`): **7645 collected items** — `tests/api/` 4135, `tests/db/` 548, `tests/security/` 1739, `tests/ui/` 1223 (nothing was run for this count). The owner's last full DB run on 2026-11-20 was 5430 passed, 198 skipped, 55 failed: about 40 failures were the shared admin login in `tests/conftest.py::admin_view_token` picking a Sakha-scoped admin (it now prefers `NSS_ERP_ADMIN`, deterministically), the rest stale finance expectations — fixed since, unconfirmed; everything added after that run is unconfirmed against a DB.
+**Current totals** (re-counted 2026-12-02 with `python3 -m pytest --collect-only -qq` and per-suite `--collect-only`): **7645 collected items** — `tests/api/` 4135, `tests/db/` 548, `tests/security/` 1739, `tests/ui/` 1223 (nothing was run for this count). Source count of test functions (`def test_` grep, not collected items; parametrized tests expand) 2026-12-12: api 3365, db 269, security 497, ui 1053. The owner's last full DB run on 2026-11-20 was 5430 passed, 198 skipped, 55 failed: about 40 failures were the shared admin login in `tests/conftest.py::admin_view_token` picking a Sakha-scoped admin (it now prefers `NSS_ERP_ADMIN`, deterministically), the rest stale finance expectations — fixed since, unconfirmed; everything added after that run is unconfirmed against a DB.
 
 New since 2026-11-10 (all DB-free unless noted): `tests/ui/test_ui_theme.py` (the shared theme: scoping, no `!important`, tab titles, Member Directory tiles, locked Sakha name), `tests/api/test_member_search_params.py` (the 11-placeholder member search incl. the name prefix), `tests/api/test_sakha_treasurer_role.py` (the Treasurer composite rule + role patch + build wiring), `tests/db/test_build_schema_report.py` (the build summary's created / already-there / altered report, bash + awk), the Funds-tab / head-edit / delete / online-payment tests in `tests/ui/test_ui_finance.py` and `tests/api/test_finance_*.py` (database), the own-save live-refresh tests in `tests/ui/test_ui_live_refresh.py` (node-run). The figures below are the 2026-11-10 totals, kept for the per-file detail: **5189 collected items** —
 

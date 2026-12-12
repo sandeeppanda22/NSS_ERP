@@ -7,7 +7,7 @@ Phase 11h of `02_build.sh`/`.ps1` and `render_build.sh`. The API side is `api/ro
 | File | Contents |
 |---|---|
 | `01_live_change_marker.sql` | Table `nss.live_change_marker` (`table_name` PK, `change_seq`, `changed_at`) and the single global sequence `nss.live_change_seq`. Existence-gated (`run_ddl`/`Invoke-Ddl`). System table: no actor/soft-delete columns, excluded from `fn_audit_trigger()` (recorded in `CROSS_MODULE_PRINCIPLES.md` §7.1). |
-| `02_live_change_triggers.sql` | Idempotent (`run_sql`/`Invoke-Sql`, runs on EVERY build): `nss.fn_live_change_marker()` (`SECURITY DEFINER`, pinned `search_path`, one UPSERT per statement) and the literal `watched` array of 55 tables that each get a statement-level AFTER INSERT/UPDATE/DELETE trigger; tables removed from the list lose their trigger on the next run, missing tables are skipped. |
+| `02_live_change_triggers.sql` | Idempotent (`run_sql`/`Invoke-Sql`, runs on EVERY build): `nss.fn_live_change_marker()` (`SECURITY DEFINER`, pinned `search_path`, one UPSERT per statement) and the literal `watched` array of 80 tables (2026-12-12) that each get a statement-level AFTER INSERT/UPDATE/DELETE trigger; tables removed from the list lose their trigger on the next run, missing tables are skipped. |
 
 Non-obvious wiring:
 

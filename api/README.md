@@ -45,7 +45,7 @@ api/
 │                        outermost, so security headers wrap everything — CSP is emitted by that
 │                        same security-headers middleware, not a separate layer), registers the
 │                        `error_handlers.py` handlers (validation / `psycopg2.IntegrityError` /
-│                        catch-all), includes all 31 routers (the six Tier 0-4 ones plus, Tier 5,
+│                        catch-all), includes all 32 routers (the six Tier 0-4 ones plus, Tier 5,
 │                        `auth`/`admin`/`registration`/`claim_approval`/`audit`/`geo_approval`, then Tier 6
 │                        `governance`/`membership_change_request`/`correspondence`),
 │                        mounts `frontend/assets/` at `/assets`. A `lifespan` hook logs a
@@ -178,7 +178,7 @@ api/
 │                        the `-Report-Only` variant when CSP_REPORT_ONLY is set; nothing when
 │                        CSP_ENABLED is false), skipping `CSP_EXEMPT_PATHS` — `/docs`, `/redoc`,
 │                        `/openapi.json` — because Swagger UI embeds an inline script
-├── routers/             31 routers; module docstrings of `foundation.py`,
+├── routers/             32 routers; module docstrings of `foundation.py`,
 │   │                    `membership.py`, `person.py`, `admin.py`, `auth.py`, `registration.py`
 │   │                    and `family.py` still describe their original/partial endpoint set — see
 │   │                    "Known gaps" at the bottom of this file
@@ -294,12 +294,14 @@ api/
 │   │                     login-only, authority to decide = live President seat (no admin override; NSS_ERP_ADMIN and Kendra GB members re-parent directly instead); requests
 │   │                     are filed by `PATCH /admin/organizations/{pk}` (HTTP 202) — logic in
 │   │                     `services/org_reparent_service.py`, seat lookups in `services/seat_service.py`
+│   ├── guide.py          1 endpoint, `GET /api/v1/guide` — in-app User Guide (login only; MEMBER topics for all, ADMIN topics
+│   │                     filtered server-side by the caller's permissions; tables `guide_topic`/`guide_step`/`guide_faq`)
 │   ├── live.py           1 endpoint, `GET /api/v1/live/changes` — live-refresh change feed: login only,
 │   │                     read pool, per-user `LIVE_CHANGES_RATE_LIMIT`; reads `nss.live_change_marker` and returns
 │   │                     `{changed:[{table_name, change_seq}]}` for tables in `LIVE_FEED_TABLES` (authoritative
 │   │                     whitelist, equal to the trigger list in `ddl/12_live_refresh/02_live_change_triggers.sql`);
 │   │                     no cursor, no data, no ids
-│   ├── attendance.py     Tier 6 — 21 endpoints under /api/v1/attendance: Weekly Sangha Puja
+│   ├── attendance.py     Tier 6 — 22 endpoints under /api/v1/attendance: Weekly Sangha Puja
 │   │                     (`/pujas`, `/pujas/{pk}/attendance` (optimistic `expected_version` -> 409 conflicts), `/pujas/{pk}/live` (adaptive poll, 2 s active, ETag/304), `/records`), `/exceptions`, Attendance
 │   │                     Review workflow (`/reviews*`: close/defer/revisit/escalate-to-president/
 │   │                     escalate-to-parichalak/reopen/override), `/watch-list`, `/stats/*`.
@@ -430,6 +432,7 @@ api/
     │                     DocumentAssociation*, FinanceReference*
     ├── org_reparent.py   Tier 6 — ReparentRequestResponse/ReparentStepResponse, ReparentDecisionRequest
                           (remarks required on REJECT), ReparentCancelRequest
+    ├── guide.py          GuideResponse / GuideTopicOut / GuideStepOut / GuideFaqOut (User Guide)
     ├── live.py           LiveChangesResponse / LiveTableChange (live-refresh feed)
     ├── attendance.py     Tier 6 — Puja/AttendanceRecord/Exception/Review request + response
     │                     models, WatchList*, Org/Member attendance stats

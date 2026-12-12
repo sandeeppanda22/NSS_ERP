@@ -46,6 +46,7 @@ frontend/
 ├── login.html               Login page (Tier 5)
 ├── register.html            Self-registration page (Tier 5)
 ├── dashboard.html           Member Dashboard (Tier 5) — includes a Family tab
+├── guide.html               In-app User Guide (`/guide`, served by `api/main.py`; logic `assets/js/guide.js`, text from `GET /api/v1/guide`)
 ├── admin.html                Administration Dashboard (Tier 5) — Users, Create User/Person/Sangha
 │                             Sevi/Organization, Reference Data, Geography, Organization Hierarchy,
 │                             Assign Sakhas, Person Directory, Member Directory, Roles & System

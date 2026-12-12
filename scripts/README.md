@@ -9,6 +9,10 @@ bootstrap scripts). Added in Tier 5 (released in v0.11.0).
 | `generate_aadhaar_keys.py` | Prints a fresh `AADHAAR_ENCRYPTION_KEYS` entry (`key_id:base64-32-bytes`, optional first argument = key id, default `k1`) and `AADHAAR_HASH_PEPPER` for `api/.env` / Render (GDR-011). Writes nothing. Rotation: new id FIRST, keep old keys after it. Lost key = unrecoverable ciphertext; changed pepper = orphaned hashes. |
 | `fake_razorpay.py` | Local stand-in for the part of Razorpay's Payment Links API the app uses (standard library only, binds 127.0.0.1, accepts any key, moves no money): create a link, open and press Pay, and it POSTs the signed `payment_link.paid` webhook to the app. For rehearsing the RAZORPAY adapter in development; setup lines are in the file's docstring. Not Razorpay and not a verification of the adapter. |
 | `bootstrap_admin.py` | Seeds the NSS Admin superuser (`P1`/`SS1`, `NSS_ERP_ADMIN` role, `NSS-WIDE` scope). Run as `python3 scripts/bootstrap_admin.py` (optionally `--password <pw>`; default `Admin@123`) from the repository root, after the database has been built through Phase 12 (Administration DDL + `nss_db_writer` grant). |
+| `ui_inventory.py` | Lists every button/field per screen of `admin.html`/`dashboard.html`, read from the templates (input of the guide gap report). |
+| `guide_gap_report.py` | Compares the UI inventory with the English guide seed (`database/seed/15_guide/*.sql`) and lists what the guide text does not mention yet. |
+| `capture_guide_screenshots.py` | Writes the PNG screenshots named by the guide seed into `frontend/assets/img/guide/` (needs a running app + browser). |
+| `guide_step_pictures.py` | Makes one picture per guide step with a red frame around the named control (output under `frontend/assets/img/guide/auto/`, listed in `manifest.json`). |
 
 How it works: it hashes the password with `api.services.auth_service.hash_password` (Argon2),
 reads `database/seed/04_admin/01_admin_bootstrap.sql` (the single source of truth for what the

@@ -10,7 +10,7 @@
 NSS ERP is an in-development ERP for **Nilachala Saraswata Sangha (NSS)**, a religious/spiritual
 organization. The data model follows NSS's own statutory structure (Kendra → Anchalika/Zilla →
 Sakha), its membership identity (Sangha Sevi ID), Family, Governance, Attendance, Correspondence
-Assets & Property and Finance (all built), and (designed, not yet built) Mahila/Kumari/Kishor/Sevak Sangha, Heritage and more.
+Assets & Property and Finance (all built), and (designed, not yet built, apart from the central and automatic local Mahila Sangha pieces named below) Mahila/Kumari/Kishor/Sevak Sangha, Heritage and more.
 
 Method: **Constitution First → Governance → Requirements → Solution → Implementation**, and for
 delivery **Database First → API First → UI First**, built vertically one tier at a time
@@ -22,7 +22,7 @@ What exists today:
 |---|---|
 | API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 32 router modules, 415 endpoints (registered routes counted from `app.routes`, 2026-12-02 — a `@router.*` decorator grep undercounts by the 12 added by `assets_property.py::_register_entity_routes`). |
 | Database (`database/`) | Hand-written PostgreSQL DDL, 108 tables in schema `nss` (Finance, Tier 12: 25, on `develop`; User Guide: 3; counted from `CREATE TABLE` names 2026-12-06), no migration tool. |
-| Frontend (`frontend/`) | Four static pages (`login`, `register`, `dashboard`, `admin`), Tailwind + DaisyUI + Alpine.js, served by the same FastAPI app. |
+| Frontend (`frontend/`) | Five static pages (`login`, `register`, `dashboard`, `admin`, `guide`), Tailwind + DaisyUI + Alpine.js, served by the same FastAPI app. |
 | Tests (`tests/`) | pytest, real-DB integration tests plus Playwright UI tests (7645 items collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; not run in this refresh). |
 | Docs (`docs/`) | A mature governance and solution-design corpus, well ahead of the code (22 module design folders; only some are implemented). |
 
@@ -46,7 +46,7 @@ deployment is declared (`render.yaml`, `render_build.sh`, env templates in `depl
 | 12 | Finance (Tier 12): years, scopes, funds, heads, transactions, receipts, payments, transfers, UPI / card collection through the MOCK and Razorpay gateways, member Pranami, the approval chain for entries and transfers with the rules held as data and change-controlled (SOL-FIN-006), PDF receipts, the Bye-Law disbursement controls, the Kendra annual budget (Advisory Board referral, FIN-BR-041) and annual audit (Section G), Sinking Fund reimbursement, per-Sangha year closing | Built; merged into `develop` (`a5950a2`, `8a221ab`) and continued there (`develop` = `feature/tier12-finance` = `375d7c5`; not yet in a release). 122 endpoints in 11 routers, 25 tables, roles `NSS_ERP_SAKHA_TREASURER` / `*_FINANCE_ADMIN`; open items in `CLAUDE.md` |
 
 `main` = `org/main` = `e4e5a7b` (tag `v0.12.0` = `6827daa`, Tier 6, 2026-11-10), on top of tag `v0.11.0` (= `c8f2c9c`; both tags and their GitHub Releases are published);
-`develop` (`375d7c5`, 2026-12-02) is 64 commits ahead of `main` (all of Finance) and 63 ahead of `personal/develop` (merges `bc6e42f` and `a83e896` are in `main`). Release notes: `docs/05_Releases/`. The
+`develop` = `6fba763` and the checked-out `feature/tier12-finance` = `8ff12d2` (2 commits ahead of `develop`, not merged; 94 ahead of `main`, all of Finance; 93 ahead of `personal/develop` = `b0c1c3d`; checked 2026-12-12) (merges `bc6e42f` and `a83e896` are in `main`). Release notes: `docs/05_Releases/`. The
 owner's last full DB run on record (2026-11-20, Python 3.15) was 55 failed (fixed since, unconfirmed), 5430 passed, 198 skipped, so the backend suites have now run against a real DB; Playwright/browser checks of the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics, the x-show fix) have not (see `tests/README.md`). `feature/tier6-governance` was merged into `develop` on 2026-11-09 (`a83e896`: Assets & Property, Aadhaar, live-refresh marker, audit diagnostics, audit-actor FKs, post-DB-run test fixes); the x-show UI fix is committed (`f2610e4`); pending Tier 6 work is listed in `CLAUDE.md` → Open items.
 
 ## Architecture
@@ -89,9 +89,10 @@ All mounted in `api/main.py` with the prefix shown. Auth model is **per router**
 | `governance.py` | `/api/v1/governance` | 56 | `GOVERNANCE_VIEW/MANAGE` + org scope; `/public/*`, open-for-voting and `votes/self` need login only |
 | `membership_change_request.py` | `/api/v1/membership/change-requests` | 5 | Member-initiated Sakha Transfer / Apply for Darshak |
 | `correspondence.py` | `/api/v1/correspondence` | 19 | `CORRESPONDENCE_VIEW/MANAGE` + org scope; member-facing and approval-step endpoints |
-| `attendance.py` | `/api/v1/attendance` | 21 | `ATTENDANCE_VIEW/MANAGE` + scope; review actions gated by live Secretary/President seat |
+| `attendance.py` | `/api/v1/attendance` | 22 | `ATTENDANCE_VIEW/MANAGE` + scope; review actions gated by live Secretary/President seat |
 | `org_reparent.py` | `/api/v1/org-reparent` | 4 | login-only; Sakha re-parent approvals decided by live President seat (no admin override) |
 | `assets_property.py` | `/api/v1/assets-property` | 26 | `ASSET_VIEW/MANAGE` + admin scope on the record's EFFECTIVE custodian organization (the active one, or the last one for a DISPOSED/RETIRED record — the terminal transition ENDs the custodianship in the same transaction, GDR-010 §2F) (`ASSET_MANAGE`: Admin/Kendra/Sakha/Patha Chakra; Anchalika/Zilla view-only; Mahila none); records with no effective custodian global-authority only; transfer needs scope over both organizations; custodian must be a physical organization (422 otherwise); optional informational `belongs_to_organization_pk` and `acquisition_method_code` (master data `ACQUISITION_METHOD`, GDR-010 §2E); responses add `custodian_is_last`/`custodian_ended_at`; lists accept `include_sub_organizations`, `belongs_to_organization_pk` and `acquisition_method_code`; no member/public exposure |
+| `guide.py` | `/api/v1/guide` | 1 | login only; in-app User Guide read from `guide_topic`/`guide_step`/`guide_faq`, filtered on the server (MEMBER rows for all, ADMIN topics only where the caller holds the topic's `permission_code`); page `frontend/guide.html` at `/guide`, logic `frontend/assets/js/guide.js`, build Phase 11j (`database/ddl/15_guide/`, `database/seed/15_guide/`) |
 | `membership_status.py` | `/api/v1/membership-status` | 6 | login; Membership status change requests filed by a Governing Body member / admin in scope, decided by seat (`membership_status_service.py`) |
 | `finance.py` + `finance_setup.py` + `finance_upi.py` + `finance_authority.py` | `/api/v1/finance` | 31 + 17 + 15 + 6 | `FINANCE_VIEW/MANAGE/APPROVE/CONFIGURE` + admin scope on the scope's organization; member `my-pranami/*` login only; Bye-Law disbursement authority by live seat |
 | `finance_approval.py` + `finance_approval_rules.py` | `/api/v1/finance` | 13 + 10 | approving an entry / transfer and deciding a rule change are login-only and decided by the live governing-body SEAT (never a permission or `NSS_ERP_ADMIN`); the rule rows are `finance_approval_rule` (SOL-FIN-006) |
@@ -200,15 +201,15 @@ are listed under Conventions & gotchas.
 ```
 NSS_ERP/
 ├── api/            FastAPI app: main.py, config.py, database.py, helpers.py, middleware.py,
-│                   error_handlers.py, routers/ (31), schemas/, services/, dependencies/
-├── frontend/       login|register|dashboard|admin .html + assets/{js,css,img}
+│                   error_handlers.py, routers/ (32), schemas/, services/, dependencies/
+├── frontend/       login|register|dashboard|admin|guide .html + assets/{js,css,img}
 ├── database/
-│   ├── ddl/        00_bootstrap … 14_finance (hand-written, run by 02_build)
+│   ├── ddl/        00_bootstrap … 15_guide (hand-written, run by 02_build)
 │   ├── seed/       reference data per module; 04_admin/ admin superuser; demo/ (gitignored)
 │   └── scripts/    00_create_database.sql, 01_extensions.sql, 02_build.sh/.ps1,
 │                   03_validate.sh/.ps1, 04_grant_backend.sql, 05_create_writer_role.sql,
 │                   06_setup_env.sh
-├── scripts/        bootstrap_admin.py (Phase 13 admin seed), backfill_sibling_links.py (one-time)
+├── scripts/        bootstrap_admin.py (Phase 13 admin seed), backfill_sibling_links.py (one-time), guide helpers (capture_guide_screenshots.py, guide_step_pictures.py, guide_gap_report.py), generate_aadhaar_keys.py, ui_inventory.py, fake_razorpay.py
 ├── tests/          api/ db/ security/ ui/ + conftest.py and *_support.py shared builders
 ├── docs/           00_Project_Governance, 01_Authoritative_References, 03_Solution, 05_Releases
 ├── BY-LAW/         Original Bye-Law source documents
@@ -281,7 +282,7 @@ overrides both pool dependencies to yield one session-scoped writer connection a
 module in a `SAVEPOINT` rolled back at teardown — this is why the suite passes on a seed-less DB.
 An autouse fixture resets the process-wide rate-limit singleton before every test. UI tests use
 `NSS_UI_BASE_URL` / `NSS_UI_NO_SERVER=1` to target an external server. `python3 -m pytest --collect-only -qq`
-reports 7645 items (api 4135, db 548, security 1739, ui 1223; 2026-12-02); per-file counts are in `tests/README.md`. **Use `python3 -m pytest`, not bare `pytest`**: the `pytest` launcher can resolve to an old interpreter (the project is Python 3.15, `.python-version`). The owner's last full DB run (after a rebuild): 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been checked in a browser. No
+reports 7645 items (api 4135, db 548, security 1739, ui 1223; 2026-12-02; source count of test functions 2026-12-12: api 3365, db 269, security 497, ui 1053); per-file counts are in `tests/README.md`. **Use `python3 -m pytest`, not bare `pytest`**: the `pytest` launcher can resolve to an old interpreter (the project is Python 3.15, `.python-version`). The owner's last full DB run (after a rebuild): 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been checked in a browser. No
 lint/format tooling is configured.
 
 ### Deployment (Render + Neon)
@@ -581,6 +582,10 @@ scoped endpoints. The attendance register keeps its own finer poller. Parity tes
 3. `POST /finance/transactions/{pk}/approve|reject` and `/transfers/{pk}/approve|reject` (login only) record a `finance_approval_step` / `finance_transfer_approval_step` row; the last approval approves AND posts. The member dashboard's "Finance approvals" tab lists what waits for the caller (`/my-approvals`, `/my-transfer-approvals`, `/my-rule-approvals`). The Kendra and central Mahila Sangha keep the Bye-Law disbursement controls (`finance_authority`) on top.
 4. Changing a rule: `POST /finance/approval-rule-changes` (President of the organization by seat, its admin with `FINANCE_CONFIGURE`; a level default by `NSS_ERP_ADMIN`) -> the organization's President (for a default, the Kendra President) approves via `/approval-rule-changes/{pk}/approve`; `finance_rule_change.apply_steps()` supersedes the old rows (never deleted) and writes the new version. Bye-Law rows (`is_locked`) cannot change; Treasurer stays first. Admin tab "Approval Rules" (`finance-rules.js`).
 
+Payments have no approval steps of their own (owner confirmed 2026-12-10, SOL-FIN-006 §7): a payment follows its approved entry and needs `financial_payment.deviation_note` when it exceeds it or names a different person; the Bye-Law disbursement controls (`finance_authority`) are separate.
+
+The central Mahila Sangha (owner 2026-12-09) shares the finance code: its Treasurer/Secretary hold `NSS_ERP_MAHILA_FINANCE_ADMIN` and its President/Joint Secretary the view-only `NSS_ERP_MAHILA_FINANCE_VIEWER` by seat (§63 composite rules); its annual budget is a plain plan and its annual audit uses `finance_year_audit.audit_basis = 'MAHILA'` (APPOINTED -> REPORT_RECEIVED -> APPROVED -> PLACED_BEFORE_GENERAL_BODY, no letter to the Advisory Board; `api/services/finance_audit.py::STEP_ORDERS`), while `KENDRA` keeps the five Section G steps.
+
 Status: written and unit-tested without a database; the DB-backed suites (`tests/api/test_finance_approval.py`, `test_finance_transfer_approval.py`) and the UI have not been run. A full rebuild is needed (two approval-step tables changed their CHECKs).
 
 ## Conventions & gotchas
@@ -760,8 +765,7 @@ are the source of truth for permissions; the §63 rules are the source of truth 
   organizations before the next build (the singleton trigger never scans existing rows).
 - Re-run the full suite (`python3 -m pytest`) on the post-fix tree to confirm the 2 failures from the owner's last DB run are gone, and open the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics) in a browser/Playwright.
 - Tags `v0.11.0`/`v0.12.0` are pushed and the GitHub Release is published (owner-confirmed 2026-11-10, as recorded in `CLAUDE.md`).
-- Existing members without a home Sakha affiliation (owner reports `SS1752`/`SS1753` on the dev DB; not verifiable without the DB): `03_validate` only WARNs and no backfill is written, deliberately. AUTH-BR-086-related questions (GDR-009 amends it) remain open for the owner.
-- Local Mahila Sangha and Paribarik Asana now have a Sakha-like parent (GDR-008) but no creation path: ORG-BR-096 keeps Asana/Sakha creation out of the standard `create_organization` flow. Owner to decide how they are created.
+- Local Mahila Sangha now has a creation path (owner 2026-12-09, ORG-BR-096 amendment): automatic when a FEMALE member's Sakha affiliation is recorded (`helpers.insert_sakha_affiliation()` -> `api/services/local_mahila_service.py::ensure_for_affiliation()`, which also creates its empty Mahila Parichalana Mandali body) or manually via `POST /admin/organizations` type `MAHILA_SANGHA`; trigger `trg_enforce_kumari_sevak_one_per_sakha` (`ddl/02_organization/05_...sql`) allows one per Sakha and leaves the central (Kendra-parented) one to the singleton trigger; no back-fill for existing Sakhas; tests `tests/api/test_local_mahila*.py` (service file DB-free, API file never run). Paribarik Asana still has no creation path: owner to decide.
 - Stale test fixture: `tests/api/test_membership.py:1193` calls undefined `_get_member_by_id` inside `test_kumari_transition_has_event`; it is `@pytest.mark.skip`-ped, so it never fails, but it predates and is unrelated to the 2026-10-30/31 work.
 
 **Code**

@@ -2,7 +2,7 @@
 
 Pydantic models, one module per router (`bootstrap`, `foundation`, `organization`, `person`,
 `family`, `membership`, `auth`, `admin`, `audit`, `geo_approval`, and Tier 6 `governance`,
-`membership_change_request`, `correspondence`, `attendance`, `assets_property`, `membership_status`, `finance` (ONE module for every Finance router, incl. the approval-rule and rule-change models; its enum lists are the single source parity-tested against the DDL CHECKs), `live` (live-refresh feed) and `org_reparent` (request/step/decision models, Sakha re-parent approvals)). `registration.py` and `claim_approval.py` have no
+`membership_change_request`, `correspondence`, `attendance`, `assets_property`, `membership_status`, `finance` (ONE module for every Finance router, incl. the approval-rule and rule-change models; its enum lists are the single source parity-tested against the DDL CHECKs), `guide` (read-only User Guide topics/steps/FAQ), `live` (live-refresh feed) and `org_reparent` (request/step/decision models, Sakha re-parent approvals)). `registration.py` and `claim_approval.py` have no
 schema module — their request/response models are defined inline in the routers, as are
 `admin.py`'s organization create/update and admin-person request bodies.
 

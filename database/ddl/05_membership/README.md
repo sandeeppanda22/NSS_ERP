@@ -1,12 +1,13 @@
 # database/ddl/05_membership/
 
-Membership Module DDL — 16 tables (Depth 2–4) per SOL-MEM-005, SOL-MEM-003, plus (for
+Membership Module DDL — 17 tables (Depth 2–4) per SOL-MEM-005, SOL-MEM-003, plus (for
 `darshak_attendance_registration`) SOL-MEM-006, and one enforcement-trigger file. The 13th table
 (`darshak_attendance_registration`, v1.1 in Tier 6 adds `initiated_by_sangha_sevi_pk` + `request_source` — `MEMBER_SELF`/`ADMIN_AUTOMATIC_ENTRY`, DAR-009) and 14th (`credential_sequence_counter`) are Tier 5
 additions (released in v0.11.0). `16_foundation_audit_fk.sql` is a Pass-2-style `ALTER TABLE` file (no table) that lives
 here because it needs `sangha_sevi`. The 15th (`sakha_local_number_counter`) and 16th
 (`membership_change_request`) tables are Tier 6 additions backing the Sakha Transfer / Apply for
 Darshak workflow (MBR-048, MBR-049).
+The 17th (`membership_status_change_request`, file `21_`, owner decision 2026-11-18) backs member status changes (ACTIVE/SUSPENDED/LAPSED/EXPELLED/DECEASED) requested by a Governing Body member or an in-scope admin and approved by the Parichalak or the Kendra President; it FKs `user_account`, so `02_build.sh`/`.ps1` and `render_build.sh` create it in Phase 11f, not in the Phase 7 block (so Phase 7 itself creates 16).
 
 Authority: SOL-MEM-005 v1.0 (Physical Table Design), SOL-MEM-003 (Business Rules), MBR-001
 through MBR-049 (business-rule identifiers cited in table comments); SOL-MEM-006 for
@@ -14,8 +15,8 @@ through MBR-049 (business-rule identifiers cited in table comments); SOL-MEM-006
 
 > **Design-doc status note:** `docs/03_Solution/modules/membership/README.md` still reads
 > "Status: DRAFT — full Solution design complete, **not yet implemented in SQL**" / "SQL
-> Implementation Not Started." That status predates this DDL — all 16 tables below are real,
-> implemented, and executed by `database/scripts/02_build.sh`/`02_build.ps1` (Phase 7). The module design
+> Implementation Not Started." That status predates this DDL — all 17 tables below are real,
+> implemented, and executed by `database/scripts/02_build.sh`/`02_build.ps1` (Phase 7; the 17th in Phase 11f). The module design
 > docs themselves are out of scope for this pass (a separate governance/design update); treat the
 > tables in this folder, not that README, as the current source of truth for what exists in the
 > database.
@@ -48,6 +49,7 @@ Execute AFTER Foundation, Organization, and Person DDL (`database/ddl/01_foundat
 | 18 | `18_membership_change_request.sql` | `membership_change_request` | 3 | `sangha_sevi`, `organization` (×2) |
 | 19 | `19_sakha_local_number_allocator.sql` | *(function `nss.fn_next_sakha_local_number()`, no table)* | — | `sakha_local_number_counter`, `membership_sakha_affiliation` |
 | 20 | `20_home_affiliation_guard.sql` | *(2 deferred constraint triggers, no table)* | — | `sangha_sevi`, `membership_sakha_affiliation` |
+| 21 | `21_membership_status_change_request.sql` | `membership_status_change_request` | 5 | `sangha_sevi`, `master_data`, `user_account` (run in Phase 11f) |
 
 ## What Each Table Is For
 
