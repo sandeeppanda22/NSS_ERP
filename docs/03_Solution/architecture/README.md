@@ -125,7 +125,7 @@ routers at v0.11.0; 415 across 32 router modules on `develop` as of 2026-12-06 (
 `nss_db_writer` pool, registration + claim approval, admin/audit routers, a DB-level audit
 trigger, a CSP, and a login/register/dashboard/admin frontend (Tailwind/DaisyUI pre-built via
 Tailwind CLI, Alpine.js from CDN) that replaced the six standalone Tier 0-4 verification pages.
-Implemented SQL covers 48 tables at v0.11.0 (71 on `develop` after Tier 6 Governance/Correspondence/Attendance/re-parent approvals, 78 with Assets & Property, 79 in the working tree with the live-refresh marker table) across Bootstrap RBAC (3), Foundation (15), Organization (1),
+Implemented SQL covers 48 tables at v0.11.0 (71 on `develop` after Tier 6 Governance/Correspondence/Attendance/re-parent approvals, 78 with Assets & Property, 108 on `develop` on 2026-12-12 with the live-refresh marker table, Finance (25) and the User Guide (3), counted by `CREATE TABLE` under `database/ddl`) across Bootstrap RBAC (3), Foundation (15), Organization (1),
 Person (2), Family (6), Membership (14), Authentication (5) and Administration (2); a fresh
 build seeds no demo Person/Family/Membership data (only 175 real Sakha branches and one admin
 superuser). The pytest suite (5173 items collected as of 2026-11-05 via `python3 -m pytest --collect-only -qq`; per-file counts in `tests/README.md`; the owner's last full DB run: 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been opened in a browser) spans `tests/api/`, `tests/db/`, `tests/security/`

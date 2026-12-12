@@ -17,7 +17,7 @@ areas have real implemented code: `00_bootstrap/` (RBAC, owned by `administratio
 `01_foundation/` (15 tables), `02_organization/` (3 tables incl. the Sakha re-parent approval pair), `03_person/` (`person`, 28 columns,
 and `person_address`), `04_family/` (6 tables), `05_membership/` (17 tables),
 `06_authentication/` (5 tables), `07_administration/` (`user_role`, `admin_scope`) and — Tier 6,
-released in v0.12.0 — `08_governance/` (10 tables) and `09_correspondence/` (5 tables), Tier 6 Attendance `10_attendance/` (4 tables), `11_assets_property/` (7), `12_live_refresh/` (1) and, Tier 12 on `develop` (unreleased), `14_finance/` (25 tables). Every other module below (`heritage`, `kumari`, `kishor`, `mahila`, `sevak`, etc.) is design-only with no implemented code —
+released in v0.12.0 — `08_governance/` (10 tables) and `09_correspondence/` (5 tables), Tier 6 Attendance `10_attendance/` (4 tables), `11_assets_property/` (7), `12_live_refresh/` (1) and, on `develop` (unreleased), `14_finance/` (25 tables, Tier 12) and `15_guide/` (3 tables, User Guide). Every other module below (`heritage`, `kumari`, `kishor`, `mahila`, `sevak`, etc.) is design-only with no implemented code —
 see `docs/PROJECT_DOCUMENTATION.md` → Conventions & gotchas / Open questions before assuming any of
 it is built. **`finance/` (20th module)** is implemented (Tier 12, see its row below). **`programmes_events/` (21st module — Module #21)**
 remains v0.1.0 DRAFT with "FORMAL MODULE FREEZE PENDING" — all 7 of its reconciliation gates
@@ -56,6 +56,7 @@ Administration — both reflected in the rows below.
 | `backup_technical/` | v1.0.0, SOURCE ALIGNED — 2 tables | no implementation |
 | `finance/` | v1.0.0, SOURCE ALIGNED — 7 tables designed (financial_year/scope/fund_master/transaction/receipt/payment/transfer), `_code` convention followed correctly; plus `06_finance_approval_rules.md` (SOL-FIN-006, owner-approved, not frozen) | Tier 12 implemented on `develop` (unreleased): `database/ddl/14_finance/`, 25 tables (SOL-FIN-004 §22A maps the 18 added), 11 routers / 122 endpoints under `/api/v1/finance` |
 | `programmes_events/` | v0.1.0, DRAFT — NOT FROZEN (Module #21) — **7 candidate common tables** (`programme_type`, `event`, `event_day`, `event_session`, `event_registration`, `event_location`, `event_history`), none frozen DDL, but all 7 cross-module reconciliation gates are closed (`SOL-EVT-007`); Programme Type → Event Instance two-level model | no implementation |
+| `guide/` | SOL-GUIDE-001 (in-app User Guide, owner request 2026-12-04; not a numbered module): `01_user_guide_solution.md`, `02_content_writing_rules.md`, `03_guide_pictures_runbook.md` | Built on `develop`: `database/ddl/15_guide/` (3 tables, Phase 11j), `api/routers/guide.py` (1 endpoint, `GET /api/v1/guide`), page `frontend/guide.html` |
 | `assets_property/` | v1.0.0, DRAFT — SOURCE ALIGNED (Module #22) — 7 tables (`property`, `asset`, `custodianship`, `property_statutory_record`, `maintenance_record`, `property_document`, `asset_document`); 74 business rules (`AP-001`–`AP-074`) | **backend implemented 2026-11-02, uncommitted** (`ddl/11_assets_property/`, `assets_property.py`, 26 endpoints; decisions: GDR-010 `Proposed`); no frontend |
 
 See `docs/PROJECT_DOCUMENTATION.md` → `03_Solution/` detail for the full breakdown, and its

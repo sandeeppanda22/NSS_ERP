@@ -201,7 +201,7 @@ threshold 0.45 with `re.split(r'[.@]', q)[0]` for email-shaped input — plus a 
 only via a documented release (tag + `docs/05_Releases/vX.Y.Z.md` + GitHub Release). Verify the
 branch with `git status` before changes. Remotes: `personal` (daily dev) → PR → `org` (deploy
 source); pushes are often blocked in-sandbox, so push from a terminal. Never add a `Co-Authored-By`
-trailer to commits. Current state: `main` = `org/main` = `e4e5a7b` (tag `v0.12.0` = `6827daa`, Tier 6 released 2026-11-10, on top of tag `v0.11.0` = `c8f2c9c`, Tier 5); `develop` = `6fba763`; the checked-out `feature/tier12-finance` = `8ff12d2` is 2 commits ahead of `develop` (not merged), 94 ahead of `main` (all of Finance, Tier 12, is unreleased) and 93 ahead of `personal/develop` = `b0c1c3d` (checked 2026-12-12). `feature/*` branches are merged leftovers — branch the next feature from `develop`.
+trailer to commits. Current state: `main` = `org/main` = `e4e5a7b` (tag `v0.12.0` = `6827daa`, Tier 6 released 2026-11-10, on top of tag `v0.11.0` = `c8f2c9c`, Tier 5); `develop` = `feature/tier12-finance` (checked out) = `personal/feature/tier12-finance` = `f76c9c4`, 96 commits ahead of `main` (all of Finance, Tier 12, plus the Guide module, is unreleased), 95 ahead of `personal/develop` = `b0c1c3d` and 266 ahead of `org/develop` = `abd3dc0`; `feature/guide` = `6fba763` is merged into `develop` (checked 2026-12-12). `feature/*` branches are merged leftovers — branch the next feature from `develop`.
 
 ## Open items
 
