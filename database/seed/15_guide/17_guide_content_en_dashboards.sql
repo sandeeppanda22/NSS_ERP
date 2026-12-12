@@ -113,7 +113,7 @@ FROM (VALUES
     ('ADMIN_DASH_SAKHA_NUMBERS', 5, $s$Renewals Due always shows a dash on a Sakha dashboard. The tag "Not tracked yet" sits beside it.$s$, NULL, NULL),
     ('ADMIN_DASH_SAKHA_NUMBERS', 6, $s$Attendance is the all-time attendance percentage of this Sakha. Take Present. Divide it by Present plus Absent. Use every Weekly Sangha Puja recorded. Excused absences are left out. You may see a dash and "Not tracked yet". That happens when there is no percentage yet. It also happens when you may not view attendance.$s$, NULL, NULL),
     ('ADMIN_DASH_SAKHA_NUMBERS', 7, $s$A dash instead of a number means the number could not be read. For example, your account may not view members or families. A dash is never a real zero. A real zero is written 0.$s$, NULL, NULL),
-    ('ADMIN_DASH_SAKHA_NUMBERS', 8, $s$Recent Members lists five members of this Sakha. They have the latest joining dates. The newest is first. Type shows Darshaka for a probationary member. Status is the status of the membership. Joined is the joining date. It is written like "28 May 1992".$s$, NULL, NULL),
+    ('ADMIN_DASH_SAKHA_NUMBERS', 8, $s$Recent Members lists five members of this Sakha. They have the latest joining dates. The newest is first. Type shows Darshaka for a probationary member. Status is the status of the membership. Joined is the joining date. It is written like "15 Jan 2000".$s$, NULL, NULL),
 
     -- ===== ADMIN: Sakha attendance =====
     ('ADMIN_DASH_SAKHA_ATTENDANCE', 1, $s$The Darshak card, the Attendance card and Top Attendance come from the attendance records. You need to be an admin who may view attendance. Without that, the Darshak card shows zeros. It says "No Weekly Sangha Puja recorded yet." It says this even when pujas exist.$s$, NULL, NULL),

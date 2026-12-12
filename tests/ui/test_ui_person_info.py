@@ -1,8 +1,8 @@
 """
 Shared personal-information display (nss-person-info.js) — source-level + node-run tests.
 
-  1. LOGIC (needs `node`): NSS.formatDob / NSS.formatDate show a calendar date as "28 May 1992" — never a
-     time, in any time zone (a plain YYYY-MM-DD used to be read as midnight UTC: "28 May 1992, 05:30" in IST).
+  1. LOGIC (needs `node`): NSS.formatDob / NSS.formatDate show a calendar date as "15 Jan 2000" — never a
+     time, in any time zone (a plain YYYY-MM-DD used to be read as midnight UTC: "15 Jan 2000, 05:30" in IST).
      The view-model adapters (fromPerson / fromForm) are run under node with stubs.
   2. WIRING (source): admin.html and dashboard.html load the shared file and use its two directives; the
      hand-written copies of the Profile Details rows are gone; no page prints date_of_birth through the
@@ -53,27 +53,27 @@ def _node(expr: str, data=None, tz="Asia/Kolkata"):
 @pytest.mark.skipif(node is None, reason="node not installed")
 @pytest.mark.parametrize("tz", ["Asia/Kolkata", "UTC", "America/Los_Angeles", "Pacific/Auckland"])
 def test_dob_is_a_date_only_in_every_time_zone(tz):
-    got = _node("DATA.map(v => NSS.formatDob(v))", ["1992-05-28", "1992-05-28T00:00:00", "1992-05-28T00:00:00+00:00", "2001-01-01"], tz)
-    assert got == ["28 May 1992", "28 May 1992", "28 May 1992", "1 Jan 2001"]
+    got = _node("DATA.map(v => NSS.formatDob(v))", ["2000-01-15", "2000-01-15T00:00:00", "2000-01-15T00:00:00+00:00", "2001-01-01"], tz)
+    assert got == ["15 Jan 2000", "15 Jan 2000", "15 Jan 2000", "1 Jan 2001"]
     assert not any(re.search(r"\d{2}:\d{2}", s) for s in got)
 
 
 @pytest.mark.skipif(node is None, reason="node not installed")
 @pytest.mark.parametrize("tz", ["Asia/Kolkata", "America/Los_Angeles"])
 def test_formatdate_of_a_plain_date_never_shifts_the_day(tz):
-    assert _node("NSS.formatDate(DATA)", "1992-05-28", tz) == "28 May 1992"
+    assert _node("NSS.formatDate(DATA)", "2000-01-15", tz) == "15 Jan 2000"
     assert _node("[NSS.formatDate(''), NSS.formatDob(null)]", None, tz) == ["", ""]
 
 
 @pytest.mark.skipif(node is None, reason="node not installed")
 def test_from_person_adapter():
-    person = {"display_name": "Sandeep Kumar Panda", "date_of_birth": "1992-05-28", "gender_name": "Male",
-              "country_phone_code": "+91", "mobile_number": "7008531536", "email": "a@b.c",
+    person = {"display_name": "Test Member", "date_of_birth": "2000-01-15", "gender_name": "Male",
+              "country_phone_code": "+91", "mobile_number": "9000000001", "email": "a@b.c",
               "emergency_contact_name": "X", "emergency_relationship_name": "Brother", "emergency_contact_phone": "999",
               "person_id": "P1"}
     vm = _node("NSSPersonInfo.fromPerson(DATA)", person)
-    assert vm["full_name"] == "Sandeep Kumar Panda" and vm["dob"] == "1992-05-28" and vm["person_code"] == "P1"
-    assert vm["mobile"] == "+91 7008531536" and vm["emergency"] == {"name": "X", "relation": "Brother", "phone": "999"}
+    assert vm["full_name"] == "Test Member" and vm["dob"] == "2000-01-15" and vm["person_code"] == "P1"
+    assert vm["mobile"] == "+91 9000000001" and vm["emergency"] == {"name": "X", "relation": "Brother", "phone": "999"}
     assert _node("NSSPersonInfo.fromPerson(null, { fullName: 'Fallback' }).full_name", None) == "Fallback"
     assert _node("NSSPersonInfo.fromPerson(null).mobile", None) == ""
 

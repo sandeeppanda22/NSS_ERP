@@ -22,7 +22,7 @@ D = Decimal
 
 SAMPLE = {
     "receipt_number": "RCT123", "receipt_date": date(2026, 11, 17), "amount": D("1250.50"), "status": "ISSUED",
-    "received_from": "Sandeep Panda", "sangha_sevi_id": "SS1752", "member_sangha": "Ekamra Saraswata Sangha (Sakha Sangha)",
+    "received_from": "Test Member", "sangha_sevi_id": "SS2001", "member_sangha": "Ekamra Saraswata Sangha (Sakha Sangha)",
     "head_name": "Annual Pranami", "year_code": "2026-27", "payment_method_name": "UPI", "instrument_reference": "pay_Qx81hH7sd8f9G2",
     "received_by": "Ekamra Saraswata Sangha", "transaction_reference": "FTX456", "cancellation_reason": None,
 }
@@ -176,7 +176,7 @@ class TestTheReceiptPage:
     def test_everything_a_member_expects_is_on_the_page(self):
         t = self.text()
         for needle in ("NILACHALA SARASWATA SANGHA", "Puri, Odisha", "Regd. No. 7391/390 of 1973-74", "PAYMENT RECEIPT", "RCT123", "17 Nov 2026",
-                       "Sandeep Panda", "SS1752", "Ekamra Saraswata Sangha (Sakha Sangha)", "Annual Pranami", "2026-27", "UPI", "pay_Qx81hH7sd8f9G2",
+                       "Test Member", "SS2001", "Ekamra Saraswata Sangha (Sakha Sangha)", "Annual Pranami", "2026-27", "UPI", "pay_Qx81hH7sd8f9G2",
                        "FTX456", "AMOUNT RECEIVED", "Rs. 1,250.50", "Rupees One Thousand Two Hundred Fifty and Fifty Paise Only", "PAID",
                        "computer-generated receipt", "Thank you for your contribution"):
             assert needle in t, needle
@@ -398,7 +398,7 @@ class TestHeadersAndWiring:
 class TestPaymentSummary:
     """The one-page summary of a payment that covered several contributions (owner 2026-11-20): a printout, never a receipt."""
 
-    DATA = {"request_reference": "UPR123", "paid_at": datetime(2026, 11, 21, 10, 30), "paid_amount": Decimal("1350.00"), "received_from": "Sandeep Panda",
+    DATA = {"request_reference": "UPR123", "paid_at": datetime(2026, 11, 21, 10, 30), "paid_amount": Decimal("1350.00"), "received_from": "Test Member",
             "sangha_sevi_id": "SS2", "member_sangha": "Ekamra Saraswata Sangha", "paid_to": "Ekamra Saraswata Sangha",
             "payment_method_name": "Card (credit / debit)", "provider_payment_id": "pay_Nx7"}
     ITEMS = [{"head_name": "Annual Pranami", "amount": Decimal("500.00"), "receipt_number": "RCT101"},

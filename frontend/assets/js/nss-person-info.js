@@ -10,7 +10,7 @@
  *
  * The read view takes a plain "view model" (see NSSPersonInfo.fromPerson / fromForm), so each page
  * only adapts its own data shape; the labels, order and formats live here. Date of birth is a
- * calendar date: it is shown as "28 May 1992" through NSS.formatDob, never with a time.
+ * calendar date: it is shown as "15 Jan 2000" through NSS.formatDob, never with a time.
  *
  * The edit fields bind (x-model) to the object named by the directive's expression, e.g.
  * 'profileEdit.form' → x-model="profileEdit.form.first_name". Dropdown lists are read from the

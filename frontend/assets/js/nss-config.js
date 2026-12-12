@@ -1172,7 +1172,7 @@ const NSS = {
      * @param {string} columnKey
      * @returns {string}
      */
-    // Two-letter avatar initials from a full name ("Sandeep Kumar Panda" -> "SP"); "?" when empty.
+    // Two-letter avatar initials from a full name ("Ram Kumar Das" -> "RD"); "?" when empty.
     initials(name) {
         const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
         if (!parts.length) return "?";
@@ -1304,7 +1304,7 @@ const NSS = {
     },
 
     /**
-     * Date of birth (and any other calendar date) as "28 May 1992" — never a time. Accepts a date
+     * Date of birth (and any other calendar date) as "15 Jan 2000" — never a time. Accepts a date
      * or a datetime string and keeps only its date part, so no time-zone can shift it.
      * @param {string} dateStr
      * @returns {string} "" when empty
