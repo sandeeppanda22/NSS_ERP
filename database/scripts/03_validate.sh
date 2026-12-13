@@ -827,6 +827,21 @@ check_column_exists "finance_sinking_reimbursement" "expenditure_transaction_pk"
 check_column_exists "finance_sinking_reimbursement_entry" "finance_sinking_reimbursement_pk"
 check_column_exists "finance_year_closing" "financial_year_pk"
 check_column_exists "finance_year_audit" "financial_year_pk"
+check_column_exists "finance_year_closing" "organization_pk"
+check_column_exists "finance_year_audit" "organization_pk"
+check_column_exists "finance_approval_policy" "organization_pk"
+check_column_exists "finance_budget_line" "finance_head_pk"
+check_column_exists "upi_payment_request_line" "finance_head_pk"
+check_column_exists "upi_payment_request_line" "financial_scope_pk"
+check_column_exists "finance_sinking_reimbursement_entry" "financial_transaction_pk"
+check_column_exists "finance_transfer_approval_step" "financial_transfer_pk"
+check_column_exists "finance_transfer_approval_step" "decided_by_person_pk"
+check_column_exists "finance_approval_rule" "record_kind"
+check_column_exists "finance_approval_rule" "organization_pk"
+check_column_exists "finance_approval_rule" "body_type_master_pk"
+check_column_exists "finance_approval_rule" "superseded_at"
+check_column_exists "finance_approval_rule_change" "record_kind"
+check_column_exists "finance_approval_rule_change" "proposed_by_person_pk"
 
 check_fk_integrity "financial_scope -> financial_year" \
     "SELECT COUNT(*) FROM nss.financial_scope c LEFT JOIN nss.financial_year p ON c.financial_year_pk = p.financial_year_pk WHERE c.financial_year_pk IS NOT NULL AND p.financial_year_pk IS NULL;"   # nullable: a scope may span years
@@ -880,6 +895,40 @@ check_fk_integrity "finance_transaction_bill -> financial_transaction" \
     "SELECT COUNT(*) FROM nss.finance_transaction_bill b LEFT JOIN nss.financial_transaction t ON b.financial_transaction_pk = t.financial_transaction_pk WHERE t.financial_transaction_pk IS NULL;"
 check_fk_integrity "finance_approval_step -> financial_transaction" \
     "SELECT COUNT(*) FROM nss.finance_approval_step s LEFT JOIN nss.financial_transaction t ON s.financial_transaction_pk = t.financial_transaction_pk WHERE t.financial_transaction_pk IS NULL;"
+check_fk_integrity "upi_payment_request_line -> upi_payment_request" \
+    "SELECT COUNT(*) FROM nss.upi_payment_request_line l LEFT JOIN nss.upi_payment_request p ON l.upi_payment_request_pk = p.upi_payment_request_pk WHERE p.upi_payment_request_pk IS NULL;"
+check_fk_integrity "upi_payment_request_line -> finance_head" \
+    "SELECT COUNT(*) FROM nss.upi_payment_request_line l LEFT JOIN nss.finance_head h ON l.finance_head_pk = h.finance_head_pk WHERE h.finance_head_pk IS NULL;"
+check_fk_integrity "finance_approval_policy -> organization" \
+    "SELECT COUNT(*) FROM nss.finance_approval_policy a LEFT JOIN nss.organization o ON a.organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+check_fk_integrity "finance_budget -> financial_year" \
+    "SELECT COUNT(*) FROM nss.finance_budget b LEFT JOIN nss.financial_year y ON b.financial_year_pk = y.financial_year_pk WHERE y.financial_year_pk IS NULL;"
+check_fk_integrity "finance_budget_line -> finance_budget" \
+    "SELECT COUNT(*) FROM nss.finance_budget_line l LEFT JOIN nss.finance_budget b ON l.finance_budget_pk = b.finance_budget_pk WHERE b.finance_budget_pk IS NULL;"
+check_fk_integrity "finance_budget_line -> finance_head" \
+    "SELECT COUNT(*) FROM nss.finance_budget_line l LEFT JOIN nss.finance_head h ON l.finance_head_pk = h.finance_head_pk WHERE h.finance_head_pk IS NULL;"
+check_fk_integrity "finance_sinking_reimbursement_entry -> finance_sinking_reimbursement" \
+    "SELECT COUNT(*) FROM nss.finance_sinking_reimbursement_entry e LEFT JOIN nss.finance_sinking_reimbursement r ON e.finance_sinking_reimbursement_pk = r.finance_sinking_reimbursement_pk WHERE r.finance_sinking_reimbursement_pk IS NULL;"
+check_fk_integrity "finance_sinking_reimbursement_entry -> financial_transaction" \
+    "SELECT COUNT(*) FROM nss.finance_sinking_reimbursement_entry e LEFT JOIN nss.financial_transaction t ON e.financial_transaction_pk = t.financial_transaction_pk WHERE t.financial_transaction_pk IS NULL;"
+check_fk_integrity "finance_year_closing -> financial_year" \
+    "SELECT COUNT(*) FROM nss.finance_year_closing c LEFT JOIN nss.financial_year y ON c.financial_year_pk = y.financial_year_pk WHERE y.financial_year_pk IS NULL;"
+check_fk_integrity "finance_year_closing -> organization" \
+    "SELECT COUNT(*) FROM nss.finance_year_closing c LEFT JOIN nss.organization o ON c.organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+check_fk_integrity "finance_year_audit -> financial_year" \
+    "SELECT COUNT(*) FROM nss.finance_year_audit a LEFT JOIN nss.financial_year y ON a.financial_year_pk = y.financial_year_pk WHERE y.financial_year_pk IS NULL;"
+check_fk_integrity "finance_year_audit -> organization" \
+    "SELECT COUNT(*) FROM nss.finance_year_audit a LEFT JOIN nss.organization o ON a.organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+check_fk_integrity "finance_transfer_approval_step -> financial_transfer" \
+    "SELECT COUNT(*) FROM nss.finance_transfer_approval_step s LEFT JOIN nss.financial_transfer t ON s.financial_transfer_pk = t.financial_transfer_pk WHERE t.financial_transfer_pk IS NULL;"
+check_fk_integrity "finance_approval_rule -> body_type_master" \
+    "SELECT COUNT(*) FROM nss.finance_approval_rule r LEFT JOIN nss.body_type_master b ON r.body_type_master_pk = b.body_type_master_pk WHERE b.body_type_master_pk IS NULL;"
+check_fk_integrity "finance_approval_rule -> organization" \
+    "SELECT COUNT(*) FROM nss.finance_approval_rule r LEFT JOIN nss.organization o ON r.organization_pk = o.organization_pk WHERE r.organization_pk IS NOT NULL AND o.organization_pk IS NULL;"
+check_fk_integrity "finance_approval_rule_change -> organization" \
+    "SELECT COUNT(*) FROM nss.finance_approval_rule_change c LEFT JOIN nss.organization o ON c.organization_pk = o.organization_pk WHERE c.organization_pk IS NOT NULL AND o.organization_pk IS NULL;"
+check_fk_integrity "finance approval rules seeded (approval rule seed ran: at least one current level-default rule)" \
+    "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.finance_approval_rule WHERE organization_pk IS NULL AND superseded_at IS NULL AND is_active) THEN 0 ELSE 1 END;"
 echo "  Seed (initial Financial Year from the reference-data patch):"
 check_row_count "financial_year" 1
 echo "  Unique constraints:"
