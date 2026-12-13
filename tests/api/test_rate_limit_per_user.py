@@ -31,6 +31,7 @@ UPI_ROUTES = ("api.routers.finance_upi.gateway_webhook", "api.routers.finance_up
               "api.routers.finance_upi.pay_my_pranami_multiple")  # UPI_WEBHOOK_/UPI_PAY_RATE_LIMIT
 AADHAAR_REVEAL_ROUTE = "api.routers.person.reveal_person_aadhaar"  # per-user reveal limit (AADHAAR_REVEAL_RATE_LIMIT)
 LIVE_CHANGES_ROUTE = "api.routers.live.live_changes"  # live-refresh feed (tests/api/test_live_changes.py)
+EVENT_LIVE_ROUTE = "api.routers.attendance.event_live"  # event attendance register, the weekly register's limit (SOL-MOD21-006 §17)
 
 
 def _token() -> str:
@@ -73,7 +74,7 @@ class TestRouteLimit:
         assert settings.RATE_LIMIT == "300/minute"
 
     def test_other_routes_keep_only_the_global_per_ip_limit(self):
-        others = [name for name in limiter._route_limits if name not in (LIVE_ROUTE, LIVE_CHANGES_ROUTE, AADHAAR_REVEAL_ROUTE, *UPI_ROUTES)]
+        others = [name for name in limiter._route_limits if name not in (LIVE_ROUTE, LIVE_CHANGES_ROUTE, AADHAAR_REVEAL_ROUTE, EVENT_LIVE_ROUTE, *UPI_ROUTES)]
         assert others == []
 
 

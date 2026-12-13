@@ -59,10 +59,18 @@ ENDPOINTS = [
 ]
 # Open to any signed-in member by design (ATT-045): the caller's OWN family group, read-only. Everything else
 # above needs ATTENDANCE_VIEW / MANAGE (the self-access exceptions on /records and /stats/members/{pk} aside).
+# Event attendance (Programmes & Events, SOL-MOD21-006 §7): login only at the route; the handler then admits the
+# event's NAMED markers and its organizer's admins (being named is the authority, no permission) - see
+# tests/security/test_events_security.py for those checks.
 LOGIN_ONLY = [
     ("GET", f"{BASE}/my-family", None),
+    ("GET", f"{BASE}/events/{FAKE_UUID}/register", None),
+    ("GET", f"{BASE}/events/{FAKE_UUID}/live", None),
+    ("POST", f"{BASE}/events/{FAKE_UUID}/marks", {"records": [{"sangha_sevi_pk": FAKE_UUID}]}),
+    ("GET", f"{BASE}/events/{FAKE_UUID}/member-lookup?q=ab", None),
 ]
 IDS = [f"{m} {p.removeprefix(BASE)}" for m, p, _ in ENDPOINTS]
+LOGIN_ONLY_IDS = [f"{m} {p.removeprefix(BASE)}" for m, p, _ in LOGIN_ONLY]
 
 
 def _call(client, method, path, body, headers=None):
@@ -76,16 +84,16 @@ def test_endpoint_table_covers_every_route():
     from api.routers.attendance import router
 
     routes = {(m, re.sub(r"\{[^}]+\}", FAKE_UUID, r.path)) for r in router.routes for m in r.methods if m != "HEAD"}
-    assert routes == {(m, p) for m, p, _ in ENDPOINTS + LOGIN_ONLY}
+    assert routes == {(m, p.split("?")[0]) for m, p, _ in ENDPOINTS + LOGIN_ONLY}
 
 
 class TestAuthentication:
 
-    @pytest.mark.parametrize("method,path,body", ENDPOINTS + LOGIN_ONLY, ids=IDS + ["GET /my-family"])
+    @pytest.mark.parametrize("method,path,body", ENDPOINTS + LOGIN_ONLY, ids=IDS + LOGIN_ONLY_IDS)
     def test_anonymous_is_401(self, method, path, body, anon_client):
         assert _call(anon_client, method, path, body).status_code == 401
 
-    @pytest.mark.parametrize("method,path,body", ENDPOINTS + LOGIN_ONLY, ids=IDS + ["GET /my-family"])
+    @pytest.mark.parametrize("method,path,body", ENDPOINTS + LOGIN_ONLY, ids=IDS + LOGIN_ONLY_IDS)
     def test_garbage_token_is_401(self, method, path, body, anon_client):
         r = _call(anon_client, method, path, body, {"Authorization": "Bearer not.a.jwt"})
         assert r.status_code == 401

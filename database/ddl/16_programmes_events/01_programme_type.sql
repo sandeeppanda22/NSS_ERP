@@ -11,11 +11,14 @@
 -- Owner: NSS_ERP_ADMIN
 -- Note: A reusable programme definition (e.g. UPBS, RASOUTSABA). Each
 --       occurrence is an nss.event. allowed_organizer_type_codes holds
---       ORGANIZATION_TYPE master_data codes (decision #6: KENDRA, SAKHA_SANGHA,
---       SAKHA_ASANA, PATHA_CHAKRA, MAHILA_SANGHA; ADVISORY_BOARD for the
---       ADVISORY_BOARD_MEETING type only). The codes are checked against
---       master_data by the API, the same way org-type rules are enforced
---       elsewhere. is_system marks a type whose code and organizers are fixed
+--       ORGANIZATION_TYPE master_data codes - the LEVELS that may organize the
+--       type, configurable by the programme-type administrators (owner
+--       13-12-2026, SOL-MOD21-006 §18: none fixed now; the seed opens every type
+--       to the Kendra, Sakha Sangha / Asana, Anchalika / Zilla Sangha, Patha
+--       Chakra and the central Mahila Sangha; ADVISORY_BOARD only for the
+--       ADVISORY_BOARD_MEETING type, never a choice for anything else). The codes
+--       are checked against master_data by the API, the same way org-type rules
+--       are enforced elsewhere. is_system marks a type whose code and organizers are fixed
 --       (ADVISORY_BOARD_MEETING). A type with events is never deleted, only
 --       switched INACTIVE (BR-094/095).
 -- =====================================================

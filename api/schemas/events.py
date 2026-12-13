@@ -1,0 +1,451 @@
+"""
+NSS ERP — Programmes & Events request / response models (Module #21, Tier 8; SOL-MOD21-006).
+
+Enum lists are NOT repeated here: they live once in api/services/event_service.py (parity-tested
+against the DDL CHECKs in tests/api/test_event_service.py).
+"""
+
+from datetime import date, datetime, time
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, model_validator
+
+
+# ── Programme types ────────────────────────────────────────────────────
+
+class ProgrammeTypeCreate(BaseModel):
+    programme_type_code: str = Field(..., min_length=2, max_length=50, description="Upper case, e.g. GITA_JAYANTI; fixed once created")
+    programme_type_name: str = Field(..., min_length=1, max_length=150)
+    description: str | None = Field(None, max_length=2000)
+    allowed_organizer_type_codes: list[str] | None = Field(
+        None, description="ORGANIZATION_TYPE codes; default Kendra, Sakha Sangha, Sakha Asana, Patha Chakra, Mahila Sangha (decision #6)")
+    is_annual: bool = False
+    default_festival_master_pk: UUID | None = None
+
+
+class ProgrammeTypeUpdate(BaseModel):
+    programme_type_name: str | None = Field(None, min_length=1, max_length=150)
+    description: str | None = Field(None, max_length=2000)
+    allowed_organizer_type_codes: list[str] | None = None
+    is_annual: bool | None = None
+    default_festival_master_pk: UUID | None = None
+    status: str | None = Field(None, pattern="^(ACTIVE|INACTIVE)$", description="Switch the type off (its events stay) or on")
+
+
+class ProgrammeTypeResponse(BaseModel):
+    programme_type_pk: UUID
+    programme_type_code: str
+    programme_type_name: str
+    description: str | None
+    allowed_organizer_type_codes: list[str]
+    is_annual: bool
+    default_festival_master_pk: UUID | None
+    default_festival_name: str | None = None
+    is_system: bool
+    status: str
+    event_count: int = 0
+
+
+# ── Venues ─────────────────────────────────────────────────────────────
+
+class VenueCreate(BaseModel):
+    location_name: str = Field(..., min_length=1, max_length=200)
+    address_text: str | None = Field(None, max_length=2000)
+    district_pk: UUID | None = None
+    pin_code: str | None = Field(None, pattern=r"^[1-9][0-9]{5}$")
+    map_link: str | None = Field(None, max_length=500, pattern=r"^https://")
+    notes: str | None = Field(None, max_length=2000)
+
+
+class VenueUpdate(BaseModel):
+    location_name: str | None = Field(None, min_length=1, max_length=200)
+    address_text: str | None = Field(None, max_length=2000)
+    district_pk: UUID | None = None
+    pin_code: str | None = Field(None, pattern=r"^([1-9][0-9]{5})?$", description="Empty clears it")
+    map_link: str | None = Field(None, max_length=500, pattern=r"^(https://.*)?$", description="Empty clears it")
+    notes: str | None = Field(None, max_length=2000)
+
+
+class VenueResponse(BaseModel):
+    event_location_pk: UUID
+    location_id: str
+    location_name: str
+    address_text: str | None
+    district_pk: UUID | None
+    district_name: str | None = None
+    pin_code: str | None
+    map_link: str | None
+    notes: str | None
+    event_count: int = 0
+
+
+# ── Events ─────────────────────────────────────────────────────────────
+
+class EventCreate(BaseModel):
+    programme_type_pk: UUID
+    event_name: str = Field(..., min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=5000)
+    organizer_organization_pk: UUID | None = Field(
+        None, description="Empty = the creator's own organization (owner 13-12-2026); required when their scope gives no single one")
+    event_location_pk: UUID | None = Field(None, description="Required before publishing")
+    start_date: date
+    end_date: date | None = Field(None, description="Empty = a one-day event")
+    festival_calendar_date_pk: UUID | None = Field(None, description="Optional festival date the event takes its date from")
+    participant_type_codes: list[str] = Field(default_factory=list, description="EVENT_PARTICIPANT_TYPE codes the event takes")
+    registration_open: bool = False
+    registration_closes_on: date | None = None
+    registration_needs_payment: bool = False
+
+
+class EventUpdate(BaseModel):
+    """DRAFT: everything. PUBLISHED / ACTIVE: name, description, venue, festival, participant types and the
+    registration settings (dates change only by Reschedule; type and organizer are fixed). Final events: use Correct."""
+    programme_type_pk: UUID | None = None
+    event_name: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=5000)
+    organizer_organization_pk: UUID | None = None
+    event_location_pk: UUID | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    festival_calendar_date_pk: UUID | None = None
+    participant_type_codes: list[str] | None = None
+    registration_open: bool | None = None
+    registration_closes_on: date | None = None
+    registration_needs_payment: bool | None = None
+
+
+class ReasonBody(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=2000)
+
+
+class RescheduleBody(BaseModel):
+    start_date: date
+    end_date: date | None = Field(None, description="Empty = a one-day event")
+    reason: str = Field(..., min_length=3, max_length=2000)
+
+
+class CorrectBody(BaseModel):
+    """A COMPLETED or CANCELLED event's recorded text (§5.3). Status and dates never change."""
+    event_name: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=5000)
+    reason: str = Field(..., min_length=3, max_length=2000)
+
+
+class CopyBody(BaseModel):
+    """Copy for next year (§5.6): a new DRAFT with new dates."""
+    start_date: date
+    end_date: date | None = None
+    event_name: str | None = Field(None, min_length=1, max_length=200, description="Empty = the same name")
+
+
+class ParticipantType(BaseModel):
+    code: str
+    name: str
+
+
+class EventDay(BaseModel):
+    event_day_pk: UUID
+    day_date: date
+    day_number: int
+    event_location_pk: UUID | None
+    location_name: str | None
+    notes: str | None
+
+
+class EventDayUpdate(BaseModel):
+    event_location_pk: UUID | None = Field(None, description="Null = the event's own venue")
+    notes: str | None = Field(None, max_length=2000)
+
+
+class SessionCreate(BaseModel):
+    session_name: str = Field(..., min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=2000)
+    event_day_pk: UUID | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    event_location_pk: UUID | None = None
+    display_order: int = Field(0, ge=0, le=1000)
+
+    @model_validator(mode="after")
+    def _times(self):
+        if self.start_time and self.end_time and self.end_time <= self.start_time:
+            raise ValueError("A session must end after it starts.")
+        return self
+
+
+class SessionUpdate(BaseModel):
+    session_name: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=2000)
+    event_day_pk: UUID | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    event_location_pk: UUID | None = None
+    display_order: int | None = Field(None, ge=0, le=1000)
+
+
+class EventSession(BaseModel):
+    event_session_pk: UUID
+    session_name: str
+    description: str | None
+    event_day_pk: UUID | None
+    day_date: date | None
+    start_time: time | None
+    end_time: time | None
+    event_location_pk: UUID | None
+    location_name: str | None
+    display_order: int
+
+
+class Collection(BaseModel):
+    """The event's Finance collection (§8), read from Finance."""
+    financial_scope_pk: UUID
+    scope_code: str
+    finance_head_pk: UUID | None
+    head_name: str | None
+    fixed_amount: Decimal | None
+    head_status: str | None
+
+
+class EventSummary(BaseModel):
+    event_pk: UUID
+    event_id: str
+    event_name: str
+    status: str
+    programme_type_code: str
+    programme_type_name: str
+    organizer_organization_pk: UUID
+    organizer_name: str
+    start_date: date
+    end_date: date
+    location_name: str | None
+    registration_open: bool
+    registration_needs_payment: bool
+    registered_count: int = 0
+    cancellation_reason: str | None = None
+
+
+class EventListResponse(BaseModel):
+    items: list[EventSummary]
+    total: int
+
+
+class EventDetail(EventSummary):
+    description: str | None
+    organizer_type_code: str
+    programme_type_pk: UUID
+    event_location_pk: UUID | None
+    location_id: str | None
+    location_address: str | None
+    location_map_link: str | None
+    festival_calendar_date_pk: UUID | None
+    festival_name: str | None
+    festival_date: date | None
+    registration_closes_on: date | None
+    published_at: datetime | None
+    completed_at: datetime | None
+    cancelled_at: datetime | None
+    copied_from_event_pk: UUID | None
+    copied_from_event_id: str | None
+    participant_types: list[ParticipantType]
+    days: list[EventDay]
+    sessions: list[EventSession]
+    collection: Collection | None = None
+    is_advisory_board_meeting: bool = False
+    # What the caller may do (the page shows buttons only where these say so).
+    can_manage: bool = False
+    can_mark: bool = False
+    marking_problem: str | None = None
+    # Member view only
+    my_registration: "MyRegistration | None" = None
+    registration_problem: str | None = None
+
+
+class HistoryEntry(BaseModel):
+    action: str
+    from_status: str | None
+    to_status: str | None
+    old_values: dict | None
+    new_values: dict | None
+    reason: str | None
+    created_at: datetime
+    by_name: str | None
+    by_sangha_sevi_id: str | None
+
+
+# ── Registration ───────────────────────────────────────────────────────
+
+class RegisterBody(BaseModel):
+    participant_type_code: str = Field(..., min_length=1, max_length=50)
+
+
+class CancelRegistrationBody(BaseModel):
+    reason: str | None = Field(None, max_length=2000, description="Required when an admin cancels someone's registration")
+
+
+class MyRegistration(BaseModel):
+    event_registration_pk: UUID
+    event_pk: UUID
+    event_id: str
+    event_name: str
+    event_status: str
+    start_date: date
+    end_date: date
+    organizer_name: str
+    participant_type_code: str
+    participant_type_name: str
+    status: str
+    registered_at: datetime
+    confirmed_at: datetime | None
+    cancelled_at: datetime | None
+    cancellation_reason: str | None
+    fixed_amount: Decimal | None = None
+
+
+class RegistrationRow(BaseModel):
+    event_registration_pk: UUID
+    sangha_sevi_pk: UUID
+    sangha_sevi_id: str | None
+    member_name: str | None
+    sakha_name: str | None
+    participant_type_code: str
+    participant_type_name: str
+    status: str
+    registered_at: datetime
+    confirmed_at: datetime | None
+    cancelled_at: datetime | None
+    cancellation_reason: str | None
+
+
+class RegistrationListResponse(BaseModel):
+    items: list[RegistrationRow]
+    total: int
+    counts: dict[str, int]
+
+
+# ── Markers ────────────────────────────────────────────────────────────
+
+class MarkerAdd(BaseModel):
+    sangha_sevi_pk: UUID
+
+
+class MarkerRow(BaseModel):
+    event_attendance_marker_pk: UUID
+    sangha_sevi_pk: UUID
+    sangha_sevi_id: str | None
+    member_name: str | None
+    sakha_name: str | None
+
+
+# ── Notices ────────────────────────────────────────────────────────────
+
+class Notice(BaseModel):
+    kind: str = Field(..., description="PUBLISHED / RESCHEDULED / CANCELLED (everyone) or REGISTRATION_CONFIRMED / REGISTRATION_CANCELLED (mine)")
+    event_pk: UUID
+    event_id: str
+    event_name: str
+    organizer_name: str
+    start_date: date
+    end_date: date
+    reason: str | None
+    at: datetime
+    unseen: bool
+
+
+class NoticeListResponse(BaseModel):
+    items: list[Notice]
+    unseen_count: int
+
+
+# ── Advisory Board ─────────────────────────────────────────────────────
+
+class MinutesBody(BaseModel):
+    minutes_text: str = Field(..., min_length=1, max_length=50000)
+    minutes_recorded_on: date
+    reason: str | None = Field(None, max_length=2000, description="Required once the meeting is COMPLETED (a correction)")
+
+
+class MinutesResponse(BaseModel):
+    event_pk: UUID
+    minutes_text: str | None
+    minutes_recorded_on: date | None
+    recorded_by_name: str | None
+
+
+class DecisionCreate(BaseModel):
+    decision_text: str = Field(..., min_length=1, max_length=10000)
+    assigned_to_sangha_sevi_pk: UUID | None = None
+    assigned_to_organization_pk: UUID | None = None
+    target_date: date | None = None
+
+
+class DecisionUpdate(BaseModel):
+    decision_text: str | None = Field(None, min_length=1, max_length=10000)
+    assigned_to_sangha_sevi_pk: UUID | None = None
+    assigned_to_organization_pk: UUID | None = None
+    target_date: date | None = None
+    reason: str | None = Field(None, max_length=2000, description="Required to change the text once the meeting is COMPLETED")
+
+
+class DecisionDone(BaseModel):
+    done_on: date | None = Field(None, description="Empty = today")
+    done_note: str | None = Field(None, max_length=2000)
+
+
+class DecisionResponse(BaseModel):
+    advisory_board_decision_pk: UUID
+    decision_id: str
+    event_pk: UUID
+    event_id: str
+    meeting_date: date
+    decision_text: str
+    assigned_to_sangha_sevi_pk: UUID | None
+    assigned_to_sangha_sevi_id: str | None
+    assigned_to_name: str | None
+    assigned_to_organization_pk: UUID | None
+    assigned_to_organization_name: str | None
+    target_date: date | None
+    status: str
+    done_on: date | None
+    done_note: str | None
+
+
+# ── Reference (one call for the screens) ───────────────────────────────
+
+class FestivalDate(BaseModel):
+    festival_calendar_date_pk: UUID
+    festival_master_pk: UUID
+    festival_name: str
+    calendar_year: int
+    observed_date: date
+
+
+class Festival(BaseModel):
+    festival_master_pk: UUID
+    festival_name: str
+    is_erp_reference_date: bool
+
+
+class DefaultOrganizer(BaseModel):
+    organization_pk: UUID
+    organization_name: str
+
+
+class EventReference(BaseModel):
+    statuses: list[str]
+    registration_statuses: list[str]
+    participant_types: list[ParticipantType]
+    programme_types: list[ProgrammeTypeResponse]
+    festivals: list[Festival]
+    festival_dates: list[FestivalDate]
+    max_event_days: int
+    late_marking_days: int
+    can_view: bool
+    can_manage: bool
+    can_configure: bool
+    can_see_minutes: bool
+    # The caller's own organization, pre-selected as organizer on a new event (owner 13-12-2026); None = they choose.
+    default_organizer: DefaultOrganizer | None = None
+
+
+EventDetail.model_rebuild()

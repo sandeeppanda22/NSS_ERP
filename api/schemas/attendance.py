@@ -12,7 +12,7 @@ business fact (e.g. a review's created_at as its "opened" date).
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -387,4 +387,97 @@ class OrgMemberAttendanceResponse(BaseModel):
 class OrgMemberAttendanceListResponse(BaseModel):
     members: list[OrgMemberAttendanceResponse]
     total: int
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Event attendance (Programmes & Events, Tier 8; SOL-MOD21-006 §7 + §17)
+# Attendance owns these records (frozen BR-029). Marked live like the weekly
+# Puja register: GET /events/{pk}/live with since + ETag, conflict-checked by
+# each row's version.
+# ═══════════════════════════════════════════════════════════════════════
+
+class EventMarkItem(BaseModel):
+    """Present (True) or remove the mark (False) for one member, for one day or the whole event (event_day_pk null)."""
+    sangha_sevi_pk: UUID
+    event_day_pk: UUID | None = None
+    present: bool = True
+    # The version of this member's mark the marker last saw (null = "I saw it unmarked"). Sending it turns the
+    # conflict check on, as for the weekly register.
+    expected_version: datetime | None = None
+
+
+class EventMarkRequest(BaseModel):
+    records: list[EventMarkItem] = Field(..., min_length=1, max_length=500)
+    # Keys "<sangha_sevi_pk>|<event_day_pk or WHOLE>" the marker confirmed to overwrite after a 409.
+    overwrite_keys: list[str] = Field(default_factory=list, max_length=500)
+
+
+class EventMarkConflict(BaseModel):
+    key: str
+    sangha_sevi_pk: UUID
+    event_day_pk: UUID | None
+    currently_present: bool
+    changed_by_name: str | None
+    changed_by_sangha_sevi_id: str | None
+    changed_at: datetime
+    requested_present: bool
+
+
+class EventMarkRow(BaseModel):
+    event_attendance_pk: UUID
+    key: str
+    sangha_sevi_pk: UUID
+    sangha_sevi_id: str | None
+    member_name: str | None
+    sakha_name: str | None
+    event_day_pk: UUID | None
+    day_date: date | None
+    is_active: bool                       # False = the mark was removed
+    version: datetime
+    marked_by_name: str | None
+    marked_by_sangha_sevi_id: str | None
+
+
+class EventRegisterPerson(BaseModel):
+    """A member registered for the event (the roster); walk-ins appear only in marks."""
+    sangha_sevi_pk: UUID
+    sangha_sevi_id: str | None
+    member_name: str | None
+    sakha_name: str | None
+    participant_type_name: str
+    registration_status: str
+
+
+class EventRegisterDay(BaseModel):
+    event_day_pk: UUID
+    day_date: date
+    day_number: int
+
+
+class EventRegisterResponse(BaseModel):
+    event_pk: UUID
+    event_id: str
+    event_name: str
+    status: str
+    start_date: date
+    end_date: date
+    days: list[EventRegisterDay]
+    registered: list[EventRegisterPerson]
+    marks: list[EventMarkRow]             # the active marks
+    can_mark: bool
+    marking_problem: str | None
+    server_time: datetime                 # the first poll's `since`
+
+
+class EventLiveResponse(BaseModel):
+    server_time: datetime
+    marked_count: int
+    changed: list[EventMarkRow]
+
+
+class EventMemberMatch(BaseModel):
+    sangha_sevi_pk: UUID
+    sangha_sevi_id: str
+    member_name: str | None
+    sakha_name: str | None
 

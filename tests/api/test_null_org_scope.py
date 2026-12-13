@@ -276,20 +276,25 @@ class TestSeededPermissions:
     NO_ASSET_ACCESS = {"ASSET_VIEW", "ASSET_MANAGE"}
     # Finance (Tier 12, PROPOSED grants - owner to confirm): the Kendra admin holds FINANCE_*, the Mahila admin none yet.
     NO_FINANCE_ACCESS = {"FINANCE_VIEW", "FINANCE_MANAGE", "FINANCE_APPROVE", "FINANCE_CONFIGURE"}
+    # Programmes & Events (SOL-MOD21-006 §3, decision #5): every admin role holds EVENT_VIEW + EVENT_MANAGE; programme types
+    # (EVENT_CONFIGURE) are the NSS ERP Administrator's and the Kendra admin's only.
+    NO_EVENT_CONFIGURE = {"EVENT_CONFIGURE"}
 
     def test_mahila_is_kendra_operational_set(self, write_conn):
         mahila = self._perms(write_conn, MAHILA_ROLE)
         kendra = self._perms(write_conn, "NSS_ERP_KENDRA_ADMIN")
-        assert mahila == kendra - self.SYSTEM_ONLY - self.NO_ASSET_ACCESS - self.NO_FINANCE_ACCESS
+        assert mahila == kendra - self.SYSTEM_ONLY - self.NO_ASSET_ACCESS - self.NO_FINANCE_ACCESS - self.NO_EVENT_CONFIGURE
         assert not mahila & self.NO_ASSET_ACCESS
         assert not mahila & self.NO_FINANCE_ACCESS
-        assert len(mahila) == 18
+        assert {"EVENT_VIEW", "EVENT_MANAGE"} <= mahila
+        assert len(mahila) == 20
 
     def test_ab_admin_footprint(self, write_conn):
         assert self._perms(write_conn, AB_ROLE) == {
             "GOVERNANCE_VIEW", "GOVERNANCE_MANAGE", "MEMBERSHIP_VIEW",
             "CORRESPONDENCE_VIEW", "CORRESPONDENCE_MANAGE", "ORGANIZATION_VIEW", "FOUNDATION_VIEW",
             "PERSON_VIEW",  # owner decision 2026-10-30 (03_role_permission.sql + 04_*_patch.sql)
+            "EVENT_VIEW", "EVENT_MANAGE",  # Advisory Board meetings (SOL-MOD21-006 decision #12; 13_event_permissions_patch.sql)
         }
 
     @pytest.mark.parametrize("role", [MAHILA_ROLE, AB_ROLE])

@@ -1026,7 +1026,7 @@ check_fk_integrity "EVENT_MANAGE actively granted to >= 8 roles" \
 check_fk_integrity "event guard triggers present (trg_event_guard, trg_event_history_append_only, trg_event_attendance_day_guard)" \
     "SELECT 3 - COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('trg_event_guard', 'trg_event_history_append_only', 'trg_event_attendance_day_guard');"
 echo "  Seed (reference data patch; minimums only WARN):"
-check_row_count "programme_type" 7
+check_row_count "programme_type" 6
 echo "  Unique constraints:"
 check_no_duplicates "event" "event_id"
 check_no_duplicates "event_location" "location_id"

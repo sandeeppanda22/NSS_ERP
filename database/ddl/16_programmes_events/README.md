@@ -54,7 +54,7 @@ Programmes & Events (Module #21, Tier 8). Built from the frozen owner decisions 
 - **Live-refresh feed:** the ten tables other than `event_notice_seen` (a member's own read marker) and
   `event_attendance_marker` are on it. The marker table and `event_attendance` stay off, like every
   attendance table (high-churn marking).
-- The organizer rules (decision #6 plus the type's allowed organizers, the CENTRAL Mahila Sangha only), who
+- The organizer rules (the type's allowed organizer levels, configurable per §18; the CENTRAL Mahila Sangha only), who
   may act, and the 7-day late-attendance window are enforced in the API. The schema stops what is cheap to
   stop.
 - **Rebuild:** a database built before 12-12-2026 needs a **full rebuild**, because `financial_scope` changed.

@@ -1,0 +1,257 @@
+"""
+NSS ERP — DB-free tests of the Programmes & Events rules (api/services/event_service.py; SOL-MOD21-006, FROZEN
+12-12-2026, §17 addendum). Run with --noconftest.
+
+  * the vocabularies in the service equal the DDL CHECKs and the DB guard (one definition, three views);
+  * the pure rules: "has it started", the status moves, rescheduling, who may register, the marking window, the
+    organizer rule, copying sessions by day number, and who sees Advisory Board minutes;
+  * the router's shape: every route has an auth dependency, the static paths come before /{event_pk}.
+"""
+
+import re
+from datetime import date, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+
+from api.services import event_service as ES
+from api.services.rbac_service import ScopeInfo, UserContext
+
+ROOT = Path(__file__).resolve().parents[2]
+DDL = ROOT / "database" / "ddl" / "16_programmes_events"
+TODAY = date(2027, 1, 10)
+
+
+def _check_values(file: str, constraint: str) -> set[str]:
+    text = (DDL / file).read_text(encoding="utf-8")
+    m = re.search(rf"CONSTRAINT {constraint}\s+CHECK\s*\((.*?)\)(?:,\n\n|\n\);)", text, re.S)
+    assert m, constraint
+    return set(re.findall(r"'([A-Z_]+)'", m.group(1)))
+
+
+def _event(**over) -> dict:
+    e = {"status": "PUBLISHED", "start_date": TODAY + timedelta(days=5), "end_date": TODAY + timedelta(days=6),
+         "registration_open": True, "registration_closes_on": None, "completed_on": None}
+    e.update(over)
+    return e
+
+
+def _user(*scopes: tuple[str, str]) -> UserContext:
+    return UserContext(user_account_pk=uuid4(), person_pk=uuid4(), sangha_sevi_pk=uuid4(),
+                       scopes=[ScopeInfo(role_code=r, scope_level=lvl, organization_pk=None, user_role_pk=None) for r, lvl in scopes])
+
+
+class TestOneDefinition:
+    def test_statuses_equal_the_ddl(self):
+        assert set(ES.STATUSES) == _check_values("03_event.sql", "chk_event_status")
+
+    def test_history_actions_equal_the_ddl(self):
+        assert set(ES.HISTORY_ACTIONS) == _check_values("07_event_history.sql", "chk_event_history_action")
+
+    def test_registration_statuses_equal_the_ddl(self):
+        assert set(ES.REGISTRATION_STATUSES) == _check_values("12_event_registration.sql", "chk_event_registration_status")
+
+    def test_decision_statuses_equal_the_ddl(self):
+        assert set(ES.DECISION_STATUSES) == _check_values("11_advisory_board_decision.sql", "chk_advisory_board_decision_status")
+
+    def test_the_moves_equal_the_db_guard(self):
+        guard = (DDL / "13_programmes_events_guards.sql").read_text(encoding="utf-8")
+        moves = {(src, dst) for src, targets in re.findall(r"OLD\.status = '([A-Z]+)'\s+AND NEW\.status IN \(([^)]*)\)", guard)
+                 for dst in re.findall(r"'([A-Z]+)'", targets)}
+        assert moves == set(ES.ALLOWED_MOVES)
+
+    def test_the_length_limit_equals_the_ddl(self):
+        assert "end_date - start_date <= 59" in (DDL / "03_event.sql").read_text(encoding="utf-8")
+        assert ES.MAX_EVENT_DAYS == 60
+
+    def test_the_organizer_types_follow_the_one_sakha_definition(self):
+        """Decision #6 organizers, with the Sakha-like types from the ONE definition in Python and in SQL (never hard-coded)."""
+        from api.helpers import SAKHA_LIKE_ORG_TYPES
+
+        assert ES.DEFAULT_ORGANIZER_TYPES == ("KENDRA", *SAKHA_LIKE_ORG_TYPES, "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA")
+        seed = (ROOT / "database/seed/16_programmes_events/01_programmes_events_reference_data_patch.sql").read_text(encoding="utf-8")
+        assert "ARRAY['KENDRA']::VARCHAR(50)[]" in seed and "nss.fn_is_sakha_like_org_type(md.value_code)" in seed
+        assert "ARRAY['ANCHALIKA_SANGHA', 'ZILLA_SANGHA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[]" in seed
+
+    def test_rasoutsaba_is_not_seeded(self):
+        """Owner 13-12-2026: not added now; admins add it as a programme type when needed."""
+        seed = (ROOT / "database/seed/16_programmes_events/01_programmes_events_reference_data_patch.sql").read_text(encoding="utf-8")
+        assert "('RASOUTSABA'" not in seed
+
+
+class TestStartedByItself:
+    def test_a_published_event_is_active_from_its_start_date(self):
+        assert ES.effective_status("PUBLISHED", TODAY, TODAY) == "ACTIVE"
+        assert ES.effective_status("PUBLISHED", TODAY - timedelta(days=1), TODAY) == "ACTIVE"
+        assert ES.effective_status("PUBLISHED", TODAY + timedelta(days=1), TODAY) == "PUBLISHED"
+
+    @pytest.mark.parametrize("stored", ["DRAFT", "ACTIVE", "COMPLETED", "CANCELLED"])
+    def test_nothing_else_changes_by_itself(self, stored):
+        assert ES.effective_status(stored, TODAY - timedelta(days=3), TODAY) == stored
+
+
+class TestMoves:
+    @pytest.mark.parametrize("move", sorted(ES.ALLOWED_MOVES))
+    def test_allowed(self, move):
+        ES.check_move(*move)
+
+    @pytest.mark.parametrize("move", [("DRAFT", "COMPLETED"), ("DRAFT", "ACTIVE"), ("PUBLISHED", "DRAFT"), ("ACTIVE", "DRAFT")])
+    def test_refused(self, move):
+        with pytest.raises(HTTPException) as exc:
+            ES.check_move(*move)
+        assert exc.value.status_code == 422
+
+    @pytest.mark.parametrize("final", ["COMPLETED", "CANCELLED"])
+    def test_no_reopening(self, final):
+        with pytest.raises(HTTPException) as exc:
+            ES.check_move(final, "PUBLISHED")
+        assert "cannot be reopened" in exc.value.detail
+
+
+class TestDates:
+    def test_a_one_day_event_has_one_day(self):
+        assert ES.event_dates(TODAY, TODAY) == [TODAY]
+
+    def test_every_date_from_first_to_last(self):
+        assert ES.event_dates(TODAY, TODAY + timedelta(days=2)) == [TODAY + timedelta(days=i) for i in range(3)]
+
+    def test_sixty_days_at_most(self):
+        assert len(ES.event_dates(TODAY, TODAY + timedelta(days=59))) == 60
+        with pytest.raises(HTTPException):
+            ES.event_dates(TODAY, TODAY + timedelta(days=60))
+
+    def test_end_before_start(self):
+        with pytest.raises(HTTPException):
+            ES.check_dates(TODAY, TODAY - timedelta(days=1))
+
+
+class TestReschedule:
+    def test_the_status_follows_the_new_dates(self):
+        assert ES.reschedule_status("ACTIVE", TODAY + timedelta(days=7), TODAY + timedelta(days=8), TODAY) == "PUBLISHED"
+        assert ES.reschedule_status("PUBLISHED", TODAY, TODAY + timedelta(days=1), TODAY) == "ACTIVE"
+        assert ES.reschedule_status("PUBLISHED", TODAY + timedelta(days=1), TODAY + timedelta(days=1), TODAY) == "PUBLISHED"
+
+    @pytest.mark.parametrize("current", ["DRAFT", "COMPLETED", "CANCELLED"])
+    def test_only_published_or_active(self, current):
+        with pytest.raises(HTTPException):
+            ES.reschedule_status(current, TODAY + timedelta(days=1), TODAY + timedelta(days=1), TODAY)
+
+    def test_not_into_the_past(self):
+        with pytest.raises(HTTPException) as exc:
+            ES.reschedule_status("PUBLISHED", TODAY - timedelta(days=3), TODAY - timedelta(days=2), TODAY)
+        assert "past" in exc.value.detail
+
+
+class TestRegistration:
+    def test_open_for_a_published_event(self):
+        assert ES.registration_problem(_event(), TODAY) is None
+
+    def test_open_while_it_runs(self):
+        assert ES.registration_problem(_event(start_date=TODAY, end_date=TODAY), TODAY) is None
+
+    @pytest.mark.parametrize("status", ["DRAFT", "COMPLETED", "CANCELLED"])
+    def test_closed_otherwise(self, status):
+        assert ES.registration_problem(_event(status=status), TODAY)
+
+    def test_not_open(self):
+        assert "not open" in ES.registration_problem(_event(registration_open=False), TODAY)
+
+    def test_closing_date_passed(self):
+        assert "closed on" in ES.registration_problem(_event(registration_closes_on=TODAY - timedelta(days=1)), TODAY)
+
+    def test_finished(self):
+        assert ES.registration_problem(_event(status="ACTIVE", start_date=TODAY - timedelta(days=3), end_date=TODAY - timedelta(days=1)), TODAY)
+
+
+class TestMarkingWindow:
+    def test_from_the_first_day(self):
+        assert ES.marking_problem(_event(start_date=TODAY), TODAY) is None
+        assert ES.marking_problem(_event(), TODAY) == "Attendance can be marked from the event's first day."
+
+    def test_up_to_seven_days_after_completion(self):
+        done = TODAY - timedelta(days=ES.LATE_MARKING_DAYS)
+        assert ES.marking_problem(_event(status="COMPLETED", start_date=done, completed_on=done), TODAY) is None
+        late = TODAY - timedelta(days=ES.LATE_MARKING_DAYS + 1)
+        assert "7 days" in ES.marking_problem(_event(status="COMPLETED", start_date=late, completed_on=late), TODAY)
+
+    @pytest.mark.parametrize("status,word", [("DRAFT", "draft"), ("CANCELLED", "cancelled")])
+    def test_never_for_a_draft_or_a_cancelled_event(self, status, word):
+        assert word in ES.marking_problem(_event(status=status, start_date=TODAY), TODAY)
+
+
+class TestOrganizer:
+    @pytest.mark.parametrize("code", ES.DEFAULT_ORGANIZER_TYPES)
+    def test_the_default_levels(self, code):
+        """Owner 13-12-2026 (§18): every type starts open to these levels, Zilla / Anchalika included."""
+        assert ES.organizer_problem(code, "KENDRA", ES.DEFAULT_ORGANIZER_TYPES) is None
+
+    @pytest.mark.parametrize("code", ["KUMARI_SANGHA", "SEVAK_SANGHA", "NILACHALA_KUTIRA", "ADVISORY_BOARD"])
+    def test_others_are_refused(self, code):
+        assert ES.organizer_problem(code, "KENDRA", ES.DEFAULT_ORGANIZER_TYPES)
+
+    def test_the_advisory_board_is_never_a_default_choice(self):
+        assert "ADVISORY_BOARD" not in ES.DEFAULT_ORGANIZER_TYPES
+
+    def test_only_the_central_mahila_sangha(self):
+        assert "central Mahila Sangha" in ES.organizer_problem("MAHILA_SANGHA", "SAKHA_SANGHA", ES.DEFAULT_ORGANIZER_TYPES)
+
+    def test_the_advisory_board_for_its_meetings(self):
+        assert ES.organizer_problem("ADVISORY_BOARD", "KENDRA", ["ADVISORY_BOARD"]) is None
+        assert ES.organizer_problem("KENDRA", None, ["ADVISORY_BOARD"])
+
+
+class TestCopy:
+    def test_a_session_keeps_its_day_number(self):
+        assert ES.copied_session_day(2, 3) == 2
+
+    def test_a_day_the_new_dates_lack_leaves_the_session_untied(self):
+        assert ES.copied_session_day(3, 2) is None
+        assert ES.copied_session_day(None, 2) is None
+
+
+class TestMinutesVisibility:
+    def test_the_advisory_board_admin_and_the_administrator(self):
+        assert ES.can_see_minutes(_user(("NSS_ERP_ADVISORY_BOARD_ADMIN", "ADVISORY_BOARD")))
+        assert ES.can_see_minutes(_user(("NSS_ERP_ADMIN", "NSS-WIDE")))
+
+    def test_not_the_kendra_by_its_reach(self):
+        """Follow-up 2: the Kendra Governing Body does not see them by its seats - Kendra scope reaches everything, so it must not count."""
+        assert not ES.can_see_minutes(_user(("NSS_ERP_KENDRA_ADMIN", "KENDRA")))
+        assert not ES.can_see_minutes(_user(("NSS_ERP_SAKHA_ADMIN", "SAKHA")))
+
+
+class TestRouterShape:
+    def test_every_route_needs_a_login(self):
+        from api.dependencies.auth import get_current_user
+        from api.routers.events import router
+
+        def deps(route):
+            out, stack = set(), list(route.dependant.dependencies)
+            while stack:
+                d = stack.pop()
+                out.add(d.call)
+                stack.extend(d.dependencies)
+            return out
+
+        for route in router.routes:
+            assert get_current_user in deps(route), route.path
+
+    def test_static_paths_come_before_the_event_path(self):
+        from api.routers.events import router
+
+        paths = [r.path for r in router.routes]
+        first_dynamic = paths.index("/api/v1/events/{event_pk}")
+        for static in ("/reference", "/programme-types", "/venues", "/published", "/my-registrations", "/my-marking",
+                       "/notices", "/my-decisions"):
+            assert paths.index("/api/v1/events" + static) < first_dynamic, static
+
+    def test_every_write_catches_statuses_up_first(self):
+        import inspect
+
+        from api.routers import events as R
+
+        for fn in (R.create_event, R.update_event, R.reschedule_event, R.copy_event, R.correct_event, R.register):
+            assert "start_due_events(cur)" in inspect.getsource(fn), fn.__name__
+        assert "start_due_events(cur)" in inspect.getsource(R._move)            # publish / cancel / complete

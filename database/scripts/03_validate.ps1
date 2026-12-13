@@ -759,7 +759,7 @@ Check-FkIntegrity "EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE present (event pe
 Check-FkIntegrity "EVENT_MANAGE actively granted to >= 8 roles" "SELECT GREATEST(8 - COUNT(*), 0) FROM nss.role_permission rp JOIN nss.permission_master p ON p.permission_master_pk = rp.permission_master_pk WHERE p.permission_code = 'EVENT_MANAGE' AND rp.is_active;"
 Check-FkIntegrity "event guard triggers present (trg_event_guard, trg_event_history_append_only, trg_event_attendance_day_guard)" "SELECT 3 - COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('trg_event_guard', 'trg_event_history_append_only', 'trg_event_attendance_day_guard');"
 Write-Host "  Seed (reference data patch; minimums only WARN):"
-Check-RowCount "programme_type" 7
+Check-RowCount "programme_type" 6
 Write-Host "  Unique constraints:"
 Check-NoDuplicates "event" "event_id"
 Check-NoDuplicates "event_location" "location_id"

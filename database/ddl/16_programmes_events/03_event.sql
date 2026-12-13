@@ -18,8 +18,9 @@
 --       move an ACTIVE event back to PUBLISHED. COMPLETED / CANCELLED are final
 --       (no reopening, decision #4); the allowed moves are backstopped by
 --       trg_event_guard (13_programmes_events_guards.sql).
---       The organizer-type rule (decision #6 + the programme type's allowed
---       organizer types; the central Mahila Sangha only) is enforced in the API.
+--       The organizer-type rule (the programme type's allowed organizer levels,
+--       configurable, SOL-MOD21-006 §18; the central Mahila Sangha only) is enforced in the API, which also defaults
+--       the organizer to the creating admin's own organization.
 --       Money is never stored here (P&E-ARCH-001): a paid registration is paid
 --       through the event's Finance collection (financial_scope.event_pk).
 --       An event lasts at most 60 days, so its days (event_day) stay a short list.

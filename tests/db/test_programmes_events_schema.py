@@ -73,9 +73,8 @@ ALLOWED_MOVES = {
 }
 HISTORY_ACTIONS = {"CREATED", "PUBLISHED", "STARTED", "RESCHEDULED", "CANCELLED", "COMPLETED", "CORRECTED", "COPIED"}
 REGISTRATION_STATUSES = {"REGISTERED", "PENDING_PAYMENT", "CONFIRMED", "CANCELLED"}
-ORGANIZER_TYPES = ["KENDRA", "SAKHA_SANGHA", "SAKHA_ASANA", "PATHA_CHAKRA", "MAHILA_SANGHA"]   # decision #6
-PROGRAMME_TYPES = {"KISHOR_PUJA", "JANMOUTSABA", "SARADIYA_ALOCHANA_CHAKRA", "UPBS", "RASOUTSABA",
-                   "SPECIAL_EVENT", "ADVISORY_BOARD_MEETING"}
+PROGRAMME_TYPES = {"KISHOR_PUJA", "JANMOUTSABA", "SARADIYA_ALOCHANA_CHAKRA", "UPBS",
+                   "SPECIAL_EVENT", "ADVISORY_BOARD_MEETING"}          # Rasoutsaba not seeded (owner 13-12-2026)
 # SOL-MOD21-006 §3 grant table.
 GRANTS = {
     "NSS_ERP_ADMIN": {"EVENT_VIEW", "EVENT_MANAGE", "EVENT_CONFIGURE"},
@@ -240,21 +239,19 @@ def test_financial_scope_links_its_event_in_the_create_table():
 # DB-free: seeds and RBAC
 # ═══════════════════════════════════════════════════════════════════════
 
-def _seeded_types() -> dict[str, list[str]]:
+def _seeded_types() -> set[str]:
     sql = _text(SEED)
     block = sql[sql.index("INSERT INTO nss.programme_type"):]
-    return {code: re.findall(r"'([A-Z_]+)'", arr)
-            for code, arr in re.findall(r"\('([A-Z_]+)', '[^']*',\s*'[^']*',\s*ARRAY\[([^\]]*)\]", block)}
+    return set(re.findall(r"^\s+\('([A-Z_]+)', '", block, re.M))
 
 
-def test_seven_programme_types_with_the_decision_6_organizers():
-    types = _seeded_types()
-    assert set(types) == PROGRAMME_TYPES
-    for code, organizers in types.items():
-        if code == "ADVISORY_BOARD_MEETING":
-            assert organizers == ["ADVISORY_BOARD"]
-        else:
-            assert organizers == ORGANIZER_TYPES, code
+def test_six_programme_types_open_to_the_default_levels():
+    assert _seeded_types() == PROGRAMME_TYPES
+    sql = _code_only(_text(SEED))
+    # the Sakha-like types come from the ONE SQL definition; only the meeting type takes the Advisory Board
+    assert "nss.fn_is_sakha_like_org_type(md.value_code)" in sql
+    assert "CASE WHEN v.code = 'ADVISORY_BOARD_MEETING' THEN ARRAY['ADVISORY_BOARD']::VARCHAR(50)[] ELSE o.codes END" in sql
+    assert "'SAKHA_SANGHA'" not in sql
 
 
 def test_reference_patch_seeds_ids_and_participant_types():

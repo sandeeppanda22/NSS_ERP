@@ -427,3 +427,33 @@ with.
 - §7 "One row per member per day (or per event when the event is marked as a whole)" reads with item 1.
 - §13 "the live-refresh feed" applies to every P&E table except `event_notice_seen`, `event_attendance` and
   `event_attendance_marker`.
+
+# 18. Addendum — who organizes (owner 13-12-2026, while building the API)
+
+Recorded on the owner's instruction. Overrides decision #6 and §4 where they differ.
+
+1. **The organizer level of a programme type is configurable, none is fixed now.** The programme-type administrators
+   (`EVENT_CONFIGURE`: the NSS ERP Administrator and the Kendra Administrator) can later restrict a type to certain
+   levels. For example, "Janmoutsaba: Kendra only" means a Sakha cannot organize it. This uses the type's existing
+   `allowed_organizer_type_codes`; there is no new column.
+2. **Every type starts open to these levels:**
+   - the Kendra;
+   - a Sakha (Sangha or Asana);
+   - an **Anchalika / Zilla Sangha** (new: decision #6 had excluded them);
+   - a Patha Chakra;
+   - the central Mahila Sangha.
+
+   The local Mahila Sangha and the other wings stay a later tier.
+3. **The Advisory Board is never an organizer option** (answer (a)). It organizes only the "Advisory Board Meeting"
+   type and gets those automatically. Its minutes and decisions are unchanged (§11).
+4. **Rasoutsaba is not seeded.** Admins add it as a programme type when needed. The seeded types are Kishor Puja,
+   Janmoutsaba, Saradiya Alochana Chakra, UPBS, Special Event and Advisory Board Meeting.
+5. **The creator's own organization is the organizer by default.** A new event's organizer is filled in from the
+   creating admin's scope:
+   - a Sakha / Zilla / Anchalika / Patha Chakra admin → that organization;
+   - a Kendra admin or the NSS ERP Administrator → the Kendra;
+   - the Mahila admin → the central Mahila Sangha;
+   - an Advisory Board meeting → the Advisory Board.
+
+   It may be changed, within the admin's scope, while the event is a draft. When the scope names no single organization
+   that the type allows, the admin chooses.

@@ -2,9 +2,10 @@
 -- NSS ERP
 -- Module: Programmes & Events (Module #21, Tier 8)
 -- File: 01_programmes_events_reference_data_patch.sql (idempotent patch)
--- Version: 1.0 (2026-12-12)
+-- Version: 1.1 (2026-12-13: owner - organizer levels are configurable, none fixed now; Zilla / Anchalika added to the default;
+--          Rasoutsaba not seeded; SOL-MOD21-006 §18)
 -- Authority: docs/03_Solution/modules/programmes_events/
---            06_programmes_events_owner_decisions.md (SOL-MOD21-006 §4, §6,
+--            06_programmes_events_owner_decisions.md (SOL-MOD21-006 §4, §6, §18,
 --            decisions #8 / #12, answer E; FROZEN 12-12-2026); BR-003, BR-099.
 -- =====================================================
 -- The Foundation seeds are existence-gated, so this module carries its OWN
@@ -17,12 +18,15 @@
 --                        ADVISORY_BOARD_DECISION (ABD1 ...) - unpadded.
 --   master_category      EVENT_PARTICIPANT_TYPE
 --   master_data          PARTICIPANT, DELEGATE, GUEST, VOLUNTEER (admin-extendable)
---   programme_type       the five BR-003 types + ADVISORY_BOARD_MEETING (the
---                        Advisory Board organization only, system type) +
---                        SPECIAL_EVENT (BR-099). Organizers per decision #6:
---                        Kendra, Sakha Sangha / Sakha Asana, Patha Chakra, the
---                        central Mahila Sangha (MAHILA_SANGHA; a LOCAL Mahila
---                        Sangha is refused by the API - wings come later).
+--   programme_type       Kishor Puja, Janmoutsaba, Saradiya Alochana Chakra, UPBS (BR-003),
+--                        Special Event (BR-099) and Advisory Board Meeting (system type,
+--                        the Advisory Board organization only). Rasoutsaba is NOT seeded
+--                        (owner 13-12-2026); admins add it as a programme type when needed.
+--                        Owner 13-12-2026 (§18): which LEVEL may organize a type is set by
+--                        the programme-type administrators later; none is fixed now, so
+--                        every type starts open to the Kendra, Sakha Sangha / Sakha Asana,
+--                        Anchalika / Zilla Sangha, Patha Chakra and the central Mahila
+--                        Sangha (a LOCAL Mahila Sangha is refused by the API - wings come later).
 --   No festivals are added (answer E): an event admin adds the festival for
 --   their own event from the event form.
 -- =====================================================
@@ -53,28 +57,30 @@ JOIN (VALUES
   ON v.category_code = mc.category_code
 ON CONFLICT (master_category_pk, value_code) DO NOTHING;
 
+-- Default organizers (§18): the Kendra, every Sakha-like type (from the ONE SQL definition nss.fn_is_sakha_like_org_type() -
+-- never a hard-coded Sakha literal, tests/api/test_sakha_asana_parity.py), the Anchalika / Zilla Sangha, the Patha Chakra and
+-- the (central) Mahila Sangha. ADVISORY_BOARD_MEETING alone takes the Advisory Board organization (never offered as a choice).
+WITH organizers AS (
+    SELECT ARRAY['KENDRA']::VARCHAR(50)[]
+           || ARRAY(SELECT md.value_code::VARCHAR(50)
+                      FROM nss.master_data md JOIN nss.master_category mc ON mc.master_category_pk = md.master_category_pk
+                     WHERE mc.category_code = 'ORGANIZATION_TYPE' AND md.is_active = TRUE AND nss.fn_is_sakha_like_org_type(md.value_code)
+                     ORDER BY md.display_order)
+           || ARRAY['ANCHALIKA_SANGHA', 'ZILLA_SANGHA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[] AS codes
+)
 INSERT INTO nss.programme_type
     (programme_type_code, programme_type_name, description, allowed_organizer_type_codes, is_annual, is_system)
-VALUES
-    ('KISHOR_PUJA', 'Kishor Puja',
-     'Kishor Puja (BR-003).',
-     ARRAY['KENDRA', 'SAKHA_SANGHA', 'SAKHA_ASANA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[], TRUE, FALSE),
-    ('JANMOUTSABA', 'Janmoutsaba',
-     'Janmoutsaba (BR-003).',
-     ARRAY['KENDRA', 'SAKHA_SANGHA', 'SAKHA_ASANA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[], TRUE, FALSE),
-    ('SARADIYA_ALOCHANA_CHAKRA', 'Saradiya Alochana Chakra',
-     'Saradiya Alochana Chakra (BR-003).',
-     ARRAY['KENDRA', 'SAKHA_SANGHA', 'SAKHA_ASANA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[], TRUE, FALSE),
-    ('UPBS', 'UPBS',
-     'UPBS (BR-003). Its own extension (sessions mapping, BR-018/020/021) comes in a later tier.',
-     ARRAY['KENDRA', 'SAKHA_SANGHA', 'SAKHA_ASANA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[], TRUE, FALSE),
-    ('RASOUTSABA', 'Rasoutsaba',
-     'Rasoutsaba (BR-003).',
-     ARRAY['KENDRA', 'SAKHA_SANGHA', 'SAKHA_ASANA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[], TRUE, FALSE),
-    ('SPECIAL_EVENT', 'Special Event',
-     'A one-off event that is not a recurring programme (BR-099).',
-     ARRAY['KENDRA', 'SAKHA_SANGHA', 'SAKHA_ASANA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[], FALSE, FALSE),
+SELECT v.code, v.name, v.description,
+       CASE WHEN v.code = 'ADVISORY_BOARD_MEETING' THEN ARRAY['ADVISORY_BOARD']::VARCHAR(50)[] ELSE o.codes END,
+       v.is_annual, v.code = 'ADVISORY_BOARD_MEETING'
+  FROM (VALUES
+    ('KISHOR_PUJA', 'Kishor Puja', 'Kishor Puja (BR-003).', TRUE),
+    ('JANMOUTSABA', 'Janmoutsaba', 'Janmoutsaba (BR-003).', TRUE),
+    ('SARADIYA_ALOCHANA_CHAKRA', 'Saradiya Alochana Chakra', 'Saradiya Alochana Chakra (BR-003).', TRUE),
+    ('UPBS', 'UPBS', 'UPBS (BR-003). Its own extension (sessions mapping, BR-018/020/021) comes in a later tier.', TRUE),
+    ('SPECIAL_EVENT', 'Special Event', 'A one-off event that is not a recurring programme (BR-099).', FALSE),
     ('ADVISORY_BOARD_MEETING', 'Advisory Board Meeting',
-     'A meeting of the Advisory Board, with its minutes and decisions (SOL-MOD21-006 decision #12). Organized by the Advisory Board organization only.',
-     ARRAY['ADVISORY_BOARD']::VARCHAR(50)[], FALSE, TRUE)
+     'A meeting of the Advisory Board, with its minutes and decisions (SOL-MOD21-006 decision #12). Organized by the Advisory Board organization only.', FALSE)
+  ) AS v (code, name, description, is_annual)
+ CROSS JOIN organizers o
 ON CONFLICT (programme_type_code) DO NOTHING;

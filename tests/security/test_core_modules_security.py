@@ -86,6 +86,8 @@ PERMISSION_GATED = [
     ("POST", f"{F}/festival-calendar-dates",
      {"festival_code": "X", "calendar_year": 2030, "observed_date": "2030-03-01"}),
     ("PATCH", f"{F}/festival-calendar-dates/{U}", {"is_confirmed": True}),
+    # FOUNDATION_CALENDAR_MANAGE or EVENT_MANAGE (add-only, owner 12-12-2026, SOL-MOD21-006 §10)
+    ("POST", f"{F}/festivals", {"festival_name": "Test Festival"}),
     # organization — ORGANIZATION_VIEW
     ("GET", f"{O}/types", None),
     ("GET", f"{O}/statuses", None),
@@ -186,7 +188,7 @@ def test_matrix_covers_every_endpoint():
         for m in r.methods
         if m != "HEAD"
     }
-    assert len(registered) == 79, f"router endpoint count changed: {len(registered)}"
+    assert len(registered) == 80, f"router endpoint count changed: {len(registered)}"
 
     def templ(path):
         return path.split("?")[0]

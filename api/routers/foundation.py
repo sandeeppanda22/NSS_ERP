@@ -35,7 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from api.database import get_connection
 from api.dependencies.auth import get_write_connection
 from api.dependencies.auth import get_current_user
-from api.dependencies.rbac import require_permission
+from api.dependencies.rbac import require_any_permission, require_permission
 from api.helpers import SAKHA_LIKE_ORG_TYPES, log_audit, require_entity, row_to_model, rows_to_models
 from api.services.rbac_service import UserContext
 from api.schemas.foundation import (
@@ -43,6 +43,7 @@ from api.schemas.foundation import (
     CityVillageResponse,
     CountryResponse,
     CreateFestivalCalendarDateRequest,
+    CreateFestivalRequest,
     CreateMasterDataRequest,
     CreateSequenceRequest,
     CreateSettingRequest,
@@ -1278,6 +1279,50 @@ def list_festival_calendar_dates(
 
 
 @router.post(
+    "/festivals",
+    response_model=FestivalMasterResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_festival(
+    body: CreateFestivalRequest,
+    conn=Depends(get_write_connection),
+    user: UserContext = Depends(require_any_permission("FOUNDATION_CALENDAR_MANAGE", "EVENT_MANAGE")),
+) -> FestivalMasterResponse:
+    """
+    ADD a festival to the master calendar (owner 12-12-2026, Programmes & Events SOL-MOD21-006 §10: an event admin
+    adds the festival for their own event; everyone then shares it). Add-only: changing or removing a festival stays
+    with FOUNDATION_CALENDAR_MANAGE. A festival added here never drives a system rule (is_erp_reference_date is
+    always FALSE - Dola Purnima-type festivals are seeded, not added). Its code is made from the name.
+    """
+    name = " ".join(body.festival_name.split())
+    code = re.sub(r"[^A-Z0-9]+", "_", name.upper()).strip("_")[:50] or "FESTIVAL"
+    if not code[0].isalpha():
+        code = ("F_" + code)[:50]
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM nss.festival_master WHERE LOWER(festival_name) = LOWER(%s) OR festival_code = %s", (name, code))
+        if cur.fetchone() is not None:
+            raise HTTPException(status_code=409, detail=f"A festival named '{name}' is already on the calendar.")
+        cur.execute(
+            """
+            INSERT INTO nss.festival_master (festival_code, festival_name, festival_name_odia, lunar_basis, is_erp_reference_date,
+                                             description, display_order)
+            VALUES (%s, %s, %s, %s, FALSE, %s, (SELECT COALESCE(MAX(display_order), 0) + 1 FROM nss.festival_master))
+            RETURNING festival_master_pk, festival_code, festival_name, festival_name_odia, lunar_basis, is_erp_reference_date,
+                      description, display_order, is_active
+            """,
+            (code, name, (body.festival_name_odia or "").strip() or None, (body.lunar_basis or "").strip() or None,
+             (body.description or "").strip() or None),
+        )
+        festival = row_to_model(cur, FestivalMasterResponse)
+        log_audit(
+            cur, action="CREATE", table_name="festival_master", record_pk=str(festival.festival_master_pk),
+            actor_pk=user.actor_pk, actor_user_account_pk=str(user.user_account_pk),
+            module="foundation", summary=f"Added festival {code} ({name})",
+        )
+        return festival
+
+
+@router.post(
     "/festival-calendar-dates",
     response_model=FestivalCalendarDateResponse,
     status_code=status.HTTP_201_CREATED,
@@ -1285,11 +1330,16 @@ def list_festival_calendar_dates(
 def create_festival_calendar_date(
     body: CreateFestivalCalendarDateRequest,
     conn=Depends(get_write_connection),
-    user: UserContext = Depends(require_permission("FOUNDATION_CALENDAR_MANAGE")),
+    user: UserContext = Depends(require_any_permission("FOUNDATION_CALENDAR_MANAGE", "EVENT_MANAGE")),
 ) -> FestivalCalendarDateResponse:
     """
     Record the observed date for a festival/year. Requires
-    FOUNDATION_CALENDAR_MANAGE.
+    FOUNDATION_CALENDAR_MANAGE - or EVENT_MANAGE for a festival that drives no
+    system rule (owner 12-12-2026, SOL-MOD21-006 §10: an event admin adds the
+    date for their own event; a festival flagged is_erp_reference_date, e.g.
+    Dola Purnima, which sets the Parichaya Patra dates, stays with
+    FOUNDATION_CALENDAR_MANAGE). Add-only either way: correcting a date (PATCH)
+    stays with FOUNDATION_CALENDAR_MANAGE.
 
     One row per (festival, calendar_year) — a second POST for the same
     pair is a 409; use PATCH to correct or confirm an existing row.
@@ -1301,7 +1351,7 @@ def create_festival_calendar_date(
 
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT festival_master_pk FROM nss.festival_master "
+            "SELECT festival_master_pk, is_erp_reference_date FROM nss.festival_master "
             "WHERE festival_code = %s AND is_active = TRUE",
             (festival_code,),
         )
@@ -1309,6 +1359,11 @@ def create_festival_calendar_date(
         if fm is None:
             raise HTTPException(status_code=404, detail=f"Festival '{festival_code}' not found.")
         festival_master_pk = fm[0]
+        if fm[1] and not user.has_permission("FOUNDATION_CALENDAR_MANAGE"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"{festival_code} drives system rules: its dates are entered by the Festival Calendar administrator.",
+            )
 
         cur.execute(
             "SELECT 1 FROM nss.festival_calendar_date "

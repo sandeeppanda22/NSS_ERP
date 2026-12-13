@@ -56,6 +56,7 @@ from api.services import finance_authority as authority_service
 from api.services import finance_contribution as FC
 from api.services import finance_year_closing as closing_service
 from api.services import upi_gateway
+from api.services import event_service
 from api.services.rbac_service import UserContext
 
 router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
@@ -424,6 +425,9 @@ def _book_one(cur, req: dict, year_pk, txn_date, *, head_pk, scope_pk, fund_pk, 
     log_audit(cur, action="UPI_PAYMENT_POSTED", table_name="financial_transaction", record_pk=str(txn_pk), actor_pk=actor_pk,
               module="finance", summary=f"UPI payment {req['request_reference']}{label} booked as {reference} / {receipt_number}",
               detail={"request": req["request_reference"], "amount": str(amount), "system": actor_pk is None})
+    # Programmes & Events (§6): a booked payment on a paid event's collection confirms the payer's waiting registration.
+    event_service.confirm_paid_registration(cur, scope_pk=scope_pk, head_pk=head["finance_head_pk"],
+                                            sangha_sevi_pk=req["payer_sangha_sevi_pk"], txn_pk=txn_pk)
     return txn_pk, receipt_pk, reference, receipt_number
 
 
@@ -757,7 +761,10 @@ _CARDS_SQL = """
       LEFT JOIN nss.financial_scope cs ON cs.financial_scope_pk = h.collection_scope_pk
                                       AND cs.is_active = TRUE AND cs.status = 'ACTIVE'
      WHERE h.is_active = TRUE AND h.status = 'ACTIVE' AND h.is_pranami = TRUE AND h.direction = 'INCOME' AND h.allow_upi = TRUE
-       AND h.applies_to_all_sakhas = FALSE AND h.organization_pk = ANY(%s::uuid[])
+       AND h.applies_to_all_sakhas = FALSE
+       -- the member's own Sangha / the Kendra (/ the central Mahila Sangha), OR the collection of a paid event they registered
+       -- for, whoever organizes it (owner 13-12-2026, Programmes & Events: event_service.payable_event_head_pks)
+       AND (h.organization_pk = ANY(%s::uuid[]) OR h.finance_head_pk = ANY(%s::uuid[]))
        AND (h.collection_scope_pk IS NULL OR cs.financial_scope_pk IS NOT NULL)      -- a closed event / scope is hidden, not shown as unavailable
      ORDER BY (h.organization_pk = %s::uuid) DESC, LOWER(o.organization_name), LOWER(h.head_name), h.head_code
 """
@@ -792,7 +799,8 @@ def _member_cards(cur, user: UserContext) -> list[dict]:
     and whether it can be paid right now. The pay endpoint validates against this same list.
     """
     destinations = _member_destinations(cur, user)
-    cur.execute(_CARDS_SQL, (destinations, destinations[0]))
+    event_heads = event_service.payable_event_head_pks(cur, user.sangha_sevi_pk)
+    cur.execute(_CARDS_SQL, (destinations, event_heads, destinations[0]))
     heads = F._fetch_all(cur)
     cur.execute("SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date")
     today = cur.fetchone()[0]

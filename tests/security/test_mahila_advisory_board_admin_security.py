@@ -239,7 +239,7 @@ class TestMahilaAdminCannotReachAdminSurface:
         perms = set(me["permissions"])
         assert not {p for p in perms if p.startswith("ADMIN_")}
         assert not perms & {"AUDIT_VIEW", "FOUNDATION_MANAGE", "PERSON_VIEW_SENSITIVE"}
-        assert len(perms) == 18
+        assert len(perms) == 20          # 18 + EVENT_VIEW / EVENT_MANAGE (Programmes & Events, SOL-MOD21-006 §3)
         # scope list is non-global and /me carries the resolved subtree, not None
         assert me["admin_scope_org_pks"] is not None
 
@@ -417,6 +417,7 @@ class TestAdvisoryBoardAdminOrganizationSurface:
             "GOVERNANCE_VIEW", "GOVERNANCE_MANAGE", "MEMBERSHIP_VIEW",
             "CORRESPONDENCE_VIEW", "CORRESPONDENCE_MANAGE", "ORGANIZATION_VIEW", "FOUNDATION_VIEW",
             "PERSON_VIEW",
+            "EVENT_VIEW", "EVENT_MANAGE",            # Advisory Board meetings (SOL-MOD21-006 decision #12)
         }
         assert me["admin_scope_org_pks"] == [_advisory_board_org_pk(write_conn)], (
             "an Advisory Board scope reaches exactly the Advisory Board organization")

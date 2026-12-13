@@ -1005,6 +1005,41 @@ When the Kendra Sangha temporarily takes over the seva and pujas of a Sakha, wha
 
 Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Kendra's scope. It is the Kendra's procedure: a Sakha's admin or office bearer, the Sakha that owes included, sees nothing (`GET /reference` returns `kendra_side` so the page hides the tab). Tables `finance_sinking_reimbursement` and `finance_sinking_reimbursement_entry` (`ddl/14_finance/24`-`25`).
 
+### Programmes & Events (`events.py`, `/api/v1/events`, Tier 8) — 43 endpoints
+
+Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owner_decisions.md` (SOL-MOD21-006, FROZEN 12-12-2026, §17 addendum). The rules are in `api/services/event_service.py`; every write first catches stored statuses up (`start_due_events`: a PUBLISHED event whose start date has come becomes ACTIVE, a STARTED history row; reads show the status worked out). Statuses `DRAFT -> PUBLISHED -> ACTIVE -> COMPLETED`, plus `CANCELLED` (reason); rescheduling is an action (reason), COMPLETED / CANCELLED are final (Correct fixes text, reason). Auth: login only for the member routes; `EVENT_VIEW` / `EVENT_MANAGE` + admin scope on the ORGANIZER for the admin routes (no President step); `EVENT_CONFIGURE` for programme types; Advisory Board meetings, minutes and decisions only for the Advisory Board's admins (scope level `ADVISORY_BOARD`) and the NSS ERP Administrator - not general NSS-wide scope (the Kendra Governing Body does not see them by its seats).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/events/reference` | Statuses, participant types, programme types, festivals and their dates, the limits (60 days, 7 days late marking), what the caller may do (login) |
+| GET / POST / PATCH | `/events/programme-types[/{pk}]` | List (login) / add / edit or switch off (`EVENT_CONFIGURE`); a system type's organizers are fixed; only `ADVISORY_BOARD_MEETING` takes the Advisory Board |
+| GET / POST / PATCH / DELETE | `/events/venues[/{pk}]` | The reusable venue list, `VEN<n>` (`EVENT_VIEW` / `EVENT_MANAGE`); DELETE is soft and refused while an unfinished event uses the venue |
+| GET | `/events/published` | Every published event of every Sakha (`when` = upcoming / past / all, `q`, `programme_type_code`) (login) |
+| GET | `/events/published/{pk}` | One published event with days, sessions, participant types, `my_registration`, `registration_problem`, the fee when paid (login) |
+| POST | `/events/published/{pk}/register` | Register as one of the event's participant types (`REGISTERED`, or `PENDING_PAYMENT` for a paid event once its collection is set up) (login) |
+| GET | `/events/my-registrations` | The caller's registrations (login) |
+| POST | `/events/my-registrations/{pk}/cancel` | Cancel one's own before the event ends (reason optional) (login) |
+| GET | `/events/my-marking` | Events the caller is named to mark (login) |
+| GET | `/events/notices` / POST `/events/notices/seen` | In-app notices: published / rescheduled / cancelled events and changes to my registrations, read from history; `unseen_count`; "seen" moves the member's marker (login) |
+| GET | `/events/my-decisions` | Advisory Board decisions assigned to the caller (login) |
+| PATCH | `/events/decisions/{pk}` | Edit a decision (a reason once the meeting is COMPLETED) |
+| POST | `/events/decisions/{pk}/done` | OPEN -> DONE with a note; 409 when already done |
+| POST | `/events/registrations/{pk}/cancel` | An admin cancels a registration (reason required; the member is notified) |
+| GET / POST | `/events` | Admin list (scoped, drafts included; filters) / create a DRAFT `EVT<n>` with its days and participant types |
+| GET / PATCH | `/events/{pk}` | Detail (`can_manage`, `can_mark`, `marking_problem`, `collection`) / edit (DRAFT anything; published: name, description, venue, festival, participant types, registration settings) |
+| POST | `/events/{pk}/publish` · `/reschedule` · `/cancel` · `/complete` · `/correct` · `/copy` | The lifecycle; copy = next year's DRAFT with new dates (sessions by day number; no registrations, attendance, finance, festival link or minutes) |
+| GET | `/events/{pk}/history` | The readable history (actor, reason, old / new values) |
+| PATCH | `/events/{pk}/days/{day_pk}` | A day's own venue and notes |
+| POST / PATCH / DELETE | `/events/{pk}/sessions[/{session_pk}]` | Optional organizer-defined sessions |
+| GET | `/events/{pk}/registrations` | Registrations with counts per status |
+| GET / POST / DELETE | `/events/{pk}/markers[/{marker_pk}]` | The event's named attendance markers (any active Sangha Sevi) |
+| GET / PUT | `/events/{pk}/minutes` | Advisory Board meeting minutes (a reason to change them once COMPLETED) |
+| GET / POST | `/events/{pk}/decisions` | Advisory Board decisions, `ABD<n>`, assigned to a member and / or an organization |
+
+**Event attendance** (Attendance owns the records, frozen BR-029) — 4 endpoints in `attendance.py` under `/api/v1/attendance/events/{pk}/`: `GET register` (days, the registered roster, current marks), `GET live` (the weekly register's contract: `since` + ETag / 304, per-user `LIVE_ATTENDANCE_RATE_LIMIT`), `POST marks` (present / remove, per day or the whole event - `event_day_pk` null; anyone may be marked, walk-ins included; `expected_version` turns on the weekly register's conflict rules, 409 `detail.conflicts`, resend with `overwrite_keys`), `GET member-lookup?q=` (find a walk-in by Sangha Sevi ID or name). Who: the event's named markers (login only, being named is the authority) or `EVENT_MANAGE` on the organizer; watching also `EVENT_VIEW`. When: from the first day until 7 days after COMPLETED.
+
+**Finance link:** `POST /finance/events` takes `event_pk` (the scope names the event; the Sangha must be its organizer; one live collection per event) and `fixed_amount` (the registration fee, `ONE_TIME`, due by the event's start). A member with a live registration for a paid event sees and pays that event's card whoever organizes it (owner 13-12-2026); booking the payment confirms the registration. **Foundation:** `POST /foundation/festivals` adds a festival (add-only, `FOUNDATION_CALENDAR_MANAGE` or `EVENT_MANAGE`) and `POST /foundation/festival-calendar-dates` also accepts `EVENT_MANAGE` for a festival that drives no system rule (never Dola Purnima).
+
 
 ---
 
@@ -1013,7 +1048,7 @@ Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Ke
 | Tier | Module | Endpoints |
 |---|---|---|
 | 0 | Bootstrap | 4 |
-| 1 | Foundation | 33 (21 read + 8 admin write + 4 member propose) |
+| 1 | Foundation | 34 (21 read + 9 admin write (incl. the add-only `POST /festivals`, Tier 8) + 4 member propose) |
 | 2 | Organization | 12 |
 | 3 | Person | 9 (5 read + 3 address writes + 1 Aadhaar reveal, GDR-011) |
 | 4 | Family | 16 (7 original read + 9 Tier 5) |
@@ -1027,14 +1062,15 @@ Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Ke
 | 6 | Governance | 56 |
 | 6 | Membership Change Requests | 5 |
 | 6 | Correspondence Register | 19 |
-| 6 | Attendance | 22 (21 + `GET /my-family`, ATT-045) |
+| 6 | Attendance | 26 (21 + `GET /my-family`, ATT-045, + 4 event attendance endpoints, Tier 8) |
 | 6 | Sakha Re-parent Approvals | 4 |
 | 6 | Assets & Property (Module #22) | 26 |
 | 6 | Live-refresh change feed | 1 |
 | — | User Guide (`guide.py`, `GET /api/v1/guide`) | 1 |
+| 8 | Programmes & Events (`events.py`) | 43 |
 | 12 | Finance | 122 (`finance` 31, `finance_setup` 17, `finance_upi` 15, `finance_authority` 6, `finance_approval` 13, `finance_approval_rules` 10, `finance_receipt_pdf` 3, `finance_budget` 10, `finance_sinking` 7, `finance_closing` 2, `finance_audit` 8) |
 | 12 | Membership Status workflow | 6 |
-| **Total** | | **415** (32 router modules) |
+| **Total** | | **463** (33 router modules; counted from `app.routes` 2026-12-13) |
 
 (per-router, counted from `app.routes` 2026-12-02: admin 33, assets_property 26, attendance 22, guide 1, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33, geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
 

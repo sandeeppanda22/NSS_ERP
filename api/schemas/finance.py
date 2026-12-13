@@ -23,7 +23,7 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 # ── Controlled values (mirror the DDL CHECK constraints) ─────────────────
 
@@ -512,12 +512,25 @@ class EventCreate(BaseModel):
     """
     Set up an event a Sangha collects for (for example Rasa) in one step: an ACTIVE financial scope of type EVENT plus a
     member-payable UPI head collecting into it. Closing the event later is switching its head off.
+
+    Programmes & Events (SOL-MOD21-006 §8, owner 13-12-2026): pass ``event_pk`` to collect for a Programmes & Events
+    event - the scope then names the event (financial_scope.event_pk), takes its name, and the Sangha must be the event's
+    organizer; ``fixed_amount`` is the registration fee (empty = any amount). Done by the organizer's Treasurer or a
+    Finance admin (FINANCE_CONFIGURE on the organizer), as every Finance configuration.
     """
 
     organization_pk: UUID = Field(..., description="The Sangha running the event (own Sakha or the Kendra)")
-    event_name: str = Field(..., min_length=1, max_length=150)
+    event_name: str | None = Field(None, min_length=1, max_length=150, description="Required unless event_pk is given")
     description: str | None = Field(None, max_length=2000, description="Shown to members: dates, venue, what the contribution is for")
     collection_account_pk: UUID = Field(..., description="The Sangha's receiving account (with a gateway configured)")
+    event_pk: UUID | None = Field(None, description="The Programmes & Events event this collects for")
+    fixed_amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2, description="The registration fee; empty = any amount")
+
+    @model_validator(mode="after")
+    def _named(self):
+        if self.event_pk is None and not (self.event_name or "").strip():
+            raise ValueError("event_name is required unless event_pk is given.")
+        return self
 
 
 class HeadUpdate(BaseModel):

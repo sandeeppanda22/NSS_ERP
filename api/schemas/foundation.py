@@ -123,6 +123,19 @@ class CreateFestivalCalendarDateRequest(BaseModel):
     remarks: str | None = None
 
 
+class CreateFestivalRequest(BaseModel):
+    """
+    POST /api/v1/foundation/festivals — ADD a festival to the master calendar
+    (FOUNDATION_CALENDAR_MANAGE or EVENT_MANAGE; owner 12-12-2026,
+    SOL-MOD21-006 §10). Add-only; it never drives a system rule.
+    """
+
+    festival_name: str = Field(..., min_length=2, max_length=150)
+    festival_name_odia: str | None = Field(None, max_length=150)
+    lunar_basis: str | None = Field(None, max_length=100, description="Descriptive only, e.g. 'Kartika Purnima'")
+    description: str | None = Field(None, max_length=2000)
+
+
 class UpdateFestivalCalendarDateRequest(BaseModel):
     """
     PATCH /api/v1/foundation/festival-calendar-dates/{pk} — correct or

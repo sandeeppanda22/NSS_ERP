@@ -41,8 +41,13 @@ Two frozen boundaries carry over:
 - **Authority:** `EVENT_VIEW` / `EVENT_MANAGE` + admin scope on the organizer, for every admin
   role. `EVENT_CONFIGURE` (programme types) for the NSS ERP Administrator and the Kendra
   Administrator. There is no President step and no seat check.
-- **Organizers:** Kendra, Sakha / Sakha Asana, Patha Chakra and the central Mahila Sangha. The
-  Advisory Board organizes its own meetings only. The wings come later.
+- **Organizers** (§18, owner 13-12-2026):
+  - The organizer level of a programme type is configurable later; none is fixed now.
+  - Every type starts open to the Kendra, Sakha / Sakha Asana, Anchalika / Zilla Sangha, Patha Chakra and the central
+    Mahila Sangha. The wings come later.
+  - The Advisory Board is never a choice; it gets its own meetings automatically.
+  - A new event's organizer defaults to the creating admin's own organization.
+  - Rasoutsaba is not seeded.
 - **Registration:**
   - Any active member can register for any published event, as one of the participant types
     the organizer allows.
@@ -79,5 +84,10 @@ Two frozen boundaries carry over:
 
 ## Current status
 
-- Decisions frozen (SOL-MOD21-006).
-- Database, API, UI and tests: not started.
+- Decisions frozen (SOL-MOD21-006, with the §17 addendum).
+- **Database** written (`database/ddl/16_programmes_events/` + Attendance's `event_attendance`).
+- **API** written: `api/routers/events.py` (43 endpoints), `api/services/event_service.py` (the rules) and the event
+  attendance endpoints in `api/routers/attendance.py`. See `docs/03_Solution/api/API_CONTRACT.md`.
+- Both were verified in a throwaway database with the full build: the whole backend test suite passes. Neither has
+  run against the project database yet.
+- **Screens:** not started.
