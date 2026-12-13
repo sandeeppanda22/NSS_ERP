@@ -7,6 +7,8 @@
 # run 02_build.ps1 first.
 #
 # Authority: SOL-ARCH-010, SOL-ARCH-011
+# Version: 1.9 - add Programmes & Events (12 tables + Attendance's event_attendance, 121 total), EVENT_* / reference-data /
+#                 guard-trigger checks, raised minimums: permission_master 36, role_permission 212 (2026-12-12; desk-checked, never run on PowerShell).
 # Version: 1.8 - Finance now 12 tables (91 total): + finance_disbursement_authority, disbursement purpose checks; earlier + financial_account, finance_head, upi_payment_request, finance_gateway_event, head/UPI checks (2026-11-10; desk-checked, never run on PowerShell).
 # Version: 1.7 - add Finance (7 tables, 86 total), FINANCE_* / PAYMENT_METHOD patch checks, raised minimums: permission_master 33,
 #                 role_permission 192, master_category 27, master_data 162, id_sequence_master 21 (2026-11-10; desk-checked, never run on PowerShell).
@@ -129,11 +131,11 @@ Check-TableExists "role_permission"
 
 Write-Host "  Row counts:"
 Check-RowCount "role_master" 11
-Check-RowCount "permission_master" 33
+Check-RowCount "permission_master" 36
 # 178 = 166 + 12 asset grants. A DB that ran the original 16-row patch holds 182 rows, 4 of them
 # soft-deleted (is_active = FALSE, history is never hard-deleted): still >= 178, so the minimum holds.
 # Since 2026-11-04 (GDR-011) one more row (Auditor PERSON_VIEW_SENSITIVE) is soft-deleted by patch 07: 178 rows, 177 active; the minimum counts all rows.
-Check-RowCount "role_permission" 192
+Check-RowCount "role_permission" 212
 
 Write-Host "  Unique constraints:"
 Check-NoDuplicates "role_master" "role_code"
@@ -717,6 +719,51 @@ Check-RowCount "guide_faq" 135
 Write-Host "  Unique constraints:"
 Check-NoDuplicates "guide_faq" "faq_code, language_code"
 Check-NoDuplicates "guide_topic" "topic_code, language_code"
+Write-Host ""
+
+# Programmes & Events (Phase 11h2, ddl/16_programmes_events + Attendance's event_attendance) - SOL-MOD21-006
+Write-Host "--- Programmes & Events (Phase 11h2) ---" -ForegroundColor Cyan
+Write-Host "  Tables and columns:"
+Check-TableExists "programme_type"
+Check-TableExists "event_location"
+Check-TableExists "event"
+Check-TableExists "event_participant_type"
+Check-TableExists "event_day"
+Check-TableExists "event_session"
+Check-TableExists "event_history"
+Check-TableExists "event_registration"
+Check-TableExists "event_attendance_marker"
+Check-TableExists "event_notice_seen"
+Check-TableExists "advisory_board_meeting"
+Check-TableExists "advisory_board_decision"
+Check-TableExists "event_attendance"
+Check-ColumnExists "event" "event_id"
+Check-ColumnExists "event" "organizer_organization_pk"
+Check-ColumnExists "event" "status"
+Check-ColumnExists "event_day" "day_date"
+Check-ColumnExists "event_registration" "financial_transaction_pk"
+Check-ColumnExists "event_attendance" "event_day_pk"
+Check-ColumnExists "financial_scope" "event_pk"
+Write-Host "  Foreign keys:"
+Check-FkIntegrity "event -> programme_type" "SELECT COUNT(*) FROM nss.event e LEFT JOIN nss.programme_type t ON e.programme_type_pk = t.programme_type_pk WHERE t.programme_type_pk IS NULL;"
+Check-FkIntegrity "event -> organization (organizer)" "SELECT COUNT(*) FROM nss.event e LEFT JOIN nss.organization o ON e.organizer_organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+Check-FkIntegrity "event_day -> event" "SELECT COUNT(*) FROM nss.event_day d LEFT JOIN nss.event e ON d.event_pk = e.event_pk WHERE e.event_pk IS NULL;"
+Check-FkIntegrity "event_registration -> event" "SELECT COUNT(*) FROM nss.event_registration r LEFT JOIN nss.event e ON r.event_pk = e.event_pk WHERE e.event_pk IS NULL;"
+Check-FkIntegrity "event_attendance -> event_day of the same event (whole-event marks have no day)" "SELECT COUNT(*) FROM nss.event_attendance a LEFT JOIN nss.event_day d ON a.event_day_pk = d.event_day_pk AND d.event_pk = a.event_pk WHERE a.event_day_pk IS NOT NULL AND d.event_day_pk IS NULL;"
+Check-FkIntegrity "financial_scope -> event (EVENT scopes only)" "SELECT COUNT(*) FROM nss.financial_scope s LEFT JOIN nss.event e ON s.event_pk = e.event_pk WHERE s.event_pk IS NOT NULL AND (e.event_pk IS NULL OR s.scope_type <> 'EVENT');"
+Write-Host "  Patch-delivered objects:"
+Check-FkIntegrity "EVENT / EVENT_LOCATION / ADVISORY_BOARD_DECISION id sequences present (reference data patch ran)" "SELECT 3 - COUNT(*) FROM nss.id_sequence_master WHERE sequence_code IN ('EVENT', 'EVENT_LOCATION', 'ADVISORY_BOARD_DECISION');"
+Check-FkIntegrity "EVENT_PARTICIPANT_TYPE master_data present (reference data patch ran)" "SELECT CASE WHEN COUNT(*) >= 4 THEN 0 ELSE 1 END FROM nss.master_data d JOIN nss.master_category c ON c.master_category_pk = d.master_category_pk WHERE c.category_code = 'EVENT_PARTICIPANT_TYPE';"
+Check-FkIntegrity "ADVISORY_BOARD_MEETING programme type present, Advisory Board organizer only" "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.programme_type WHERE programme_type_code = 'ADVISORY_BOARD_MEETING' AND allowed_organizer_type_codes = ARRAY['ADVISORY_BOARD']::VARCHAR(50)[]) THEN 0 ELSE 1 END;"
+Check-FkIntegrity "EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE present (event permissions patch ran)" "SELECT 3 - COUNT(*) FROM nss.permission_master WHERE permission_code IN ('EVENT_VIEW', 'EVENT_MANAGE', 'EVENT_CONFIGURE') AND is_active;"
+Check-FkIntegrity "EVENT_MANAGE actively granted to >= 8 roles" "SELECT GREATEST(8 - COUNT(*), 0) FROM nss.role_permission rp JOIN nss.permission_master p ON p.permission_master_pk = rp.permission_master_pk WHERE p.permission_code = 'EVENT_MANAGE' AND rp.is_active;"
+Check-FkIntegrity "event guard triggers present (trg_event_guard, trg_event_history_append_only, trg_event_attendance_day_guard)" "SELECT 3 - COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('trg_event_guard', 'trg_event_history_append_only', 'trg_event_attendance_day_guard');"
+Write-Host "  Seed (reference data patch; minimums only WARN):"
+Check-RowCount "programme_type" 7
+Write-Host "  Unique constraints:"
+Check-NoDuplicates "event" "event_id"
+Check-NoDuplicates "event_location" "location_id"
+Check-NoDuplicates "advisory_board_decision" "decision_id"
 Write-Host ""
 
 

@@ -34,6 +34,8 @@
 #     Assets & Property (7 — existence, key columns, FK integrity, XOR / one-active-custodian invariants)
 #   - Finance (25 — existence, key columns, FK integrity, uniqueness; the PAYMENT_METHOD master data and the
 #     FINANCE_* permissions are FAIL checks because they are delivered by idempotent patches)
+#   - Programmes & Events (12 + Attendance's event_attendance — existence, key columns, FK integrity, the
+#     patch-delivered id sequences / participant types / programme types / EVENT_* grants / guard triggers)
 #   - Patch-delivered objects (a patch that did not run FAILs here): Advisory
 #     Board org + singleton trigger, fn_is_sakha_like_org_type, Sakha Asana
 #     governing bodies, per-role permission minimums, Local Sakha ID allocator
@@ -198,11 +200,11 @@ check_table_exists "role_permission"
 
 echo "  Row counts:"
 check_row_count "role_master" 11
-check_row_count "permission_master" 33
+check_row_count "permission_master" 36
 # 178 = 166 + 12 asset grants. A DB that ran the original 16-row patch holds 182 rows, 4 of them
 # soft-deleted (is_active = FALSE, history is never hard-deleted): still >= 178, so the minimum holds.
 # Since 2026-11-04 (GDR-011) one more row (Auditor PERSON_VIEW_SENSITIVE) is soft-deleted by patch 07: 178 rows, 177 active; the minimum counts all rows.
-check_row_count "role_permission" 192
+check_row_count "role_permission" 212
 
 echo "  Unique constraints:"
 check_no_duplicates "role_master" "role_code"
@@ -970,6 +972,65 @@ check_row_count "guide_faq" 135
 echo "  Unique constraints:"
 check_no_duplicates "guide_faq" "faq_code, language_code"
 check_no_duplicates "guide_topic" "topic_code, language_code"
+echo ""
+
+# =====================================================
+# Programmes & Events (Phase 11h2, ddl/16_programmes_events + Attendance's event_attendance) — SOL-MOD21-006
+# =====================================================
+echo -e "${CYAN}--- Programmes & Events (Phase 11h2) ---${NC}"
+echo "  Tables and columns:"
+check_table_exists "programme_type"
+check_table_exists "event_location"
+check_table_exists "event"
+check_table_exists "event_participant_type"
+check_table_exists "event_day"
+check_table_exists "event_session"
+check_table_exists "event_history"
+check_table_exists "event_registration"
+check_table_exists "event_attendance_marker"
+check_table_exists "event_notice_seen"
+check_table_exists "advisory_board_meeting"
+check_table_exists "advisory_board_decision"
+check_table_exists "event_attendance"
+check_column_exists "event" "event_id"
+check_column_exists "event" "organizer_organization_pk"
+check_column_exists "event" "status"
+check_column_exists "event_day" "day_date"
+check_column_exists "event_registration" "financial_transaction_pk"
+check_column_exists "event_attendance" "event_day_pk"
+check_column_exists "financial_scope" "event_pk"
+echo "  Foreign keys:"
+check_fk_integrity "event -> programme_type" \
+    "SELECT COUNT(*) FROM nss.event e LEFT JOIN nss.programme_type t ON e.programme_type_pk = t.programme_type_pk WHERE t.programme_type_pk IS NULL;"
+check_fk_integrity "event -> organization (organizer)" \
+    "SELECT COUNT(*) FROM nss.event e LEFT JOIN nss.organization o ON e.organizer_organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+check_fk_integrity "event_day -> event" \
+    "SELECT COUNT(*) FROM nss.event_day d LEFT JOIN nss.event e ON d.event_pk = e.event_pk WHERE e.event_pk IS NULL;"
+check_fk_integrity "event_registration -> event" \
+    "SELECT COUNT(*) FROM nss.event_registration r LEFT JOIN nss.event e ON r.event_pk = e.event_pk WHERE e.event_pk IS NULL;"
+check_fk_integrity "event_attendance -> event_day of the same event (whole-event marks have no day)" \
+    "SELECT COUNT(*) FROM nss.event_attendance a LEFT JOIN nss.event_day d ON a.event_day_pk = d.event_day_pk AND d.event_pk = a.event_pk WHERE a.event_day_pk IS NOT NULL AND d.event_day_pk IS NULL;"
+check_fk_integrity "financial_scope -> event (EVENT scopes only)" \
+    "SELECT COUNT(*) FROM nss.financial_scope s LEFT JOIN nss.event e ON s.event_pk = e.event_pk WHERE s.event_pk IS NOT NULL AND (e.event_pk IS NULL OR s.scope_type <> 'EVENT');"
+echo "  Patch-delivered objects:"
+check_fk_integrity "EVENT / EVENT_LOCATION / ADVISORY_BOARD_DECISION id sequences present (reference data patch ran)" \
+    "SELECT 3 - COUNT(*) FROM nss.id_sequence_master WHERE sequence_code IN ('EVENT', 'EVENT_LOCATION', 'ADVISORY_BOARD_DECISION');"
+check_fk_integrity "EVENT_PARTICIPANT_TYPE master_data present (reference data patch ran)" \
+    "SELECT CASE WHEN COUNT(*) >= 4 THEN 0 ELSE 1 END FROM nss.master_data d JOIN nss.master_category c ON c.master_category_pk = d.master_category_pk WHERE c.category_code = 'EVENT_PARTICIPANT_TYPE';"
+check_fk_integrity "ADVISORY_BOARD_MEETING programme type present, Advisory Board organizer only" \
+    "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.programme_type WHERE programme_type_code = 'ADVISORY_BOARD_MEETING' AND allowed_organizer_type_codes = ARRAY['ADVISORY_BOARD']::VARCHAR(50)[]) THEN 0 ELSE 1 END;"
+check_fk_integrity "EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE present (event permissions patch ran)" \
+    "SELECT 3 - COUNT(*) FROM nss.permission_master WHERE permission_code IN ('EVENT_VIEW', 'EVENT_MANAGE', 'EVENT_CONFIGURE') AND is_active;"
+check_fk_integrity "EVENT_MANAGE actively granted to >= 8 roles" \
+    "SELECT GREATEST(8 - COUNT(*), 0) FROM nss.role_permission rp JOIN nss.permission_master p ON p.permission_master_pk = rp.permission_master_pk WHERE p.permission_code = 'EVENT_MANAGE' AND rp.is_active;"
+check_fk_integrity "event guard triggers present (trg_event_guard, trg_event_history_append_only, trg_event_attendance_day_guard)" \
+    "SELECT 3 - COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('trg_event_guard', 'trg_event_history_append_only', 'trg_event_attendance_day_guard');"
+echo "  Seed (reference data patch; minimums only WARN):"
+check_row_count "programme_type" 7
+echo "  Unique constraints:"
+check_no_duplicates "event" "event_id"
+check_no_duplicates "event_location" "location_id"
+check_no_duplicates "advisory_board_decision" "decision_id"
 echo ""
 
 # =====================================================

@@ -66,6 +66,11 @@ LIVE_FEED_TABLES = frozenset({
     "financial_receipt", "financial_payment", "financial_transfer",
     "financial_account", "finance_head", "upi_payment_request", "finance_disbursement_authority",
     "finance_transaction_bill", "finance_approval_step", "finance_approval_policy", "upi_payment_request_line", "finance_budget", "finance_budget_line", "finance_sinking_reimbursement", "finance_sinking_reimbursement_entry", "finance_year_closing", "finance_year_audit", "finance_transfer_approval_step", "finance_approval_rule", "finance_approval_rule_change",
+    # Programmes & Events (Tier 8). Withheld on purpose: event_notice_seen (a member's own
+    # "seen up to" marker) and, like every attendance table, event_attendance and
+    # event_attendance_marker (high-churn marking; the event screen reloads its own list).
+    "programme_type", "event_location", "event", "event_participant_type", "event_day", "event_session",
+    "event_history", "event_registration", "advisory_board_meeting", "advisory_board_decision",
     # Member dashboard "Pending Items"
     "organization_reparent_request", "organization_reparent_step",
     # Batch 2 - Users tab + user detail. user_account's routine login churn

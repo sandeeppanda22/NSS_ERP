@@ -1,12 +1,16 @@
 # NSS ERP — Programmes & Events Business Rules
 
 **Document ID:** SOL-MOD21-004  
-**Version:** 0.1.0  
-**Status:** DRAFT — BUSINESS RULES  
+**Version:** 0.2.0  
+**Status:** DRAFT — BUSINESS RULES (aligned to SOL-MOD21-006)  
 **Parent Documents:**
 - SOL-EVT-001 — Programme & Event Domain Model
 - SOL-EVT-002 — Event Entity Reconciliation
 - SOL-MOD21-002 — Programmes & Events Logical ERD
+
+> **Read with SOL-MOD21-006** (`06_programmes_events_owner_decisions.md`, FROZEN 12-12-2026).
+> The owner's build decisions are frozen there. Where a rule below differs, SOL-MOD21-006 wins.
+> Each rule it replaces carries a "Replaced" note. Its section 12 lists them all.
 
 **Parent System:** Nilachala Saraswata Sangha ERP
 
@@ -155,6 +159,10 @@ PROGRAMME_TYPE 1 ───── N EVENT
 
 # 6. BR-003 — Initial Programme Types
 
+> **Extended by SOL-MOD21-006 §4:** `ADVISORY_BOARD_MEETING` (organizer: the Advisory Board
+> organization only) and `SPECIAL_EVENT` are seeded too. Programme types are rows in
+> `programme_type`, managed with `EVENT_CONFIGURE`.
+
 **Classification:** ERP-FROZEN
 
 The current project configuration identifies the following Programme
@@ -190,6 +198,11 @@ The organizer is an Organization.
 ---
 
 # 8. BR-005 — Organizer Is an Organization
+
+> **Made specific by SOL-MOD21-006 decision #6:** the organizer may be the Kendra, a Sakha /
+> Sakha Asana, a Patha Chakra or the central Mahila Sangha. The Advisory Board organization
+> organizes `ADVISORY_BOARD_MEETING` events only. The wings come in a later tier. Anchalika and
+> Zilla Sanghas do not organize.
 
 **Classification:** ERP-FROZEN
 
@@ -642,6 +655,10 @@ Such participation shall not imply organizational transfer.
 
 # 35. BR-032 — Event Visibility
 
+> **Replaced by SOL-MOD21-006 decision #15 / §3:** every logged-in member with an active Sangha
+> Sevi ID sees every PUBLISHED, ACTIVE, COMPLETED and CANCELLED event, whichever Sakha
+> organizes it. DRAFT events are seen only by admins in scope (`EVENT_VIEW`).
+
 **Classification:** CROSS-MODULE / PENDING
 
 Event visibility shall be governed by programme-specific participation
@@ -653,6 +670,10 @@ exact visibility matrix remains PENDING.
 ---
 
 # 36. BR-033 — Event Publication
+
+> **Replaced by SOL-MOD21-006 §3 / §5.1:** publishing needs `EVENT_MANAGE` + admin scope on
+> the organizer, with no President step. A published event has a name, type, organizer, venue
+> and dates.
 
 **Classification:** ERP-FROZEN / DOMAIN-FROZEN
 
@@ -667,6 +688,9 @@ The exact universal status vocabulary remains PENDING.
 
 # 37. BR-034 — Event Cancellation
 
+> **Replaced by SOL-MOD21-006 §5.1:** cancellation is allowed from DRAFT, PUBLISHED or ACTIVE,
+> with a required reason. It is final.
+
 **Classification:** CROSS-MODULE
 
 An Event may be cancelled according to the applicable programme rules.
@@ -678,6 +702,10 @@ Historical identity shall be retained.
 ---
 
 # 38. BR-035 — Event Rescheduling
+
+> **Replaced by SOL-MOD21-006 §5.2:** rescheduling is an ACTION, not a status. It is allowed
+> while PUBLISHED or ACTIVE, with a required reason. The old dates are kept in `event_history`.
+> The status follows the new dates. A day with attendance cannot be dropped.
 
 **Classification:** DOMAIN-FROZEN / CROSS-MODULE
 
@@ -734,6 +762,10 @@ PENDING.
 ---
 
 # 42. BR-039 — Post-Completion Editing
+
+> **Replaced by SOL-MOD21-006 §5.3:** a COMPLETED or CANCELLED event is never reopened. Its
+> description, venue text, minutes and decision text may be corrected with a reason. The status
+> and dates never change.
 
 **Classification:** CROSS-MODULE
 
@@ -809,6 +841,9 @@ treated as identical concepts.
 ---
 
 # 48. BR-045 — Notification Integration
+
+> **Replaced by SOL-MOD21-006 §9:** in-app notices only, on the member's Events tab, read from
+> `event_history`, with one `event_notice_seen` row per member. No email, SMS or push.
 
 **Classification:** CROSS-MODULE
 
@@ -889,6 +924,10 @@ Each annual occurrence shall have its own Event Instance.
 ---
 
 # 53. BR-050 — Annual Event Generation
+
+> **Replaced by SOL-MOD21-006 §5.6:** nothing is generated automatically. "Copy this event"
+> makes next year's DRAFT with new dates. Registrations, attendance, history, finance and
+> minutes are not copied.
 
 **Classification:** PENDING
 
@@ -1147,6 +1186,10 @@ Application authorization shall use the Administration/RBAC framework.
 
 # 71. BR-068 — Event Creation Authority
 
+> **Replaced by SOL-MOD21-006 §3 (also BR-069 .. BR-071):** create, publish, reschedule, cancel
+> and complete all need `EVENT_MANAGE` + admin scope on the organizer. This is granted to every
+> admin role. There is no President step and no seat check.
+
 **Classification:** PENDING
 
 The exact set of roles permitted to create Event Instances shall be
@@ -1317,6 +1360,10 @@ Exact physical implementation remains subject to table design.
 ---
 
 # 84. BR-081 — Event Status Values
+
+> **Replaced by SOL-MOD21-006 §5.1:** the statuses are exactly DRAFT, PUBLISHED, ACTIVE,
+> COMPLETED and CANCELLED. ACTIVE begins by itself on the start date. RESCHEDULED is not a
+> status.
 
 **Classification:** PENDING
 
@@ -1495,6 +1542,9 @@ shall be determined during table design.
 ---
 
 # 96. BR-093 — Event Location Snapshot
+
+> **Replaced by SOL-MOD21-006 decision #7 / §5.5:** a reusable venue list (`event_location`,
+> `VEN<n>`). Each event has one venue, and each day may have its own.
 
 **Classification:** PENDING
 
@@ -1833,6 +1883,9 @@ rather than duplicating their identity structures.
 
 # 121. BR-118 — API Is Deferred
 
+> **Replaced by SOL-MOD21-006 §14 (also BR-119, BR-120):** the API, UI and DDL are built in
+> Tier 8 from the frozen SOL-MOD21-006.
+
 **Classification:** ERP-FROZEN
 
 API contracts shall be designed only after:
@@ -1898,6 +1951,9 @@ The domain modules retain their domain-specific rules.
 ---
 
 # 125. Pending Decisions Summary
+
+> **Closed by SOL-MOD21-006** (owner, 12-12-2026): every pending decision below is answered
+> there, in its sections 2, 15 and 16.
 
 The following remain intentionally unresolved:
 

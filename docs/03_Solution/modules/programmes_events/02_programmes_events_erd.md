@@ -1,11 +1,15 @@
 # NSS ERP — Programmes & Events Logical ERD
 
 **Document ID:** SOL-MOD21-002  
-**Version:** 0.1.0  
-**Status:** DRAFT — LOGICAL ERD  
+**Version:** 0.2.0  
+**Status:** DRAFT — LOGICAL ERD (aligned to SOL-MOD21-006)  
 **Parent Documents:**
 - SOL-EVT-001 — Programme & Event Domain Model
 - SOL-EVT-002 — Event Entity Reconciliation
+
+> **Read with SOL-MOD21-006** (`06_programmes_events_owner_decisions.md`, FROZEN 12-12-2026).
+> The owner's build decisions are frozen there. Where this draft differs, SOL-MOD21-006 wins.
+> Each section it replaces carries a "Replaced" note below.
 
 **Parent System:** Nilachala Saraswata Sangha ERP
 
@@ -234,6 +238,10 @@ An Event Instance belongs to one Programme Type.
 
 # 8. EVENT → ORGANIZATION
 
+> **Made specific by SOL-MOD21-006 decision #6:** the organizer is the Kendra, a Sakha / Sakha
+> Asana, a Patha Chakra or the central Mahila Sangha, or the Advisory Board for its meetings
+> only.
+
 An Event has an organizer.
 
 Relationship:
@@ -290,6 +298,9 @@ Whether Event-level override is permitted remains **OPEN**.
 ---
 
 # 10. EVENT_LOCATION
+
+> **Decided by SOL-MOD21-006 decision #7:** a reusable venue list. Each event has one venue,
+> and each day may have its own.
 
 Event Location represents the physical/geographic place where an Event
 occurs.
@@ -629,6 +640,10 @@ location from its host Organization.
 
 # 23. Attendance Relationship
 
+> **Decided by SOL-MOD21-006 §6-§7:** EVENT 1-n EVENT_REGISTRATION (P&E). EVENT / EVENT_DAY
+> 1-n EVENT_ATTENDANCE (Attendance-owned, PRESENT only, walk-ins allowed). Registration and
+> attendance stay separate (BR-028).
+
 Attendance remains an independent domain.
 
 Logical relationship:
@@ -707,6 +722,9 @@ through Event attendance.
 ---
 
 # 26. Financial Scope Relationship
+
+> **Decided by SOL-MOD21-006 §8:** FINANCIAL_SCOPE n-1 EVENT through the nullable
+> `financial_scope.event_pk`, with at most one ACTIVE scope per event.
 
 Finance owns Financial Scope.
 
@@ -851,6 +869,9 @@ It may instead be implemented through domain-specific workflows.
 ---
 
 # 32. Notification Relationship
+
+> **Decided by SOL-MOD21-006 §9:** in-app notices are read from EVENT_HISTORY, plus
+> EVENT_NOTICE_SEEN (one per member).
 
 Notification is a shared capability.
 
@@ -1135,6 +1156,13 @@ The following architectural relationships are sufficiently supported:
 ---
 
 # 40. What Remains Open
+
+> **Closed by SOL-MOD21-006** (owner, 12-12-2026). New entities:
+> - EVENT_DAY, EVENT_PARTICIPANT_TYPE, EVENT_ATTENDANCE_MARKER and EVENT_NOTICE_SEEN;
+> - ADVISORY_BOARD_MEETING (1-1 with an Advisory Board meeting event);
+> - ADVISORY_BOARD_DECISION (n-1 with that meeting).
+>
+> Also: EVENT n-1 FESTIVAL_CALENDAR_DATE (optional) and EVENT n-1 EVENT (`copied_from`).
 
 The following are intentionally NOT frozen:
 

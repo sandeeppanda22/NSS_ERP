@@ -3,8 +3,9 @@
 -- Module: Finance (Tier 12)
 -- File: 02_financial_scope.sql
 -- Table: nss.financial_scope
--- Depth: 2 (depends on financial_year, organization)
--- Version: 1.0
+-- Depth: 2 (depends on financial_year, organization, event)
+-- Version: 1.1 (2026-12-12: event_pk - the EVENT scope points at its
+--          Programmes & Events event by key, SOL-MOD21-006 §8; full rebuild)
 -- Authority: docs/03_Solution/modules/finance/
 --            04_finance_table_design.md (SOL-FIN-004 §8),
 --            05_finance_lifecycle.md (SOL-FIN-005)
@@ -12,6 +13,9 @@
 -- Note: A Financial Scope is NOT an Organization (FIN-ARCH-001): one
 --       organization may own several scopes (FIN-BR-007). organization_pk is
 --       nullable (special-purpose scopes). Scope-type additions need approval.
+--       event_pk (nullable) links an EVENT scope to its nss.event; at most one
+--       live (not CLOSED) scope per event. The P&E tables are built BEFORE this
+--       file (build phase 11h2), so the FK can be declared here.
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS nss.financial_scope
@@ -32,6 +36,9 @@ CREATE TABLE IF NOT EXISTS nss.financial_scope
 
     -- Hierarchical scopes (design candidate, SOL-FIN-004 §8.3).
     parent_scope_pk UUID NULL,
+
+    -- The Programmes & Events event an EVENT scope collects for (SOL-MOD21-006 §8).
+    event_pk UUID NULL,
 
     status VARCHAR(20) NOT NULL
         DEFAULT 'DRAFT',
@@ -71,6 +78,14 @@ CREATE TABLE IF NOT EXISTS nss.financial_scope
     CONSTRAINT chk_financial_scope_parent_not_self
         CHECK (parent_scope_pk IS NULL OR parent_scope_pk <> financial_scope_pk),
 
+    CONSTRAINT fk_financial_scope_event
+        FOREIGN KEY (event_pk)
+        REFERENCES nss.event (event_pk) ON DELETE RESTRICT,
+
+    -- Only an EVENT scope names an event.
+    CONSTRAINT chk_financial_scope_event_type
+        CHECK (event_pk IS NULL OR scope_type = 'EVENT'),
+
     CONSTRAINT chk_financial_scope_type
         CHECK (scope_type IN
             ('ORGANIZATION', 'EVENT', 'SPECIAL_PURPOSE', 'RESTRICTED_FUND')),
@@ -92,3 +107,8 @@ CREATE INDEX IF NOT EXISTS idx_financial_scope_year
     ON nss.financial_scope (financial_year_pk) WHERE financial_year_pk IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_financial_scope_parent
     ON nss.financial_scope (parent_scope_pk) WHERE parent_scope_pk IS NOT NULL;
+
+-- At most one live (not CLOSED) scope per event.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_financial_scope_live_event
+    ON nss.financial_scope (event_pk)
+    WHERE event_pk IS NOT NULL AND is_active = TRUE AND status <> 'CLOSED';

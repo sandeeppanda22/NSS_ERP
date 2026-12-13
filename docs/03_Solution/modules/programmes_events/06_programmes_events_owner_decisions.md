@@ -1,0 +1,429 @@
+# NSS ERP — Programmes & Events: Owner Decisions for the Build (Tier 8)
+
+Document ID: SOL-MOD21-006
+Version: 1.0.0
+Status: FROZEN — owner decision, 12-12-2026 ("freeze")
+Date: 12-12-2026
+Branch: `feature/tier8-programmes-events`
+
+---
+
+# 1. What this document is
+
+The five Programmes & Events documents (SOL-MOD21-001 .. 005) are drafts. They leave about
+40 points PENDING, and in places they disagree with each other. The owner answered those
+points on 12-12-2026, in 15 decisions plus 5 follow-up answers (A-E). This document records the
+answers and the design that follows from them, so the build has ONE source.
+
+Where this document and SOL-MOD21-001 .. 005 differ, **this document wins**. Section 12 lists
+the rules it replaces. Those five documents carry a matching note at each replaced section.
+
+It does not change any frozen record. SOL-EVT-006 and SOL-EVT-007 (P&E-ARCH-001 registration,
+P&E-ARCH-002 sessions, Gates A-G) and IMPLEMENTATION-TIER-001 are followed as they are. Nothing
+here touches the Bye-Law transcripts.
+
+---
+
+# 2. The owner's decisions (12-12-2026)
+
+| # | Question | Owner's answer | What it means |
+|--:|----------|----------------|---------------|
+| 1 | What this tier builds | Common core only | Programme types, events, days, sessions, venues, history, registration and event attendance. The UPBS, Kishor and Sevak extensions come in their own tiers (Gates B-D stay as frozen). |
+| 2 | Programme type | Its own table | `programme_type`, managed through the admin console. |
+| 3 | Statuses | DRAFT → PUBLISHED → ACTIVE → COMPLETED, plus CANCELLED | Five statuses, nothing more. |
+| 4 | Reschedule, start, finish | Reschedule allowed | Rescheduling is an ACTION, not a status. ACTIVE begins by itself on the start date. No reopening. A finished or cancelled event can be corrected, with a reason. |
+| 5 | Who manages | No President step; any admin of the organizer's level | The admin whose scope covers the organizer creates, publishes, reschedules, cancels and completes. No approval chain, no seat check. |
+| 6 | Organizers | Kendra, Sakha / Sakha Asana, Patha Chakra, central Mahila Sangha | The wings (Kumari, Sevak, local Mahila Sangha, Paribarik) come later. See also #12. |
+| 7 | Venues | Reusable venue list | One venue per event; a day may have its own. |
+| 8 | Event ID | `EVT1`, `EVT2` … | From `next_id()`, unpadded (the draft's padded `EVT-0001` form is dropped). |
+| 9 | Finance link | Link properly | Finance's EVENT scope points at the event by key, not by name. The event screen offers "Set up collection" using Finance's existing step. |
+| 10 | Registration | Now, free and paid | Paid registration goes through the existing online Pranami payment. |
+| 11 | Event attendance | Now | Recorded per event or per day. Attendance owns the records (BR-029). |
+| 12 | Advisory Board meetings | A programme type | "Advisory Board meeting", organized by the Advisory Board organization, with minutes and decisions (answer D). |
+| 13 | Festival link | Optional | An event may take its date from the festival calendar. |
+| 14 | Next year's event | Copy | "Copy this event" makes next year's, with the dates changeable. |
+| 15 | Visibility | Every member | Every NSS member sees every published event from every Sakha, and is notified. |
+| A | Notifications | In-app | Shown on the member's dashboard. No email, SMS or push (no provider exists). |
+| B | Who may register | Anyone in NSS | Any active member may register for any published event. The organizer chooses which participant types the event takes when creating it. |
+| C | Who marks attendance | The attendance marker | The marker records ANYONE who attends, registered or not. |
+| D | Advisory Board minutes and decisions | Yes, all | Minutes, plus decisions with a number, text and who they are assigned to. |
+| E | Festivals to add | None now | No festivals are seeded. The option to link an event to a festival date is there; admins add festival dates when they need them. |
+
+---
+
+# 3. Who can do what
+
+| Action | Who |
+|--------|-----|
+| See published, active, completed and cancelled events; register; see own registrations and notices | Any logged-in member with an active Sangha Sevi ID (login only, no permission) |
+| See DRAFT events | Admins whose scope covers the organizer (`EVENT_VIEW`) |
+| Create, edit, publish, reschedule, cancel, complete, correct, copy an event; set up collection; manage its days, sessions, participant types, registrations and attendance markers | `EVENT_MANAGE` + admin scope on the ORGANIZER (`require_org_in_scope`) |
+| Manage the venue list | `EVENT_MANAGE` (anyone who organizes events may add a venue; venues belong to no organization) |
+| Manage programme types | `EVENT_CONFIGURE` (NSS ERP Administrator and Kendra Administrator) |
+| Mark event attendance | The event's own attendance markers (section 7), and anyone with `EVENT_MANAGE` on the organizer |
+| Record Advisory Board minutes and decisions | `EVENT_MANAGE` on the Advisory Board organization |
+
+**New permissions** (three): `EVENT_VIEW`, `EVENT_MANAGE`, `EVENT_CONFIGURE`.
+
+**Grants** (decision #5, "any type of admin"):
+
+| Role | EVENT_VIEW | EVENT_MANAGE | EVENT_CONFIGURE |
+|------|:-:|:-:|:-:|
+| NSS_ERP_ADMIN | ✓ | ✓ | ✓ |
+| NSS_ERP_KENDRA_ADMIN | ✓ | ✓ | ✓ |
+| NSS_ERP_ANCHALIKA_ADMIN, NSS_ERP_ZILLA_ADMIN | ✓ | ✓ | |
+| NSS_ERP_SAKHA_ADMIN, NSS_ERP_PATHA_CHAKRA_ADMIN | ✓ | ✓ | |
+| NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN | ✓ | ✓ | |
+| NSS_ERP_ADVISORY_BOARD_ADMIN | ✓ | ✓ | |
+| NSS_ERP_AUDITOR, NSS_ERP_REPORT_VIEWER | ✓ | | |
+| NSS_ERP_ATTENDANCE_MARKER | | | |
+
+Admin scope keeps everyone in their own area. An Anchalika or Zilla admin manages the events of
+the Sakhas beneath them, a Sakha admin only their own Sakha's, a Mahila admin only the central
+Mahila Sangha's, and the Advisory Board admin only Advisory Board meetings. Anchalika and Zilla
+Sanghas are not organizers themselves (decision #6). Governance seats confer nothing here
+(BR-067 stays).
+
+---
+
+# 4. Programme types
+
+Table `programme_type` (P&E-owned).
+
+- Fields: code (unique, fixed once created), name, description, default organizer type
+  (optional), allowed organizer types, annual yes/no, optional default festival, ACTIVE /
+  INACTIVE.
+- Seeded (BR-003 plus decision #12): `KISHOR_PUJA`, `JANMOUTSABA`, `SARADIYA_ALOCHANA_CHAKRA`,
+  `UPBS`, `RASOUTSABA`, `ADVISORY_BOARD_MEETING`, `SPECIAL_EVENT` (BR-099 special events).
+- **Allowed organizer types** limit who may organize an event of the type. The default for
+  every type is the four in decision #6. `ADVISORY_BOARD_MEETING` allows ONLY the
+  `ADVISORY_BOARD` organization, and no other type allows it.
+- A type can be switched off. Its events stay as they are (BR-094/095). A type with events is
+  never deleted.
+
+---
+
+# 5. Events
+
+## 5.1 Statuses and moves
+
+```text
+DRAFT ──publish──► PUBLISHED ──(start date reached)──► ACTIVE ──complete──► COMPLETED
+  │                    │                                  │
+  └──cancel──► CANCELLED ◄──cancel──────────────────────┘
+```
+
+- **DRAFT.** Being prepared. Only admins in scope see it. Everything can be edited freely.
+- **PUBLISHED.** Every member sees it and can register (if registration is open). It needs a
+  name, a type, an organizer, a venue and dates.
+- **ACTIVE.** Starts by itself on the start date. There is no scheduler in the app, so the
+  server moves every PUBLISHED event whose start date has come to ACTIVE whenever events are
+  read or written. This is audited as a system action and works the same as "has started".
+- **COMPLETED.** The admin completes the event on or after its last day. It is final.
+- **CANCELLED.** Allowed from DRAFT, PUBLISHED or ACTIVE, with a required reason. It is final.
+  Members still see a cancelled published event, with the reason.
+- **No reopening** of COMPLETED or CANCELLED (decision #4).
+
+## 5.2 Rescheduling (an action)
+
+- Allowed while PUBLISHED or ACTIVE, with a required reason. A DRAFT event is simply edited.
+- The new dates replace the old ones. The old dates, new dates and reason are kept in the
+  event's history (BR-035/083).
+- The status follows the new dates. An ACTIVE event moved to a future start date goes back to
+  PUBLISHED.
+- Days are rebuilt to match the new dates. A day that already has attendance cannot be dropped:
+  the reschedule is refused and the page names the day.
+- Registrations stay. Registered members are notified (section 9).
+
+## 5.3 Corrections after the end
+
+A COMPLETED or CANCELLED event can have its description, venue name text, minutes and decision
+text corrected. The status and dates cannot change. A reason is required, and the old and new
+text go into the history.
+
+## 5.4 Event fields
+
+`event` table: `event_id` (`EVT<n>`), type, name, description, organizer (organization), venue,
+start date, end date (the same date for a one-day event), optional festival date (section 10),
+participant types (section 6), registration open yes/no, optional registration closing date,
+registration needs payment yes/no, status, cancellation reason, `copied_from_event_pk`, and the
+audit columns.
+
+## 5.5 Days and sessions
+
+- **Days** (`event_day`): one row per date from start to end, created by the server whenever
+  the dates are set or changed. A day may have its own venue. When it has none, it uses the
+  event's.
+- **Sessions** (`event_session`): optional and defined by the organizer (P&E-ARCH-002). Name,
+  day, start and end time, optional venue, order. Sessions never become events of their own
+  (BR-111).
+
+## 5.6 Copy for next year (decision #14)
+
+"Copy this event" makes a new DRAFT event. It copies the type, organizer, name, description,
+venue, participant types, registration settings and sessions, with session times kept and days
+shifted. It takes a NEW start date (and end date). It does not copy registrations, attendance,
+history, finance or Advisory Board minutes. The copy records which event it came from.
+
+## 5.7 History
+
+`event_history` (P&E-owned) is the readable record of what happened. Each row has an action
+(CREATED, PUBLISHED, STARTED, RESCHEDULED, CANCELLED, COMPLETED, CORRECTED, COPIED), old and
+new values, a reason, who did it, and when. The database audit trigger still writes its own logs
+as for every table. The history adds the reason and the plain story.
+
+---
+
+# 6. Registration (decisions #10 and B)
+
+- **Participant types** are master data, category `EVENT_PARTICIPANT_TYPE`: PARTICIPANT,
+  DELEGATE, GUEST, VOLUNTEER, which admins can extend. When creating the event, the organizer
+  chooses which types it takes (at least one if registration is open).
+- **Who:** any member with an active Sangha Sevi ID, from any Sakha, for any PUBLISHED or ACTIVE
+  event with registration open and its closing date not past. The member chooses one of the
+  event's participant types.
+- **One registration per member per event.** A member can cancel their own registration before
+  the event ends. An admin can cancel anyone's, with a reason.
+- **Statuses** (`event_registration`): REGISTERED (free event), PENDING_PAYMENT (paid event, not
+  yet paid), CONFIRMED (paid), CANCELLED.
+- **Paid registration.** Money stays in Finance (P&E-ARCH-001):
+  - The event must first have its collection set up (section 8). The event's member-payable head
+    carries the amount.
+  - The member registers, then pays that head on their Pranami tab as for any contribution.
+  - When Finance books the member's payment on the event's head, the registration becomes
+    CONFIRMED and records the booked transaction. This is the one place Finance's booking calls
+    into P&E.
+  - P&E stores no amount and no money.
+- Registering does not change anyone's Sakha or membership (BR-030/031).
+
+---
+
+# 7. Event attendance (decisions #11 and C)
+
+- **Owner:** Attendance (frozen BR-029). The table `event_attendance` sits in the Attendance
+  database folder and refers to the event, and optionally the day. The weekly Sangha Puja is not
+  touched (Gate F).
+- **What is recorded:** who was PRESENT, per event or per day. One row per member per day (or
+  per event when the event is marked as a whole). A row marked by mistake is removed by soft
+  delete. There is no ABSENT row: "registered but not present" is worked out when the list is
+  shown.
+- **Anyone who attends** is recorded, registered or not (walk-ins). The marker picks any active
+  Sangha Sevi.
+- **Who marks:**
+  - The event's own **attendance markers**: members the organizer's admin names for that event
+    (`event_attendance_marker`, P&E-owned, any active Sangha Sevi from any Sakha).
+  - Anyone with `EVENT_MANAGE` on the organizer.
+
+  A named marker needs only to be logged in: being named for the event is the authority,
+  like a seat, and needs no permission. The existing Sakha-level `NSS_ERP_ATTENDANCE_MARKER` role
+  is for the weekly Puja and does not by itself mark events. It is per Sakha and cannot reach a
+  Kendra event.
+- **When:** from the event's first day, while it is ACTIVE, and until 7 days after it is
+  COMPLETED (late entries; owner 12-12-2026). Never for a DRAFT, PUBLISHED-not-started or CANCELLED event.
+
+---
+
+# 8. Finance link (decision #9)
+
+- `financial_scope` gains a nullable `event_pk` (FK to `event`), in its CREATE TABLE.
+  - A scope with an `event_pk` must be of scope type EVENT.
+  - An event has at most one ACTIVE event scope.
+  - **Full rebuild needed.** The P&E tables must be built before Finance, so P&E becomes a
+    build phase ahead of Phase 11i.
+- `POST /finance/events` takes an optional `event_pk`. When it is given, the scope's name comes
+  from the event, and the organizer must be the event's organizer.
+- The event screen has **"Set up collection"** for an admin with `EVENT_MANAGE` and the Finance
+  rights Finance already demands (`FINANCE_CONFIGURE` in scope). Without the Finance rights, the
+  button says who can do it.
+- Finance's own hidden event form in the admin console stays hidden (events have their own
+  module). The member's Pranami card shows the event's name as today.
+- Finance rules are not changed by this tier. That includes the active year, approvals and
+  receipts. Tier 12 stays paused.
+
+---
+
+# 9. In-app notices (decisions #15 and A)
+
+There is no notification system in the app, and P&E does not build a general one (BR-045/046:
+notification is integration, not event ownership). For events:
+
+- The member's dashboard gets an **Events** tab and a count badge of **new notices**:
+  - events published since the member last looked;
+  - events rescheduled or cancelled since then (for everyone);
+  - changes to the member's own registration (cancelled by an admin, confirmed after payment).
+- The notices are read from `event_history`. There are no copies per member, so publishing an
+  event does not write one row per member.
+- One small table, `event_notice_seen` (one row per Sangha Sevi: last-seen time), clears the
+  badge when the member opens the tab.
+- No email, SMS or push. These need a provider decision first (owner open item).
+
+---
+
+# 10. Festival link (decisions #13 and E)
+
+- `event.festival_calendar_date_pk` is optional and points at the existing festival calendar
+  (`festival_calendar_date`, Foundation-owned).
+- When it is chosen, the start date defaults to the festival's observed date. It can still be
+  changed, and the link is then kept as a label.
+- No festivals are seeded by this tier.
+- **An event admin adds the festival for their own event** (owner 12-12-2026). From the event
+  form, anyone with `EVENT_MANAGE` may add to the master festival calendar:
+  - a new festival (name, optional Odia name);
+  - that festival's date for a year that has no date yet.
+
+  The added entry is shared by everyone, and other admins pick it from the list.
+- **Limits on what an event admin can do in the calendar:**
+  - An event admin can only ADD. Changing or removing an existing festival or date stays with
+    `FOUNDATION_CALENDAR_MANAGE`, as today.
+  - A festival that drives system rules (`is_erp_reference_date`, e.g. Dola Purnima, which sets
+    the Parichaya Patra dates) is never added to or dated this way.
+  - Every addition is audited.
+- This is a small Foundation change: one add-only endpoint path for `EVENT_MANAGE`. The existing
+  Festival Calendar screen and rules stay as they are.
+- A programme type may name a default festival (e.g. Rasoutsaba → Rasa Purnima, once added). A
+  new event of that type then suggests that year's festival date.
+
+---
+
+# 11. Advisory Board meetings (decisions #12 and D)
+
+- A meeting is an event of type `ADVISORY_BOARD_MEETING`, organized by the Advisory Board
+  organization. It follows the normal statuses, venue, days and attendance.
+- **Minutes:** `advisory_board_meeting` (P&E-owned extension, one row per meeting event).
+  Minutes text, date recorded, and who recorded it.
+- **Decisions:** `advisory_board_decision` (P&E-owned). Each has:
+  - a decision number `ABD<n>`;
+  - the meeting event;
+  - the decision text;
+  - who it is assigned to: a member (Sangha Sevi) and/or an organization;
+  - an optional target date;
+  - a status, OPEN → DONE, with a closing note.
+- **Who:** `EVENT_MANAGE` on the Advisory Board organization (the Advisory Board admin, i.e. its
+  President or Secretary by seat, or the appointed admin, and the NSS ERP Administrator).
+- **Visibility:** minutes and decisions are seen only by those admins and by the members a
+  decision is assigned to, who see their own decisions. The Kendra Governing Body does NOT see
+  them by virtue of its seats (owner 12-12-2026). Every member sees only the meeting
+  itself (date, venue), like any published event.
+- After the meeting is COMPLETED, minutes and decision text are changed only by correction with
+  a reason (section 5.3). A decision's OPEN → DONE stays possible.
+
+---
+
+# 12. Draft rules this document replaces
+
+| Draft rule | Replaced by |
+|-----------|-------------|
+| BR-033 / BR-069 Publication authority (pending) | Section 3: `EVENT_MANAGE` + scope on the organizer |
+| BR-034 / BR-070 Cancellation (pending authority) | Section 5.1: reason required, final |
+| BR-035 / BR-071 Rescheduling (status or action) | Section 5.2: an action, not a status |
+| BR-039 Post-completion editing (pending) | Section 5.3: correction with a reason |
+| BR-045 / BR-046 Notification (pending) | Section 9: in-app notices only |
+| BR-050 Annual event generation (pending) | Section 5.6: copy by hand, no automatic generation |
+| BR-068 Event creation authority (pending) | Section 3 |
+| BR-081 Event status values (candidate) | Section 5.1: the five statuses |
+| BR-093 Event location snapshot, and the 1-or-many location question | Section 5.5: one venue per event, optional per day |
+| SOL-MOD21-005 §40 padded event code | `EVT<n>` |
+| SOL-MOD21-005 §44 notification ownership (pending) | Section 9 |
+| SOL-MOD21-005 the history table name (`event_history` vs `event_status_history`) | `event_history` |
+| The outdated organization-type lists in SOL-MOD21-001/004 | Decision #6, plus the Advisory Board for its meetings |
+| "API / UI deferred" (BR-118 / BR-119) | Built in this tier |
+| "Registration owner" (contradictory in the drafts) | P&E-owned, per frozen P&E-ARCH-001 (section 6) |
+
+Rules not listed here stay as drafted (for example Organizer ≠ Location, Patha Chakra is an
+organization, an event creates no person, organization or login identity, and soft delete and
+history are never deleted).
+
+---
+
+# 13. Tables
+
+| Table | Owner | Folder |
+|-------|-------|--------|
+| `programme_type` | P&E | `ddl/16_programmes_events/` |
+| `event_location` (venues, `VEN<n>`) | P&E | same |
+| `event` | P&E | same |
+| `event_participant_type` (the types an event takes) | P&E | same |
+| `event_day` | P&E | same |
+| `event_session` | P&E | same |
+| `event_history` | P&E | same |
+| `event_registration` | P&E | same |
+| `event_attendance_marker` | P&E | same |
+| `event_notice_seen` | P&E | same |
+| `advisory_board_meeting` | P&E (extension) | same |
+| `advisory_board_decision` | P&E (extension) | same |
+| `event_attendance` | **Attendance** | `ddl/10_attendance/` (built after the P&E tables, since it points at them) |
+| `financial_scope.event_pk` (new column) | Finance | `ddl/14_finance/02_financial_scope.sql` |
+
+Every table follows the usual rules:
+
+- `_pk` UUIDs and unpadded business IDs;
+- audit columns and soft delete;
+- the audit-actor FK patch (no hand-written actor FKs);
+- the live-refresh feed (`LIVE_FEED_TABLES` plus the trigger list);
+- the existence-gated build in `02_build.sh`, `.ps1` and `render_build.sh`, all three kept the
+  same.
+
+---
+
+# 14. What gets built (after the freeze)
+
+1. **Docs:** bring SOL-MOD21-001 .. 005 into line with this record.
+2. **Database:** the tables in section 13, plus seeds for:
+   - the programme types;
+   - the participant types;
+   - the three permissions and their grants;
+   - the `EVT`, `VEN` and `ABD` id counters.
+3. **API:** a new router `api/routers/events.py` under `/api/v1/events`, with the rules in
+   `api/services/event_service.py`. It covers types, venues, events, days, sessions, lifecycle,
+   copy, registration, markers, notices and Advisory Board minutes and decisions. Event
+   attendance endpoints go in `attendance.py`, which owns them. There is a small Finance change
+   (`event_pk` on `POST /finance/events`, and confirming a paid registration on booking).
+4. **UI:**
+   - an admin console group "Programmes & Events" with tabs Events, Venues and Programme Types,
+     and an event detail with days, sessions, registrations, attendance, collection, and minutes
+     and decisions;
+   - a member dashboard "Events" tab with the list, register, my registrations and notices.
+5. **Tests:** db, api, security and ui for every rule above. Tests clean up their own data.
+
+---
+
+# 15. Follow-up answers (owner 12-12-2026)
+
+1. **Late attendance window:** 7 days after COMPLETED. Yes.
+2. **Advisory Board minutes:** the Advisory Board admins and the NSS ERP Administrator only. The
+   Kendra Governing Body does not see them.
+3. **Festival dates:** an event admin adds the festival and its date for their own event to
+   the master calendar, add-only (section 10).
+
+# 16. Confirmed defaults (owner 12-12-2026)
+
+1. **Advisory Board decision statuses:** OPEN / DONE only.
+2. **Email / SMS notices:** not built in this tier. They need a provider first.
+3. **Kumari / Sevak / local Mahila wing events:** a later tier (decision #6).
+
+No point in this record is left open.
+
+# 17. Addendum — owner decisions after the freeze (12-12-2026, while building the database)
+
+Recorded on the owner's instruction. These add to the record and override any earlier sentence they conflict
+with.
+
+1. **Whole-event mark as well as per-day marks** ("add event wide mark too including per-day marking").
+   `event_attendance.event_day_pk` is optional:
+   - NULL means present for the whole event; set means present on that day.
+   - Both kinds may be used at the same event.
+   - Each member has at most one whole-event mark per event and one mark per day.
+2. **Event attendance is marked live, like the weekly Puja register** ("use this for all types of attendance
+   marker"). Several markers at once see each other's marks within seconds:
+   - The event register has its own poll, `GET /attendance/events/{pk}/live`, with `since` and an ETag, and
+     each row is conflict-checked by its version. It is the same mechanism as
+     `GET /attendance/pujas/{pk}/live`, and the same shared screen code (`attendance-register.js`) is reused,
+     not copied.
+   - Attendance tables stay off the general live-refresh feed, as every attendance table does.
+   - The database side is the index `idx_event_attendance_last_change`.
+3. **An event lasts at most 60 days** (`chk_event_length`), so its list of days stays short.
+
+**Sentences these change:**
+- §7 "One row per member per day (or per event when the event is marked as a whole)" reads with item 1.
+- §13 "the live-refresh feed" applies to every P&E table except `event_notice_seen`, `event_attendance` and
+  `event_attendance_marker`.

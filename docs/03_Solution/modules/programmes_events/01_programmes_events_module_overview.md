@@ -1,10 +1,14 @@
 # NSS ERP — Programmes & Events Module Overview
 
 **Document ID:** SOL-MOD21-001  
-**Version:** 0.1.0  
-**Status:** DRAFT — MODULE DOCUMENTATION  
+**Version:** 0.2.0  
+**Status:** DRAFT — MODULE DOCUMENTATION (aligned to SOL-MOD21-006)  
 **Module:** Programmes & Events  
 **Module Number:** 21
+
+> **Read with SOL-MOD21-006** (`06_programmes_events_owner_decisions.md`, FROZEN 12-12-2026).
+> The owner's build decisions are frozen there. Where this draft differs, SOL-MOD21-006 wins.
+> Each section it replaces carries a "Replaced" note below.
 
 ---
 
@@ -182,6 +186,10 @@ integrate.
 
 # 8. Event Lifecycle
 
+> **Decided by SOL-MOD21-006 §5:** DRAFT → PUBLISHED → ACTIVE (automatic) → COMPLETED, plus
+> CANCELLED. Rescheduling is an action. There is no reopening. "Copy this event" makes next
+> year's.
+
 The common Event lifecycle is:
 
 ```text
@@ -230,6 +238,9 @@ Historical lifecycle changes must remain auditable.
 ---
 
 # 10. Organizer
+
+> **Decided by SOL-MOD21-006 decision #6:** Kendra, Sakha / Sakha Asana, Patha Chakra and the
+> central Mahila Sangha. The Advisory Board organizes its meetings only. The wings come later.
 
 Organizer is an **Organization**.
 
@@ -586,6 +597,9 @@ This ownership separation is fundamental to the architecture.
 
 # 24. Authorization
 
+> **Decided by SOL-MOD21-006 §3:** `EVENT_VIEW` / `EVENT_MANAGE` / `EVENT_CONFIGURE` + admin
+> scope on the organizer. Any member sees published events and registers (login only).
+
 Event lifecycle actions use the common Administration/RBAC framework.
 
 The Event module does not create its own authorization system.
@@ -651,6 +665,8 @@ Audit remains owned by the centralized Audit Module.
 ---
 
 # 27. Notifications
+
+> **Decided by SOL-MOD21-006 §9:** in-app notices on the member's Events tab only.
 
 Event lifecycle changes may generate notifications.
 
@@ -921,6 +937,9 @@ phase is complete.
 ---
 
 # 40. Database Implementation Deferred
+
+> **Replaced by SOL-MOD21-006 §14 (also §41-42 here):** the database, API and UI are built in
+> Tier 8.
 
 This document does not authorize production database creation.
 

@@ -9,6 +9,9 @@
 #
 # Authority: SOL-ARCH-010 (DDL Creation Order),
 #            SOL-ARCH-011 (Bootstrap Architecture)
+# Version: 2.16 — Phase 11h2 Programmes & Events (Tier 8, SOL-MOD21-006): 11 P&E tables + Attendance's event_attendance
+#            BEFORE Finance (financial_scope.event_pk points at nss.event) and event_registration AFTER it (it points
+#            at nss.financial_transaction); + Phase 0 EVENT_* permissions patch; 121 tables (2026-12-12).
 # Version: 2.15 — comment-only: Phase 11i is 25 tables and the total 108 (Phase 11j User Guide, 3 tables, included) (2026-12-12).
 # Version: 2.14 — Phase 11i Finance (+ finance_sinking_reimbursement, finance_sinking_reimbursement_entry: the Sinking Fund reimbursement, FIN-BR-026) (2026-11-24).
 # Version: 2.13 — Phase 11i Finance (18 tables, 97 total; + finance_budget, finance_budget_line: the Kendra annual budget, FIN-BR-041) (2026-11-22).
@@ -89,6 +92,11 @@
 #              triggers + reference-data patch (GDR-010)
 #   Phase 11h— Live refresh DDL (1 table: live_change_marker + sequence live_change_seq;
 #              idempotent statement-level triggers on the watched tables)
+#   Phase 11h2— Programmes & Events DDL (Tier 8; 11 tables: programme_type, event_location, event,
+#              event_participant_type, event_day, event_session, event_history, event_attendance_marker,
+#              event_notice_seen, advisory_board_meeting, advisory_board_decision) + Attendance's
+#              event_attendance + guard triggers + reference data; event_registration (the 12th P&E
+#              table) runs at the end of Phase 11i, after the Finance tables it points at
 #   Phase 11i— Finance DDL (25 tables, listed in ddl/14_finance/README.md; the first: financial_year, financial_scope, fund_master, financial_account,
 #              finance_head, financial_transaction, financial_receipt, financial_payment, financial_transfer,
 #              upi_payment_request, finance_gateway_event — Module Finance, Tier 12)
@@ -127,13 +135,17 @@
 #             seed/00_bootstrap/09_finance_configure_permission_patch.sql (FINANCE_CONFIGURE)
 #             seed/00_bootstrap/10_sakha_treasurer_role_patch.sql (NSS_ERP_SAKHA_TREASURER: view + record, held by the seated Treasurer)
 #             seed/00_bootstrap/11_finance_admin_roles_patch.sql (NSS_ERP_SAKHA_FINANCE_ADMIN / NSS_ERP_KENDRA_FINANCE_ADMIN: assigned, set up scopes and funds)
+#             seed/00_bootstrap/13_event_permissions_patch.sql (EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants)
+#   Phase 11h2 ddl/16_programmes_events/13_programmes_events_guards.sql
+#             ddl/10_attendance/07_event_attendance_guard.sql
+#             seed/16_programmes_events/01_programmes_events_reference_data_patch.sql (EVT/VEN/ABD ids, participant types, programme types)
 #   Phase 11i seed/12_finance/01_finance_reference_data_patch.sql
 #             seed/12_finance/02_finance_head_templates_patch.sql
 #             seed/12_finance/04_finance_head_approval_patch.sql (pre-defined income heads skip approval; MEMBER_REIMBURSEMENT)
 #             seed/12_finance/05_fund_type_code_patch.sql (master category FUND_TYPE_CODE: the short code of each fund type, e.g. GEN, SINK)
 #             seed/12_finance/06_scope_type_code_patch.sql (master category SCOPE_TYPE_CODE: the short code of each scope type, e.g. ORG, EVT)
 #   Phase 13c ddl/13_audit_actor_fk/01_audit_actor_fk_patch.sql (FK on every *_by_sangha_sevi_pk, NOT VALID then VALIDATE)
-# Table count: 108 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11i,11j,14).
+# Table count: 121 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+13+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11h2 (12 P&E incl. event_registration + event_attendance),11i,11j,14).
 #
 # NOT executed:
 #   - database/seed/03_person/ (no seed data — Person data lives in
@@ -359,6 +371,8 @@ run_sql "finance configure permission patch" "${SEED_BASE}/00_bootstrap/09_finan
 run_sql "sakha treasurer role patch" "${SEED_BASE}/00_bootstrap/10_sakha_treasurer_role_patch.sql"
 run_sql "finance admin roles patch" "${SEED_BASE}/00_bootstrap/11_finance_admin_roles_patch.sql"
 run_sql "finance permissions revoke patch" "${SEED_BASE}/00_bootstrap/12_finance_permissions_revoke_patch.sql"
+# Idempotent patch (2026-12-12, Programmes & Events, SOL-MOD21-006 §3): EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants.
+run_sql "event permissions patch" "${SEED_BASE}/00_bootstrap/13_event_permissions_patch.sql"
 echo ""
 
 # -------------------------------------------------
@@ -757,6 +771,35 @@ run_ddl "live_change_marker" "live_change_marker" "${DDL_BASE}/12_live_refresh/0
 echo ""
 
 # -------------------------------------------------
+# Phase 11h2: Programmes & Events DDL (Tier 8, Module #21, SOL-MOD21-006 FROZEN 12-12-2026)
+# programme_type (FK festival_master) -> event_location (FK district) -> event (FK
+# programme_type, organization, event_location, festival_calendar_date) -> its children.
+# BEFORE Finance: Finance's financial_scope.event_pk points at nss.event. event_attendance is
+# Attendance-owned (ddl/10_attendance/06) but points at event / event_day, so it is built here.
+# event_registration points at nss.financial_transaction and is built at the END of Phase 11i.
+# The guards and the reference data are idempotent run_sql (every build). Placed before
+# Phase 12/14 so the writer grant and audit trigger cover these tables.
+# -------------------------------------------------
+echo -e "${CYAN}[Phase 11h2] Programmes & Events — DDL (11 tables + event_attendance; event_registration after Finance)${NC}"
+run_ddl "programme_type" "programme_type" "${DDL_BASE}/16_programmes_events/01_programme_type.sql"
+run_ddl "event_location" "event_location" "${DDL_BASE}/16_programmes_events/02_event_location.sql"
+run_ddl "event" "event" "${DDL_BASE}/16_programmes_events/03_event.sql"
+run_ddl "event_participant_type" "event_participant_type" "${DDL_BASE}/16_programmes_events/04_event_participant_type.sql"
+run_ddl "event_day" "event_day" "${DDL_BASE}/16_programmes_events/05_event_day.sql"
+run_ddl "event_session" "event_session" "${DDL_BASE}/16_programmes_events/06_event_session.sql"
+run_ddl "event_history" "event_history" "${DDL_BASE}/16_programmes_events/07_event_history.sql"
+run_ddl "event_attendance_marker" "event_attendance_marker" "${DDL_BASE}/16_programmes_events/08_event_attendance_marker.sql"
+run_ddl "event_notice_seen" "event_notice_seen" "${DDL_BASE}/16_programmes_events/09_event_notice_seen.sql"
+run_ddl "advisory_board_meeting" "advisory_board_meeting" "${DDL_BASE}/16_programmes_events/10_advisory_board_meeting.sql"
+run_ddl "advisory_board_decision" "advisory_board_decision" "${DDL_BASE}/16_programmes_events/11_advisory_board_decision.sql"
+run_ddl "event_attendance" "event_attendance" "${DDL_BASE}/10_attendance/06_event_attendance.sql"
+run_sql "programmes_events_guards" "${DDL_BASE}/16_programmes_events/13_programmes_events_guards.sql"
+# After the P&E guards: it reuses their nss.fn_event_day_matches_event().
+run_sql "event_attendance_guard" "${DDL_BASE}/10_attendance/07_event_attendance_guard.sql"
+run_sql "programmes_events reference data patch" "${SEED_BASE}/16_programmes_events/01_programmes_events_reference_data_patch.sql"
+echo ""
+
+# -------------------------------------------------
 # Phase 11i: Finance DDL (25 tables, Tier 12) — DRAFT, owner approval pending
 # financial_year (Depth 1) -> financial_scope (FK organization, financial_year)
 # -> fund_master -> financial_transaction (FK person, sangha_sevi)
@@ -803,6 +846,9 @@ run_sql "finance scope type code patch" "${SEED_BASE}/12_finance/06_scope_type_c
 # Sinking Fund reimbursement (FIN-BR-026): the SRB sequence, the SINKING_REIMBURSEMENT head template, the take-over disbursement purpose (after the tables above).
 run_sql "finance sinking reimbursement patch" "${SEED_BASE}/12_finance/07_sinking_reimbursement_patch.sql"
 run_sql "finance approval rule seed" "${SEED_BASE}/12_finance/08_finance_approval_rule_seed.sql"
+# Phase 11h2 (continued): the 12th Programmes & Events table, AFTER the Finance tables - a paid
+# registration records the booked nss.financial_transaction that confirmed it.
+run_ddl "event_registration" "event_registration" "${DDL_BASE}/16_programmes_events/12_event_registration.sql"
 # Live-refresh triggers (Phase 11h): applied HERE, after the last watched table (the Finance tables) exists. The file skips
 # tables that do not exist yet, so running it any earlier would leave the Finance tables without a trigger on a fresh build.
 run_sql "live_change_triggers" "${DDL_BASE}/12_live_refresh/02_live_change_triggers.sql"

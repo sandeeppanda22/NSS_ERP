@@ -1,13 +1,17 @@
 # NSS ERP — Programmes & Events Lifecycle
 
 **Document ID:** SOL-MOD21-003  
-**Version:** 0.1.0  
-**Status:** DRAFT — LIFECYCLE DESIGN  
+**Version:** 0.2.0  
+**Status:** DRAFT — LIFECYCLE DESIGN (aligned to SOL-MOD21-006)  
 **Parent Documents:**
 - SOL-EVT-001 — Programme & Event Domain Model
 - SOL-EVT-002 — Event Entity Reconciliation
 - SOL-MOD21-002 — Programmes & Events Logical ERD
 - SOL-MOD21-004 — Programmes & Events Business Rules
+
+> **Read with SOL-MOD21-006** (`06_programmes_events_owner_decisions.md`, FROZEN 12-12-2026).
+> The owner's build decisions are frozen there. Where this draft differs, SOL-MOD21-006 wins.
+> Each section it replaces carries a "Replaced" note below.
 
 **Parent System:** Nilachala Saraswata Sangha ERP
 
@@ -124,6 +128,9 @@ PUBLISHED
 ---
 
 # 5. Lifecycle States
+
+> **Frozen by SOL-MOD21-006 §5.1:** these five states are the final vocabulary. There is no
+> RESCHEDULED state.
 
 The common conceptual states are:
 
@@ -260,6 +267,10 @@ The Event remains subject to:
 
 # 12. PUBLISHED → ACTIVE
 
+> **Replaced by SOL-MOD21-006 §5.1:** automatic on the start date. The app has no scheduler,
+> so the server moves due events whenever events are read or written. It is audited as a
+> system action.
+
 Transition:
 
 ```text
@@ -329,6 +340,9 @@ A completed Event remains available for:
 
 # 16. Post-Completion Corrections
 
+> **Replaced by SOL-MOD21-006 §5.3:** text corrections only, with a reason. The status and
+> dates never change.
+
 A completed Event shall not be freely editable.
 
 Where a correction is required:
@@ -342,6 +356,10 @@ Exact correction workflow remains PENDING.
 ---
 
 # 17. Cancellation
+
+> **Replaced by SOL-MOD21-006 §5.1:** cancellation is from DRAFT, PUBLISHED or ACTIVE, with a
+> reason required. It is final. Members still see a cancelled published event, with its
+> reason.
 
 Cancellation is a terminal business outcome for an Event that will not
 proceed or has been stopped.
@@ -411,6 +429,13 @@ This follows the project's general historical-preservation principles.
 ---
 
 # 21. Rescheduling
+
+> **Replaced by SOL-MOD21-006 §5.2 (covers §21-25 here):** rescheduling is an action while
+> PUBLISHED or ACTIVE, with a reason.
+> - The status follows the new dates.
+> - Days are rebuilt, and a day with attendance cannot be dropped.
+> - Registrations stay, and registrants are notified in-app.
+> - Finance is untouched.
 
 Rescheduling changes the planned Event schedule while preserving the
 Event's logical identity.
@@ -716,6 +741,9 @@ The exact history implementation remains PENDING.
 
 # 39. Authorization
 
+> **Replaced by SOL-MOD21-006 §3 (covers §39-40 here):** every transition needs `EVENT_MANAGE`
+> + admin scope on the organizer. There is no approval chain.
+
 Lifecycle transitions consume the Administration/RBAC framework.
 
 Conceptually:
@@ -757,6 +785,10 @@ Exact RBAC permission codes remain PENDING.
 
 # 41. Notification Hooks
 
+> **Replaced by SOL-MOD21-006 §9:** in-app notices are read from `event_history`. These are
+> PUBLISHED, RESCHEDULED and CANCELLED for everyone, plus the member's own registration
+> changes.
+
 Lifecycle transitions may generate notifications.
 
 | Lifecycle Event             | Possible Notification |
@@ -772,6 +804,10 @@ The actual notification policy is outside this lifecycle document.
 ---
 
 # 42. Attendance Hook
+
+> **Made specific by SOL-MOD21-006 §7:** Attendance's `event_attendance` records PRESENT per
+> event or per day, walk-ins included. It is marked by the event's named markers or the
+> organizer's admins, from the first day until 7 days after COMPLETED.
 
 Potential lifecycle integration:
 
@@ -792,6 +828,12 @@ Attendance records remain owned by the Attendance Module.
 ---
 
 # 43. Finance Hook
+
+> **Made specific by SOL-MOD21-006 §8 / §6:**
+> - `financial_scope.event_pk` links the event, and "Set up collection" reuses
+>   `POST /finance/events`.
+> - A paid registration becomes CONFIRMED when Finance books the member's payment on the
+>   event's head.
 
 Potential lifecycle integration:
 
@@ -1121,6 +1163,8 @@ business rule.
 
 # 60. Reopening
 
+> **Decided by SOL-MOD21-006 decision #4:** there is no reopening of COMPLETED or CANCELLED.
+
 Whether a cancelled or completed Event can be reopened is **PENDING**.
 
 If future business rules permit reopening, it must:
@@ -1182,6 +1226,8 @@ document.
 ---
 
 # 64. Pending Decisions
+
+> **Closed by SOL-MOD21-006** (owner, 12-12-2026).
 
 The following lifecycle decisions remain OPEN:
 

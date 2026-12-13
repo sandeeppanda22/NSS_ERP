@@ -1,10 +1,14 @@
 # NSS ERP — Programmes & Events Table Design
 
 **Document ID:** SOL-MOD21-005  
-**Version:** 0.1.0  
-**Status:** DRAFT — TABLE DESIGN  
+**Version:** 0.2.0  
+**Status:** DRAFT — TABLE DESIGN (aligned to SOL-MOD21-006)  
 **Module:** Programmes & Events  
 **Module Number:** 21
+
+> **Read with SOL-MOD21-006** (`06_programmes_events_owner_decisions.md`, FROZEN 12-12-2026).
+> Its section 13 is the build's table list: 12 P&E tables, Attendance's `event_attendance`, and
+> `financial_scope.event_pk`. Where this draft differs, SOL-MOD21-006 wins.
 
 ---
 
@@ -95,6 +99,12 @@ The common Event design must not duplicate these domains.
 ---
 
 # 4. Candidate Table Inventory
+
+> **Replaced by SOL-MOD21-006 §13.** The build has 12 P&E tables: `programme_type`,
+> `event_location`, `event`, `event_participant_type`, `event_day`, `event_session`,
+> `event_history`, `event_registration`, `event_attendance_marker`, `event_notice_seen`,
+> `advisory_board_meeting` and `advisory_board_decision`. It also has the Attendance-owned
+> `event_attendance` and the Finance column `financial_scope.event_pk`.
 
 The current logical candidate table inventory is:
 
@@ -297,6 +307,9 @@ Organization and is separate from Event Location.
 
 # 12. Event Location
 
+> **Decided by SOL-MOD21-006 decision #7:** a reusable venue list (`VEN<n>`). Each event has
+> one venue, and each `event_day` may have its own.
+
 ## 12.1 Purpose
 
 `event_location` represents the physical/geographical place associated
@@ -479,6 +492,10 @@ The common table represents common Event session identity only.
 
 # 19. event_history
 
+> **Name fixed by SOL-MOD21-006 §5.7:** `event_history` (not `event_status_history`). Its
+> actions are CREATED, PUBLISHED, STARTED, RESCHEDULED, CANCELLED, COMPLETED, CORRECTED and
+> COPIED, each with old/new values, a reason, the actor and the time.
+
 ## 19.1 Purpose
 
 `event_history` is the candidate historical record for significant Event
@@ -533,6 +550,10 @@ history.
 ---
 
 # 21. Financial Scope
+
+> **Decided by SOL-MOD21-006 §8:** `financial_scope` gains a nullable `event_pk` (FK `event`,
+> scope type EVENT only, at most one ACTIVE per event) in its CREATE TABLE. A full rebuild is
+> needed, and P&E builds before Finance.
 
 Financial Scope is **not owned by Programme & Events**.
 
@@ -621,6 +642,10 @@ The Event provides context to Attendance.
 ---
 
 # 25. Attendance Integration
+
+> **Decided by SOL-MOD21-006 §7:** Attendance owns `event_attendance` (`ddl/10_attendance/`).
+> It refers to the event and optionally the day, records PRESENT only, and walk-ins are
+> allowed.
 
 Logical relationship:
 
@@ -742,6 +767,9 @@ table is frozen at this stage.
 ---
 
 # 31. Authentication and Authorization
+
+> **Decided by SOL-MOD21-006 §3:** three new permissions, `EVENT_VIEW`, `EVENT_MANAGE` and
+> `EVENT_CONFIGURE`, plus admin scope on the organizer.
 
 Programme & Events consumes common Authentication and Administration.
 
@@ -933,6 +961,9 @@ is universally unique.
 
 # 40. Event Code
 
+> **Replaced by SOL-MOD21-006 decision #8:** `event_id` is `EVT<n>` from `next_id()`,
+> unpadded (the project rule), not `EVT-0001`.
+
 An Event may require a stable business identifier.
 
 The exact format is PENDING.
@@ -1004,6 +1035,9 @@ requires additional independent entities or business rules.
 ---
 
 # 44. Notification Ownership
+
+> **Decided by SOL-MOD21-006 §9:** in-app only. Notices are read from `event_history`, plus
+> `event_notice_seen` (one row per member). No general notification module is built.
 
 The Programme & Events tables shall not create a duplicate notification
 system.
@@ -1116,6 +1150,9 @@ activity.
 ---
 
 # 50. Physical Table Decisions Still Pending
+
+> **Closed by SOL-MOD21-006** (owner, 12-12-2026). The DDL is written from its §13 in
+> `database/ddl/16_programmes_events/`.
 
 The following remain PENDING:
 

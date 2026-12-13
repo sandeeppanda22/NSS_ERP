@@ -27,6 +27,10 @@
 # Finance (Tier 12, 2026-11-10): Phase 11i (25 tables, 108 total with Phase 11j) + the FINANCE_* permissions patch (Phase 0) and the Finance
 # reference-data patch (after Phase 11i) are mirrored below from 02_build.sh, same order.
 #
+# Programmes & Events (Tier 8, 2026-12-12, SOL-MOD21-006): Phase 11h2 (11 P&E tables + Attendance's event_attendance,
+# BEFORE Finance) and event_registration (after the Finance tables), + the EVENT_* permissions patch (Phase 0):
+# 121 tables. Mirrored from 02_build.sh, same order. Needs a FULL rebuild (financial_scope gains event_pk).
+#
 # Existence-gated bootstrap (Version 3.0, 2026-10-05) —
 # "only genuinely new tables are ever created or seeded; a
 # table that already exists is never dropped, re-created, or
@@ -171,7 +175,7 @@
 #
 # Keep phase order in sync with database/scripts/02_build.sh
 # if it changes. Verified identical on 2026-11-09: every DDL/seed/patch file
-# below is run in the same order as 02_build.sh (108 tables at 2026-12-12; Phase 11i Finance added; Phase 11g
+# below is run in the same order as 02_build.sh (121 tables at 2026-12-12; Phase 11h2 Programmes & Events and Phase 11i Finance added; Phase 11g
 # Assets & Property + the ASSET_* permissions patch added 2026-11-02; Phase 11h
 # live-refresh change marker added 2026-11-03; Phase 13c audit-actor FK patch;
 # the Aadhaar audit-trigger redaction ships inside the audit trigger file, which
@@ -188,7 +192,9 @@
 # them), registration_claim legacy-member patch, governance nomination
 # re-file index, Sakha Asana governing-body patch, attendance live-version
 # index, organization_reparent_step source-role patch, Assets & Property
-# permissions patch, guard triggers and reference-data patch.
+# permissions patch, guard triggers and reference-data patch, and the
+# Programmes & Events permissions patch, guard triggers (incl. the event
+# attendance guard) and reference-data patch.
 #
 # Render/Neon notes for the objects above:
 #   - Functions (fn_next_sakha_local_number, fn_assert_sevi_has_home_affiliation,
@@ -359,6 +365,8 @@ run_sql "finance configure permission patch" "${SEED_BASE}/00_bootstrap/09_finan
 run_sql "sakha treasurer role patch" "${SEED_BASE}/00_bootstrap/10_sakha_treasurer_role_patch.sql"
 run_sql "finance admin roles patch" "${SEED_BASE}/00_bootstrap/11_finance_admin_roles_patch.sql"
 run_sql "finance permissions revoke patch" "${SEED_BASE}/00_bootstrap/12_finance_permissions_revoke_patch.sql"
+# Idempotent patch (2026-12-12, Programmes & Events, SOL-MOD21-006 §3): EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants.
+run_sql "event permissions patch" "${SEED_BASE}/00_bootstrap/13_event_permissions_patch.sql"
 
 echo ""
 echo "--- Phase 1: Foundation — DDL (14 tables) ---"
@@ -598,6 +606,25 @@ echo "--- Phase 11h: Live refresh — DDL (1 table: live_change_marker + idempot
 run_ddl "live_change_marker" "live_change_marker" "${DDL_BASE}/12_live_refresh/01_live_change_marker.sql"
 
 echo ""
+echo "--- Phase 11h2: Programmes & Events — DDL (11 tables + event_attendance, BEFORE Finance; event_registration after the Finance tables) ---"
+run_ddl "programme_type" "programme_type" "${DDL_BASE}/16_programmes_events/01_programme_type.sql"
+run_ddl "event_location" "event_location" "${DDL_BASE}/16_programmes_events/02_event_location.sql"
+run_ddl "event" "event" "${DDL_BASE}/16_programmes_events/03_event.sql"
+run_ddl "event_participant_type" "event_participant_type" "${DDL_BASE}/16_programmes_events/04_event_participant_type.sql"
+run_ddl "event_day" "event_day" "${DDL_BASE}/16_programmes_events/05_event_day.sql"
+run_ddl "event_session" "event_session" "${DDL_BASE}/16_programmes_events/06_event_session.sql"
+run_ddl "event_history" "event_history" "${DDL_BASE}/16_programmes_events/07_event_history.sql"
+run_ddl "event_attendance_marker" "event_attendance_marker" "${DDL_BASE}/16_programmes_events/08_event_attendance_marker.sql"
+run_ddl "event_notice_seen" "event_notice_seen" "${DDL_BASE}/16_programmes_events/09_event_notice_seen.sql"
+run_ddl "advisory_board_meeting" "advisory_board_meeting" "${DDL_BASE}/16_programmes_events/10_advisory_board_meeting.sql"
+run_ddl "advisory_board_decision" "advisory_board_decision" "${DDL_BASE}/16_programmes_events/11_advisory_board_decision.sql"
+run_ddl "event_attendance" "event_attendance" "${DDL_BASE}/10_attendance/06_event_attendance.sql"
+run_sql "programmes_events_guards" "${DDL_BASE}/16_programmes_events/13_programmes_events_guards.sql"
+# After the P&E guards: it reuses their nss.fn_event_day_matches_event().
+run_sql "event_attendance_guard" "${DDL_BASE}/10_attendance/07_event_attendance_guard.sql"
+run_sql "programmes_events reference data patch" "${SEED_BASE}/16_programmes_events/01_programmes_events_reference_data_patch.sql"
+
+echo ""
 echo "--- Phase 11i: Finance — DDL (25 tables, Tier 12; the first: financial_year, financial_scope, fund_master, financial_transaction, financial_receipt, financial_payment, financial_transfer) ---"
 run_ddl "financial_year" "financial_year" "${DDL_BASE}/14_finance/01_financial_year.sql"
 run_ddl "financial_scope" "financial_scope" "${DDL_BASE}/14_finance/02_financial_scope.sql"
@@ -636,6 +663,9 @@ run_sql "finance fund type code patch" "${SEED_BASE}/12_finance/05_fund_type_cod
 run_sql "finance scope type code patch" "${SEED_BASE}/12_finance/06_scope_type_code_patch.sql"
 run_sql "finance sinking reimbursement patch" "${SEED_BASE}/12_finance/07_sinking_reimbursement_patch.sql"
 run_sql "finance approval rule seed" "${SEED_BASE}/12_finance/08_finance_approval_rule_seed.sql"
+# Phase 11h2 (continued): the 12th Programmes & Events table, AFTER the Finance tables - a paid
+# registration records the booked nss.financial_transaction that confirmed it.
+run_ddl "event_registration" "event_registration" "${DDL_BASE}/16_programmes_events/12_event_registration.sql"
 # Live-refresh triggers (Phase 11h): applied HERE, after the last watched table (the Finance tables) exists. The file skips
 # tables that do not exist yet, so running it any earlier would leave the Finance tables without a trigger on a fresh build.
 # Idempotent, runs EVERY deploy: the watched-table list may grow; must run after every table it names exists.

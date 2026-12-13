@@ -7,6 +7,9 @@
 # modules only.
 #
 # Authority: SOL-ARCH-010, SOL-ARCH-011
+# Version: 2.16 - Phase 11h2 Programmes & Events (Tier 8, SOL-MOD21-006): 11 P&E tables + Attendance's event_attendance
+#            BEFORE Finance (financial_scope.event_pk points at nss.event) and event_registration AFTER it (it points
+#            at nss.financial_transaction); + Phase 0 EVENT_* permissions patch; 121 tables (2026-12-12).
 # Version: 2.15 - comment-only: Phase 11i is 25 tables and the total 108 (Phase 11j User Guide, 3 tables, included) (2026-12-12).
 # Version: 2.10 - Phase 11i Finance (12 tables, 91 total; + disbursement authority) + Phase 0 FINANCE_* permissions patch + Finance reference-data patch (2026-11-10);
 #          desk-checked by analogy with 02_build.sh only (no PowerShell host available).
@@ -83,6 +86,11 @@
 #              triggers + reference-data patch (GDR-010)
 #   Phase 11h- Live refresh DDL (1 table: live_change_marker + sequence live_change_seq;
 #              idempotent statement-level triggers on the watched tables)
+#   Phase 11h2- Programmes & Events DDL (Tier 8; 11 tables: programme_type, event_location, event,
+#              event_participant_type, event_day, event_session, event_history, event_attendance_marker,
+#              event_notice_seen, advisory_board_meeting, advisory_board_decision) + Attendance's
+#              event_attendance + guard triggers + reference data; event_registration (the 12th P&E
+#              table) runs at the end of Phase 11i, after the Finance tables it points at
 #   Phase 11i- Finance DDL (25 tables, listed in ddl/14_finance/README.md; the first: financial_year, financial_scope, fund_master, financial_account,
 #              finance_head, financial_transaction, financial_receipt, financial_payment, financial_transfer,
 #              upi_payment_request, finance_gateway_event — Module Finance, Tier 12)
@@ -118,7 +126,11 @@
 #             ddl/11_assets_property/09_asset_custodian_org_type_function.sql
 #             seed/11_assets_property/01_assets_property_reference_data_patch.sql
 #             ddl/11_assets_property/12_assets_property_terminal_custody_patch.sql
-# Table count: 108 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11i,11j,14).
+#   Phase 0   seed/00_bootstrap/13_event_permissions_patch.sql (EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants)
+#   Phase 11h2 ddl/16_programmes_events/13_programmes_events_guards.sql
+#             ddl/10_attendance/07_event_attendance_guard.sql
+#             seed/16_programmes_events/01_programmes_events_reference_data_patch.sql (EVT/VEN/ABD ids, participant types, programme types)
+# Table count: 121 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+13+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11h2 (12 P&E incl. event_registration + event_attendance),11i,11j,14).
 #
 # NOT executed:
 #   - database/seed/03_person/ (no seed data - Person data lives in
@@ -329,6 +341,8 @@ Invoke-Sql "finance configure permission patch" "$SeedBase\00_bootstrap\09_finan
 Invoke-Sql "sakha treasurer role patch" "$SeedBase\00_bootstrap\10_sakha_treasurer_role_patch.sql"
 Invoke-Sql "finance admin roles patch" "$SeedBase\00_bootstrap\11_finance_admin_roles_patch.sql"
 Invoke-Sql "finance permissions revoke patch" "$SeedBase\00_bootstrap\12_finance_permissions_revoke_patch.sql"
+# Idempotent patch (2026-12-12, Programmes & Events, SOL-MOD21-006 §3): EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants.
+Invoke-Sql "event permissions patch" "$SeedBase\00_bootstrap\13_event_permissions_patch.sql"
 Write-Host ""
 
 # Phase 1: Foundation DDL
@@ -676,6 +690,31 @@ Invoke-Ddl "live_change_marker" "live_change_marker" "$DdlBase\12_live_refresh\0
 Write-Host ""
 
 # -------------------------------------------------
+# Phase 11h2: Programmes & Events DDL (Tier 8, Module #21, SOL-MOD21-006 FROZEN 12-12-2026)
+# Same order and placement as 02_build.sh Phase 11h2: BEFORE Finance (financial_scope.event_pk
+# points at nss.event); event_attendance is Attendance-owned but built here; event_registration
+# points at nss.financial_transaction and is built at the END of Phase 11i.
+# -------------------------------------------------
+Write-Host "[Phase 11h2] Programmes & Events - DDL (11 tables + event_attendance; event_registration after Finance)" -ForegroundColor Cyan
+Invoke-Ddl "programme_type" "programme_type" "$DdlBase\16_programmes_events\01_programme_type.sql"
+Invoke-Ddl "event_location" "event_location" "$DdlBase\16_programmes_events\02_event_location.sql"
+Invoke-Ddl "event" "event" "$DdlBase\16_programmes_events\03_event.sql"
+Invoke-Ddl "event_participant_type" "event_participant_type" "$DdlBase\16_programmes_events\04_event_participant_type.sql"
+Invoke-Ddl "event_day" "event_day" "$DdlBase\16_programmes_events\05_event_day.sql"
+Invoke-Ddl "event_session" "event_session" "$DdlBase\16_programmes_events\06_event_session.sql"
+Invoke-Ddl "event_history" "event_history" "$DdlBase\16_programmes_events\07_event_history.sql"
+Invoke-Ddl "event_attendance_marker" "event_attendance_marker" "$DdlBase\16_programmes_events\08_event_attendance_marker.sql"
+Invoke-Ddl "event_notice_seen" "event_notice_seen" "$DdlBase\16_programmes_events\09_event_notice_seen.sql"
+Invoke-Ddl "advisory_board_meeting" "advisory_board_meeting" "$DdlBase\16_programmes_events\10_advisory_board_meeting.sql"
+Invoke-Ddl "advisory_board_decision" "advisory_board_decision" "$DdlBase\16_programmes_events\11_advisory_board_decision.sql"
+Invoke-Ddl "event_attendance" "event_attendance" "$DdlBase\10_attendance\06_event_attendance.sql"
+Invoke-Sql "programmes_events_guards" "$DdlBase\16_programmes_events\13_programmes_events_guards.sql"
+# After the P&E guards: it reuses their nss.fn_event_day_matches_event().
+Invoke-Sql "event_attendance_guard" "$DdlBase\10_attendance\07_event_attendance_guard.sql"
+Invoke-Sql "programmes_events reference data patch" "$SeedBase\16_programmes_events\01_programmes_events_reference_data_patch.sql"
+Write-Host ""
+
+# -------------------------------------------------
 # Phase 11i: Finance DDL (25 tables, Tier 12) - DRAFT, owner approval pending
 # Same order and placement as 02_build.sh Phase 11i.
 # -------------------------------------------------
@@ -717,6 +756,9 @@ Invoke-Sql "finance fund type code patch" "$SeedBase\12_finance\05_fund_type_cod
 Invoke-Sql "finance scope type code patch" "$SeedBase\12_finance\06_scope_type_code_patch.sql"
 Invoke-Sql "finance sinking reimbursement patch" "$SeedBase\12_finance\07_sinking_reimbursement_patch.sql"
 Invoke-Sql "finance approval rule seed" "$SeedBase\12_finance\08_finance_approval_rule_seed.sql"
+# Phase 11h2 (continued): the 12th Programmes & Events table, AFTER the Finance tables - a paid
+# registration records the booked nss.financial_transaction that confirmed it.
+Invoke-Ddl "event_registration" "event_registration" "$DdlBase\16_programmes_events\12_event_registration.sql"
 # Live-refresh triggers (Phase 11h): applied HERE, after the last watched table (the Finance tables) exists. The file skips
 # tables that do not exist yet, so running it any earlier would leave the Finance tables without a trigger on a fresh build.
 Invoke-Sql "live_change_triggers" "$DdlBase\12_live_refresh\02_live_change_triggers.sql"
