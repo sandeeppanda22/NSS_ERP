@@ -18,7 +18,7 @@ schema_report() {
     local before="$1" after="$2" limit="${3:-40}"
     awk -F'|' -v limit="${limit}" '
         function plural(n, w) { return (n > 0 ? "+" : "") n " " w (n == 1 || n == -1 ? "" : "s") }
-        FNR == NR { bc[$1] = $2; bk[$1] = $3; bi[$1] = $4; bt[$1] = $5; had[$1] = 1; nb++; next }
+        FILENAME == ARGV[1] { bc[$1] = $2; bk[$1] = $3; bi[$1] = $4; bt[$1] = $5; had[$1] = 1; nb++; next }
         {
             na++
             if (!($1 in had)) { created[++nc] = $1; next }
