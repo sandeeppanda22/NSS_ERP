@@ -422,6 +422,7 @@ class FestivalDate(BaseModel):
 
 class Festival(BaseModel):
     festival_master_pk: UUID
+    festival_code: str
     festival_name: str
     is_erp_reference_date: bool
 

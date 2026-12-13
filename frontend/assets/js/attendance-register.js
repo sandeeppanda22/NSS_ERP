@@ -68,6 +68,20 @@
         return denom > 0 ? Math.round(present / denom * 100) : null;
     }
 
+    /**
+     * THE live-register poll delay (ms), shared by every live attendance register - the weekly Sangha Puja one below and
+     * the Programmes & Events one (event-register.js, owner 12-12-2026: "use this for all types of attendance marker").
+     * Errors back off 4/8/16/30 s (never shorter than a 429's Retry-After); otherwise ACTIVE_MS while there was activity
+     * in the last IDLE_AFTER_MS, else IDLE_MS. Pure.
+     */
+    function livePollDelay(failures, msSinceActivity, retryAfterMs) {
+        if (failures > 0) {
+            const back = LIVE_POLL.BACKOFF_MS[Math.min(failures, LIVE_POLL.BACKOFF_MS.length) - 1];
+            return Math.max(back, retryAfterMs || 0);
+        }
+        return msSinceActivity >= LIVE_POLL.IDLE_AFTER_MS ? LIVE_POLL.IDLE_MS : LIVE_POLL.ACTIVE_MS;
+    }
+
     function attendanceRegisterMixin() {
         return {
             // ── Permissions ────────────────────────────────────────────
@@ -622,15 +636,9 @@
                 this._attPollActivityAt = Date.now();
             },
 
-            // The next delay (ms). Errors back off 4/8/16/30 s (never shorter
-            // than a 429's Retry-After); otherwise ACTIVE_MS while there was
-            // activity in the last IDLE_AFTER_MS, else IDLE_MS.
+            // The next delay (ms): the shared livePollDelay() above (LIVE_POLL policy).
             _attPollDelay(failures, msSinceActivity, retryAfterMs) {
-                if (failures > 0) {
-                    const back = LIVE_POLL.BACKOFF_MS[Math.min(failures, LIVE_POLL.BACKOFF_MS.length) - 1];
-                    return Math.max(back, retryAfterMs || 0);
-                }
-                return msSinceActivity >= LIVE_POLL.IDLE_AFTER_MS ? LIVE_POLL.IDLE_MS : LIVE_POLL.ACTIVE_MS;
+                return livePollDelay(failures, msSinceActivity, retryAfterMs);
             },
 
             _attStartPolling() {
@@ -792,6 +800,7 @@
      */
     window.NSSAttendanceRegister = {
         LIVE_POLL,
+        livePollDelay,
         registerAttendancePercentage,
         install(target) {
             const descriptors = Object.getOwnPropertyDescriptors(attendanceRegisterMixin());

@@ -1,0 +1,289 @@
+"""
+Programmes & Events screens (Tier 8; SOL-MOD21-006, §17 / §18) - DB-free: source parsing of admin.html / dashboard.html and the
+three scripts (events-admin.js, events-member.js, event-register.js), plus the pure helpers run under node. Nothing is opened in a
+browser.
+"""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from api.schemas.events import (Collection, DecisionResponse, EventDetail, EventSummary, MyRegistration, Notice, ProgrammeTypeResponse,
+                                VenueResponse)
+from api.services import event_service as ES
+
+FE = Path(__file__).resolve().parents[2] / "frontend"
+JS = FE / "assets" / "js"
+ADMIN_HTML = (FE / "admin.html").read_text(encoding="utf-8")
+DASH_HTML = (FE / "dashboard.html").read_text(encoding="utf-8")
+ADMIN_JS = (JS / "admin.js").read_text(encoding="utf-8")
+DASH_JS = (JS / "dashboard.js").read_text(encoding="utf-8")
+EVT_ADMIN = (JS / "events-admin.js").read_text(encoding="utf-8")
+EVT_MEMBER = (JS / "events-member.js").read_text(encoding="utf-8")
+EVT_REG = (JS / "event-register.js").read_text(encoding="utf-8")
+ATT_REG = (JS / "attendance-register.js").read_text(encoding="utf-8")
+CONFIG = (JS / "nss-config.js").read_text(encoding="utf-8")
+BADGES = (FE / "assets" / "css" / "badges.css").read_text(encoding="utf-8")
+NODE = shutil.which("node")
+
+
+def _between(text: str, start: str, end: str) -> str:
+    i = text.index(start)
+    return text[i:text.index(end, i)]
+
+
+def _admin_events() -> str:
+    return _between(ADMIN_HTML, "VIEW: Programmes & Events (Tier 8", "<!-- /evtEvents -->")
+
+
+def _admin_venues() -> str:
+    return _between(ADMIN_HTML, "VIEW: Event venues", "<!-- /evtVenues -->")
+
+
+def _admin_types() -> str:
+    return _between(ADMIN_HTML, "VIEW: Programme types", "<!-- /evtTypes -->")
+
+
+def _admin_all() -> str:
+    return _between(ADMIN_HTML, "VIEW: Programmes & Events (Tier 8", "<!-- /evtTypes -->")
+
+
+def _member() -> str:
+    return _between(DASH_HTML, "<!-- ── Events (Programmes & Events", "<!-- ── Pranami (Finance")
+
+
+def _defined(*sources: str, prefix: str) -> set:
+    out = set()
+    for src in sources:
+        out |= set(re.findall(rf"\b({prefix}[A-Za-z]*)\s*[(:]", src)) | set(re.findall(rf"\bget ({prefix}[A-Za-z]*)\(", src))
+    return out
+
+
+class TestWiring:
+    def test_both_pages_load_the_scripts_after_the_attendance_register(self):
+        for html, mixin in ((ADMIN_HTML, "events-admin.js"), (DASH_HTML, "events-member.js")):
+            att = html.index('<script src="/assets/js/attendance-register.js"></script>')
+            reg = html.index('<script src="/assets/js/event-register.js"></script>')
+            mix = html.index(f'<script src="/assets/js/{mixin}"></script>')
+            assert att < reg < mix                                   # the register's poller reads NSSAttendanceRegister.LIVE_POLL
+            assert html.index('<script src="/assets/js/nss-config.js"></script>') < mix       # LEVELS reads NSS at load time
+
+    def test_the_mixins_are_installed_innermost_so_their_host_hooks_win(self):
+        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsAdmin.install({" in ADMIN_JS
+        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsMember.install({" in DASH_JS
+        for js, name in ((EVT_ADMIN, "admin"), (EVT_MEMBER, "member")):
+            assert "_evrShown()" in js, name
+        assert "_evrShown() { return true; }" in EVT_REG                     # the register's default, overridden by both hosts
+
+    def test_admin_tabs_have_titles_loaders_and_an_area(self):
+        for tab in ("evtEvents", "evtVenues", "evtTypes"):
+            assert re.search(rf'{tab}: "[^"]+"', ADMIN_JS), tab
+            assert re.search(rf"{tab}: \(\) => this\.can(View|Configure)Events && this\.evtEnterTab\(\"{tab}\"\)", ADMIN_JS), tab
+            assert re.search(rf"{tab}: \{{ reload: \(h\) => h\.evtLiveReload\(\), busy: \(h\) => h\.evtLiveBusy\(\) \}}", ADMIN_JS), tab
+            assert f"evtEnterTab('{tab}')" in ADMIN_HTML, tab
+        assert 'if (/^evt[A-Z]/.test(tab)) return "events";' in ADMIN_JS
+        assert "events: this.canViewEvents," in ADMIN_JS
+        assert "&& !this.canViewEvents) {" in ADMIN_JS                       # an events-only admin is not sent to /dashboard
+
+    def test_programme_types_need_event_configure_in_the_sidebar(self):
+        nav = _between(ADMIN_HTML, "Programmes & Events group", "Audit & Diagnostics group")
+        assert '<template x-if="canViewEvents">' in nav
+        assert nav.index('<template x-if="canConfigureEvents">') < nav.index("evtEnterTab('evtTypes')")
+
+    def test_member_tab_has_a_title_a_nav_item_and_a_notice_badge(self):
+        assert 'events: "Events"' in DASH_JS
+        assert "switchTab('events')" in DASH_HTML and 'x-text="evmUnseenCount()"' in DASH_HTML
+        assert "this._loadEventNoticeCount()" in DASH_JS
+
+
+class TestLiveFeed:
+    EVENT_TABLES = {"programme_type", "event_location", "event", "event_participant_type", "event_day", "event_session", "event_history",
+                    "event_registration", "advisory_board_meeting", "advisory_board_decision"}
+
+    def test_every_event_table_on_the_feed_reaches_an_admin_tab(self):
+        from api.routers.live import LIVE_FEED_TABLES
+
+        block = _between(ADMIN_JS, "// LIVE_TABLE_TABS:begin", "// LIVE_TABLE_TABS:end")
+        assert self.EVENT_TABLES <= set(LIVE_FEED_TABLES)
+        for table in self.EVENT_TABLES:
+            assert re.search(rf"\n    {table}: \[[^\]]*\"evt", block), table
+
+    def test_attendance_stays_off_the_feed(self):
+        from api.routers.live import LIVE_FEED_TABLES
+
+        assert "event_attendance" not in LIVE_FEED_TABLES and "event_attendance_marker" not in LIVE_FEED_TABLES
+
+    def test_the_member_page_follows_its_events_and_the_badge_in_the_background(self):
+        block = _between(DASH_JS, "// LIVE_TABLE_TABS:begin", "// LIVE_TABLE_TABS:end")
+        for table in ("event", "event_history", "event_registration"):
+            assert re.search(rf"\n    {table}: \[[^\]]*\"eventsBadge\"", block), table
+        assert re.search(r"eventsBadge: \{ background: true, reload: \(h\) => h\._loadEventNoticeCount\(\)", DASH_JS)
+
+
+class TestPanelsAgreeWithTheMixinsAndTheApi:
+    def test_every_admin_identifier_is_defined(self):
+        panel = _admin_all()
+        used = set(re.findall(r"\b(evt[A-Z][A-Za-z]*)\b", panel)) - {"evtEvents", "evtVenues", "evtTypes"}
+        assert used - _defined(EVT_ADMIN, prefix="evt") == set()
+        used_r = set(re.findall(r"\b(evr[A-Z][A-Za-z]*)\b", panel))
+        assert used_r - _defined(EVT_REG, prefix="evr") == set()
+
+    def test_every_member_identifier_is_defined(self):
+        panel = _member()
+        assert set(re.findall(r"\b(evm[A-Z][A-Za-z]*)\b", panel)) - _defined(EVT_MEMBER, prefix="evm") == set()
+        assert set(re.findall(r"\b(evr[A-Z][A-Za-z]*)\b", panel)) - _defined(EVT_REG, prefix="evr") == set()
+        state = set(re.findall(r"\b([a-zA-Z]+):", EVT_MEMBER[EVT_MEMBER.index("evm: {"):EVT_MEMBER.index("},", EVT_MEMBER.index("evm: {"))]))
+        assert set(re.findall(r"\bevm\.([a-zA-Z]+)", panel)) <= state
+
+    @pytest.mark.parametrize("pattern,model", [
+        (r"\bevtSelected\.([a-z_]+)", EventDetail),
+        (r"\bevm\.detail\.([a-z_]+)", EventDetail),
+        (r"\bevtSelected\.collection\.([a-z_]+)", Collection),
+        (r"\bevm\.detail\.my_registration\.([a-z_]+)", MyRegistration),
+    ])
+    def test_the_fields_read_off_an_event_exist_in_the_api_model(self, pattern, model):
+        text = _admin_all() + _member()
+        fields = set(re.findall(pattern, text))
+        assert fields and fields <= set(model.model_fields), fields - set(model.model_fields)
+
+    def test_the_list_rows_notices_decisions_venues_and_types_read_real_fields(self):
+        member = _member()
+        lists = _between(member, "<!-- Upcoming / past events -->", "<!-- One event -->")
+        assert set(re.findall(r"\be\.([a-z_]+)", lists)) <= set(EventSummary.model_fields)
+        assert set(re.findall(r"\bn\.([a-z_]+)", member)) <= set(Notice.model_fields)
+        decisions = _between(member, "<!-- Decisions assigned to me", "<!-- ── Pranami") if "<!-- ── Pranami" in member else member[member.index("<!-- Decisions assigned to me"):]
+        assert set(re.findall(r"\bd\.([a-z_]+)", decisions)) <= set(DecisionResponse.model_fields)
+        mine = _between(member, "<!-- My registrations -->", "<!-- Notices -->")
+        assert set(re.findall(r"\br\.([a-z_]+)", mine)) <= set(MyRegistration.model_fields)
+        assert set(re.findall(r"\bv\.([a-z_]+)", _admin_venues())) <= set(VenueResponse.model_fields)
+        assert set(re.findall(r"\bt\.([a-z_]+)", _admin_types())) <= set(ProgrammeTypeResponse.model_fields)
+        admin_list = _between(_admin_events(), "<!-- Events list -->", "<!-- One event -->")
+        assert set(re.findall(r"\be\.([a-z_]+)", admin_list)) <= set(EventSummary.model_fields)
+
+    def test_the_mixins_call_only_routes_the_routers_have(self):
+        from api.routers.attendance import router as att_router
+        from api.routers.events import router
+
+        norm = lambda p: re.sub(r"\{[^}]+\}", "{x}", p)                     # noqa: E731
+        # a ${...} not right after "/" is a query-string suffix (e.g. the venue search), not part of the path
+        path_of = lambda lit: norm(re.sub(r"\$\{[^}]+\}", "{x}", re.sub(r"(?<!/)\$\{.*$", "", lit)))    # noqa: E731
+        paths = {norm(r.path.replace("/api/v1/events", "")) for r in router.routes}
+        for src in (EVT_ADMIN, EVT_MEMBER):
+            for lit in set(re.findall(r"`\$\{API\}([^`?]*)", src)):
+                assert path_of(lit) in paths, lit
+        att = {norm(r.path) for r in att_router.routes}
+        for src in (EVT_ADMIN, EVT_REG):
+            for lit in set(re.findall(r"`(/api/v1/attendance/events/[^`?]*)", src)):
+                assert path_of(lit) in att, lit
+
+
+class TestTheRulesShownAreTheServers:
+    def test_status_labels_and_badges_cover_every_server_value(self):
+        for name, values in (("EVENT_STATUS_LABELS", ES.STATUSES), ("EVENT_STATUS_BADGE_MAP", ES.STATUSES),
+                             ("EVENT_REGISTRATION_LABELS", ES.REGISTRATION_STATUSES), ("EVENT_REGISTRATION_BADGE_MAP", ES.REGISTRATION_STATUSES),
+                             ("EVENT_DECISION_LABELS", ES.DECISION_STATUSES), ("EVENT_DECISION_BADGE_MAP", ES.DECISION_STATUSES),
+                             ("EVENT_HISTORY_LABELS", ES.HISTORY_ACTIONS), ("EVENT_NOTICE_LABELS", ES.NOTICE_ACTIONS)):
+            block = _between(CONFIG, f"{name}:", "}")
+            for v in values:
+                assert re.search(rf"\b{v}:", block), (name, v)
+
+    def test_badges_reuse_existing_classes(self):
+        for cls in set(re.findall(r'"(badge-[a-z-]+)"', _between(CONFIG, "EVENT_STATUS_LABELS", "eventStatusLabel("))):
+            assert f".{cls}" in BADGES, cls
+
+    def test_the_organizer_levels_match_the_server_and_never_offer_the_advisory_board(self):
+        assert 'const LEVELS = ["KENDRA", ...NSS.SAKHA_LIKE_ORG_TYPES, "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA"];' in EVT_ADMIN
+        assert ES.DEFAULT_ORGANIZER_TYPES[0] == "KENDRA" and ES.DEFAULT_ORGANIZER_TYPES[-4:] == ("ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA")
+        assert "ADVISORY_BOARD" not in re.search(r"const LEVEL_LABELS = \{.*?\};", EVT_ADMIN, re.S).group(0)
+        assert 'filter((c) => c !== "ADVISORY_BOARD")' in EVT_ADMIN
+
+    def test_a_new_event_starts_with_the_creators_own_organization(self):
+        body = _between(EVT_ADMIN, "evtOpenCreate() {", "evtOpenEdit()")
+        assert "this.evtRef.default_organizer" in body and "f.organizer.selected = {" in body
+
+    def test_buttons_follow_the_servers_flags(self):
+        panel = _admin_events()
+        assert "if (!e || !e.can_manage) return {};" in EVT_ADMIN
+        assert 'x-show="evtSelected.can_manage"' in panel and "evtMoves.publish" in panel
+        assert "evtCanSetUpCollection" in panel and "this.canConfigureFinance" in EVT_ADMIN
+        assert 'x-show="evtIsMeeting && evtCanSeeMinutes"' in panel
+        member = _member()
+        assert "evm.detail.registration_problem" in member and 'x-show="evm.detail.can_mark"' in member
+
+    def test_a_fee_is_paid_on_the_pranami_tab(self):
+        assert 'evmPay() { this.switchTab("pranami"); }' in EVT_MEMBER
+
+    def test_csp_safe_markup(self):
+        for text in (_admin_all(), _member()):
+            assert not re.search(r"\son[a-z]+=", text)
+            assert 'x-init="init()"' not in text
+            assert "<script" not in text
+
+    def test_calendar_dates_on_the_admin_page_never_go_through_the_time_format(self):
+        # admin.js's formatDate() prints a DATE AND TIME; a plain date must use NSS.formatDate.
+        assert not re.search(r"[^.]formatDate\(", _admin_all())
+
+
+class TestTheSharedLiveRegister:
+    def test_it_uses_the_puja_registers_poll_policy_and_conflict_contract(self):
+        assert "NSSAttendanceRegister.LIVE_POLL.ACTIVE_MS" in EVT_REG and "NSSAttendanceRegister.livePollDelay(" in EVT_REG
+        assert "_attPollDelay" in ATT_REG and "livePollDelay(" in _between(ATT_REG, "_attPollDelay", "}")
+        assert "expected_version" in EVT_REG and "overwrite" in EVT_REG and "409" in EVT_REG
+        assert "If-None-Match" in EVT_REG and "since" in EVT_REG
+
+    def test_whole_event_and_per_day_marks_are_both_offered(self):
+        assert 'const WHOLE = "WHOLE";' in EVT_REG and "get evrDayOptions()" in EVT_REG
+
+
+@pytest.mark.skipif(NODE is None, reason="node not available")
+class TestUnderNode:
+    def _run(self, src: str, body: str):
+        script = f"""
+        const window = {{}}; const document = {{ addEventListener() {{}}, removeEventListener() {{}} }}; const localStorage = {{}};
+        {src}
+        {body}
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        return json.loads(done.stdout.strip().splitlines()[-1])
+
+    def test_register_rows_merge_registered_members_with_walk_ins(self):
+        out = self._run("const NSS = {};" + EVT_REG, """
+            const R = window.NSSEventRegister;
+            const rows = R.registerRows(
+                [{ sangha_sevi_pk: "b", member_name: "Bina", participant_type_name: "Participant" },
+                 { sangha_sevi_pk: "a", member_name: "Asha", participant_type_name: "Volunteer" }],
+                [{ sangha_sevi_pk: "a", member_name: "Asha" }, { sangha_sevi_pk: "c", sangha_sevi_id: "SS9", member_name: "Chitra", sakha_name: "X" }]);
+            console.log(JSON.stringify({ names: rows.map(r => r.member_name), walkIn: rows.map(r => r.walkIn),
+                keyWhole: R.key("a", null), keyDay: R.key("a", "d1") }));
+        """)
+        assert out == {"names": ["Asha", "Bina", "Chitra"], "walkIn": [False, False, True], "keyWhole": "a|WHOLE", "keyDay": "a|d1"}
+
+    def test_merge_marks_keeps_the_newest_and_reports_what_changed(self):
+        out = self._run("const NSS = {};" + EVT_REG, """
+            const R = window.NSSEventRegister, map = {};
+            const first = R.mergeMarks(map, [{ key: "a|WHOLE", version: "2026-12-13T10:00:00Z", is_active: true }]);
+            const same = R.mergeMarks(map, [{ key: "a|WHOLE", version: "2026-12-13T10:00:00Z", is_active: true }]);
+            const older = R.mergeMarks(map, [{ key: "a|WHOLE", version: "2026-12-13T09:00:00Z", is_active: false }]);
+            const newer = R.mergeMarks(map, [{ key: "a|WHOLE", version: "2026-12-13T11:00:00Z", is_active: false }]);
+            console.log(JSON.stringify({ first, same, older, newer, active: map["a|WHOLE"].is_active }));
+        """)
+        assert out == {"first": ["a|WHOLE"], "same": [], "older": [], "newer": ["a|WHOLE"], "active": False}
+
+    def test_the_poll_delay_is_the_puja_policy(self):
+        out = self._run(ATT_REG, """
+            const D = window.NSSAttendanceRegister.livePollDelay;
+            console.log(JSON.stringify([D(0, 0, 0), D(0, 59999, 0), D(0, 60000, 0), D(1, 0, 0), D(2, 0, 0), D(3, 0, 0), D(4, 0, 0), D(9, 0, 0), D(1, 0, 20000)]));
+        """)
+        assert out == [2000, 2000, 10000, 4000, 8000, 16000, 30000, 30000, 20000]
+
+    def test_config_labels_and_date_range(self):
+        out = self._run(CONFIG, """
+            console.log(JSON.stringify([NSS.eventDateRange("2026-12-01", "2026-12-03"), NSS.eventDateRange("2026-12-01", "2026-12-01"),
+                NSS.eventDateRange("", ""), NSS.eventStatusLabel("PUBLISHED"), NSS.eventRegistrationLabel("PENDING_PAYMENT"),
+                NSS.eventStatusBadgeClass("NOPE")]));
+        """)
+        assert out == ["1 Dec 2026 – 3 Dec 2026", "1 Dec 2026", "", "Published", "Waiting for payment", "badge-muted"]

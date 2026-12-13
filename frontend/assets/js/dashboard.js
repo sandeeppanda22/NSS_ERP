@@ -163,6 +163,7 @@ const TAB_LABELS = {
     sendApplication: "Applications",
     pendingItems: "Pending Items",
     pranami: "Pranami",
+    events: "Events",
     finApprovals: "Finance approvals",
     attendanceRegister: "Attendance Register",
     memberDirectory: "Member Directory",
@@ -377,6 +378,16 @@ const LIVE_TABLE_TABS = {
     finance_transfer_approval_step: ["finApprovals"],
     finance_approval_rule_change: ["finApprovals"],
     finance_transaction_bill: ["finApprovals"],
+    // Programmes & Events (Tier 8): published events, my registrations, notices (read from the history) and decisions assigned to me.
+    // (event_attendance / event_attendance_marker are not on the feed: the register polls on its own, like the weekly one.)
+    event: ["events", "eventsBadge"],
+    event_history: ["events", "eventsBadge"],
+    event_registration: ["events", "eventsBadge"],
+    event_day: ["events"],
+    event_session: ["events"],
+    event_location: ["events"],
+    event_participant_type: ["events"],
+    advisory_board_decision: ["events"],
 };
 // LIVE_TABLE_TABS:end
 
@@ -414,6 +425,10 @@ const LIVE_REFRESH_CONFIG = {
         pranami: { reload: (h) => h._loadPranami({ silent: true }), busy: () => false },
         // Finance approvals: not reloaded while a decision is being sent.
         finApprovals: { reload: (h) => h._loadFinApprovals({ silent: true }), busy: (h) => !!h.finApprovals.acting },
+        // Programmes & Events: the open list / event re-read in place; held back while a registration is being sent or
+        // unsaved attendance marks are on screen. The badge (unseen notices) refreshes even when the tab is not open.
+        events: { reload: (h) => h._loadEvents({ silent: true }), busy: (h) => !!h.evm.acting || (h.evrDirtyCount || 0) > 0 },
+        eventsBadge: { background: true, reload: (h) => h._loadEventNoticeCount() },
 
         // ── Batch 2 ──
         // Personal: person, addresses, own membership record and family. Busy while the
@@ -461,7 +476,10 @@ function dashboardApp() {
     // property defined below, which is how `_afterAttendanceSaved` wins.
     // NSSLiveRefresh.install() adds the shared live-refresh poller (one
     // /live/changes poll per open page; LIVE_REFRESH_CONFIG above says what to re-run).
-    return NSSLiveRefresh.install(NSSAttendanceRegister.install({
+    // NSSEventsMember.install() adds the Events tab (events-member.js, Programmes & Events) and NSSEventRegister.install() the
+    // shared live event-attendance register (event-register.js) for the events the member is named to mark; the Events mixin
+    // goes first so its `_evrShown` host hook wins.
+    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsMember.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1630,6 +1648,8 @@ function dashboardApp() {
                 // nothing pending — safe for every user) or, for the claims
                 // count, internally gated on canApproveRegistrations.
                 this._loadPendingItems();
+                // The Events tab's badge: notices not seen yet (login-only; safe for every user).
+                this._loadEventNoticeCount();
 
                 // Live refresh: one /live/changes poll for this page (live-refresh.js).
                 this.liveStart();
@@ -5833,6 +5853,9 @@ function dashboardApp() {
                     if (!this.person) this._fetchPersonalDetail();
                 } else if (tab === "pranami") {
                     this._loadPranami();
+                } else if (tab === "events") {
+                    this._loadEvents();
+                    this._loadEventNoticeCount();
                 } else if (tab === "finApprovals") {
                     this._loadFinApprovals();
                 } else if (tab === "advisoryBoard") {
@@ -6534,5 +6557,5 @@ function dashboardApp() {
 
             return data[field] ?? "—";
         },
-    }), LIVE_REFRESH_CONFIG);
+    }))), LIVE_REFRESH_CONFIG);
 }

@@ -479,6 +479,50 @@ const NSS = {
         return this.ASSET_CUSTODIANSHIP_BADGE_MAP[status] || "badge-muted";
     },
 
+    // ── Programmes & Events (Tier 8, SOL-MOD21-006) ───────────────────
+    // Fixed values (the server's api/services/event_service.py is the authority and the DDL CHECKs back it),
+    // so labels and badge classes live here, once, for the admin console and the member dashboard alike.
+    // Badges reuse existing classes (badges.css) - nothing new to style.
+    EVENT_STATUS_LABELS: {
+        DRAFT: "Draft", PUBLISHED: "Published", ACTIVE: "Active", COMPLETED: "Completed", CANCELLED: "Cancelled",
+    },
+    EVENT_STATUS_BADGE_MAP: {
+        DRAFT: "badge-muted", PUBLISHED: "badge-status-proposed", ACTIVE: "badge-status-active",
+        COMPLETED: "badge-status-approved", CANCELLED: "badge-status-cancelled",
+    },
+    EVENT_REGISTRATION_LABELS: {
+        REGISTERED: "Registered", PENDING_PAYMENT: "Waiting for payment", CONFIRMED: "Confirmed", CANCELLED: "Cancelled",
+    },
+    EVENT_REGISTRATION_BADGE_MAP: {
+        REGISTERED: "badge-status-active", PENDING_PAYMENT: "badge-status-lapsed", CONFIRMED: "badge-status-approved",
+        CANCELLED: "badge-status-cancelled",
+    },
+    EVENT_DECISION_LABELS: { OPEN: "Open", DONE: "Done" },
+    EVENT_DECISION_BADGE_MAP: { OPEN: "badge-status-proposed", DONE: "badge-status-approved" },
+    // History actions and notices, in plain words.
+    EVENT_HISTORY_LABELS: {
+        CREATED: "Created", PUBLISHED: "Published", STARTED: "Started (its first day came)", RESCHEDULED: "Rescheduled",
+        CANCELLED: "Cancelled", COMPLETED: "Completed", CORRECTED: "Corrected", COPIED: "Copied from another event",
+    },
+    EVENT_NOTICE_LABELS: {
+        PUBLISHED: "New event", RESCHEDULED: "Dates changed", CANCELLED: "Cancelled",
+        REGISTRATION_CONFIRMED: "Your registration is confirmed", REGISTRATION_CANCELLED: "Your registration was cancelled",
+    },
+
+    eventStatusLabel(status) { return this.EVENT_STATUS_LABELS[status] || this.codeLabel(status); },
+    eventStatusBadgeClass(status) { return this.EVENT_STATUS_BADGE_MAP[status] || "badge-muted"; },
+    eventRegistrationLabel(status) { return this.EVENT_REGISTRATION_LABELS[status] || this.codeLabel(status); },
+    eventRegistrationBadgeClass(status) { return this.EVENT_REGISTRATION_BADGE_MAP[status] || "badge-muted"; },
+    eventDecisionLabel(status) { return this.EVENT_DECISION_LABELS[status] || this.codeLabel(status); },
+    eventDecisionBadgeClass(status) { return this.EVENT_DECISION_BADGE_MAP[status] || "badge-muted"; },
+    eventHistoryLabel(action) { return this.EVENT_HISTORY_LABELS[action] || this.codeLabel(action); },
+    eventNoticeLabel(kind) { return this.EVENT_NOTICE_LABELS[kind] || this.codeLabel(kind); },
+    // "10 Jan 2027" or "10 Jan 2027 – 12 Jan 2027" (a calendar date never goes through a time format).
+    eventDateRange(start, end) {
+        if (!start) return "";
+        return !end || end === start ? this.formatDate(start) : `${this.formatDate(start)} – ${this.formatDate(end)}`;
+    },
+
     // ── Finance (Tier 12) ──────────────────────────────────────────────
     // Lifecycle statuses of a financial year / scope / fund / transaction /
     // receipt / payment / transfer (SOL-FIN-005). Fixed values (not master

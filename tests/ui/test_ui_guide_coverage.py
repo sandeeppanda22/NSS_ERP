@@ -86,8 +86,9 @@ ADMIN_HAS_A_TOPIC = {
 }
 
 # Screens whose guide topics are still to be written. Remove a key from here when its topic is added.
-MEMBER_STILL_TO_WRITE = set()
-ADMIN_STILL_TO_WRITE = set()
+# Programmes & Events (Tier 8, 13-12-2026): screens built; the guide topics are still to be written.
+MEMBER_STILL_TO_WRITE = {"events"}
+ADMIN_STILL_TO_WRITE = {"evtEvents", "evtVenues", "evtTypes"}
 
 
 def _label_keys(js_file, const_name):

@@ -223,7 +223,7 @@ def reference(user: UserContext = Depends(get_current_user), conn=Depends(get_co
         participant_types = ES.rows(cur)
         cur.execute(_PROGRAMME_TYPE_SELECT + " ORDER BY LOWER(pt.programme_type_name)")
         programme_types = ES.rows(cur)
-        cur.execute("SELECT festival_master_pk, festival_name, is_erp_reference_date FROM nss.festival_master "
+        cur.execute("SELECT festival_master_pk, festival_code, festival_name, is_erp_reference_date FROM nss.festival_master "
                     "WHERE is_active = TRUE ORDER BY display_order, festival_name")
         festivals = ES.rows(cur)
         cur.execute(

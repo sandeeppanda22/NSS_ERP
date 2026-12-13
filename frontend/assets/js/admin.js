@@ -97,6 +97,7 @@ const ADMIN_TAB_LABELS = {
     finOverview: "Finance Overview", finStructure: "Finance Years & Scopes", finFunds: "Finance Funds", finBudget: "Kendra Annual Budget", finAudit: "Kendra Annual Audit", finRules: "Finance Approval Rules", finSinking: "Sinking Fund Dues", finTransactions: "Finance Transactions", finTransfers: "Finance Transfers",
     finCollections: "UPI Collections", finSetup: "Finance Heads",
     auditEvents: "System Event Log", liveMarkers: "Live Change Markers",
+    evtEvents: "Programmes & Events", evtVenues: "Event Venues", evtTypes: "Programme Types",
 };
 
 // LIVE_TABLE_TABS:begin
@@ -156,6 +157,17 @@ const LIVE_TABLE_TABS = {
     finance_transfer_approval_step: ["finTransfers"],
     finance_approval_policy: ["finSetup"],
     upi_payment_request_line: ["finCollections"],
+    // Programmes & Events (Tier 8). Event ATTENDANCE stays off the feed (like the weekly puja): the register polls its own endpoint.
+    programme_type: ["evtTypes", "evtEvents"],
+    event_location: ["evtVenues", "evtEvents"],
+    event: ["evtEvents", "evtTypes", "evtVenues"],
+    event_participant_type: ["evtEvents"],
+    event_day: ["evtEvents"],
+    event_session: ["evtEvents"],
+    event_history: ["evtEvents"],
+    event_registration: ["evtEvents"],
+    advisory_board_meeting: ["evtEvents"],
+    advisory_board_decision: ["evtEvents"],
     // ── Batch 2 ──
     // Users tab + user detail. user_account's login churn (last_login_at, failed-login
     // counters, locked_until) never bumps its marker (ignored-column trigger), so a login
@@ -251,6 +263,9 @@ const LIVE_REFRESH_CONFIG = {
         finTransfers: { reload: (h) => h.finLiveReload(), busy: (h) => h.finLiveBusy() },
         finSetup: { reload: (h) => h.finLiveReload(), busy: (h) => h.finLiveBusy() },
         finCollections: { reload: (h) => h.finLiveReload(), busy: (h) => h.finLiveBusy() },
+        evtEvents: { reload: (h) => h.evtLiveReload(), busy: (h) => h.evtLiveBusy() },
+        evtVenues: { reload: (h) => h.evtLiveReload(), busy: (h) => h.evtLiveBusy() },
+        evtTypes: { reload: (h) => h.evtLiveReload(), busy: (h) => h.evtLiveBusy() },
 
         // ── Batch 2 ──
         // Busy = a modal, inline editor or Profile Details editor of that tab is open.
@@ -340,7 +355,10 @@ function adminApp() {
     // endpoints, not the live feed.
     // NSSLiveRefresh.install() adds the shared live-refresh poller (one
     // /live/changes poll per open page; LIVE_REFRESH_CONFIG above says what to re-run).
-    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install({
+    // NSSEventsAdmin.install() adds the Programmes & Events tabs (events-admin.js, Tier 8); NSSEventRegister.install() the shared
+    // live event-attendance register (event-register.js), also used by the member dashboard. events-admin is installed first so
+    // its `_evrShown` host hook wins over the register's default.
+    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsAdmin.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1734,6 +1752,9 @@ function adminApp() {
                     finCollections: () => this.canViewFinance && this.finEnterTab("finCollections"),
                     auditEvents: () => this.canViewAudit && this.auditEventsEnter(),
                     liveMarkers: () => this.canViewAudit && this.liveMarkersEnter(),
+                    evtEvents: () => this.canViewEvents && this.evtEnterTab("evtEvents"),
+                    evtVenues: () => this.canViewEvents && this.evtEnterTab("evtVenues"),
+                    evtTypes: () => this.canConfigureEvents && this.evtEnterTab("evtTypes"),
             };
         },
 
@@ -1744,6 +1765,7 @@ function adminApp() {
             if (tab === "properties" || tab === "assets") return "assets";
             if (tab === "auditEvents" || tab === "liveMarkers") return "audit";
             if (tab === "correspondence") return "correspondence";
+            if (/^evt[A-Z]/.test(tab)) return "events";
             if (/^att[A-Z]/.test(tab)) return "attendance";
             if (/^gov[A-Z]/.test(tab)) return "governance";
             return null;
@@ -1752,6 +1774,7 @@ function adminApp() {
             const may = {
                 finance: this.canViewFinance, assets: this.canViewAssets, audit: this.canViewAudit,
                 correspondence: this.canViewCorrespondence, attendance: this.canViewAttendance, governance: this.canViewGovernance,
+                events: this.canViewEvents,
             }[this._tabArea(tab)];
             return may ? (this._tabLoaders()[tab] || null) : null;
         },
@@ -1768,7 +1791,7 @@ function adminApp() {
             // ASSET_VIEW/ASSET_MANAGE (Assets & Property) also qualifies: Report
             // Viewer holds neither ADMIN_* nor GOVERNANCE_*, and gets an
             // Assets-&-Property-only panel.
-            if (!this.canViewFinance && !this.hasGeneralAdminAccess && !this.canViewGovernance && !this.canViewAssets && !this.canViewAudit) {
+            if (!this.canViewFinance && !this.hasGeneralAdminAccess && !this.canViewGovernance && !this.canViewAssets && !this.canViewAudit && !this.canViewEvents) {
                 window.location.href = "/dashboard";
                 return;
             }
@@ -1820,6 +1843,9 @@ function adminApp() {
                 // is built from the organization tree + the ORGANIZATION_TYPE
                 // catalogue (ORGANIZATION_VIEW / FOUNDATION_VIEW, both granted to it).
                 const corrOnly = govHash === "correspondence" && this.canViewCorrespondence;
+                // Programmes & Events (EVENT_VIEW / MANAGE): the landing tab of a holder with nothing else in this list.
+                const eventsLanding = !this.canViewGovernance && !this.canViewAssets && !this.canViewFinance && !this.canViewAudit && this.canViewEvents;
+                if (eventsLanding) { await this.evtEnterTab("evtEvents"); return; }
                 if (this.canViewCorrespondence && !assetsLanding && !auditLanding && !financeLanding) {
                     await Promise.all([this.fetchOrganizations(), this.loadOrgTypes()]);
                 }
@@ -9687,5 +9713,5 @@ function adminApp() {
                 f.saving = false;
             }
         },
-    }))))))))))), LIVE_REFRESH_CONFIG);
+    }))))))))))))), LIVE_REFRESH_CONFIG);
 }

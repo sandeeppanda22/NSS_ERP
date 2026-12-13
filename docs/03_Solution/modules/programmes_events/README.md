@@ -90,4 +90,7 @@ Two frozen boundaries carry over:
   attendance endpoints in `api/routers/attendance.py`. See `docs/03_Solution/api/API_CONTRACT.md`.
 - Both were verified in a throwaway database with the full build: the whole backend test suite passes. Neither has
   run against the project database yet.
-- **Screens:** not started.
+- **Screens** written (13-12-2026): the admin console's "Programmes & Events" group (Events, Venues, Programme Types)
+  in `frontend/assets/js/events-admin.js`, the member dashboard's "Events" tab in `events-member.js`, and one live
+  attendance register for both in `event-register.js`. Checked by `tests/ui/test_ui_events.py` (source and node
+  checks only). **Never opened in a browser.** No User Guide text yet.

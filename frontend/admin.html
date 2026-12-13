@@ -26,6 +26,8 @@
     <script src="/assets/js/nss-datepicker.js"></script>
     <script src="/assets/js/nss-combobox.js"></script>
     <script src="/assets/js/attendance-register.js"></script>
+    <script src="/assets/js/event-register.js"></script>
+    <script src="/assets/js/events-admin.js"></script>
     <script src="/assets/js/assets-property.js"></script>
     <script src="/assets/js/finance.js"></script>
     <script src="/assets/js/finance-setup.js"></script>
@@ -966,6 +968,48 @@
                                 </svg>
                                 Heads &amp; Accounts
                             </a>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <!-- ── Programmes & Events group (collapsible, Tier 8; SOL-MOD21-006) ──
+                 EVENT_VIEW / EVENT_MANAGE (canViewEvents): events of the organizations in the admin's scope, venues;
+                 Programme Types only with EVENT_CONFIGURE. Logic: events-admin.js + event-register.js. -->
+            <template x-if="canViewEvents">
+                <div>
+                    <div class="nav-divider"></div>
+                    <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('events')">
+                        <span>Programmes &amp; Events</span>
+                        <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('events') }"
+                             xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                        </svg>
+                    </button>
+                    <template x-if="!isNavGroupCollapsed('events')">
+                        <div>
+                            <a class="nav-item" :class="{ active: activeTab === 'evtEvents' }" @click="evtEnterTab('evtEvents')">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                                </svg>
+                                Events
+                            </a>
+                            <a class="nav-item" :class="{ active: activeTab === 'evtVenues' }" @click="evtEnterTab('evtVenues')">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                                </svg>
+                                Venues
+                            </a>
+                            <template x-if="canConfigureEvents">
+                                <a class="nav-item" :class="{ active: activeTab === 'evtTypes' }" @click="evtEnterTab('evtTypes')">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z" />
+                                    </svg>
+                                    Programme Types
+                                </a>
+                            </template>
                         </div>
                     </template>
                 </div>
@@ -11140,6 +11184,786 @@
                         </div>
 
                     </div><!-- /Finance -->
+
+                    <!-- ═══════════════════════════════════════════
+                         VIEW: Programmes & Events (Tier 8; SOL-MOD21-006) - logic: events-admin.js, the live attendance
+                         register: event-register.js (shared with the member dashboard). The server checks EVENT_* + admin
+                         scope on the organizer; the buttons follow the event's can_manage / can_mark flags.
+                         ═══════════════════════════════════════════ -->
+                    <div x-show="activeTab === 'evtEvents' && canViewEvents" x-cloak>
+                        <div class="alert-msg alert-success" x-show="evtNotice" x-text="evtNotice" style="margin-bottom:0.75rem;"></div>
+
+                        <!-- Create / edit form -->
+                        <template x-if="evtForm.show">
+                            <div class="data-card">
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title" x-text="evtForm.mode === 'create' ? 'New event' : 'Edit event'"></h2>
+                                    <button class="btn-action" @click="evtCancelForm()">Close</button>
+                                </div>
+                                <div style="padding: 0.75rem 1.25rem;">
+                                    <div class="form-grid-2">
+                                        <div class="form-group">
+                                            <label class="form-label">Programme type</label>
+                                            <select class="nss-select" x-model="evtForm.programme_type_pk" @change="evtFormTypeChanged()" :disabled="!evtForm.draft">
+                                                <option value="">Choose…</option>
+                                                <template x-for="t in evtProgrammeTypes" :key="t.programme_type_pk">
+                                                    <option :value="t.programme_type_pk" x-text="t.programme_type_name"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Event name</label>
+                                            <input type="text" class="form-input" x-model="evtForm.event_name" maxlength="200">
+                                        </div>
+                                        <div class="form-group typeahead-wrap" x-show="!evtFormIsMeeting">
+                                            <label class="form-label">Organizer</label>
+                                            <input type="text" class="form-input" x-model="evtForm.organizer.query" @input="corrOnOrgQueryInput(evtForm.organizer)"
+                                                   :disabled="!evtForm.draft" placeholder="Search an organization…" autocomplete="off">
+                                            <div class="typeahead-menu" x-show="evtForm.organizer.results.length > 0">
+                                                <template x-for="org in evtForm.organizer.results" :key="org.organization_pk">
+                                                    <div class="typeahead-item" @click="corrSelectOrg(evtForm.organizer, org)">
+                                                        <span x-text="org.organization_name"></span>
+                                                        <span class="meta" x-text="org.type_name || org.type_code"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                            <p class="form-hint">Your own organization is chosen for you; change it if another organizes the event.</p>
+                                        </div>
+                                        <div class="form-group" x-show="evtFormIsMeeting">
+                                            <label class="form-label">Organizer</label>
+                                            <p class="form-hint">The Advisory Board (set automatically for its meetings).</p>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Venue</label>
+                                            <select class="nss-select" x-model="evtForm.event_location_pk">
+                                                <option value="">Not set</option>
+                                                <template x-for="v in evtVenues" :key="v.event_location_pk">
+                                                    <option :value="v.event_location_pk" x-text="v.location_name"></option>
+                                                </template>
+                                            </select>
+                                            <a class="link-action" style="font-size:0.78rem;" @click="evtOpenVenue(null)">+ New venue</a>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Festival (optional)</label>
+                                            <select class="nss-select" :value="evtForm.festival_calendar_date_pk" @change="evtFestivalPicked($event.target.value)">
+                                                <option value="">None</option>
+                                                <template x-for="d in evtFestivalDates" :key="d.festival_calendar_date_pk">
+                                                    <option :value="d.festival_calendar_date_pk" :selected="d.festival_calendar_date_pk === evtForm.festival_calendar_date_pk"
+                                                            x-text="d.festival_name + ' - ' + NSS.formatDate(d.observed_date)"></option>
+                                                </template>
+                                            </select>
+                                            <a class="link-action" style="font-size:0.78rem;" x-show="canManageEvents" @click="evtOpenFestival()">+ Add a festival date</a>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Starts</label>
+                                            <input type="date" class="form-input" x-model="evtForm.start_date" :disabled="!evtForm.draft">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Ends (empty = one day)</label>
+                                            <input type="date" class="form-input" x-model="evtForm.end_date" :disabled="!evtForm.draft">
+                                            <p class="form-hint" x-show="!evtForm.draft">Use Reschedule to change the dates of a published event.</p>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Description</label>
+                                        <textarea class="form-input" rows="3" x-model="evtForm.description" maxlength="5000"></textarea>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Who may register</label>
+                                        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                                            <template x-for="p in evtParticipantTypes" :key="p.code">
+                                                <label style="display:flex; gap:0.3rem; align-items:center; font-size:0.85rem;">
+                                                    <input type="checkbox" :checked="evtForm.participant_type_codes.includes(p.code)" @change="evtToggleParticipantType(p.code)">
+                                                    <span x-text="p.name"></span>
+                                                </label>
+                                            </template>
+                                        </div>
+                                    </div>
+                                    <div class="form-grid-2">
+                                        <label style="display:flex; gap:0.4rem; align-items:center; font-size:0.85rem;">
+                                            <input type="checkbox" x-model="evtForm.registration_open"> Members may register
+                                        </label>
+                                        <div class="form-group" x-show="evtForm.registration_open">
+                                            <label class="form-label">Registration closes on (optional)</label>
+                                            <input type="date" class="form-input" x-model="evtForm.registration_closes_on">
+                                        </div>
+                                        <label class="flex" style="gap:0.4rem; align-items:center; font-size:0.85rem;" x-show="evtForm.registration_open">
+                                            <input type="checkbox" x-model="evtForm.registration_needs_payment"> Registration needs a fee (set up the collection afterwards)
+                                        </label>
+                                    </div>
+                                    <div class="alert-msg alert-error" x-show="evtForm.error" x-text="evtForm.error" style="margin-top:0.5rem;"></div>
+                                    <div style="display:flex; gap:0.6rem; margin-top:0.75rem;">
+                                        <button class="btn-action primary" :disabled="evtForm.saving || !evtForm.programme_type_pk || !evtForm.event_name.trim() || !evtForm.start_date"
+                                                @click="evtSubmitForm()" x-text="evtForm.saving ? 'Saving…' : (evtForm.mode === 'create' ? 'Create draft' : 'Save')"></button>
+                                        <button class="btn-action" @click="evtCancelForm()">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Add a festival date (shared by the form) -->
+                        <template x-if="evtFestival.show">
+                            <div class="data-card">
+                                <div class="data-card-header"><h2 class="data-card-title">Add a festival date</h2></div>
+                                <div style="padding: 0.75rem 1.25rem;">
+                                    <div class="form-grid-2">
+                                        <div class="form-group">
+                                            <label class="form-label">Festival</label>
+                                            <select class="nss-select" x-model="evtFestival.festival_master_pk">
+                                                <option value="">A new festival…</option>
+                                                <template x-for="f in evtFestivals" :key="f.festival_master_pk"><option :value="f.festival_master_pk" x-text="f.festival_name"></option></template>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" x-show="!evtFestival.festival_master_pk">
+                                            <label class="form-label">New festival's name</label>
+                                            <input type="text" class="form-input" x-model="evtFestival.festival_name" maxlength="150">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Year</label>
+                                            <input type="number" class="form-input" x-model="evtFestival.calendar_year" min="2000" max="2100">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Date</label>
+                                            <input type="date" class="form-input" x-model="evtFestival.observed_date">
+                                        </div>
+                                    </div>
+                                    <p class="form-hint">The festivals the system's own rules use (such as Dola Purnima) are kept by the Administrator, not here.</p>
+                                    <div class="alert-msg alert-error" x-show="evtFestival.error" x-text="evtFestival.error"></div>
+                                    <div style="display:flex; gap:0.6rem; margin-top:0.5rem;">
+                                        <button class="btn-action primary" :disabled="evtFestival.saving || !evtFestival.observed_date || (!evtFestival.festival_master_pk && !evtFestival.festival_name.trim())"
+                                                @click="evtSaveFestival()" x-text="evtFestival.saving ? 'Saving…' : 'Add'"></button>
+                                        <button class="btn-action" @click="evtFestival.show = false">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Events list -->
+                        <div class="data-card" x-show="!evtSelected && !evtForm.show">
+                            <div class="data-card-header">
+                                <h2 class="data-card-title">Events <span class="count-chip" x-text="evtTotal"></span></h2>
+                                <button class="btn-action primary" x-show="canManageEvents" @click="evtOpenCreate()">+ New event</button>
+                            </div>
+                            <div style="padding: 0.75rem 1.25rem;">
+                                <div class="dir-toolbar">
+                                    <div class="form-group">
+                                        <label class="form-label">Search</label>
+                                        <input type="text" class="form-input" x-model="evtFilter.q" @keydown.enter="evtApplyFilters()" placeholder="Name or ID…">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Status</label>
+                                        <select class="nss-select" x-model="evtFilter.status" @change="evtApplyFilters()">
+                                            <option value="">All</option>
+                                            <template x-for="s in (evtRef ? evtRef.statuses : [])" :key="s"><option :value="s" x-text="evtStatusLabel(s)"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Type</label>
+                                        <select class="nss-select" x-model="evtFilter.programme_type_code" @change="evtApplyFilters()">
+                                            <option value="">All</option>
+                                            <template x-for="t in evtProgrammeTypes" :key="t.programme_type_pk"><option :value="t.programme_type_code" x-text="t.programme_type_name"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">From</label>
+                                        <input type="date" class="form-input" x-model="evtFilter.date_from" @change="evtApplyFilters()">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">To</label>
+                                        <input type="date" class="form-input" x-model="evtFilter.date_to" @change="evtApplyFilters()">
+                                    </div>
+                                    <div class="form-group" style="align-self:end;"><button class="btn-action" @click="evtClearFilters()">Clear</button></div>
+                                </div>
+                                <div class="alert-msg alert-error" x-show="evtError" x-text="evtError"></div>
+                                <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evtLoading"><div class="spinner"></div></div>
+                                <p x-show="!evtLoading && evtItems.length === 0" style="color:#6b7280;">No events found.</p>
+                                <div style="overflow-x:auto;" x-show="!evtLoading && evtItems.length > 0">
+                                    <table class="table table-sm">
+                                        <thead><tr><th>ID</th><th>Event</th><th>Type</th><th>Organizer</th><th>Dates</th><th>Registered</th><th>Status</th></tr></thead>
+                                        <tbody>
+                                            <template x-for="e in evtItems" :key="e.event_pk">
+                                                <tr @click="evtOpen(e.event_pk)" style="cursor:pointer;">
+                                                    <td class="mono" x-text="e.event_id"></td>
+                                                    <td x-text="e.event_name"></td>
+                                                    <td x-text="e.programme_type_name"></td>
+                                                    <td x-text="e.organizer_name"></td>
+                                                    <td x-text="evtDates(e)"></td>
+                                                    <td x-text="e.registration_open ? e.registered_count : '—'"></td>
+                                                    <td><span class="badge badge-xs" :class="evtStatusBadge(e.status)" x-text="evtStatusLabel(e.status)"></span></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="flex" style="gap:0.5rem; margin-top:0.75rem;" x-show="evtTotal > 25">
+                                    <button class="btn-action" :disabled="evtPage <= 1" @click="evtPage--; evtLoad()">Previous</button>
+                                    <span style="align-self:center; font-size:0.85rem;" x-text="'Page ' + evtPage + ' of ' + Math.ceil(evtTotal / 25)"></span>
+                                    <button class="btn-action" :disabled="evtPage * 25 >= evtTotal" @click="evtPage++; evtLoad()">Next</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- One event -->
+                        <div class="flex" style="justify-content:center; padding:2rem;" x-show="evtDetailLoading"><div class="spinner"></div></div>
+                        <template x-if="evtSelected && !evtForm.show">
+                            <div class="data-card">
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title">
+                                        <span class="mono" x-text="evtSelected.event_id"></span> <span x-text="evtSelected.event_name"></span>
+                                        <span class="badge badge-sm" :class="evtStatusBadge(evtSelected.status)" x-text="evtStatusLabel(evtSelected.status)"></span>
+                                    </h2>
+                                    <button class="btn-action" @click="evtBack()">Back to the list</button>
+                                </div>
+                                <div style="padding: 0.75rem 1.25rem;">
+                                    <div class="alert-msg alert-error" x-show="evtDetailError" x-text="evtDetailError" style="margin-bottom:0.5rem;"></div>
+                                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+                                        <button class="btn-action" :class="{ primary: evtSection === 'overview' }" @click="evtShowSection('overview')">Overview</button>
+                                        <button class="btn-action" :class="{ primary: evtSection === 'registrations' }" @click="evtShowSection('registrations')">Registrations</button>
+                                        <button class="btn-action" :class="{ primary: evtSection === 'markers' }" @click="evtShowSection('markers')">Markers</button>
+                                        <button class="btn-action" :class="{ primary: evtSection === 'attendance' }" @click="evtShowSection('attendance')">Attendance</button>
+                                        <button class="btn-action" :class="{ primary: evtSection === 'minutes' }" x-show="evtIsMeeting && evtCanSeeMinutes" @click="evtShowSection('minutes')">Minutes &amp; decisions</button>
+                                        <button class="btn-action" :class="{ primary: evtSection === 'history' }" @click="evtShowSection('history')">History</button>
+                                    </div>
+
+                                    <!-- Overview -->
+                                    <div x-show="evtSection === 'overview'">
+                                        <div class="alert-msg alert-error" x-show="evtSelected.status === 'CANCELLED'">Cancelled: <span x-text="evtSelected.cancellation_reason"></span></div>
+                                        <div class="form-grid-2" style="font-size:0.88rem;">
+                                            <div><span class="form-label">Type</span> <span x-text="evtSelected.programme_type_name"></span></div>
+                                            <div><span class="form-label">Organizer</span> <span x-text="evtSelected.organizer_name"></span></div>
+                                            <div><span class="form-label">Dates</span> <span x-text="evtDates(evtSelected)"></span></div>
+                                            <div><span class="form-label">Venue</span> <span x-text="evtSelected.location_name || 'Not set'"></span></div>
+                                            <div x-show="evtSelected.festival_name"><span class="form-label">Festival</span> <span x-text="evtSelected.festival_name"></span></div>
+                                            <div><span class="form-label">Registration</span>
+                                                <span x-text="evtSelected.registration_open ? ('Open' + (evtSelected.registration_closes_on ? ' until ' + NSS.formatDate(evtSelected.registration_closes_on) : '') + (evtSelected.registration_needs_payment ? ', with a fee' : '')) : 'Not open'"></span></div>
+                                            <div><span class="form-label">Who may register</span> <span x-text="evtSelected.participant_types.map(p => p.name).join(', ')"></span></div>
+                                            <div x-show="evtSelected.copied_from_event_id"><span class="form-label">Copied from</span> <span class="mono" x-text="evtSelected.copied_from_event_id"></span></div>
+                                        </div>
+                                        <p x-show="evtSelected.description" x-text="evtSelected.description" style="white-space:pre-line; margin-top:0.5rem;"></p>
+
+                                        <!-- What may be done now -->
+                                        <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;" x-show="evtSelected.can_manage">
+                                            <button class="btn-action" x-show="evtMoves.edit" @click="evtOpenEdit()">Edit</button>
+                                            <button class="btn-action primary" x-show="evtMoves.publish" @click="evtPublish()">Publish</button>
+                                            <button class="btn-action" x-show="evtMoves.reschedule" @click="evtOpenAction('reschedule')">Reschedule</button>
+                                            <button class="btn-action primary" x-show="evtMoves.complete" @click="evtComplete()">Complete</button>
+                                            <button class="btn-action" x-show="evtMoves.correct" @click="evtOpenAction('correct')">Correct</button>
+                                            <button class="btn-action" x-show="evtMoves.copy && canManageEvents" @click="evtOpenAction('copy')">Copy to a new date</button>
+                                            <button class="btn-action danger" x-show="evtMoves.cancel" @click="evtOpenAction('cancel')">Cancel event</button>
+                                        </div>
+                                        <template x-if="evtAction.kind">
+                                            <div class="form-section" style="margin-top:0.75rem;">
+                                                <h3 class="form-section-title" x-text="{ reschedule: 'Reschedule', cancel: 'Cancel the event', correct: 'Correct the record', copy: 'Copy to a new date' }[evtAction.kind]"></h3>
+                                                <div class="form-grid-2">
+                                                    <div class="form-group" x-show="evtAction.kind === 'reschedule' || evtAction.kind === 'copy'">
+                                                        <label class="form-label">Starts</label><input type="date" class="form-input" x-model="evtAction.start_date">
+                                                    </div>
+                                                    <div class="form-group" x-show="evtAction.kind === 'reschedule' || evtAction.kind === 'copy'">
+                                                        <label class="form-label">Ends (empty = one day)</label><input type="date" class="form-input" x-model="evtAction.end_date">
+                                                    </div>
+                                                    <div class="form-group" x-show="evtAction.kind === 'correct' || evtAction.kind === 'copy'">
+                                                        <label class="form-label" x-text="evtAction.kind === 'copy' ? 'New name (empty = the same)' : 'Event name'"></label>
+                                                        <input type="text" class="form-input" x-model="evtAction.event_name" maxlength="200">
+                                                    </div>
+                                                </div>
+                                                <div class="form-group" x-show="evtAction.kind === 'correct'">
+                                                    <label class="form-label">Description</label><textarea class="form-input" rows="3" x-model="evtAction.description"></textarea>
+                                                </div>
+                                                <div class="form-group" x-show="evtAction.kind !== 'copy'">
+                                                    <label class="form-label">Reason (required; members see it for a reschedule or a cancellation)</label>
+                                                    <textarea class="form-input" rows="2" x-model="evtAction.reason" maxlength="2000"></textarea>
+                                                </div>
+                                                <div class="alert-msg alert-error" x-show="evtAction.error" x-text="evtAction.error"></div>
+                                                <div style="display:flex; gap:0.6rem; margin-top:0.5rem;">
+                                                    <button class="btn-action primary" :disabled="evtAction.saving || (evtAction.kind !== 'copy' && !evtAction.reason.trim()) || ((evtAction.kind === 'reschedule' || evtAction.kind === 'copy') && !evtAction.start_date)"
+                                                            @click="evtSubmitAction()" x-text="evtAction.saving ? 'Saving…' : 'Confirm'"></button>
+                                                    <button class="btn-action" @click="evtAction.kind = ''">Close</button>
+                                                </div>
+                                            </div>
+                                        </template>
+
+                                        <!-- Days and sessions -->
+                                        <div class="form-section" style="margin-top:1rem;">
+                                            <h3 class="form-section-title">Days and sessions</h3>
+                                            <table class="table table-sm">
+                                                <thead><tr><th>Day</th><th>Date</th><th>Venue</th><th>Notes</th><th></th></tr></thead>
+                                                <tbody>
+                                                    <template x-for="d in evtSelected.days" :key="d.event_day_pk">
+                                                        <tr>
+                                                            <td x-text="d.day_number"></td>
+                                                            <td x-text="NSS.formatDate(d.day_date)"></td>
+                                                            <td>
+                                                                <template x-if="evtDayEdit.pk === d.event_day_pk">
+                                                                    <select class="nss-select" x-model="evtDayEdit.event_location_pk">
+                                                                        <option value="">The event's venue</option>
+                                                                        <template x-for="v in evtVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                                                    </select>
+                                                                </template>
+                                                                <span x-show="evtDayEdit.pk !== d.event_day_pk" x-text="d.location_name || 'The event\'s venue'"></span>
+                                                            </td>
+                                                            <td>
+                                                                <template x-if="evtDayEdit.pk === d.event_day_pk"><input type="text" class="form-input" x-model="evtDayEdit.notes"></template>
+                                                                <span x-show="evtDayEdit.pk !== d.event_day_pk" x-text="d.notes || ''"></span>
+                                                            </td>
+                                                            <td>
+                                                                <button class="btn-action" x-show="evtMoves.edit && evtDayEdit.pk !== d.event_day_pk" @click="evtEditDay(d)">Edit</button>
+                                                                <button class="btn-action primary" x-show="evtDayEdit.pk === d.event_day_pk" :disabled="evtDayEdit.saving" @click="evtSaveDay()">Save</button>
+                                                                <button class="btn-action" x-show="evtDayEdit.pk === d.event_day_pk" @click="evtDayEdit.pk = null">Cancel</button>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                            <div class="alert-msg alert-error" x-show="evtDayEdit.error" x-text="evtDayEdit.error"></div>
+                                            <table class="table table-sm" style="margin-top:0.75rem;" x-show="evtSelected.sessions.length">
+                                                <thead><tr><th>Session</th><th>Day</th><th>Time</th><th>Venue</th><th></th></tr></thead>
+                                                <tbody>
+                                                    <template x-for="s in evtSelected.sessions" :key="s.event_session_pk">
+                                                        <tr>
+                                                            <td x-text="s.session_name"></td>
+                                                            <td x-text="s.day_date ? NSS.formatDate(s.day_date) : 'Every day'"></td>
+                                                            <td x-text="(s.start_time ? s.start_time.slice(0,5) : '') + (s.end_time ? '–' + s.end_time.slice(0,5) : '')"></td>
+                                                            <td x-text="s.location_name || ''"></td>
+                                                            <td>
+                                                                <button class="btn-action" x-show="evtMoves.edit" @click="evtOpenSession(s)">Edit</button>
+                                                                <button class="btn-action danger" x-show="evtMoves.edit" @click="evtRemoveSession(s)">Remove</button>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                            <button class="btn-action" style="margin-top:0.5rem;" x-show="evtMoves.edit && !evtSession.show" @click="evtOpenSession(null)">+ Add a session</button>
+                                            <template x-if="evtSession.show">
+                                                <div style="margin-top:0.5rem;">
+                                                    <div class="form-grid-3">
+                                                        <div class="form-group"><label class="form-label">Session name</label><input type="text" class="form-input" x-model="evtSession.session_name" maxlength="200"></div>
+                                                        <div class="form-group">
+                                                            <label class="form-label">Day</label>
+                                                            <select class="nss-select" x-model="evtSession.event_day_pk">
+                                                                <option value="">Every day</option>
+                                                                <template x-for="d in evtSelected.days" :key="d.event_day_pk"><option :value="d.event_day_pk" x-text="'Day ' + d.day_number + ' - ' + NSS.formatDate(d.day_date)"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <div class="form-group">
+                                                            <label class="form-label">Venue</label>
+                                                            <select class="nss-select" x-model="evtSession.event_location_pk">
+                                                                <option value="">The day's venue</option>
+                                                                <template x-for="v in evtVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="evtSession.start_time"></div>
+                                                        <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="evtSession.end_time"></div>
+                                                        <div class="form-group"><label class="form-label">Description</label><input type="text" class="form-input" x-model="evtSession.description"></div>
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="evtSession.error" x-text="evtSession.error"></div>
+                                                    <div style="display:flex; gap:0.6rem;">
+                                                        <button class="btn-action primary" :disabled="evtSession.saving || !evtSession.session_name.trim()" @click="evtSaveSession()" x-text="evtSession.saving ? 'Saving…' : 'Save session'"></button>
+                                                        <button class="btn-action" @click="evtSession.show = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+
+                                        <!-- Finance collection (§8) -->
+                                        <div class="form-section" style="margin-top:1rem;" x-show="evtSelected.registration_needs_payment || evtSelected.collection">
+                                            <h3 class="form-section-title">Fee collection</h3>
+                                            <template x-if="evtSelected.collection">
+                                                <p>
+                                                    Collected under <strong x-text="evtSelected.collection.head_name || evtSelected.collection.scope_code"></strong>
+                                                    <span x-show="evtSelected.collection.fixed_amount" x-text="' - fee ' + NSS.formatMoney(evtSelected.collection.fixed_amount)"></span>
+                                                    <span class="badge badge-xs" :class="evtSelected.collection.head_status === 'ACTIVE' ? 'badge-status-active' : 'badge-muted'" x-text="evtSelected.collection.head_status === 'ACTIVE' ? 'On' : 'Off'"></span>
+                                                </p>
+                                            </template>
+                                            <template x-if="!evtSelected.collection">
+                                                <div>
+                                                    <p class="form-hint">Registration needs a fee, but no collection is set up yet: members cannot pay until it is. It is set up by the organizer's Treasurer or Finance administrator.</p>
+                                                    <button class="btn-action primary" x-show="evtCanSetUpCollection && !evtCollection.show" @click="evtOpenCollection()">Set up the collection</button>
+                                                </div>
+                                            </template>
+                                            <template x-if="evtCollection.show">
+                                                <div class="form-grid-2" style="margin-top:0.5rem;">
+                                                    <div class="form-group">
+                                                        <label class="form-label">Receiving account</label>
+                                                        <select class="nss-select" x-model="evtCollection.collection_account_pk">
+                                                            <option value="">Choose…</option>
+                                                            <template x-for="a in evtCollection.accounts" :key="a.financial_account_pk"><option :value="a.financial_account_pk" x-text="a.account_label"></option></template>
+                                                        </select>
+                                                        <p class="form-hint" x-show="!evtCollection.accounts.length">The organizer has no active receiving account; add one under Finance → Heads &amp; Accounts.</p>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label class="form-label">Fee (Rs.)</label>
+                                                        <input type="number" class="form-input" min="1" step="0.01" x-model="evtCollection.fixed_amount">
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="evtCollection.error" x-text="evtCollection.error"></div>
+                                                    <div style="display:flex; gap:0.6rem;">
+                                                        <button class="btn-action primary" :disabled="evtCollection.saving || !evtCollection.collection_account_pk || !evtCollection.fixed_amount" @click="evtSaveCollection()" x-text="evtCollection.saving ? 'Saving…' : 'Set up'"></button>
+                                                        <button class="btn-action" @click="evtCollection.show = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <!-- Registrations -->
+                                    <div x-show="evtSection === 'registrations'">
+                                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+                                            <template x-for="(n, s) in evtRegistrationCounts" :key="s">
+                                                <span class="count-chip"><span x-text="evtRegLabel(s)"></span>: <strong x-text="n"></strong></span>
+                                            </template>
+                                        </div>
+                                        <p x-show="evtRegistrations.length === 0" style="color:#6b7280;">Nobody has registered.</p>
+                                        <table class="table table-sm" x-show="evtRegistrations.length > 0">
+                                            <thead><tr><th>Member</th><th>Sakha</th><th>As</th><th>Registered</th><th>Status</th><th></th></tr></thead>
+                                            <tbody>
+                                                <template x-for="r in evtRegistrations" :key="r.event_registration_pk">
+                                                    <tr>
+                                                        <td><span x-text="r.member_name || r.sangha_sevi_id"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="r.sangha_sevi_id"></span></td>
+                                                        <td x-text="r.sakha_name || '—'"></td>
+                                                        <td x-text="r.participant_type_name"></td>
+                                                        <td x-text="NSS.formatDateTime(r.registered_at)"></td>
+                                                        <td><span class="badge badge-xs" :class="evtRegBadge(r.status)" x-text="evtRegLabel(r.status)"></span>
+                                                            <div x-show="r.cancellation_reason" style="font-size:0.75rem; color:#6b7280;" x-text="r.cancellation_reason"></div></td>
+                                                        <td><button class="btn-action danger" x-show="evtSelected.can_manage && r.status !== 'CANCELLED'" @click="evtRegCancel = { pk: r.event_registration_pk, reason: '', saving: false, error: '' }">Cancel</button></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                        <template x-if="evtRegCancel.pk">
+                                            <div class="form-section" style="margin-top:0.5rem;">
+                                                <label class="form-label">Why is this registration cancelled? (the member sees it)</label>
+                                                <textarea class="form-input" rows="2" x-model="evtRegCancel.reason"></textarea>
+                                                <div class="alert-msg alert-error" x-show="evtRegCancel.error" x-text="evtRegCancel.error"></div>
+                                                <div style="display:flex; gap:0.6rem; margin-top:0.4rem;">
+                                                    <button class="btn-action danger" :disabled="evtRegCancel.saving || !evtRegCancel.reason.trim()" @click="evtCancelRegistration()">Cancel registration</button>
+                                                    <button class="btn-action" @click="evtRegCancel.pk = null">Close</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <!-- Markers -->
+                                    <div x-show="evtSection === 'markers'">
+                                        <p class="form-hint">The members named here may mark attendance at this event, also from their own dashboard. Being named is the authority.</p>
+                                        <div class="form-group typeahead-wrap" x-show="evtSelected.can_manage" style="max-width:24rem;">
+                                            <label class="form-label">Name a marker</label>
+                                            <input type="text" class="form-input" x-model="evtMarkerPick.query" @input="evtMarkerInput()" placeholder="Sangha Sevi ID or name…" autocomplete="off">
+                                            <div class="typeahead-menu" x-show="evtMarkerPick.results.length > 0">
+                                                <template x-for="m in evtMarkerPick.results" :key="m.sangha_sevi_pk">
+                                                    <div class="typeahead-item" @click="evtAddMarker(m)">
+                                                        <span x-text="m.member_name || m.sangha_sevi_id"></span>
+                                                        <span class="meta" x-text="m.sangha_sevi_id + (m.sakha_name ? ' · ' + m.sakha_name : '')"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="alert-msg alert-error" x-show="evtMarkerPick.error" x-text="evtMarkerPick.error"></div>
+                                        <p x-show="evtMarkers.length === 0" style="color:#6b7280;">No marker named yet.</p>
+                                        <table class="table table-sm" x-show="evtMarkers.length > 0">
+                                            <thead><tr><th>Member</th><th>ID</th><th>Sakha</th><th></th></tr></thead>
+                                            <tbody>
+                                                <template x-for="m in evtMarkers" :key="m.event_attendance_marker_pk">
+                                                    <tr>
+                                                        <td x-text="m.member_name || '—'"></td>
+                                                        <td class="mono" x-text="m.sangha_sevi_id"></td>
+                                                        <td x-text="m.sakha_name || '—'"></td>
+                                                        <td><button class="btn-action danger" x-show="evtSelected.can_manage" @click="evtRemoveMarker(m)">Remove</button></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <!-- Attendance: the shared live register (event-register.js) -->
+                                    <div x-show="evtSection === 'attendance'">
+                                        <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evrLoading"><div class="spinner"></div></div>
+                                        <div class="alert-msg alert-error" x-show="evrError" x-text="evrError"></div>
+                                        <template x-if="evrEvent">
+                                            <div>
+                                                <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
+                                                    <span class="count-chip" x-text="evrPresentCount + ' present'"></span>
+                                                    <span class="form-hint" x-show="evrLiveReconnecting">Reconnecting… other markers' changes will show when the connection is back.</span>
+                                                    <span class="form-hint" x-show="!evrLiveReconnecting">Live: other markers' changes appear within seconds.</span>
+                                                </div>
+                                                <p x-show="!evrCanMark && evrEvent.marking_problem" style="color:#b45309;" x-text="evrEvent.marking_problem"></p>
+                                                <div class="dir-toolbar">
+                                                    <div class="form-group">
+                                                        <label class="form-label">Marking</label>
+                                                        <select class="nss-select" x-model="evrDay">
+                                                            <template x-for="o in evrDayOptions" :key="o.value"><option :value="o.value" x-text="o.label"></option></template>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-group typeahead-wrap" x-show="evrCanMark">
+                                                        <label class="form-label">Add someone who came (not registered)</label>
+                                                        <input type="text" class="form-input" x-model="evrLookup.query" @input="evrLookupInput()" placeholder="Sangha Sevi ID or name…" autocomplete="off">
+                                                        <div class="typeahead-menu" x-show="evrLookup.results.length > 0">
+                                                            <template x-for="m in evrLookup.results" :key="m.sangha_sevi_pk">
+                                                                <div class="typeahead-item" @click="evrAddWalkIn(m)">
+                                                                    <span x-text="m.member_name || m.sangha_sevi_id"></span>
+                                                                    <span class="meta" x-text="m.sangha_sevi_id + (m.sakha_name ? ' · ' + m.sakha_name : '')"></span>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group" style="align-self:end;" x-show="evrCanMark"><button class="btn-action" @click="evrMarkAll(true)">Mark all present</button></div>
+                                                </div>
+                                                <p x-show="evrRows.length === 0" style="color:#6b7280;">Nobody has registered yet. Add the people who came with the search above.</p>
+                                                <table class="table table-sm" x-show="evrRows.length > 0">
+                                                    <thead><tr><th>Member</th><th>Sakha</th><th>Registered as</th><th>Present</th><th>Marked by</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="r in evrRows" :key="r.sangha_sevi_pk">
+                                                            <tr :style="evrFlash[evrKey(r)] ? 'background:#fef9c3;' : ''">
+                                                                <td><span x-text="r.member_name || r.sangha_sevi_id"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="r.sangha_sevi_id"></span></td>
+                                                                <td x-text="r.sakha_name || '—'"></td>
+                                                                <td x-text="r.walkIn ? 'Walk-in' : r.participant_type_name"></td>
+                                                                <td>
+                                                                    <button class="btn-action" :class="{ primary: evrIsPresent(r) }" :disabled="!evrCanMark" @click="evrToggle(r)" x-text="evrIsPresent(r) ? 'Present' : 'Not marked'"></button>
+                                                                    <span x-show="Object.prototype.hasOwnProperty.call(evrPending, evrKey(r))" style="color:#b45309; font-size:0.75rem;">unsaved</span>
+                                                                </td>
+                                                                <td style="color:#6b7280; font-size:0.8rem;" x-text="evrMarkedBy(r)"></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <div class="alert-msg alert-success" x-show="evrNote" x-text="evrNote" style="margin-top:0.5rem;"></div>
+                                                <div class="flex" style="gap:0.6rem; margin-top:0.75rem;" x-show="evrCanMark">
+                                                    <button class="btn-action primary" :disabled="evrSaving || !evrDirtyCount" @click="evrSave()"
+                                                            x-text="evrSaving ? 'Saving…' : (evrDirtyCount ? 'Save ' + evrDirtyCount + ' change(s)' : 'Nothing to save')"></button>
+                                                    <button class="btn-action" :disabled="evrSaving || !evrDirtyCount" @click="evrDiscard()">Discard</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <!-- Minutes and decisions (Advisory Board meetings; Advisory Board admins and the Administrator only, §11) -->
+                                    <div x-show="evtSection === 'minutes' && evtIsMeeting && evtCanSeeMinutes">
+                                        <div class="form-section">
+                                            <h3 class="form-section-title">Minutes</h3>
+                                            <div class="form-group" style="max-width:12rem;">
+                                                <label class="form-label">Recorded on</label>
+                                                <input type="date" class="form-input" x-model="evtMinutesForm.minutes_recorded_on">
+                                            </div>
+                                            <textarea class="form-input" rows="10" x-model="evtMinutesForm.minutes_text" :disabled="!evtSelected.can_manage"></textarea>
+                                            <div class="form-group" x-show="evtSelected.status === 'COMPLETED'">
+                                                <label class="form-label">Reason for the correction (required after the meeting is completed)</label>
+                                                <input type="text" class="form-input" x-model="evtMinutesForm.reason">
+                                            </div>
+                                            <div class="alert-msg alert-error" x-show="evtMinutesForm.error" x-text="evtMinutesForm.error"></div>
+                                            <button class="btn-action primary" style="margin-top:0.5rem;" x-show="evtSelected.can_manage" :disabled="evtMinutesForm.saving || !evtMinutesForm.minutes_text.trim()"
+                                                    @click="evtSaveMinutes()" x-text="evtMinutesForm.saving ? 'Saving…' : 'Save minutes'"></button>
+                                        </div>
+                                        <div class="form-section" style="margin-top:1rem;">
+                                            <h3 class="form-section-title">Decisions</h3>
+                                            <table class="table table-sm" x-show="evtDecisions.length > 0">
+                                                <thead><tr><th>No.</th><th>Decision</th><th>Assigned to</th><th>Target</th><th>Status</th><th></th></tr></thead>
+                                                <tbody>
+                                                    <template x-for="d in evtDecisions" :key="d.advisory_board_decision_pk">
+                                                        <tr>
+                                                            <td class="mono" x-text="d.decision_id"></td>
+                                                            <td x-text="d.decision_text" style="white-space:pre-line;"></td>
+                                                            <td x-text="d.assigned_to_name || d.assigned_to_organization_name || '—'"></td>
+                                                            <td x-text="d.target_date ? NSS.formatDate(d.target_date) : '—'"></td>
+                                                            <td><span class="badge badge-xs" :class="NSS.eventDecisionBadgeClass(d.status)" x-text="NSS.eventDecisionLabel(d.status)"></span>
+                                                                <div x-show="d.done_on" style="font-size:0.75rem; color:#6b7280;" x-text="'Done ' + NSS.formatDate(d.done_on)"></div></td>
+                                                            <td>
+                                                                <button class="btn-action" x-show="evtSelected.can_manage" @click="evtOpenDecision(d)">Edit</button>
+                                                                <button class="btn-action primary" x-show="evtSelected.can_manage && d.status === 'OPEN'" @click="evtDecisionDone(d)">Done</button>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                            <p x-show="evtDecisions.length === 0" style="color:#6b7280;">No decision recorded.</p>
+                                            <button class="btn-action" style="margin-top:0.5rem;" x-show="evtSelected.can_manage && !evtDecisionForm.show" @click="evtOpenDecision(null)">+ Record a decision</button>
+                                            <template x-if="evtDecisionForm.show">
+                                                <div style="margin-top:0.5rem;">
+                                                    <div class="form-group"><label class="form-label">Decision</label><textarea class="form-input" rows="3" x-model="evtDecisionForm.decision_text"></textarea></div>
+                                                    <div class="form-grid-2">
+                                                        <div class="form-group typeahead-wrap">
+                                                            <label class="form-label">Assigned to (optional)</label>
+                                                            <input type="text" class="form-input" x-model="evtDecisionForm.assignee.query" @input="evtAssigneeInput()" placeholder="Sangha Sevi ID or name…" autocomplete="off">
+                                                            <div class="typeahead-menu" x-show="evtDecisionForm.assignee.results.length > 0">
+                                                                <template x-for="m in evtDecisionForm.assignee.results" :key="m.sangha_sevi_pk">
+                                                                    <div class="typeahead-item" @click="evtDecisionForm.assignee.selected = m; evtDecisionForm.assignee.query = m.member_name || m.sangha_sevi_id; evtDecisionForm.assignee.results = []">
+                                                                        <span x-text="m.member_name || m.sangha_sevi_id"></span><span class="meta" x-text="m.sangha_sevi_id"></span>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </div>
+                                                        <div class="form-group"><label class="form-label">Target date (optional)</label><input type="date" class="form-input" x-model="evtDecisionForm.target_date"></div>
+                                                    </div>
+                                                    <div class="form-group" x-show="evtDecisionForm.pk && evtSelected.status === 'COMPLETED'">
+                                                        <label class="form-label">Reason (required to change the text after the meeting is completed)</label>
+                                                        <input type="text" class="form-input" x-model="evtDecisionForm.reason">
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="evtDecisionForm.error" x-text="evtDecisionForm.error"></div>
+                                                    <div style="display:flex; gap:0.6rem;">
+                                                        <button class="btn-action primary" :disabled="evtDecisionForm.saving || !evtDecisionForm.decision_text.trim()" @click="evtSaveDecision()" x-text="evtDecisionForm.saving ? 'Saving…' : 'Save decision'"></button>
+                                                        <button class="btn-action" @click="evtDecisionForm.show = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <!-- History -->
+                                    <div x-show="evtSection === 'history'">
+                                        <p x-show="evtHistory.length === 0" style="color:#6b7280;">Nothing recorded yet.</p>
+                                        <table class="table table-sm" x-show="evtHistory.length > 0">
+                                            <thead><tr><th>When</th><th>What</th><th>By</th><th>Reason</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="(h, i) in evtHistory" :key="i">
+                                                    <tr>
+                                                        <td x-text="NSS.formatDateTime(h.created_at)"></td>
+                                                        <td>
+                                                            <span x-text="NSS.eventHistoryLabel(h.action)"></span>
+                                                            <span x-show="h.to_status" style="color:#6b7280; font-size:0.78rem;" x-text="(h.from_status ? evtStatusLabel(h.from_status) + ' → ' : '') + evtStatusLabel(h.to_status)"></span>
+                                                        </td>
+                                                        <td x-text="h.by_name || h.by_sangha_sevi_id || 'System'"></td>
+                                                        <td x-text="h.reason || ''"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div><!-- /evtEvents -->
+
+                    <!-- ═══ VIEW: Event venues (EVENT_VIEW; writes EVENT_MANAGE) ═══ -->
+                    <div x-show="(activeTab === 'evtVenues' || (activeTab === 'evtEvents' && evtVenueForm.show)) && canViewEvents" x-cloak>
+                        <template x-if="evtVenueForm.show">
+                            <div class="data-card">
+                                <div class="data-card-header"><h2 class="data-card-title" x-text="evtVenueForm.pk ? 'Edit venue' : 'New venue'"></h2></div>
+                                <div style="padding: 0.75rem 1.25rem;">
+                                    <div class="form-grid-2">
+                                        <div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" x-model="evtVenueForm.location_name" maxlength="200"></div>
+                                        <div class="form-group"><label class="form-label">PIN code (optional)</label><input type="text" class="form-input" x-model="evtVenueForm.pin_code" maxlength="6" inputmode="numeric"></div>
+                                        <div class="form-group"><label class="form-label">Address (optional)</label><input type="text" class="form-input" x-model="evtVenueForm.address_text"></div>
+                                        <div class="form-group"><label class="form-label">Map link (optional, https)</label><input type="url" class="form-input" x-model="evtVenueForm.map_link"></div>
+                                    </div>
+                                    <div class="form-group"><label class="form-label">Notes (optional)</label><textarea class="form-input" rows="2" x-model="evtVenueForm.notes"></textarea></div>
+                                    <div class="alert-msg alert-error" x-show="evtVenueForm.error" x-text="evtVenueForm.error"></div>
+                                    <div style="display:flex; gap:0.6rem;">
+                                        <button class="btn-action primary" :disabled="evtVenueForm.saving || !evtVenueForm.location_name.trim()" @click="evtSaveVenue()" x-text="evtVenueForm.saving ? 'Saving…' : 'Save venue'"></button>
+                                        <button class="btn-action" @click="evtVenueForm.show = false">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                        <div class="data-card" x-show="activeTab === 'evtVenues'">
+                            <div class="data-card-header">
+                                <h2 class="data-card-title">Venues <span class="count-chip" x-text="evtVenues.length"></span></h2>
+                                <button class="btn-action primary" x-show="canManageEvents && !evtVenueForm.show" @click="evtOpenVenue(null)">+ New venue</button>
+                            </div>
+                            <div style="padding: 0.75rem 1.25rem;">
+                                <div class="dir-toolbar">
+                                    <div class="form-group">
+                                        <label class="form-label">Search</label>
+                                        <input type="text" class="form-input" x-model="evtVenueQ" @keydown.enter="evtLoadVenues()" placeholder="Venue name…">
+                                    </div>
+                                    <div class="form-group" style="align-self:end;"><button class="btn-action" @click="evtLoadVenues()">Search</button></div>
+                                </div>
+                                <div class="alert-msg alert-error" x-show="evtVenuesError" x-text="evtVenuesError"></div>
+                                <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evtVenuesLoading"><div class="spinner"></div></div>
+                                <p x-show="!evtVenuesLoading && evtVenues.length === 0" style="color:#6b7280;">No venues yet.</p>
+                                <table class="table table-sm" x-show="!evtVenuesLoading && evtVenues.length > 0">
+                                    <thead><tr><th>ID</th><th>Venue</th><th>Address</th><th>PIN</th><th>Events</th><th></th></tr></thead>
+                                    <tbody>
+                                        <template x-for="v in evtVenues" :key="v.event_location_pk">
+                                            <tr>
+                                                <td class="mono" x-text="v.location_id"></td>
+                                                <td><span x-text="v.location_name"></span> <a x-show="v.map_link" :href="v.map_link" target="_blank" rel="noopener" class="link-action">Map</a></td>
+                                                <td x-text="v.address_text || '—'"></td>
+                                                <td x-text="v.pin_code || '—'"></td>
+                                                <td x-text="v.event_count"></td>
+                                                <td>
+                                                    <button class="btn-action" x-show="canManageEvents" @click="evtOpenVenue(v)">Edit</button>
+                                                    <button class="btn-action danger" x-show="canManageEvents && !v.event_count" @click="evtRemoveVenue(v)">Remove</button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div><!-- /evtVenues -->
+
+                    <!-- ═══ VIEW: Programme types (EVENT_CONFIGURE; §18: the organizer levels each type is open to) ═══ -->
+                    <div x-show="activeTab === 'evtTypes' && canConfigureEvents" x-cloak>
+                        <template x-if="evtTypeForm.show">
+                            <div class="data-card">
+                                <div class="data-card-header"><h2 class="data-card-title" x-text="evtTypeForm.pk ? 'Edit programme type' : 'New programme type'"></h2></div>
+                                <div style="padding: 0.75rem 1.25rem;">
+                                    <div class="form-grid-2">
+                                        <div class="form-group">
+                                            <label class="form-label">Code (fixed once created)</label>
+                                            <input type="text" class="form-input mono" x-model="evtTypeForm.programme_type_code" :disabled="!!evtTypeForm.pk" maxlength="50" placeholder="e.g. GITA_JAYANTI">
+                                        </div>
+                                        <div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" x-model="evtTypeForm.programme_type_name" maxlength="150"></div>
+                                        <div class="form-group">
+                                            <label class="form-label">Usual festival (optional)</label>
+                                            <select class="nss-select" x-model="evtTypeForm.default_festival_master_pk">
+                                                <option value="">None</option>
+                                                <template x-for="f in (evtRef ? evtRef.festivals : [])" :key="f.festival_master_pk"><option :value="f.festival_master_pk" x-text="f.festival_name"></option></template>
+                                            </select>
+                                        </div>
+                                        <label style="display:flex; gap:0.4rem; align-items:center; font-size:0.85rem;">
+                                            <input type="checkbox" x-model="evtTypeForm.is_annual"> Held every year
+                                        </label>
+                                    </div>
+                                    <div class="form-group"><label class="form-label">Description (optional)</label><textarea class="form-input" rows="2" x-model="evtTypeForm.description"></textarea></div>
+                                    <div class="form-group" x-show="!evtTypeForm.is_system">
+                                        <label class="form-label">May be organized by</label>
+                                        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                                            <template x-for="l in evtLevelOptions" :key="l.code">
+                                                <label style="display:flex; gap:0.3rem; align-items:center; font-size:0.85rem;">
+                                                    <input type="checkbox" :checked="evtTypeForm.levels.includes(l.code)" @change="evtToggleLevel(l.code)">
+                                                    <span x-text="l.label"></span>
+                                                </label>
+                                            </template>
+                                        </div>
+                                        <p class="form-hint">The Advisory Board is never an organizer here; it holds only its own meetings.</p>
+                                    </div>
+                                    <p class="form-hint" x-show="evtTypeForm.is_system">A built-in type: its organizer is fixed.</p>
+                                    <div class="alert-msg alert-error" x-show="evtTypeForm.error" x-text="evtTypeForm.error"></div>
+                                    <div style="display:flex; gap:0.6rem;">
+                                        <button class="btn-action primary" :disabled="evtTypeForm.saving || !evtTypeForm.programme_type_name.trim() || (!evtTypeForm.pk && !evtTypeForm.programme_type_code.trim()) || (!evtTypeForm.is_system && !evtTypeForm.levels.length)"
+                                                @click="evtSaveType()" x-text="evtTypeForm.saving ? 'Saving…' : 'Save'"></button>
+                                        <button class="btn-action" @click="evtTypeForm.show = false">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                        <div class="data-card">
+                            <div class="data-card-header">
+                                <h2 class="data-card-title">Programme types</h2>
+                                <button class="btn-action primary" x-show="!evtTypeForm.show" @click="evtOpenType(null)">+ New type</button>
+                            </div>
+                            <div style="padding: 0.75rem 1.25rem;">
+                                <div class="alert-msg alert-error" x-show="evtTypesError" x-text="evtTypesError"></div>
+                                <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evtTypesLoading"><div class="spinner"></div></div>
+                                <table class="table table-sm" x-show="!evtTypesLoading && evtTypes.length > 0">
+                                    <thead><tr><th>Type</th><th>May be organized by</th><th>Usual festival</th><th>Events</th><th>Status</th><th></th></tr></thead>
+                                    <tbody>
+                                        <template x-for="t in evtTypes" :key="t.programme_type_pk">
+                                            <tr>
+                                                <td><span x-text="t.programme_type_name"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="t.programme_type_code"></span></td>
+                                                <td x-text="t.allowed_organizer_type_codes.map(c => evtLevelLabel(c)).join(', ')"></td>
+                                                <td x-text="t.default_festival_name || '—'"></td>
+                                                <td x-text="t.event_count"></td>
+                                                <td><span class="badge badge-xs" :class="t.status === 'ACTIVE' ? 'badge-status-active' : 'badge-muted'" x-text="t.status === 'ACTIVE' ? 'On' : 'Off'"></span></td>
+                                                <td>
+                                                    <button class="btn-action" @click="evtOpenType(t)">Edit</button>
+                                                    <button class="btn-action" x-show="!t.is_system" @click="evtSwitchType(t)" x-text="t.status === 'ACTIVE' ? 'Switch off' : 'Switch on'"></button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div><!-- /evtTypes -->
 
                     <!-- ═══════════════════════════════════════════
                          VIEW: System Event Log explorer (AUDIT_VIEW, read only)
