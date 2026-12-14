@@ -11,7 +11,7 @@ admin scope, calls them and audits every change.
   DELETE /budgets/{pk}/lines/{line_pk}         remove a line (soft; any status; ?reason= once past DRAFT)  FINANCE_MANAGE + scope
   POST   /budgets/{pk}/refer                   refer the draft to the Advisory Board (files a numbered letter)  FINANCE_MANAGE + scope
   POST   /budgets/{pk}/advisory-views          record the Advisory Board's views (files its numbered reply)     FINANCE_MANAGE + scope
-  POST   /budgets/{pk}/pass                    record the Governing Body's resolution passing it           FINANCE_MANAGE + scope
+  POST   /budgets/{pk}/pass                    the Governing Body meeting + decision passing it (SOL-GOV-006)  FINANCE_MANAGE + scope
   POST   /budgets/{pk}/reopen                  send it back to draft (not once passed), with a reason      FINANCE_MANAGE + scope
 
 Each step records a fact (reference + date). Referring and the Advisory Board's reply FILE A LETTER in the Correspondence register
@@ -23,7 +23,7 @@ The Advisory Board's views must be on file before the budget can pass, and the b
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.database import get_connection
 from api.dependencies.auth import get_write_connection
@@ -32,6 +32,7 @@ from api.routers import finance as F
 from api.schemas import finance as S
 from api.schemas.correspondence import CorrespondenceCreate
 from api.services import finance_budget as B
+from api.services import meeting_service as MS
 from api.services.rbac_service import UserContext
 
 router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
@@ -191,14 +192,29 @@ def record_advisory_views(budget_pk: UUID, body: S.BudgetViewsWrite, user: UserC
 
 @router.post("/budgets/{budget_pk}/pass", response_model=S.BudgetDetailResponse)
 def pass_budget(budget_pk: UUID, body: S.BudgetPassWrite, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
+    """The Governing Body passed the budget: name its HELD meeting and decision, or (its seated Secretary) record the meeting now, in the
+    same save, in the Bye-Law order - meeting held, decision recorded, budget passed (SOL-GOV-006 M-17 / M-18)."""
     with conn.cursor() as cur:
-        budget = _locked(cur, user, budget_pk, "pass this budget")
-        B.require_steps(budget)
-        B.pass_budget(cur, user.actor_pk, budget, reference=body.resolution_reference, resolution_date=body.resolution_date)
-        F._audit(cur, user, "APPROVE", "finance_budget", budget_pk, "The Governing Body passed the Kendra budget",
-                 {"resolution_reference": body.resolution_reference, "resolution_date": str(body.resolution_date),
-                  "from": budget["status"], "to": B.PASSED})
+        apply_pass(cur, user, budget_pk, meeting=body.meeting)
         return _detail(cur, budget_pk)
+
+
+def apply_pass(cur, user: UserContext, budget_pk, *, meeting) -> None:
+    """Pass the budget on a meeting decision (*meeting*: a MeetingLink). One implementation for this endpoint and for the meetings
+    router, which records the decision first and names it here (SOL-GOV-006 M-18). The meeting is checked by meeting_service.resolve_step
+    either way; the budget's own rules are checked BEFORE a meeting is recorded, so a refused step records nothing."""
+    if not user.has_permission("FINANCE_MANAGE"):
+        raise HTTPException(status_code=403, detail="Passing the budget needs the Finance manage permission.")
+    budget = _locked(cur, user, budget_pk, "pass this budget")
+    B.require_steps(budget)
+    B.validate_pass(budget)
+    link = MS.resolve_step(cur, user, purpose="KENDRA_GOVERNING_BODY", meeting_pk=meeting.governance_meeting_pk,
+                           decision_pk=meeting.governance_meeting_decision_pk, record=meeting.record_meeting,
+                           not_before=budget["advisory_views_date"])
+    B.pass_budget(cur, user.actor_pk, budget, link=link)
+    F._audit(cur, user, "APPROVE", "finance_budget", budget_pk, "The Governing Body passed the Kendra budget",
+             {"meeting": link["meeting_id"], "decision": link["decision_id"], "resolution_date": str(link["meeting_date"]),
+              "from": budget["status"], "to": B.PASSED})
 
 
 @router.post("/budgets/{budget_pk}/reopen", response_model=S.BudgetDetailResponse)
@@ -217,13 +233,13 @@ def reopen_budget(budget_pk: UUID, body: S.BudgetReopenWrite, user: UserContext 
 @router.post("/budgets/{budget_pk}/correct", response_model=S.BudgetDetailResponse)
 def correct_budget(budget_pk: UUID, body: S.BudgetCorrectWrite, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
     """
-    Correct the Advisory Board's summary (once its views are on file) or the resolution reference (once the budget has passed), with a reason (owner
-    2026-11-24). The status does not move; the audit event keeps the old and new text and the reason.
+    Correct the Advisory Board's summary (once its views are on file), with a reason (owner 2026-11-24). The status does not move; the audit
+    event keeps the old and new text and the reason. The Governing Body's decision is a meeting record (SOL-GOV-006): corrected in its minutes.
     """
     with conn.cursor() as cur:
         budget = _locked(cur, user, budget_pk, "correct this budget")
         B.require_steps(budget)
-        done = B.correct(cur, user.actor_pk, budget, summary=body.advisory_views_summary, resolution_reference=body.resolution_reference, reason=body.reason)
+        done = B.correct(cur, user.actor_pk, budget, summary=body.advisory_views_summary, reason=body.reason)
         F._audit(cur, user, "UPDATE", "finance_budget", budget_pk, "Corrected what was recorded on the Kendra budget",
                  {"reason": done["reason"], "status": budget["status"], "changed": {col: {"from": old, "to": new} for col, (old, new) in done["changed"].items()}})
         return _detail(cur, budget_pk)

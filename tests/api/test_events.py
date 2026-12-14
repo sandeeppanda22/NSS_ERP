@@ -145,13 +145,14 @@ class TestReference:
     def test_the_seeded_types_and_participant_types(self, client, plain_member_h):
         ref = _ok(client.get(f"{E}/reference", headers=plain_member_h))
         codes = {t["programme_type_code"] for t in ref["programme_types"]}
-        assert {"UPBS", "JANMOUTSABA", "ADVISORY_BOARD_MEETING", "SPECIAL_EVENT"} <= codes and "RASOUTSABA" not in codes
+        assert {"UPBS", "JANMOUTSABA", "SPECIAL_EVENT"} <= codes and "RASOUTSABA" not in codes
+        assert "ADVISORY_BOARD_MEETING" not in codes                                         # a meeting is not an event (§19)
         assert {p["code"] for p in ref["participant_types"]} >= {"PARTICIPANT", "DELEGATE", "GUEST", "VOLUNTEER"}
         assert ref["can_manage"] is False and ref["max_event_days"] == 60 and ref["late_marking_days"] == 7
 
     def test_a_member_has_no_admin_flags_and_an_admin_has_them(self, client, admin_h):
         ref = _ok(client.get(f"{E}/reference", headers=admin_h))
-        assert ref["can_manage"] and ref["can_configure"] and ref["can_see_minutes"]
+        assert ref["can_manage"] and ref["can_configure"] and "can_see_minutes" not in ref
 
 
 class TestProgrammeTypes:
@@ -175,15 +176,16 @@ class TestProgrammeTypes:
         r = client.post(f"{E}/programme-types", json={"programme_type_code": "T_NOPE", "programme_type_name": "x"}, headers=sakha_admin_h)
         assert r.status_code == 403
 
-    def test_the_advisory_board_organizes_only_its_meetings(self, client, admin_h):
+    def test_the_advisory_board_organizes_no_event(self, client, admin_h):
+        """§18 item 3, §19: the Advisory Board is never an organizer; its meetings are Governance's."""
         r = client.post(f"{E}/programme-types", json={"programme_type_code": f"T_{uuid4().hex[:6].upper()}", "programme_type_name": "x",
                                                      "allowed_organizer_type_codes": ["KENDRA", "ADVISORY_BOARD"]}, headers=admin_h)
-        assert r.status_code == 422 and "own meetings only" in r.text
+        assert r.status_code == 422 and "organizes no event" in r.text
 
-    def test_a_system_types_organizers_are_fixed(self, client, admin_h):
-        pk = _type_pk(client, admin_h, "ADVISORY_BOARD_MEETING")
+    def test_every_seeded_type_s_organizers_can_be_changed(self, client, admin_h):
+        pk = _type_pk(client, admin_h, "UPBS")
         r = client.patch(f"{E}/programme-types/{pk}", json={"allowed_organizer_type_codes": ["KENDRA"]}, headers=admin_h)
-        assert r.status_code == 422 and "system type" in r.text
+        assert r.status_code == 200 and r.json()["allowed_organizer_type_codes"] == ["KENDRA"] and "is_system" not in r.json()
 
 
 class TestVenues:
@@ -260,10 +262,7 @@ class TestDefaultOrganizer:
         kendra = _org_of_type(write_conn, "KENDRA")
         assert _ok(self._create(client, admin_h, today), 201)["organizer_organization_pk"] == kendra
 
-    def test_an_advisory_board_meeting_gets_the_advisory_board(self, client, ab_h, ab_org_pk, today):
-        assert _ok(self._create(client, ab_h, today, code="ADVISORY_BOARD_MEETING"), 201)["organizer_organization_pk"] == ab_org_pk
-
-    def test_the_advisory_board_is_never_the_default_for_anything_else(self, client, ab_h):
+    def test_the_advisory_board_is_never_the_default(self, client, ab_h):
         assert _ok(client.get(f"{E}/reference", headers=ab_h))["default_organizer"] is None
 
     def test_a_member_has_no_default(self, client, plain_member_h):
@@ -552,41 +551,20 @@ class TestEventAttendance:
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# Advisory Board meetings
+# A meeting is not an event (owner 14-12-2026, SOL-MOD21-006 §19)
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestAdvisoryBoard:
-    def test_the_advisory_board_admin_holds_a_meeting_with_minutes_and_decisions(self, client, ab_h, ab_org_pk, write_conn, visitor, visitor_h, today):
-        m = _event(client, ab_h, ab_org_pk, today + timedelta(days=4), days=1, code="ADVISORY_BOARD_MEETING")
-        assert m["is_advisory_board_meeting"] is True
-        minutes = _ok(client.put(f"{E}/{m['event_pk']}/minutes", json={"minutes_text": "Budget reviewed.", "minutes_recorded_on": today.isoformat()},
-                                 headers=ab_h))
-        assert minutes["minutes_text"] == "Budget reviewed."
-        d = _ok(client.post(f"{E}/{m['event_pk']}/decisions",
-                            json={"decision_text": "Prepare the report", "assigned_to_sangha_sevi_pk": _sevi_pk(write_conn, visitor)}, headers=ab_h), 201)
-        assert d["decision_id"].startswith("ABD") and d["status"] == "OPEN"
-        assert [x["decision_id"] for x in _ok(client.get(f"{E}/my-decisions", headers=visitor_h))] == [d["decision_id"]]
-        done = _ok(client.post(f"{E}/decisions/{d['advisory_board_decision_pk']}/done", json={"done_note": "Sent"}, headers=ab_h))
-        assert done["status"] == "DONE" and done["done_on"] == today.isoformat()
-        assert client.post(f"{E}/decisions/{d['advisory_board_decision_pk']}/done", json={}, headers=ab_h).status_code == 409
+class TestNoMeetingIsAnEvent:
+    """Meetings, their minutes and decisions are Governance's (tests/api/test_governance_meetings.py)."""
 
-    def test_the_kendra_does_not_see_the_minutes(self, client, ab_h, kendra_user_h, ab_org_pk, today):
-        m = _event(client, ab_h, ab_org_pk, today + timedelta(days=4), days=1, code="ADVISORY_BOARD_MEETING")
-        assert client.get(f"{E}/{m['event_pk']}/minutes", headers=kendra_user_h).status_code == 403
-        assert client.get(f"{E}/{m['event_pk']}/decisions", headers=kendra_user_h).status_code == 403
-        body = {"programme_type_pk": _type_pk(client, kendra_user_h, "ADVISORY_BOARD_MEETING"), "event_name": "X", "organizer_organization_pk": ab_org_pk,
-                "start_date": (today + timedelta(days=5)).isoformat()}
-        assert client.post(E, json=body, headers=kendra_user_h).status_code == 403
-
-    def test_only_the_advisory_board_organizes_its_meetings(self, client, admin_h, register_org_pk, today):
-        body = {"programme_type_pk": _type_pk(client, admin_h, "ADVISORY_BOARD_MEETING"), "event_name": "X", "organizer_organization_pk": register_org_pk,
-                "start_date": (today + timedelta(days=5)).isoformat()}
-        r = client.post(E, json=body, headers=admin_h)
-        assert r.status_code == 422 and "cannot organize" in r.text
-
-    def test_minutes_belong_to_meetings_only(self, client, admin_h, register_org_pk, today):
+    def test_there_is_no_meeting_type_and_no_minutes_or_decisions_here(self, client, admin_h, register_org_pk, today):
+        codes = {t["programme_type_code"] for t in _ok(client.get(f"{E}/programme-types", params={"include_inactive": True}, headers=admin_h))}
+        assert "ADVISORY_BOARD_MEETING" not in codes
         e = _event(client, admin_h, register_org_pk, today + timedelta(days=5))
-        assert client.get(f"{E}/{e['event_pk']}/minutes", headers=admin_h).status_code == 422
+        assert "is_advisory_board_meeting" not in e
+        for path in (f"{E}/{e['event_pk']}/minutes", f"{E}/{e['event_pk']}/decisions"):
+            assert client.get(path, headers=admin_h).status_code in (404, 405)
+        assert client.get(f"{E}/my-decisions", headers=admin_h).status_code in (404, 405, 422)
 
 
 # ═══════════════════════════════════════════════════════════════════════

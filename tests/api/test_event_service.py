@@ -53,9 +53,6 @@ class TestOneDefinition:
     def test_registration_statuses_equal_the_ddl(self):
         assert set(ES.REGISTRATION_STATUSES) == _check_values("12_event_registration.sql", "chk_event_registration_status")
 
-    def test_decision_statuses_equal_the_ddl(self):
-        assert set(ES.DECISION_STATUSES) == _check_values("11_advisory_board_decision.sql", "chk_advisory_board_decision_status")
-
     def test_the_moves_equal_the_db_guard(self):
         guard = (DDL / "13_programmes_events_guards.sql").read_text(encoding="utf-8")
         moves = {(src, dst) for src, targets in re.findall(r"OLD\.status = '([A-Z]+)'\s+AND NEW\.status IN \(([^)]*)\)", guard)
@@ -211,15 +208,14 @@ class TestCopy:
         assert ES.copied_session_day(None, 2) is None
 
 
-class TestMinutesVisibility:
-    def test_the_advisory_board_admin_and_the_administrator(self):
-        assert ES.can_see_minutes(_user(("NSS_ERP_ADVISORY_BOARD_ADMIN", "ADVISORY_BOARD")))
-        assert ES.can_see_minutes(_user(("NSS_ERP_ADMIN", "NSS-WIDE")))
+class TestNoMeetingIsAnEvent:
+    """SOL-MOD21-006 §19 (owner 14-12-2026): meetings, their minutes and decisions are Governance's."""
 
-    def test_not_the_kendra_by_its_reach(self):
-        """Follow-up 2: the Kendra Governing Body does not see them by its seats - Kendra scope reaches everything, so it must not count."""
-        assert not ES.can_see_minutes(_user(("NSS_ERP_KENDRA_ADMIN", "KENDRA")))
-        assert not ES.can_see_minutes(_user(("NSS_ERP_SAKHA_ADMIN", "SAKHA")))
+    def test_the_events_service_and_router_know_no_meeting(self):
+        import api.routers.events as R
+        assert not hasattr(ES, "can_see_minutes") and not hasattr(ES, "ADVISORY_BOARD_MEETING") and not hasattr(ES, "DECISION_STATUSES")
+        paths = {r.path for r in R.router.routes}
+        assert not any("minutes" in p or "decisions" in p for p in paths), paths
 
 
 class TestRouterShape:
@@ -244,7 +240,7 @@ class TestRouterShape:
         paths = [r.path for r in router.routes]
         first_dynamic = paths.index("/api/v1/events/{event_pk}")
         for static in ("/reference", "/programme-types", "/venues", "/published", "/my-registrations", "/my-marking",
-                       "/notices", "/my-decisions"):
+                       "/notices"):
             assert paths.index("/api/v1/events" + static) < first_dynamic, static
 
     def test_every_write_catches_statuses_up_first(self):

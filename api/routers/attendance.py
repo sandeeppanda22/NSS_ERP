@@ -74,7 +74,7 @@ from api.schemas.attendance import (
     WatchListItem,
     WatchListResponse,
 )
-from api.services import event_service
+from api.services import event_service, live_register
 from api.services.membership_status_service import attendance_blocked_members
 from api.services.rbac_service import UserContext, actor_scope_org_pks, require_org_in_scope
 
@@ -1642,34 +1642,16 @@ def my_family_attendance(
 # named is the authority, login only) or EVENT_MANAGE on the organizer
 # (event_service.can_manage_event); who may watch: those plus EVENT_VIEW on the organizer.
 # When: event_service.marking_problem (from the first day until 7 days after COMPLETED).
+# The register itself (row read, live poll, conflict-checked save) is the ONE shared implementation in
+# api/services/live_register.py, which governance meeting attendance uses too.
 
-def _event_key(sangha_sevi_pk, event_day_pk) -> str:
-    return f"{sangha_sevi_pk}|{event_day_pk or 'WHOLE'}"
-
-
-_EVT_ROW_SQL = f"""
-    SELECT a.event_attendance_pk, a.sangha_sevi_pk, ss.sangha_sevi_id, NULLIF({_person_name_sql('mp')}, '') AS member_name,
-           so.organization_name AS sakha_name, a.event_day_pk, d.day_date, a.is_active,
-           {_ATT_MARKER_COLUMNS_SQL}, COALESCE(a.updated_by_sangha_sevi_pk, a.created_by_sangha_sevi_pk) AS marker_pk
-      FROM nss.event_attendance a
-      JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = a.sangha_sevi_pk
-      JOIN nss.person mp ON mp.person_pk = ss.person_pk
-      LEFT JOIN nss.organization so ON so.organization_pk = ss.organization_pk
-      LEFT JOIN nss.event_day d ON d.event_day_pk = a.event_day_pk
-      {_ATT_MARKER_JOINS_SQL}
-"""
-
-
-def _event_mark_rows(cur, where: str, params: list) -> list[EventMarkRow]:
-    cur.execute(_EVT_ROW_SQL + " WHERE " + where + f" ORDER BY {_ATT_VERSION_SQL}, a.event_attendance_pk", params)
-    out = []
-    for r in cur.fetchall():
-        out.append(EventMarkRow(
-            event_attendance_pk=r[0], key=_event_key(r[1], r[5]), sangha_sevi_pk=r[1], sangha_sevi_id=r[2], member_name=r[3],
-            sakha_name=r[4], event_day_pk=r[5], day_date=r[6], is_active=r[7],
-            marked_by_name=r[8], marked_by_sangha_sevi_id=r[9], version=r[10],
-        ))
-    return out
+def _event_mark_row(r: dict) -> EventMarkRow:
+    return EventMarkRow(
+        event_attendance_pk=r["pk"], key=r["key"], sangha_sevi_pk=r["sangha_sevi_pk"], sangha_sevi_id=r["sangha_sevi_id"],
+        member_name=r["member_name"], sakha_name=r["sakha_name"], event_day_pk=r["day_pk"], day_date=r["day_date"],
+        is_active=r["is_active"], marked_by_name=r["marked_by_name"], marked_by_sangha_sevi_id=r["marked_by_sangha_sevi_id"],
+        version=r["version"],
+    )
 
 
 def _event_for_attendance(cur, user: UserContext, event_pk, *, marking: bool, lock: bool = False) -> dict:
@@ -1708,7 +1690,7 @@ def event_register(event_pk: UUID, user: UserContext = Depends(get_current_user)
         )
         registered = [EventRegisterPerson(sangha_sevi_pk=r[0], sangha_sevi_id=r[1], member_name=r[2], sakha_name=r[3],
                                           participant_type_name=r[4], registration_status=r[5]) for r in cur.fetchall()]
-        marks = _event_mark_rows(cur, "a.event_pk = %s AND a.is_active = TRUE", [str(event_pk)])
+        marks = [_event_mark_row(r) for r in live_register.current_marks(cur, live_register.EVENT_ATTENDANCE, event_pk)]
         may_mark = event_service.is_marker(cur, event_pk, user) or event_service.can_manage_event(cur, user, event)
         problem = event_service.marking_problem(event, event_service.today_ist(cur))
     return EventRegisterResponse(
@@ -1740,28 +1722,12 @@ def event_live(
     state so an unchanged register answers 304."""
     with conn.cursor() as cur:
         _event_for_attendance(cur, user, event_pk, marking=False)
-        cur.execute("SELECT clock_timestamp()")
-        server_time = cur.fetchone()[0]
-        cur.execute(
-            f"""
-            SELECT COUNT(*) FILTER (WHERE a.is_active),
-                   md5(COALESCE(string_agg(a.event_attendance_pk::text || '|' || ({_ATT_VERSION_SQL})::text || '|' || a.is_active::text,
-                                           ',' ORDER BY a.event_attendance_pk), ''))
-              FROM nss.event_attendance a WHERE a.event_pk = %s
-            """,
-            (str(event_pk),),
-        )
-        marked_count, state_hash = cur.fetchone()
-        etag = '"' + hashlib.sha256(f"{marked_count}:{state_hash}".encode()).hexdigest()[:32] + '"'
-        if if_none_match and etag in {t.strip().removeprefix("W/") for t in if_none_match.split(",")}:
-            return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": etag})
-        where, params = "a.event_pk = %s", [str(event_pk)]
-        if since is not None:
-            where += f" AND {_ATT_VERSION_SQL} > %s - make_interval(secs => %s)"
-            params += [as_utc(since), _LIVE_OVERLAP_SECONDS]
-        changed = _event_mark_rows(cur, where, params)
-    response.headers["ETag"] = etag
-    return EventLiveResponse(server_time=server_time, marked_count=marked_count, changed=changed)
+        state = live_register.poll(cur, live_register.EVENT_ATTENDANCE, event_pk, since=since, if_none_match=if_none_match)
+    if state.get("not_modified"):
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": state["etag"]})
+    response.headers["ETag"] = state["etag"]
+    return EventLiveResponse(server_time=state["server_time"], marked_count=state["marked_count"],
+                             changed=[_event_mark_row(r) for r in state["changed"]])
 
 
 @router.post(
@@ -1794,91 +1760,19 @@ def mark_event_attendance(event_pk: UUID, body: EventMarkRequest, user: UserCont
         active = {str(r[0]) for r in cur.fetchall()}
         if set(members) - active:
             raise HTTPException(status_code=422, detail="Only members with an active Sangha Sevi ID can be marked.")
-        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("event_attendance:" + str(event_pk),))
-        cur.execute(
-            f"""
-            SELECT DISTINCT ON (a.sangha_sevi_pk, a.event_day_pk)
-                   a.event_attendance_pk, a.sangha_sevi_pk, a.event_day_pk, a.is_active, {_ATT_MARKER_COLUMNS_SQL},
-                   COALESCE(a.updated_by_sangha_sevi_pk, a.created_by_sangha_sevi_pk)
-              FROM nss.event_attendance a {_ATT_MARKER_JOINS_SQL}
-             WHERE a.event_pk = %s AND a.sangha_sevi_pk = ANY(%s::uuid[])
-             ORDER BY a.sangha_sevi_pk, a.event_day_pk, {_ATT_VERSION_SQL} DESC
-            """,
-            (str(event_pk), members),
+        saved = live_register.save(
+            cur, live_register.EVENT_ATTENDANCE, event_pk, live_register.items_from(body.records, day_attr="event_day_pk"),
+            overwrite_keys=body.overwrite_keys, actor_sangha_sevi_pk=user.sangha_sevi_pk, label=event["event_id"],
         )
-        latest = {_event_key(r[1], r[2]): r for r in cur.fetchall()}
-        if any("expected_version" in i.model_fields_set for i in body.records):
-            confirmed = set(body.overwrite_keys)
-            conflicts = []
-            for item in body.records:
-                key = _event_key(item.sangha_sevi_pk, item.event_day_pk)
-                row = latest.get(key)
-                if row is None or key in confirmed or row[3] == item.present:
-                    continue                          # nothing on file, confirmed, or already in the requested state
-                version, marker_pk = row[6], row[7]
-                version_matches = item.expected_version is not None and as_utc(item.expected_version) == as_utc(version)
-                by_someone_else = marker_pk is not None and str(marker_pk) != str(user.sangha_sevi_pk)
-                if version_matches and not by_someone_else:
-                    continue
-                conflicts.append(EventMarkConflict(
-                    key=key, sangha_sevi_pk=item.sangha_sevi_pk, event_day_pk=item.event_day_pk, currently_present=row[3],
-                    changed_by_name=row[4], changed_by_sangha_sevi_id=row[5], changed_at=version, requested_present=item.present,
-                ))
-            if conflicts:
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={
-                    "message": "Some marks were changed by someone else since you last saw them.",
-                    "conflicts": [c.model_dump(mode="json") for c in conflicts],
-                })
-        touched: set[str] = set()
-        for item in body.records:
-            key = _event_key(item.sangha_sevi_pk, item.event_day_pk)
-            row = latest.get(key)
-            is_present = row is not None and row[3]
-            if item.present and not is_present:
-                cur.execute(
-                    "INSERT INTO nss.event_attendance (event_pk, event_day_pk, sangha_sevi_pk, created_by_sangha_sevi_pk) "
-                    "VALUES (%s, %s, %s, %s) RETURNING event_attendance_pk",
-                    (str(event_pk), str(item.event_day_pk) if item.event_day_pk else None, str(item.sangha_sevi_pk), user.sangha_sevi_pk),
-                )
-                new_pk = cur.fetchone()[0]
-                log_audit(cur, action="CREATE", table_name="event_attendance", record_pk=str(new_pk), actor_pk=user.sangha_sevi_pk,
-                          module="attendance", summary=f"Marked present at {event['event_id']}")
-            elif not item.present and is_present:
-                cur.execute(
-                    "UPDATE nss.event_attendance SET is_active = FALSE, deleted_at = NOW(), deleted_by_sangha_sevi_pk = %s, "
-                    "updated_at = NOW(), updated_by_sangha_sevi_pk = %s WHERE event_attendance_pk = %s",
-                    (user.sangha_sevi_pk, user.sangha_sevi_pk, str(row[0])),
-                )
-                log_audit(cur, action="DELETE", table_name="event_attendance", record_pk=str(row[0]), actor_pk=user.sangha_sevi_pk,
-                          module="attendance", summary=f"Removed a mark at {event['event_id']}")
-            touched.add(key)
-        rows = _event_mark_rows(cur, "a.event_pk = %s AND a.sangha_sevi_pk = ANY(%s::uuid[])", [str(event_pk), members])
-    latest_rows: dict[str, EventMarkRow] = {}
-    for r in rows:                                     # ordered by version: the last one per key wins
-        if r.key in touched:
-            latest_rows[r.key] = r
-    return list(latest_rows.values())
+    return [_event_mark_row(r) for r in saved]
 
 
 @router.get("/events/{event_pk}/member-lookup", response_model=list[EventMemberMatch])
 def event_member_lookup(event_pk: UUID, q: str = Query(..., min_length=2, max_length=100), user: UserContext = Depends(get_current_user),
                         conn=Depends(get_connection)):
-    """Find a member to mark (a walk-in) - for this event's markers and its organizer's admins only. By Sangha Sevi ID or name."""
+    """Find a member to mark (a walk-in) - for this event's markers and its organizer's admins only. By Sangha Sevi ID,
+    Local Sakha Number or name (live_register.search_members, shared with governance meetings)."""
     with conn.cursor() as cur:
         _event_for_attendance(cur, user, event_pk, marking=True)
-        term = q.strip()
-        cur.execute(
-            f"""
-            SELECT ss.sangha_sevi_pk, ss.sangha_sevi_id, NULLIF({_person_name_sql('mp')}, ''), so.organization_name
-              FROM nss.sangha_sevi ss
-              JOIN nss.person mp ON mp.person_pk = ss.person_pk
-              LEFT JOIN nss.organization so ON so.organization_pk = ss.organization_pk
-             WHERE ss.is_active = TRUE
-               AND (UPPER(ss.sangha_sevi_id) = UPPER(%s) OR mp.first_name ILIKE %s OR mp.last_name ILIKE %s
-                    OR {_person_name_sql('mp')} ILIKE %s)
-             ORDER BY (UPPER(ss.sangha_sevi_id) = UPPER(%s)) DESC, LOWER({_person_name_sql('mp')})
-             LIMIT 20
-            """,
-            (term, f"{term}%", f"{term}%", f"%{term}%", term),
-        )
-        return [EventMemberMatch(sangha_sevi_pk=r[0], sangha_sevi_id=r[1], member_name=r[2], sakha_name=r[3]) for r in cur.fetchall()]
+        return [EventMemberMatch(**{k: m[k] for k in ("sangha_sevi_pk", "sangha_sevi_id", "member_name", "sakha_name")})
+                for m in live_register.search_members(cur, q)]

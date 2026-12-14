@@ -72,7 +72,7 @@ from api.middleware import add_security_headers
 from api.rate_limit import limiter
 from api.routers import bootstrap, foundation, organization, person, family, membership
 from api.routers import auth, admin, registration, claim_approval, audit, geo_approval
-from api.routers import governance
+from api.routers import governance, governance_meetings
 from api.routers import membership_change_request
 from api.routers import membership_status
 from api.routers import correspondence
@@ -336,6 +336,7 @@ app.include_router(claim_approval.router)
 app.include_router(audit.router)
 app.include_router(geo_approval.router)
 app.include_router(governance.router)
+app.include_router(governance_meetings.router)
 app.include_router(membership_change_request.router)
 app.include_router(membership_status.router)
 app.include_router(correspondence.router)

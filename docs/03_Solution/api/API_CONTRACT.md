@@ -957,9 +957,9 @@ The Kendra Governing Body passes an annual budget; the draft is referred to the 
 | DELETE | `/budgets/{pk}/lines/{line_pk}` | Remove a line (soft delete) in **any** status; `?reason=` required once past `DRAFT`; returns the budget |
 | POST | `/budgets/{pk}/refer` | Refer the draft to the Advisory Board (`referred_on`, today when omitted); needs at least one line. **Files a numbered OUTWARD letter** in the Kendra's Correspondence register to the Advisory Board (its own INWARD copy is minted too); the response gives `referral_reference` and `referral_inward_reference` |
 | POST | `/budgets/{pk}/advisory-views` | Record the Advisory Board's views (`advisory_views_date`, today when omitted; `advisory_views_summary`, max 2000); only after the referral. **Files the Advisory Board's numbered reply** in its own register, threaded to its copy of the referral (which becomes ACTIONED), with the Kendra's INWARD copy; the reply's number is returned as `advisory_reference` (nobody types it) and the Kendra's number as `views_inward_reference` |
-| POST | `/budgets/{pk}/pass` | Record the Governing Body's resolution (`resolution_reference`, `resolution_date`); only once the views are on file |
+| POST | `/budgets/{pk}/pass` | The Governing Body passed it: `meeting` names the HELD Kendra Governing Body meeting and its decision, or records the meeting now (its Secretary only, SOL-GOV-006 M-17 / M-18); the resolution date is the meeting's; only once the views are on file; the response gives `resolution_meeting_id`, `resolution_decision_id`, `resolution_decision_text` |
 | POST | `/budgets/{pk}/reopen` | Send it back to `DRAFT` (`remarks` required); not once passed. The links to the letters are cleared; the letters stay in Correspondence |
-| POST | `/budgets/{pk}/correct` | Correct what was recorded (owner 2026-11-24): `advisory_views_summary` from `VIEWS_RECEIVED` on, `resolution_reference` once `PASSED`, with a required `reason`; the status does not move, the audit event keeps the old and new text; 422 when nothing differs. The Correspondence letters are not rewritten |
+| POST | `/budgets/{pk}/correct` | Correct the Advisory Board's summary (owner 2026-11-24) from `VIEWS_RECEIVED` on, with a required `reason`; the status does not move, the audit event keeps the old and new text; 422 when nothing differs. The Correspondence letters are not rewritten; the Governing Body's decision is corrected in its meeting's minutes |
 
 Tables `finance_budget` and `finance_budget_line` (`ddl/14_finance/21`-`22`).
 
@@ -981,13 +981,13 @@ Bye-Law Section G (REF-003-G): the Kendra's accounts are audited every year by a
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/finance/audits` | List (filters `financial_year_pk`, `organization_pk`, `status`), newest year first |
-| POST | `/finance/audits` | Record the Governing Body's appointment of the Auditor (name, optional firm, date, resolution reference): starts the audit (`APPOINTED`); `organization_pk` = the Kendra (default) or the central Mahila Sangha (owner 2026-12-09; `audit_basis` `MAHILA`, four steps); 409 when the year already has one; 422 for any other level |
-| GET | `/finance/audits/{pk}` | The audit, its next step and `not_subject_to_audit` {count, total, note} (Bye-Law clause 17: the Parichalak's personal expenditure is shown, never counted) |
+| POST | `/finance/audits` | Record the Governing Body's appointment of the Auditor (name, optional firm, `meeting` = the HELD Governing Body meeting and its decision, or recorded now - SOL-GOV-006 M-17 / M-18; the date is the meeting's): starts the audit (`APPOINTED`); `organization_pk` = the Kendra (default) or the central Mahila Sangha (owner 2026-12-09; `audit_basis` `MAHILA`, four steps); 409 when the year already has one; 422 for any other level |
+| GET | `/finance/audits/{pk}` | The audit, its next step, each step's `*_meeting_id` / `*_decision_id`, and `not_subject_to_audit` {count, total, note} (Bye-Law clause 17: the Parichalak's personal expenditure is shown, never counted) |
 | POST | `/finance/audits/{pk}/report` | Record the Audit Report (reference, date, optional https link) -> `REPORT_RECEIVED` |
-| POST | `/finance/audits/{pk}/governing-body` | Place it before the Governing Body (date defaults to today, resolution / minute reference) -> `PLACED_BEFORE_GB`; files a numbered OUTWARD letter Kendra -> Advisory Board in Correspondence (the Board gets its INWARD copy); a refused step files no letter. The Kendra's audit only: 422 for the Mahila Sangha's, whose Governing Body approves directly |
-| POST | `/finance/audits/{pk}/approval` | Record the approval (date + reference) -> `APPROVED`: the combined meeting's for the Kendra (after the placement); the Governing Body's own final approval for the Mahila Sangha (straight after `REPORT_RECEIVED`) |
-| POST | `/finance/audits/{pk}/general-body` | Record the Secretary placing it before the General Body (date + reference) -> `PLACED_BEFORE_GENERAL_BODY` (final) |
-| POST | `/finance/audits/{pk}/correct` | Correct recorded TEXT (auditor, firm, references, link) with a required reason; status and dates never move; old / new text in the audit event |
+| POST | `/finance/audits/{pk}/governing-body` | Place it before the Governing Body (`meeting` = a HELD Kendra Governing Body meeting + decision) -> `PLACED_BEFORE_GB`; files a numbered OUTWARD letter Kendra -> Advisory Board in Correspondence (the Board gets its INWARD copy); a refused step files no letter and records no meeting. The Kendra's audit only: 422 for the Mahila Sangha's, whose Governing Body approves directly |
+| POST | `/finance/audits/{pk}/approval` | Record the approval (`meeting`) -> `APPROVED`: the combined meeting of the Governing Body and the Advisory Board for the Kendra (after the placement); the Mahila Governing Body's own final approval (straight after `REPORT_RECEIVED`) |
+| POST | `/finance/audits/{pk}/general-body` | Record the Secretary placing it before the General Body (`meeting` = a HELD General Body meeting, the Kendra's or the Mahila Sangha's) -> `PLACED_BEFORE_GENERAL_BODY` (final) |
+| POST | `/finance/audits/{pk}/correct` | Correct recorded TEXT (auditor, firm, report reference, link) with a required reason; status and dates never move; old / new text in the audit event; the meeting steps are corrected in their meetings' minutes |
 
 ### Sinking Fund reimbursement (`finance_sinking.py`)
 
@@ -1005,14 +1005,14 @@ When the Kendra Sangha temporarily takes over the seva and pujas of a Sakha, wha
 
 Auth: `FINANCE_VIEW` (reads) / `FINANCE_MANAGE` (writes) + admin scope on the Kendra's scope. It is the Kendra's procedure: a Sakha's admin or office bearer, the Sakha that owes included, sees nothing (`GET /reference` returns `kendra_side` so the page hides the tab). Tables `finance_sinking_reimbursement` and `finance_sinking_reimbursement_entry` (`ddl/14_finance/24`-`25`).
 
-### Programmes & Events (`events.py`, `/api/v1/events`, Tier 8) — 43 endpoints
+### Programmes & Events (`events.py`, `/api/v1/events`, Tier 8) — 36 endpoints
 
-Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owner_decisions.md` (SOL-MOD21-006, FROZEN 12-12-2026, §17 addendum). The rules are in `api/services/event_service.py`; every write first catches stored statuses up (`start_due_events`: a PUBLISHED event whose start date has come becomes ACTIVE, a STARTED history row; reads show the status worked out). Statuses `DRAFT -> PUBLISHED -> ACTIVE -> COMPLETED`, plus `CANCELLED` (reason); rescheduling is an action (reason), COMPLETED / CANCELLED are final (Correct fixes text, reason). Auth: login only for the member routes; `EVENT_VIEW` / `EVENT_MANAGE` + admin scope on the ORGANIZER for the admin routes (no President step); `EVENT_CONFIGURE` for programme types; Advisory Board meetings, minutes and decisions only for the Advisory Board's admins (scope level `ADVISORY_BOARD`) and the NSS ERP Administrator - not general NSS-wide scope (the Kendra Governing Body does not see them by its seats).
+Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owner_decisions.md` (SOL-MOD21-006, FROZEN 12-12-2026, §17-§19 addenda). The rules are in `api/services/event_service.py`; every write first catches stored statuses up (`start_due_events`: a PUBLISHED event whose start date has come becomes ACTIVE, a STARTED history row; reads show the status worked out). Statuses `DRAFT -> PUBLISHED -> ACTIVE -> COMPLETED`, plus `CANCELLED` (reason); rescheduling is an action (reason), COMPLETED / CANCELLED are final (Correct fixes text, reason). Auth: login only for the member routes; `EVENT_VIEW` / `EVENT_MANAGE` + admin scope on the ORGANIZER for the admin routes (no President step); `EVENT_CONFIGURE` for programme types.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/events/reference` | Statuses, participant types, programme types, festivals and their dates, the limits (60 days, 7 days late marking), what the caller may do (login) |
-| GET / POST / PATCH | `/events/programme-types[/{pk}]` | List (login) / add / edit or switch off (`EVENT_CONFIGURE`); a system type's organizers are fixed; only `ADVISORY_BOARD_MEETING` takes the Advisory Board |
+| GET / POST / PATCH | `/events/programme-types[/{pk}]` | List (login) / add / edit or switch off (`EVENT_CONFIGURE`); the Advisory Board is never an organizer level (422) |
 | GET / POST / PATCH / DELETE | `/events/venues[/{pk}]` | The reusable venue list, `VEN<n>` (`EVENT_VIEW` / `EVENT_MANAGE`); DELETE is soft and refused while an unfinished event uses the venue |
 | GET | `/events/published` | Every published event of every Sakha (`when` = upcoming / past / all, `q`, `programme_type_code`) (login) |
 | GET | `/events/published/{pk}` | One published event with days, sessions, participant types, `my_registration`, `registration_problem`, the fee when paid (login) |
@@ -1021,9 +1021,6 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | POST | `/events/my-registrations/{pk}/cancel` | Cancel one's own before the event ends (reason optional) (login) |
 | GET | `/events/my-marking` | Events the caller is named to mark (login) |
 | GET | `/events/notices` / POST `/events/notices/seen` | In-app notices: published / rescheduled / cancelled events and changes to my registrations, read from history; `unseen_count`; "seen" moves the member's marker (login) |
-| GET | `/events/my-decisions` | Advisory Board decisions assigned to the caller (login) (superseded by SOL-GOV-006, see `/events/{pk}/minutes` below; still reads the removed `advisory_board_decision` table) |
-| PATCH | `/events/decisions/{pk}` | Edit a decision (a reason once the meeting is COMPLETED) |
-| POST | `/events/decisions/{pk}/done` | OPEN -> DONE with a note; 409 when already done |
 | POST | `/events/registrations/{pk}/cancel` | An admin cancels a registration (reason required; the member is notified) |
 | GET / POST | `/events` | Admin list (scoped, drafts included; filters) / create a DRAFT `EVT<n>` with its days and participant types |
 | GET / PATCH | `/events/{pk}` | Detail (`can_manage`, `can_mark`, `marking_problem`, `collection`) / edit (DRAFT anything; published: name, description, venue, festival, participant types, registration settings) |
@@ -1033,12 +1030,34 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | POST / PATCH / DELETE | `/events/{pk}/sessions[/{session_pk}]` | Optional organizer-defined sessions |
 | GET | `/events/{pk}/registrations` | Registrations with counts per status |
 | GET / POST / DELETE | `/events/{pk}/markers[/{marker_pk}]` | The event's named attendance markers (any active Sangha Sevi) |
-| GET / PUT | `/events/{pk}/minutes` | Advisory Board meeting minutes (a reason to change them once COMPLETED). **Superseded by SOL-GOV-006 (2026-12-14): the minutes / decisions routes still read the removed `advisory_board_*` tables and are to be replaced by Governance meeting endpoints, which do not exist yet** |
-| GET / POST | `/events/{pk}/decisions` | Advisory Board decisions, `ABD<n>`, assigned to a member and / or an organization |
 
-**Event attendance** (Attendance owns the records, frozen BR-029) — 4 endpoints in `attendance.py` under `/api/v1/attendance/events/{pk}/`: `GET register` (days, the registered roster, current marks), `GET live` (the weekly register's contract: `since` + ETag / 304, per-user `LIVE_ATTENDANCE_RATE_LIMIT`), `POST marks` (present / remove, per day or the whole event - `event_day_pk` null; anyone may be marked, walk-ins included; `expected_version` turns on the weekly register's conflict rules, 409 `detail.conflicts`, resend with `overwrite_keys`), `GET member-lookup?q=` (find a walk-in by Sangha Sevi ID or name). Who: the event's named markers (login only, being named is the authority) or `EVENT_MANAGE` on the organizer; watching also `EVENT_VIEW`. When: from the first day until 7 days after COMPLETED.
+A meeting is never an event (owner 2026-12-14, SOL-MOD21-006 §19): the Advisory Board meeting type, its minutes and decisions left this router. Meetings of every governance body are Governance's - see **Governance meetings** below.
+
+**Event attendance** (Attendance owns the records, frozen BR-029) — 4 endpoints in `attendance.py` under `/api/v1/attendance/events/{pk}/`: `GET register` (days, the registered roster, current marks), `GET live` (the weekly register's contract: `since` + ETag / 304, per-user `LIVE_ATTENDANCE_RATE_LIMIT`), `POST marks` (present / remove, per day or the whole event - `event_day_pk` null; anyone may be marked, walk-ins included; `expected_version` turns on the weekly register's conflict rules, 409 `detail.conflicts`, resend with `overwrite_keys`), `GET member-lookup?q=` (find a walk-in by Sangha Sevi ID, Local Sakha Number or name). Who: the event's named markers (login only, being named is the authority) or `EVENT_MANAGE` on the organizer; watching also `EVENT_VIEW`. When: from the first day until 7 days after COMPLETED. The register code is shared with meeting attendance (`api/services/live_register.py`).
 
 **Finance link:** `POST /finance/events` takes `event_pk` (the scope names the event; the Sangha must be its organizer; one live collection per event) and `fixed_amount` (the registration fee, `ONE_TIME`, due by the event's start). A member with a live registration for a paid event sees and pays that event's card whoever organizes it (owner 13-12-2026); booking the payment confirms the registration. **Foundation:** `POST /foundation/festivals` adds a festival (add-only, `FOUNDATION_CALENDAR_MANAGE` or `EVENT_MANAGE`) and `POST /foundation/festival-calendar-dates` also accepts `EVENT_MANAGE` for a festival that drives no system rule (never Dola Purnima).
+
+### Governance meetings (`governance_meetings.py`, `/api/v1/governance/meetings`) — 20 endpoints
+
+Authority: `docs/03_Solution/modules/governance/06_governance_meetings_owner_decisions.md` (SOL-GOV-006, FROZEN 14-12-2026). The rules are in `api/services/meeting_service.py`. A meeting is of one governance body (`BODY`), of the Kendra Governing Body and the Advisory Board together (`COMBINED`), or of a General Body (`GENERAL_BODY` = the Kendra Sangha's, members = active Sangha Sevis with a Parichaya Patra valid on the date; `MAHILA_GENERAL_BODY` = the Mahila Sangha's, its female members). Numbers `GM<n>` / decisions `GMD<n>` by `next_id()`. Statuses `SCHEDULED -> HELD | CANCELLED` (reason); held only on or after the date; both final. Every route is login only; inside: the convening body's **seated Secretary** (substantive or acting) schedules, edits, reschedules, cancels, holds and records attendance, minutes and decisions - no permission or administrator login stands in (M-1; a body with no Secretary is refused plainly). A **member** of the body (both bodies for a combined meeting) reads the agenda, minutes, attendance and decisions; an **administrator** who is not a member (`GOVERNANCE_VIEW` / `GOVERNANCE_MANAGE` + admin scope over the body) sees only the date, status and attendance count (M-8a); anyone else 403.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/reference` | Kinds, statuses, the caller's bodies (`is_secretary`), what they may convene, `sits_on_body`, `is_admin_viewer` |
+| GET | `/` | The meetings the caller may see (filters `body_master_pk`, `status`, `meeting_kind`, `date_from`, `date_to`); `full_view` says which |
+| POST | `/` | Schedule (`meeting_kind`, `body_master_pk` for a BODY meeting, date, times, venue or `place_text`, agenda, `event_pk` = the year's UPBS event for the Kendra's General Body only) |
+| GET | `/my-decisions` | The decisions assigned to the caller, with `can_mark_done` |
+| GET / POST | `/notices` / `/notices/seen` | In-app notices of scheduled / rescheduled / cancelled meetings of the caller's bodies and General Bodies |
+| PATCH | `/decisions/{pk}` | The Secretary changes an OPEN decision (text with a reason, assignee within the body, target date) |
+| POST | `/decisions/{pk}/done` | Its person marks it done (M-11); final |
+| GET / PATCH | `/{pk}` | The meeting (`presiding`, `quorum` for the Kendra Governing Body, `frequency` against the Bye-Law minimum, `attendees`, `decisions`, `can_hold`) / change agenda, times, venue, place, UPBS link while SCHEDULED |
+| POST | `/{pk}/reschedule` · `/cancel` · `/held` | The lifecycle (reschedule and cancel need a reason; held on or after the date) |
+| PUT | `/{pk}/minutes` | Write the minutes of a HELD meeting; a correction needs a reason and keeps the old text in the history (M-9) |
+| GET | `/{pk}/history` | The meeting's story (members only) |
+| POST | `/{pk}/decisions` | Record a decision (assignee = a member of the body, M-10). With `finance_step` (`BUDGET_PASS` + `finance_budget_pk`, or `AUDIT_GOVERNING_BODY` / `AUDIT_APPROVAL` / `AUDIT_GENERAL_BODY` + `finance_year_audit_pk`) the Finance step is recorded in the same save (M-18); its own permission and scope apply |
+| GET / GET / POST / GET | `/{pk}/register` · `/{pk}/live` · `/{pk}/marks` · `/{pk}/member-lookup?q=` | The live attendance register, the same contract and code as event attendance (`live_register.py`): roster = the body's seated members (a General Body: search by Sangha Sevi ID, Local Sakha Number or name); only members of the meeting can be marked |
+
+**Finance link (M-17 / M-18):** the Kendra budget's `POST /finance/budgets/{pk}/pass` and the audit's `POST /finance/audits` (appointment), `/governing-body`, `/approval` and `/general-body` take `meeting` = `{governance_meeting_pk, governance_meeting_decision_pk}` (a HELD meeting of the body the Bye-Law places the step in, and a decision OF that meeting; the step's date is the meeting's) or `{record_meeting: {meeting_date, attendee_sangha_sevi_pks, decision_text, minutes_text?, place_text?}}` to record the meeting in the same save (the convening body's seated Secretary only). Which meeting: Kendra budget passed / audit appointed / placed before the GB = the Kendra Governing Body; audit approved = the combined meeting (Mahila: its Governing Body); placed before the General Body = the Kendra's (Mahila: its own) General Body. The typed resolution references are gone (corrections of those steps happen in the meeting's minutes). Tables `governance_meeting`, `_body`, `_attendance`, `_decision`, `_history`, `_notice_seen` (`ddl/08_governance/14`-`20`).
 
 
 ---
@@ -1060,6 +1079,7 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | 5 | Geo-Entry Approval | 4 |
 | 5 | Audit | 5 |
 | 6 | Governance | 56 |
+| 6 | Governance meetings (`governance_meetings.py`, SOL-GOV-006) | 20 |
 | 6 | Membership Change Requests | 5 |
 | 6 | Correspondence Register | 19 |
 | 6 | Attendance | 26 (21 + `GET /my-family`, ATT-045, + 4 event attendance endpoints, Tier 8) |
@@ -1067,10 +1087,10 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | 6 | Assets & Property (Module #22) | 26 |
 | 6 | Live-refresh change feed | 1 |
 | — | User Guide (`guide.py`, `GET /api/v1/guide`) | 1 |
-| 8 | Programmes & Events (`events.py`) | 43 |
+| 8 | Programmes & Events (`events.py`) | 36 (43 until the 7 meeting routes moved to Governance, 2026-12-14) |
 | 12 | Finance | 122 (`finance` 31, `finance_setup` 17, `finance_upi` 15, `finance_authority` 6, `finance_approval` 13, `finance_approval_rules` 10, `finance_receipt_pdf` 3, `finance_budget` 10, `finance_sinking` 7, `finance_closing` 2, `finance_audit` 8) |
 | 12 | Membership Status workflow | 6 |
-| **Total** | | **463** (33 router modules; counted from `app.routes` 2026-12-13) |
+| **Total** | | **476** (34 router modules; counted from `app.routes` 2026-12-14: 463 - 7 meeting routes of `events.py` + 20 of `governance_meetings.py`) |
 
 (per-router, counted from `app.routes` 2026-12-02, except where the Tier 8 additions changed it (attendance 26, foundation 34, events 43; total recounted 2026-12-14: 451 `@router` decorators + 12 `add_api_route` routes): admin 33, assets_property 26, attendance 22, guide 1, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33 (34 now), geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
 

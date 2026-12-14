@@ -42,7 +42,6 @@ class ProgrammeTypeResponse(BaseModel):
     is_annual: bool
     default_festival_master_pk: UUID | None
     default_festival_name: str | None = None
-    is_system: bool
     status: str
     event_count: int = 0
 
@@ -251,7 +250,6 @@ class EventDetail(EventSummary):
     days: list[EventDay]
     sessions: list[EventSession]
     collection: Collection | None = None
-    is_advisory_board_meeting: bool = False
     # What the caller may do (the page shows buttons only where these say so).
     can_manage: bool = False
     can_mark: bool = False
@@ -357,59 +355,6 @@ class NoticeListResponse(BaseModel):
     unseen_count: int
 
 
-# ── Advisory Board ─────────────────────────────────────────────────────
-
-class MinutesBody(BaseModel):
-    minutes_text: str = Field(..., min_length=1, max_length=50000)
-    minutes_recorded_on: date
-    reason: str | None = Field(None, max_length=2000, description="Required once the meeting is COMPLETED (a correction)")
-
-
-class MinutesResponse(BaseModel):
-    event_pk: UUID
-    minutes_text: str | None
-    minutes_recorded_on: date | None
-    recorded_by_name: str | None
-
-
-class DecisionCreate(BaseModel):
-    decision_text: str = Field(..., min_length=1, max_length=10000)
-    assigned_to_sangha_sevi_pk: UUID | None = None
-    assigned_to_organization_pk: UUID | None = None
-    target_date: date | None = None
-
-
-class DecisionUpdate(BaseModel):
-    decision_text: str | None = Field(None, min_length=1, max_length=10000)
-    assigned_to_sangha_sevi_pk: UUID | None = None
-    assigned_to_organization_pk: UUID | None = None
-    target_date: date | None = None
-    reason: str | None = Field(None, max_length=2000, description="Required to change the text once the meeting is COMPLETED")
-
-
-class DecisionDone(BaseModel):
-    done_on: date | None = Field(None, description="Empty = today")
-    done_note: str | None = Field(None, max_length=2000)
-
-
-class DecisionResponse(BaseModel):
-    advisory_board_decision_pk: UUID
-    decision_id: str
-    event_pk: UUID
-    event_id: str
-    meeting_date: date
-    decision_text: str
-    assigned_to_sangha_sevi_pk: UUID | None
-    assigned_to_sangha_sevi_id: str | None
-    assigned_to_name: str | None
-    assigned_to_organization_pk: UUID | None
-    assigned_to_organization_name: str | None
-    target_date: date | None
-    status: str
-    done_on: date | None
-    done_note: str | None
-
-
 # ── Reference (one call for the screens) ───────────────────────────────
 
 class FestivalDate(BaseModel):
@@ -444,7 +389,6 @@ class EventReference(BaseModel):
     can_view: bool
     can_manage: bool
     can_configure: bool
-    can_see_minutes: bool
     # The caller's own organization, pre-selected as organizer on a new event (owner 13-12-2026); None = they choose.
     default_organizer: DefaultOrganizer | None = None
 

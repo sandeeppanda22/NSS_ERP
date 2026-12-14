@@ -32,6 +32,7 @@ UPI_ROUTES = ("api.routers.finance_upi.gateway_webhook", "api.routers.finance_up
 AADHAAR_REVEAL_ROUTE = "api.routers.person.reveal_person_aadhaar"  # per-user reveal limit (AADHAAR_REVEAL_RATE_LIMIT)
 LIVE_CHANGES_ROUTE = "api.routers.live.live_changes"  # live-refresh feed (tests/api/test_live_changes.py)
 EVENT_LIVE_ROUTE = "api.routers.attendance.event_live"  # event attendance register, the weekly register's limit (SOL-MOD21-006 §17)
+MEETING_LIVE_ROUTE = "api.routers.governance_meetings.meeting_live"  # meeting attendance register, the same limit (SOL-GOV-006 M-6)
 
 
 def _token() -> str:
@@ -74,8 +75,14 @@ class TestRouteLimit:
         assert settings.RATE_LIMIT == "300/minute"
 
     def test_other_routes_keep_only_the_global_per_ip_limit(self):
-        others = [name for name in limiter._route_limits if name not in (LIVE_ROUTE, LIVE_CHANGES_ROUTE, AADHAAR_REVEAL_ROUTE, EVENT_LIVE_ROUTE, *UPI_ROUTES)]
+        others = [name for name in limiter._route_limits
+                  if name not in (LIVE_ROUTE, LIVE_CHANGES_ROUTE, AADHAAR_REVEAL_ROUTE, EVENT_LIVE_ROUTE, MEETING_LIVE_ROUTE, *UPI_ROUTES)]
         assert others == []
+
+    def test_the_meeting_register_poll_has_the_weekly_registers_per_user_limit(self):
+        entries = limiter._route_limits.get(MEETING_LIVE_ROUTE)
+        assert entries and all(lim.override_defaults for lim in entries)
+        assert str(entries[0].limit).startswith("120 per 1 minute")
 
 
 class TestPerUserCounting:

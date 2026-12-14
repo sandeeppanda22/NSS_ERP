@@ -30,14 +30,16 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.integration
 
+_LINK = {"governance_meeting_pk": FAKE_UUID, "governance_meeting_decision_pk": FAKE_UUID}   # SOL-GOV-006 M-17: steps name a meeting
+
 GATED = [
     ("GET", f"{BASE}/audits", None),
-    ("POST", f"{BASE}/audits", {"financial_year_pk": FAKE_UUID, "auditor_name": "A", "appointed_on": "2020-01-01", "appointment_reference": "GB/1"}),
+    ("POST", f"{BASE}/audits", {"financial_year_pk": FAKE_UUID, "auditor_name": "A", "meeting": _LINK}),
     ("GET", f"{BASE}/audits/{FAKE_UUID}", None),
     ("POST", f"{BASE}/audits/{FAKE_UUID}/report", {"report_reference": "R/1", "report_date": "2020-02-01"}),
-    ("POST", f"{BASE}/audits/{FAKE_UUID}/governing-body", {"gb_placed_on": "2020-02-02", "gb_reference": "GB/2"}),
-    ("POST", f"{BASE}/audits/{FAKE_UUID}/approval", {"approved_on": "2020-02-03", "approval_reference": "CM/1"}),
-    ("POST", f"{BASE}/audits/{FAKE_UUID}/general-body", {"general_body_on": "2020-02-04", "general_body_reference": "GBM/1"}),
+    ("POST", f"{BASE}/audits/{FAKE_UUID}/governing-body", {"meeting": _LINK}),
+    ("POST", f"{BASE}/audits/{FAKE_UUID}/approval", {"meeting": _LINK}),
+    ("POST", f"{BASE}/audits/{FAKE_UUID}/general-body", {"meeting": _LINK}),
     ("POST", f"{BASE}/audits/{FAKE_UUID}/correct", {"auditor_name": "B", "reason": "typo"}),
 ]
 WRITES = [e for e in GATED if e[0] != "GET"]

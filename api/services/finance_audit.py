@@ -46,17 +46,38 @@ EXEMPT_PURPOSES = ("KENDRA_PARICHALAK_EXPENDITURE",)
 EXEMPT_NOTE = ("Bye-Law clause 17: the Parichalak's personal expenditure (the discretionary grant placed at his disposal) is not subject to any audit. "
                "It is shown here for information and is not part of the audit.")
 
-# The text a correction may change (the dates and the order of the steps never change).
-CORRECTABLE = ("auditor_name", "auditor_firm", "appointment_reference", "report_reference", "report_link", "gb_reference",
-               "approval_reference", "general_body_reference")
+# The text a correction may change (the dates and the order of the steps never change; the meeting steps are meeting records,
+# SOL-GOV-006 M-17, corrected in their meetings' minutes).
+CORRECTABLE = ("auditor_name", "auditor_firm", "report_reference", "report_link")
 
-_COLUMNS = """
+# Which meeting each step happens in (meeting_service.STEP_MEETINGS purposes), per Bye-Law.
+_STEP_PURPOSE = {
+    FA.KENDRA: {APPOINTED: "KENDRA_GOVERNING_BODY", PLACED_BEFORE_GB: "KENDRA_GOVERNING_BODY", APPROVED: "COMBINED",
+                PLACED_BEFORE_GENERAL_BODY: "GENERAL_BODY"},
+    FA.MAHILA: {APPOINTED: "MAHILA_GOVERNING_BODY", APPROVED: "MAHILA_GOVERNING_BODY", PLACED_BEFORE_GENERAL_BODY: "MAHILA_GENERAL_BODY"},
+}
+
+
+def step_purpose(step: str, basis: str = FA.KENDRA) -> str:
+    """The meeting a step of this audit happens in (Section G: the Governing Body appoints, the report is placed before it, the combined
+    meeting approves, the General Body hears it; clause 9: the Mahila Governing Body appoints and approves, its General Body hears it)."""
+    return _STEP_PURPOSE[basis][step]
+
+
+_MEETING_COLUMNS = """
+    a.appointment_meeting_pk, am.meeting_id AS appointment_meeting_id, a.appointment_decision_pk, ad.decision_id AS appointment_decision_id,
+    a.gb_meeting_pk, gm.meeting_id AS gb_meeting_id, a.gb_decision_pk, gd.decision_id AS gb_decision_id,
+    a.approval_meeting_pk, pm.meeting_id AS approval_meeting_id, a.approval_decision_pk, pd.decision_id AS approval_decision_id,
+    a.general_body_meeting_pk, bm.meeting_id AS general_body_meeting_id, a.general_body_decision_pk, bd.decision_id AS general_body_decision_id
+"""
+_COLUMNS = f"""
     a.finance_year_audit_pk, a.financial_year_pk, y.year_code, y.status AS year_status, a.organization_pk, o.organization_name, a.audit_basis, a.status, a.notes,
-    a.auditor_name, a.auditor_firm, a.appointed_on, a.appointment_reference,
+    a.auditor_name, a.auditor_firm, a.appointed_on,
     a.report_reference, a.report_date, a.report_link,
-    a.gb_placed_on, a.gb_reference, a.advisory_correspondence_pk, ac.reference_number AS advisory_letter_reference,
+    a.gb_placed_on, a.advisory_correspondence_pk, ac.reference_number AS advisory_letter_reference,
     aic.reference_number AS advisory_letter_inward_reference,
-    a.approved_on, a.approval_reference, a.general_body_on, a.general_body_reference, a.created_at, a.updated_at
+    a.approved_on, a.general_body_on, a.created_at, a.updated_at,
+    {_MEETING_COLUMNS}
 """
 _FROM = """
       FROM nss.finance_year_audit a
@@ -64,6 +85,14 @@ _FROM = """
       JOIN nss.organization o ON o.organization_pk = a.organization_pk
       LEFT JOIN nss.correspondence ac ON ac.correspondence_pk = a.advisory_correspondence_pk
       LEFT JOIN nss.correspondence aic ON aic.correspondence_pk = ac.counterpart_correspondence_pk
+      LEFT JOIN nss.governance_meeting am ON am.governance_meeting_pk = a.appointment_meeting_pk
+      LEFT JOIN nss.governance_meeting_decision ad ON ad.governance_meeting_decision_pk = a.appointment_decision_pk
+      LEFT JOIN nss.governance_meeting gm ON gm.governance_meeting_pk = a.gb_meeting_pk
+      LEFT JOIN nss.governance_meeting_decision gd ON gd.governance_meeting_decision_pk = a.gb_decision_pk
+      LEFT JOIN nss.governance_meeting pm ON pm.governance_meeting_pk = a.approval_meeting_pk
+      LEFT JOIN nss.governance_meeting_decision pd ON pd.governance_meeting_decision_pk = a.approval_decision_pk
+      LEFT JOIN nss.governance_meeting bm ON bm.governance_meeting_pk = a.general_body_meeting_pk
+      LEFT JOIN nss.governance_meeting_decision bd ON bd.governance_meeting_decision_pk = a.general_body_decision_pk
 """
 
 
@@ -139,10 +168,10 @@ def advisory_letter_subject(year_code: str) -> str:
     return f"Audit Report of the Kendra's accounts {year_code} - for the combined meeting of the Governing Body and the Advisory Board"
 
 
-def advisory_letter_remarks(audit: dict, report_reference: str, gb_reference: str) -> str:
+def advisory_letter_remarks(audit: dict, report_reference: str, gb_meeting_id: str) -> str:
     firm = f" ({audit['auditor_firm']})" if audit.get("auditor_firm") else ""
     text = (f"Audit Report {report_reference} of the Kendra's accounts for {audit['year_code']}, by Auditor {audit['auditor_name']}{firm}, "
-            f"placed before the Governing Body ({gb_reference}); forwarded for approval in the combined meeting of the Governing Body and the Advisory Board.")
+            f"placed before the Governing Body (meeting {gb_meeting_id}); forwarded for approval in the combined meeting of the Governing Body and the Advisory Board.")
     return text if len(text) <= 2000 else text[:1999].rstrip() + "…"
 
 
@@ -241,17 +270,29 @@ def _set(cur, actor_pk, audit_pk, values: dict) -> None:
     cur.execute(f"UPDATE nss.finance_year_audit SET {', '.join(sets)} WHERE finance_year_audit_pk = %s", [*values.values(), actor_pk, str(audit_pk)])
 
 
-def validate_appoint(*, auditor_name: str, appointed_on: date, appointment_reference: str) -> tuple[str, str]:
-    """The rules of appointing, nothing written; returns the cleaned (name, reference)."""
-    name = require_blank(auditor_name, "The Auditor's name")
-    reference = require_blank(appointment_reference, "The Governing Body's resolution reference")
-    check_not_future(appointed_on, "The appointment date")
-    return name, reference
+def validate_appoint(*, auditor_name: str) -> str:
+    """The rules of appointing that do not need the meeting, nothing written; returns the cleaned name."""
+    return require_blank(auditor_name, "The Auditor's name")
 
 
-def create(cur, actor_pk, *, year_pk, organization_pk, auditor_name, auditor_firm, appointed_on, appointment_reference, notes, basis: str = FA.KENDRA) -> str:
-    """Start the year's audit by recording the Governing Body's appointment of the Auditor. Any year (open, closing or closed) may be audited."""
-    name, reference = validate_appoint(auditor_name=auditor_name, appointed_on=appointed_on, appointment_reference=appointment_reference)
+def create(cur, actor_pk, *, year_pk, organization_pk, auditor_name, auditor_firm, link: dict, notes, basis: str = FA.KENDRA) -> str:
+    """Start the year's audit by recording the Governing Body's appointment of the Auditor: *link* is the HELD Governing Body meeting and
+    its decision (SOL-GOV-006 M-17); the appointment date is the meeting's. Any year (open, closing or closed) may be audited."""
+    name = validate_appoint(auditor_name=auditor_name)
+    check_not_future(link["meeting_date"], "The appointment date")
+    cur.execute(
+        "INSERT INTO nss.finance_year_audit (financial_year_pk, organization_pk, audit_basis, auditor_name, auditor_firm, appointed_on, "
+        "appointment_meeting_pk, appointment_decision_pk, notes, created_by_sangha_sevi_pk) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "RETURNING finance_year_audit_pk",
+        (str(year_pk), str(organization_pk), basis, name, (auditor_firm or "").strip() or None, link["meeting_date"],
+         link["meeting_pk"], link["decision_pk"], notes, actor_pk),
+    )
+    return cur.fetchone()[0]
+
+
+def check_can_start(cur, *, year_pk, organization_pk, auditor_name: str) -> None:
+    """Everything that would refuse starting the audit, checked BEFORE a meeting is recorded in the same save (M-18)."""
+    validate_appoint(auditor_name=auditor_name)
     cur.execute("SELECT 1 FROM nss.financial_year WHERE financial_year_pk = %s AND is_active = TRUE", (str(year_pk),))
     if cur.fetchone() is None:
         raise _invalid("Financial year not found.")
@@ -259,12 +300,6 @@ def create(cur, actor_pk, *, year_pk, organization_pk, auditor_name, auditor_fir
                 (str(year_pk), str(organization_pk)))
     if cur.fetchone():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This financial year already has an audit for this Sangha.")
-    cur.execute(
-        "INSERT INTO nss.finance_year_audit (financial_year_pk, organization_pk, audit_basis, auditor_name, auditor_firm, appointed_on, appointment_reference, notes, "
-        "created_by_sangha_sevi_pk) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING finance_year_audit_pk",
-        (str(year_pk), str(organization_pk), basis, name, (auditor_firm or "").strip() or None, appointed_on, reference, notes, actor_pk),
-    )
-    return cur.fetchone()[0]
 
 
 def validate_report(audit: dict, *, reference: str, report_date: date, link: str | None) -> tuple[str, str | None]:
@@ -280,45 +315,63 @@ def record_report(cur, actor_pk, audit: dict, *, reference: str, report_date: da
     _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": REPORT_RECEIVED, "report_reference": reference, "report_date": report_date, "report_link": link})
 
 
-def validate_gb(audit: dict, *, placed_on: date, reference: str) -> str:
-    """Every rule of placing the report before the Governing Body, nothing written - the caller runs it BEFORE filing the letter."""
+def validate_gb(audit: dict) -> None:
+    """The rules of placing the report before the Governing Body that do not need the meeting, nothing written - the caller runs it
+    BEFORE a meeting is recorded or the letter is filed, so a refused step leaves nothing behind."""
     require_kendra_audit(audit, "Placing the report before the Governing Body")
     require_status(audit, (REPORT_RECEIVED,), "placing the report before the Governing Body")
-    reference = require_blank(reference, "The Governing Body's resolution / minute reference")
+
+
+def place_before_gb(cur, actor_pk, audit: dict, *, link: dict, letter_pk) -> None:
+    validate_gb(audit)
+    placed_on = link["meeting_date"]
     check_not_future(placed_on, "The date it was placed before the Governing Body")
     check_dates_in_order(appointed_on=audit["appointed_on"], report_date=audit["report_date"], gb_placed_on=placed_on)
-    return reference
+    _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": PLACED_BEFORE_GB, "gb_placed_on": placed_on, "gb_meeting_pk": link["meeting_pk"],
+                                                          "gb_decision_pk": link["decision_pk"], "advisory_correspondence_pk": str(letter_pk)})
 
 
-def place_before_gb(cur, actor_pk, audit: dict, *, placed_on: date, reference: str, letter_pk) -> None:
-    reference = validate_gb(audit, placed_on=placed_on, reference=reference)
-    _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": PLACED_BEFORE_GB, "gb_placed_on": placed_on, "gb_reference": reference,
-                                                          "advisory_correspondence_pk": str(letter_pk)})
-
-
-def approve(cur, actor_pk, audit: dict, *, approved_on: date, reference: str) -> None:
-    """The Kendra: the combined meeting of the Governing Body and the Advisory Board approves, after the placement. The Mahila Sangha: its Governing Body
-    gives the final approval straight after the report is received (clause 9)."""
-    mahila = audit.get("audit_basis", FA.KENDRA) == FA.MAHILA
-    if mahila:
+def validate_approve(audit: dict) -> None:
+    if audit.get("audit_basis", FA.KENDRA) == FA.MAHILA:
         require_status(audit, (REPORT_RECEIVED,), "recording the Governing Body's final approval")
-        reference = require_blank(reference, "The Governing Body's resolution reference")
     else:
         require_status(audit, (PLACED_BEFORE_GB,), "recording the combined meeting's approval")
-        reference = require_blank(reference, "The combined meeting's resolution reference")
+
+
+def approve(cur, actor_pk, audit: dict, *, link: dict) -> None:
+    """The Kendra: the combined meeting of the Governing Body and the Advisory Board approves, after the placement. The Mahila Sangha: its Governing Body
+    gives the final approval straight after the report is received (clause 9). *link*: that meeting and its decision."""
+    mahila = audit.get("audit_basis", FA.KENDRA) == FA.MAHILA
+    validate_approve(audit)
+    approved_on = link["meeting_date"]
     check_not_future(approved_on, "The approval date")
     check_dates_in_order(appointed_on=audit["appointed_on"], report_date=audit["report_date"], gb_placed_on=audit["gb_placed_on"], approved_on=approved_on,
                          approval_label="approved by the Governing Body" if mahila else "approved by the combined meeting")
-    _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": APPROVED, "approved_on": approved_on, "approval_reference": reference})
+    _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": APPROVED, "approved_on": approved_on, "approval_meeting_pk": link["meeting_pk"],
+                                                          "approval_decision_pk": link["decision_pk"]})
 
 
-def place_before_general_body(cur, actor_pk, audit: dict, *, placed_on: date, reference: str) -> None:
+def validate_general_body(audit: dict) -> None:
     require_status(audit, (APPROVED,), "placing the report before the General Body (it is placed only after the Governing Body's approval)")
-    reference = require_blank(reference, "The General Body's reference")
+
+
+def place_before_general_body(cur, actor_pk, audit: dict, *, link: dict) -> None:
+    validate_general_body(audit)
+    placed_on = link["meeting_date"]
     check_not_future(placed_on, "The date it was placed before the General Body")
     check_dates_in_order(appointed_on=audit["appointed_on"], report_date=audit["report_date"], gb_placed_on=audit["gb_placed_on"],
                          approved_on=audit["approved_on"], general_body_on=placed_on)
-    _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": PLACED_BEFORE_GENERAL_BODY, "general_body_on": placed_on, "general_body_reference": reference})
+    _set(cur, actor_pk, audit["finance_year_audit_pk"], {"status": PLACED_BEFORE_GENERAL_BODY, "general_body_on": placed_on,
+                                                          "general_body_meeting_pk": link["meeting_pk"], "general_body_decision_pk": link["decision_pk"]})
+
+
+def earliest_date(audit: dict, step: str):
+    """The date the meeting of *step* may not be before (the last recorded fact before it)."""
+    order = STEP_ORDERS[audit.get("audit_basis", FA.KENDRA)]
+    dates = {APPOINTED: audit.get("appointed_on"), REPORT_RECEIVED: audit.get("report_date"), PLACED_BEFORE_GB: audit.get("gb_placed_on"),
+             APPROVED: audit.get("approved_on")}
+    earlier = [dates[s] for s in order[: order.index(step)] if dates.get(s)]
+    return max(earlier) if earlier else None
 
 
 def validate_correction(audit: dict, changes: dict, reason: str | None) -> dict:

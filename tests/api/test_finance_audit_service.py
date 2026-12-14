@@ -21,10 +21,14 @@ D = lambda n: TODAY - timedelta(days=n)       # noqa: E731  (n days ago)
 
 def _audit(status=A.APPOINTED, **kw):
     base = {"finance_year_audit_pk": "p", "status": status, "appointed_on": D(50), "report_date": None, "gb_placed_on": None, "approved_on": None,
-            "report_reference": None, "report_link": None, "gb_reference": None, "approval_reference": None, "general_body_reference": None,
-            "auditor_name": "A. Auditor", "auditor_firm": None, "appointment_reference": "GB/1", "year_code": "2025-26"}
+            "report_reference": None, "report_link": None, "auditor_name": "A. Auditor", "auditor_firm": None, "year_code": "2025-26"}
     base.update(kw)
     return base
+
+
+def L(n):
+    """A meeting link as meeting_service.resolve_step returns it: a HELD meeting n days ago and its decision (SOL-GOV-006 M-17)."""
+    return {"meeting_pk": "M", "decision_pk": "DEC", "meeting_date": D(n), "meeting_id": "GM1", "decision_id": "GMD1"}
 
 
 class _Cur:
@@ -41,12 +45,12 @@ class TestTheChainCannotBeSkipped:
         assert A.STEP_ORDER == S.AUDIT_STATUSES
 
     @pytest.mark.parametrize("status,call", [
-        (A.APPOINTED, lambda a: A.validate_gb(a, placed_on=D(1), reference="GB/2")),
-        (A.APPOINTED, lambda a: A.approve(_Cur(), None, a, approved_on=D(1), reference="X")),
-        (A.APPOINTED, lambda a: A.place_before_general_body(_Cur(), None, a, placed_on=D(1), reference="X")),
-        (A.REPORT_RECEIVED, lambda a: A.approve(_Cur(), None, a, approved_on=D(1), reference="X")),
-        (A.REPORT_RECEIVED, lambda a: A.place_before_general_body(_Cur(), None, a, placed_on=D(1), reference="X")),
-        (A.PLACED_BEFORE_GB, lambda a: A.place_before_general_body(_Cur(), None, a, placed_on=D(1), reference="X")),
+        (A.APPOINTED, lambda a: A.validate_gb(a)),
+        (A.APPOINTED, lambda a: A.approve(_Cur(), None, a, link=L(1))),
+        (A.APPOINTED, lambda a: A.place_before_general_body(_Cur(), None, a, link=L(1))),
+        (A.REPORT_RECEIVED, lambda a: A.approve(_Cur(), None, a, link=L(1))),
+        (A.REPORT_RECEIVED, lambda a: A.place_before_general_body(_Cur(), None, a, link=L(1))),
+        (A.PLACED_BEFORE_GB, lambda a: A.place_before_general_body(_Cur(), None, a, link=L(1))),
         (A.PLACED_BEFORE_GENERAL_BODY, lambda a: A.validate_report(a, reference="R", report_date=D(1), link=None)),
     ])
     def test_a_step_out_of_turn_is_refused(self, status, call):
@@ -56,19 +60,19 @@ class TestTheChainCannotBeSkipped:
 
     def test_the_general_body_comes_only_after_the_combined_meeting_approved(self):
         with pytest.raises(HTTPException) as e:
-            A.place_before_general_body(_Cur(), None, _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30)), placed_on=D(1), reference="X")
+            A.place_before_general_body(_Cur(), None, _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30)), link=L(1))
         assert "only after" in e.value.detail
 
     def test_every_step_in_turn_is_accepted(self):
         cur = _Cur()
         A.record_report(cur, "actor", _audit(), reference="R/1", report_date=D(40), link="https://example.org/r.pdf")
         assert "status = %s" in cur.sql and A.REPORT_RECEIVED in cur.params
-        A.place_before_gb(cur, "actor", _audit(A.REPORT_RECEIVED, report_date=D(40)), placed_on=D(30), reference="GB/2", letter_pk="L")
-        assert A.PLACED_BEFORE_GB in cur.params and "L" in cur.params
-        A.approve(cur, "actor", _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30)), approved_on=D(20), reference="CM/1")
-        assert A.APPROVED in cur.params
-        A.place_before_general_body(cur, "actor", _audit(A.APPROVED, report_date=D(40), gb_placed_on=D(30), approved_on=D(20)), placed_on=D(10), reference="GBM/1")
-        assert A.PLACED_BEFORE_GENERAL_BODY in cur.params
+        A.place_before_gb(cur, "actor", _audit(A.REPORT_RECEIVED, report_date=D(40)), link=L(30), letter_pk="L")
+        assert A.PLACED_BEFORE_GB in cur.params and "L" in cur.params and "M" in cur.params and "DEC" in cur.params
+        A.approve(cur, "actor", _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30)), link=L(20))
+        assert A.APPROVED in cur.params and D(20) in cur.params
+        A.place_before_general_body(cur, "actor", _audit(A.APPROVED, report_date=D(40), gb_placed_on=D(30), approved_on=D(20)), link=L(10))
+        assert A.PLACED_BEFORE_GENERAL_BODY in cur.params and D(10) in cur.params
 
 
 class TestDatesAndText:
@@ -76,27 +80,38 @@ class TestDatesAndText:
         with pytest.raises(HTTPException):
             A.validate_report(_audit(), reference="R", report_date=D(60), link=None)             # before the appointment
         with pytest.raises(HTTPException):
-            A.validate_gb(_audit(A.REPORT_RECEIVED, report_date=D(40)), placed_on=D(41), reference="GB/2")
+            A.place_before_gb(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(40)), link=L(41), letter_pk="L")
         with pytest.raises(HTTPException):
-            A.approve(_Cur(), None, _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30)), approved_on=D(31), reference="X")
+            A.approve(_Cur(), None, _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30)), link=L(31))
 
     def test_the_same_day_is_fine(self):
         A.check_dates_in_order(appointed_on=D(5), report_date=D(5), gb_placed_on=D(5), approved_on=D(5), general_body_on=D(5))
 
     def test_nothing_is_dated_in_the_future(self):
         with pytest.raises(HTTPException):
-            A.validate_appoint(auditor_name="A", appointed_on=TODAY + timedelta(days=1), appointment_reference="GB/1")
+            A.create(_Cur(), None, year_pk="y", organization_pk="o", auditor_name="A", auditor_firm=None, link=L(-1), notes=None)
         with pytest.raises(HTTPException):
             A.validate_report(_audit(), reference="R", report_date=TODAY + timedelta(days=1), link=None)
 
-    def test_blank_references_are_refused(self):
+    def test_blank_names_and_references_are_refused(self):
         for bad in ("", "   "):
             with pytest.raises(HTTPException):
-                A.validate_appoint(auditor_name="A", appointed_on=D(1), appointment_reference=bad)
-            with pytest.raises(HTTPException):
-                A.validate_appoint(auditor_name=bad, appointed_on=D(1), appointment_reference="GB/1")
+                A.validate_appoint(auditor_name=bad)
             with pytest.raises(HTTPException):
                 A.validate_report(_audit(), reference=bad, report_date=D(1), link=None)
+
+    def test_each_meeting_step_names_the_meeting_the_bye_law_places_it_in(self):
+        """SOL-GOV-006 M-17: Section G for the Kendra, clause 9 for the Mahila Sangha."""
+        assert [A.step_purpose(s) for s in (A.APPOINTED, A.PLACED_BEFORE_GB, A.APPROVED, A.PLACED_BEFORE_GENERAL_BODY)] == \
+            ["KENDRA_GOVERNING_BODY", "KENDRA_GOVERNING_BODY", "COMBINED", "GENERAL_BODY"]
+        assert [A.step_purpose(s, "MAHILA") for s in (A.APPOINTED, A.APPROVED, A.PLACED_BEFORE_GENERAL_BODY)] == \
+            ["MAHILA_GOVERNING_BODY", "MAHILA_GOVERNING_BODY", "MAHILA_GENERAL_BODY"]
+
+    def test_the_earliest_date_of_a_step_is_the_last_fact_before_it(self):
+        a = _audit(A.PLACED_BEFORE_GB, report_date=D(40), gb_placed_on=D(30))
+        assert A.earliest_date(a, A.APPROVED) == D(30)
+        assert A.earliest_date(_audit(A.REPORT_RECEIVED, report_date=D(40)), A.PLACED_BEFORE_GB) == D(40)
+        assert A.earliest_date(_audit(A.REPORT_RECEIVED, report_date=D(40), audit_basis="MAHILA"), A.APPROVED) == D(40)
 
     def test_the_report_link_must_be_https(self):
         assert A.clean_link("  https://example.org/r.pdf ") == "https://example.org/r.pdf"

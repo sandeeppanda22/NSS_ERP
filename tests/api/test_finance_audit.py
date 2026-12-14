@@ -34,8 +34,9 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
     viewer_user,
 )
 from tests.reparent_support import kendra_pks
+from tests.meeting_support import meeting_link, meetings  # noqa: F401  (fixture)
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("meetings")]
 _TODAY = date.today()
 _d = lambda n: str(_TODAY - timedelta(days=n))        # noqa: E731  (n days ago)
 _n = itertools.count(1)
@@ -55,10 +56,11 @@ def _fresh_year(client, h) -> dict:
     raise AssertionError("no financial year without an audit could be found")
 
 
-def _start(client, h, year=None, **over):
+def _start(client, h, year=None, *, days_ago=50, **over):
+    """The Governing Body appointed the Auditor at a HELD Kendra Governing Body meeting *days_ago* (SOL-GOV-006 M-17)."""
     year = year or _fresh_year(client, h)
-    body = {"financial_year_pk": year["financial_year_pk"], "auditor_name": "A. Auditor", "auditor_firm": "A & Co", "appointed_on": _d(50),
-            "appointment_reference": f"GB/{next(_n)}", **over}
+    body = {"financial_year_pk": year["financial_year_pk"], "auditor_name": "A. Auditor", "auditor_firm": "A & Co",
+            "meeting": meeting_link("KENDRA_GOVERNING_BODY", days_ago=days_ago), **over}
     return year, client.post(f"{BASE}/audits", json=body, headers=h)
 
 
@@ -73,9 +75,18 @@ def _step(client, h, audit, step, body):
 
 
 REPORT = {"report_reference": "AR/1", "report_date": _d(40)}
-GB = {"gb_placed_on": _d(30), "gb_reference": "GB/200"}
-APPROVAL = {"approved_on": _d(20), "approval_reference": "CM/1"}
-GENERAL = {"general_body_on": _d(10), "general_body_reference": "GBM/1"}
+
+
+def GB(n=30):
+    return {"meeting": meeting_link("KENDRA_GOVERNING_BODY", days_ago=n)}
+
+
+def APPROVAL(n=20):
+    return {"meeting": meeting_link("COMBINED", days_ago=n)}
+
+
+def GENERAL(n=10):
+    return {"meeting": meeting_link("GENERAL_BODY", days_ago=n)}
 
 
 class TestStartingTheAudit:
@@ -95,7 +106,14 @@ class TestStartingTheAudit:
 
     def test_blank_and_future_facts_are_refused(self, client, admin_h):
         assert _start(client, admin_h, auditor_name="  ")[1].status_code == 422
-        assert _start(client, admin_h, appointed_on=str(_TODAY + timedelta(days=1)))[1].status_code == 422
+
+    def test_the_appointment_is_the_meeting_s_date_and_names_it(self, client, admin_h):
+        audit = _audit(client, admin_h)
+        assert audit["appointed_on"] == _d(50) and audit["appointment_meeting_id"].startswith("GMT") and audit["appointment_decision_id"]
+
+    def test_the_appointment_needs_a_kendra_governing_body_meeting(self, client, admin_h):
+        r = _start(client, admin_h, meeting=meeting_link("COMBINED", days_ago=5))[1]
+        assert r.status_code == 422 and "Kendra Governing Body" in r.text
 
     @pytest.mark.parametrize("year_status", ["OPEN", "CLOSING", "CLOSED"])
     def test_any_year_status_can_be_audited(self, client, admin_h, year_status, write_conn):
@@ -110,20 +128,31 @@ class TestTheChain:
         audit = _audit(client, admin_h)
         step = _step(client, admin_h, audit, "report", {**REPORT, "report_link": "https://example.org/audit.pdf"})
         assert step.status_code == 200 and step.json()["status"] == "REPORT_RECEIVED" and step.json()["report_link"] == "https://example.org/audit.pdf"
-        step = _step(client, admin_h, audit, "governing-body", GB)
+        step = _step(client, admin_h, audit, "governing-body", GB())
         d = step.json()
         assert step.status_code == 200 and d["status"] == "PLACED_BEFORE_GB" and d["advisory_correspondence_pk"]
         assert d["advisory_letter_reference"] and d["advisory_letter_inward_reference"]                 # the Advisory Board has its own copy
-        step = _step(client, admin_h, audit, "approval", APPROVAL)
-        assert step.status_code == 200 and step.json()["status"] == "APPROVED"
-        step = _step(client, admin_h, audit, "general-body", GENERAL)
+        assert d["gb_placed_on"] == _d(30) and d["gb_meeting_id"].startswith("GMT")
+        step = _step(client, admin_h, audit, "approval", APPROVAL())
+        assert step.status_code == 200 and step.json()["status"] == "APPROVED" and step.json()["approval_meeting_id"]
+        step = _step(client, admin_h, audit, "general-body", GENERAL())
         d = step.json()
         assert step.status_code == 200 and d["status"] == "PLACED_BEFORE_GENERAL_BODY" and d["next_step"] is None and d["step_number"] == d["steps_total"]
+
+    def test_each_step_needs_the_meeting_the_bye_law_places_it_in(self, client, admin_h):
+        """Section G: the Governing Body, then the combined meeting, then the General Body (SOL-GOV-006 M-17)."""
+        audit = _audit(client, admin_h)
+        _step(client, admin_h, audit, "report", REPORT)
+        assert _step(client, admin_h, audit, "governing-body", APPROVAL(30)).status_code == 422          # a combined meeting is not the GB
+        _step(client, admin_h, audit, "governing-body", GB())
+        assert _step(client, admin_h, audit, "approval", GB(20)).status_code == 422                     # the GB alone does not approve
+        _step(client, admin_h, audit, "approval", APPROVAL())
+        assert _step(client, admin_h, audit, "general-body", GB(10)).status_code == 422
 
     def test_the_letter_is_filed_to_the_advisory_board(self, client, admin_h, write_conn):
         audit = _audit(client, admin_h)
         _step(client, admin_h, audit, "report", REPORT)
-        d = _step(client, admin_h, audit, "governing-body", GB).json()
+        d = _step(client, admin_h, audit, "governing-body", GB()).json()
         cur = write_conn.cursor()
         cur.execute("SELECT direction, subject FROM nss.correspondence WHERE correspondence_pk = %s", (d["advisory_correspondence_pk"],))
         direction, subject = cur.fetchone()
@@ -131,13 +160,13 @@ class TestTheChain:
 
     def test_steps_cannot_be_skipped(self, client, admin_h):
         audit = _audit(client, admin_h)
-        for step, body in (("governing-body", GB), ("approval", APPROVAL), ("general-body", GENERAL)):
+        for step, body in (("governing-body", GB()), ("approval", APPROVAL()), ("general-body", GENERAL())):
             assert _step(client, admin_h, audit, step, body).status_code == 422
         _step(client, admin_h, audit, "report", REPORT)
-        for step, body in (("approval", APPROVAL), ("general-body", GENERAL), ("report", REPORT)):
+        for step, body in (("approval", APPROVAL()), ("general-body", GENERAL()), ("report", REPORT)):
             assert _step(client, admin_h, audit, step, body).status_code == 422
-        _step(client, admin_h, audit, "governing-body", GB)
-        assert _step(client, admin_h, audit, "general-body", GENERAL).status_code == 422                # not before the combined meeting approved it
+        _step(client, admin_h, audit, "governing-body", GB())
+        assert _step(client, admin_h, audit, "general-body", GENERAL()).status_code == 422              # not before the combined meeting approved it
         assert client.get(f"{BASE}/audits/{audit['finance_year_audit_pk']}", headers=admin_h).json()["status"] == "PLACED_BEFORE_GB"
 
     def test_a_refused_step_files_no_letter(self, client, admin_h, write_conn):
@@ -146,7 +175,7 @@ class TestTheChain:
         cur = write_conn.cursor()
         cur.execute("SELECT COUNT(*) FROM nss.correspondence")
         before = cur.fetchone()[0]
-        assert _step(client, admin_h, audit, "governing-body", {"gb_placed_on": _d(45), "gb_reference": "GB/9"}).status_code == 422     # before the report
+        assert _step(client, admin_h, audit, "governing-body", GB(45)).status_code == 422              # a meeting before the report
         cur.execute("SELECT COUNT(*) FROM nss.correspondence")
         assert cur.fetchone()[0] == before
 
@@ -155,8 +184,8 @@ class TestTheChain:
         assert _step(client, admin_h, audit, "report", {"report_reference": "R", "report_date": _d(60)}).status_code == 422      # before the appointment
         assert _step(client, admin_h, audit, "report", {"report_reference": "R", "report_date": str(_TODAY + timedelta(days=1))}).status_code == 422
         _step(client, admin_h, audit, "report", REPORT)
-        _step(client, admin_h, audit, "governing-body", GB)
-        assert _step(client, admin_h, audit, "approval", {**APPROVAL, "approved_on": _d(31)}).status_code == 422               # before the Governing Body
+        _step(client, admin_h, audit, "governing-body", GB())
+        assert _step(client, admin_h, audit, "approval", APPROVAL(31)).status_code == 422               # before the Governing Body
 
     def test_a_non_https_link_is_refused(self, client, admin_h):
         audit = _audit(client, admin_h)

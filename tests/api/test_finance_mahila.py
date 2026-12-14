@@ -34,8 +34,9 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
     upi_world,
 )
 from tests.reparent_support import seat
+from tests.meeting_support import meeting_link, meetings  # noqa: F401  (fixture)
 
-pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("single_approval_levels")]
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("single_approval_levels", "meetings")]
 
 D = lambda n: (date.today() - timedelta(days=n)).isoformat()      # noqa: E731  (n days ago)
 
@@ -153,7 +154,7 @@ class TestTheAudit:
     def _start(self, client, h, mahila, year):
         return client.post(f"{BASE}/audits", json={
             "financial_year_pk": year["financial_year_pk"], "organization_pk": mahila["org_pk"], "auditor_name": "A. Auditor", "auditor_firm": "A & Co",
-            "appointed_on": D(60), "appointment_reference": "GB/2026/7"}, headers=h)
+            "meeting": meeting_link("MAHILA_GOVERNING_BODY", days_ago=60)}, headers=h)
 
     def test_the_whole_chain_in_four_steps(self, client, admin_h, mahila, write_conn):
         h = mahila["secretary_h"]
@@ -169,10 +170,13 @@ class TestTheAudit:
         r = client.post(f"{BASE}/audits/{pk}/report", json={"report_reference": "AR/1", "report_date": D(40), "report_link": None}, headers=h)
         assert r.status_code == 200 and r.json()["status"] == "REPORT_RECEIVED" and "final approval" in r.json()["next_step"]
         # There is no placement before the Governing Body for the Mahila Sangha, and no letter is filed
-        assert client.post(f"{BASE}/audits/{pk}/governing-body", json={"gb_placed_on": D(30), "gb_reference": "GB/8"}, headers=h).status_code == 422
-        r = client.post(f"{BASE}/audits/{pk}/approval", json={"approved_on": D(20), "approval_reference": "GB/2026/9"}, headers=h)
+        gb = {"meeting": meeting_link("MAHILA_GOVERNING_BODY", days_ago=30)}
+        assert client.post(f"{BASE}/audits/{pk}/governing-body", json=gb, headers=h).status_code == 422
+        # The Kendra's combined meeting is not the Mahila Governing Body (SOL-GOV-006 M-17)
+        assert client.post(f"{BASE}/audits/{pk}/approval", json={"meeting": meeting_link("COMBINED", days_ago=20)}, headers=h).status_code == 422
+        r = client.post(f"{BASE}/audits/{pk}/approval", json={"meeting": meeting_link("MAHILA_GOVERNING_BODY", days_ago=20)}, headers=h)
         assert r.status_code == 200 and r.json()["status"] == "APPROVED" and r.json()["advisory_correspondence_pk"] is None
-        r = client.post(f"{BASE}/audits/{pk}/general-body", json={"general_body_on": D(5), "general_body_reference": "GBM/2026/1"}, headers=h)
+        r = client.post(f"{BASE}/audits/{pk}/general-body", json={"meeting": meeting_link("MAHILA_GENERAL_BODY", days_ago=5)}, headers=h)
         assert r.status_code == 200 and r.json()["status"] == "PLACED_BEFORE_GENERAL_BODY" and r.json()["next_step"] is None
         assert r.json()["not_subject_to_audit"]["count"] == 0                # clause 17 is the Kendra's
 
@@ -183,7 +187,8 @@ class TestTheAudit:
                                     (mahila["org_pk"], year["financial_year_pk"]))
         pk = self._start(client, h, mahila, year).json()["finance_year_audit_pk"]
         client.post(f"{BASE}/audits/{pk}/report", json={"report_reference": "AR/1", "report_date": D(40)}, headers=h)
-        assert client.post(f"{BASE}/audits/{pk}/general-body", json={"general_body_on": D(5), "general_body_reference": "X"}, headers=h).status_code == 422
+        r = client.post(f"{BASE}/audits/{pk}/general-body", json={"meeting": meeting_link("MAHILA_GENERAL_BODY", days_ago=5)}, headers=h)
+        assert r.status_code == 422
 
     def test_one_audit_a_year_and_a_viewer_cannot_start_it(self, client, admin_h, mahila):
         year = make_year(client, admin_h)
@@ -193,8 +198,9 @@ class TestTheAudit:
 
     def test_the_mahila_treasurer_does_not_reach_the_kendras_audit(self, client, admin_h, mahila):
         year = make_year(client, admin_h)
-        r = client.post(f"{BASE}/audits", json={"financial_year_pk": year["financial_year_pk"], "auditor_name": "A", "appointed_on": D(5),
-                                                 "appointment_reference": "GB/1"}, headers=mahila["treasurer_h"])           # no organization: the Kendra
+        r = client.post(f"{BASE}/audits", json={"financial_year_pk": year["financial_year_pk"], "auditor_name": "A",
+                                                 "meeting": meeting_link("KENDRA_GOVERNING_BODY", days_ago=5)},
+                        headers=mahila["treasurer_h"])           # no organization: the Kendra
         assert r.status_code == 403
 
     def test_a_sakha_admin_cannot_start_the_mahila_audit(self, client, admin_h, mahila, sakha_admin_h):
@@ -204,7 +210,7 @@ class TestTheAudit:
     def test_a_sakha_has_no_audit_at_all(self, client, admin_h, register_org_pk):
         year = make_year(client, admin_h)
         r = client.post(f"{BASE}/audits", json={"financial_year_pk": year["financial_year_pk"], "organization_pk": str(register_org_pk), "auditor_name": "A",
-                                                 "appointed_on": D(5), "appointment_reference": "GB/1"}, headers=admin_h)
+                                                 "meeting": meeting_link("KENDRA_GOVERNING_BODY", days_ago=5)}, headers=admin_h)
         assert r.status_code == 422
 
     def test_the_list_is_scoped_to_what_the_caller_reaches(self, client, mahila, sakha_admin_h):

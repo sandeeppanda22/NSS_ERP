@@ -52,6 +52,11 @@ def refused(fn, *args, **kwargs) -> str:
     return e.value.detail
 
 
+def _link(on):
+    """The Governing Body meeting + decision a pass rests on, as meeting_service.resolve_step returns it (SOL-GOV-006 M-17)."""
+    return {"meeting_pk": "M", "decision_pk": "DEC", "meeting_date": on, "meeting_id": "GM1", "decision_id": "GMD1"}
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # Pure rules
 # ═══════════════════════════════════════════════════════════════════════
@@ -61,7 +66,7 @@ class TestWhatComesNext:
         assert "Add the budget lines" in B.next_step("DRAFT", 0)
         assert B.next_step("DRAFT", 3) == "Refer the draft to the Advisory Board."
         assert "Advisory Board's considered views" in B.next_step("REFERRED", 3)
-        assert "resolution" in B.next_step("VIEWS_RECEIVED", 3)
+        assert "Governing Body meeting" in B.next_step("VIEWS_RECEIVED", 3)
         assert B.next_step("PASSED", 3) is None
 
     def test_a_line_can_change_in_any_status_but_past_draft_it_needs_a_reason(self):
@@ -105,12 +110,13 @@ class TestStepGuards:
         lambda: B.record_views(NoSql(), "a", budget("REFERRED", referred_on=date.today()), reference="x", views_date=date.today(), summary=" ", letter_pk="l2"),
         lambda: B.record_views(NoSql(), "a", budget("REFERRED", referred_on=date.today()), reference="x",
                                views_date=date.today() - timedelta(days=1), summary="y", letter_pk="l2"),     # before the referral
-        lambda: B.pass_budget(NoSql(), "a", budget("DRAFT"), reference="GB", resolution_date=TODAY),               # no views on file
-        lambda: B.pass_budget(NoSql(), "a", budget("REFERRED"), reference="GB", resolution_date=TODAY),
-        lambda: B.pass_budget(NoSql(), "a", budget("PASSED"), reference="GB", resolution_date=TODAY),
-        lambda: B.pass_budget(NoSql(), "a", budget("VIEWS_RECEIVED", advisory_views_date=date.today()), reference=" ", resolution_date=date.today()),
-        lambda: B.pass_budget(NoSql(), "a", budget("VIEWS_RECEIVED", advisory_views_date=date.today()), reference="GB",
-                              resolution_date=date.today() - timedelta(days=1)),                                  # before the views
+        lambda: B.pass_budget(NoSql(), "a", budget("DRAFT"), link=_link(TODAY)),                                   # no views on file
+        lambda: B.pass_budget(NoSql(), "a", budget("REFERRED"), link=_link(TODAY)),
+        lambda: B.pass_budget(NoSql(), "a", budget("PASSED"), link=_link(TODAY)),
+        lambda: B.pass_budget(NoSql(), "a", budget("VIEWS_RECEIVED", advisory_views_date=date.today()),
+                              link=_link(date.today() + timedelta(days=1))),                                     # the meeting has not happened
+        lambda: B.pass_budget(NoSql(), "a", budget("VIEWS_RECEIVED", advisory_views_date=date.today()),
+                              link=_link(date.today() - timedelta(days=1))),                                     # the meeting was before the views
         lambda: B.reopen(NoSql(), "a", budget("DRAFT")),
         lambda: B.reopen(NoSql(), "a", budget("PASSED")),                                                          # a passed budget is final
         lambda: B.put_line(NoSql(), "a", budget("REFERRED"), head_pk="h", amount=Decimal(1), notes=None),          # past draft: no reason given
@@ -155,7 +161,8 @@ class TestSchemaParity:
         views = " ".join(_check(BUDGET_DDL, "chk_finance_budget_views").split())
         assert "status IN ('VIEWS_RECEIVED', 'PASSED')" in views and "advisory_reference IS NOT NULL" in views and "advisory_views_summary IS NOT NULL" in views
         resolution = " ".join(_check(BUDGET_DDL, "chk_finance_budget_resolution").split())
-        assert "status = 'PASSED'" in resolution and "resolution_reference IS NOT NULL" in resolution and "resolution_date IS NOT NULL" in resolution
+        assert "status = 'PASSED'" in resolution and "resolution_meeting_pk IS NOT NULL" in resolution \
+            and "resolution_decision_pk IS NOT NULL" in resolution and "resolution_date IS NOT NULL" in resolution
 
     def test_the_date_order_is_enforced_by_the_database_too(self):
         order = " ".join(_check(BUDGET_DDL, "chk_finance_budget_order").split())
@@ -470,7 +477,7 @@ class TestASakhasBudgetHasNoSteps:
 
         from api.routers import finance_budget as R
 
-        for fn in (R.refer_budget, R.record_advisory_views, R.pass_budget, R.reopen_budget, R.correct_budget):
+        for fn in (R.refer_budget, R.record_advisory_views, R.apply_pass, R.reopen_budget, R.correct_budget):
             assert "B.require_steps(budget)" in inspect.getsource(fn), fn.__name__
         for fn in (R.put_budget_line, R.remove_budget_line):                                                    # lines are for both
             assert "require_steps" not in inspect.getsource(fn), fn.__name__

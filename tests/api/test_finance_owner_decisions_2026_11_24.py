@@ -19,6 +19,7 @@ import pytest
 from fastapi import HTTPException
 
 from api.routers import finance as F
+from api.schemas import finance as S
 from api.services import finance_budget as B
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -143,39 +144,40 @@ def test_both_closings_use_the_one_helper_with_the_names():
 
 # ── 2. correcting a passed budget ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def _budget(status, **kw):
-    base = {"finance_budget_pk": "b", "status": status, "advisory_views_summary": "Agreed.", "resolution_reference": "GB/9"}
+    base = {"finance_budget_pk": "b", "status": status, "advisory_views_summary": "Agreed."}
     return {**base, **kw}
 
 
 def test_a_summary_can_be_corrected_once_the_views_are_on_file_and_after_passing():
     for status in (B.VIEWS_RECEIVED, B.PASSED):
-        got = B.validate_correction(_budget(status), summary="Agreed, with a note.", resolution_reference=None, reason="typo")
+        got = B.validate_correction(_budget(status), summary="Agreed, with a note.", reason="typo")
         assert got == {"advisory_views_summary": "Agreed, with a note.", "_reason": "typo"}
 
 
-def test_the_resolution_reference_can_be_corrected_only_once_passed():
-    got = B.validate_correction(_budget(B.PASSED), summary=None, resolution_reference="GB/9A", reason="wrong number")
-    assert got["resolution_reference"] == "GB/9A"
-    with pytest.raises(HTTPException) as e:
-        B.validate_correction(_budget(B.VIEWS_RECEIVED), summary=None, resolution_reference="GB/9A", reason="x")
-    assert "not passed" in e.value.detail
+def test_the_resolution_is_a_meeting_record_and_is_not_corrected_here():
+    """Owner 14-12-2026 (SOL-GOV-006 M-17): the Governing Body's decision is a meeting record, corrected in its minutes; the budget
+    correction no longer takes a resolution reference at all."""
+    import inspect
+
+    assert "resolution_reference" not in inspect.signature(B.validate_correction).parameters
+    assert "resolution_reference" not in S.BudgetCorrectWrite.model_fields
 
 
 @pytest.mark.parametrize("status", [B.DRAFT, B.REFERRED])
 def test_nothing_to_correct_before_the_views_are_on_file(status):
     with pytest.raises(HTTPException):
-        B.validate_correction(_budget(status), summary="x", resolution_reference=None, reason="y")
+        B.validate_correction(_budget(status), summary="x", reason="y")
 
 
 def test_a_correction_needs_a_reason_and_a_real_change():
     for reason in (None, "", "   "):
         with pytest.raises(HTTPException):
-            B.validate_correction(_budget(B.PASSED), summary="New", resolution_reference=None, reason=reason)
+            B.validate_correction(_budget(B.PASSED), summary="New", reason=reason)
     with pytest.raises(HTTPException) as e:
-        B.validate_correction(_budget(B.PASSED), summary="Agreed.", resolution_reference="GB/9", reason="same")      # identical: nothing changes
+        B.validate_correction(_budget(B.PASSED), summary="Agreed.", reason="same")      # identical: nothing changes
     assert "Nothing to correct" in e.value.detail
     with pytest.raises(HTTPException):
-        B.validate_correction(_budget(B.PASSED), summary="   ", resolution_reference=None, reason="blank")
+        B.validate_correction(_budget(B.PASSED), summary="   ", reason="blank")
 
 
 def test_a_correction_keeps_the_status_and_the_old_text():
@@ -187,7 +189,7 @@ def test_a_correction_keeps_the_status_and_the_old_text():
             self.sql.append((sql, params))
 
     cur = Cur()
-    done = B.correct(cur, "actor", _budget(B.PASSED), summary="New", resolution_reference=None, reason="typo")
+    done = B.correct(cur, "actor", _budget(B.PASSED), summary="New", reason="typo")
     assert done == {"reason": "typo", "changed": {"advisory_views_summary": ("Agreed.", "New")}}
     sql = cur.sql[0][0]
     assert "status" not in sql.split("WHERE")[0].replace("updated_by", "") and "advisory_views_summary = %s" in sql

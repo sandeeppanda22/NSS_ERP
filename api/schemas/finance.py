@@ -25,6 +25,8 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
+from api.schemas.governance_meetings import MeetingLink
+
 # ── Controlled values (mirror the DDL CHECK constraints) ─────────────────
 
 YEAR_STATUSES = ("PLANNED", "OPEN", "CLOSING", "CLOSED")
@@ -1264,19 +1266,20 @@ class BudgetViewsWrite(BaseModel):
 
 
 class BudgetPassWrite(BaseModel):
-    resolution_reference: str = Field(..., min_length=1, max_length=100, description="The Governing Body resolution passing the budget")
-    resolution_date: date
+    """The Governing Body passed the budget (SOL-GOV-006 M-17 / M-18): name the HELD Kendra Governing Body meeting and its decision,
+    or - as that body's seated Secretary - record the meeting now in the same save. The resolution date is the meeting's date."""
+
+    meeting: MeetingLink
 
 
 class BudgetCorrectWrite(BaseModel):
     """
-    A correction to what was recorded (owner 2026-11-24): the Advisory Board's summary once its views are on file, and - once the budget has passed -
-    the resolution reference too. A reason is required and is kept, with the old and new text, in the audit trail. The Correspondence letters are not
-    rewritten (history is never deleted): the correction lives on the budget.
+    A correction to what was recorded (owner 2026-11-24): the Advisory Board's summary once its views are on file. A reason is required and is kept,
+    with the old and new text, in the audit trail. The Correspondence letters are not rewritten (history is never deleted): the correction lives on
+    the budget. The Governing Body's decision is a meeting record (SOL-GOV-006): it is corrected in that meeting's minutes, not here.
     """
 
-    advisory_views_summary: str | None = Field(None, min_length=1, max_length=2000)
-    resolution_reference: str | None = Field(None, min_length=1, max_length=100)
+    advisory_views_summary: str = Field(..., min_length=1, max_length=2000)
     reason: str = Field(..., min_length=1, max_length=500, description="Why it is being corrected (required)")
 
 
@@ -1332,7 +1335,12 @@ class BudgetResponse(BaseModel):
     views_inward_reference: str | None           # the Kendra's INWARD number for that reply
     advisory_views_date: date | None
     advisory_views_summary: str | None
-    resolution_reference: str | None
+    # The Governing Body meeting and the decision that passed it (SOL-GOV-006 M-17); resolution_date is that meeting's date.
+    resolution_meeting_pk: UUID | None = None
+    resolution_meeting_id: str | None = None
+    resolution_decision_pk: UUID | None = None
+    resolution_decision_id: str | None = None
+    resolution_decision_text: str | None = None
     resolution_date: date | None
     next_step: str | None               # what has to happen next, in words
     changes_need_reason: bool           # true once the budget has left DRAFT: a change to a line is still allowed, but is recorded with a reason
@@ -1506,8 +1514,9 @@ class AuditCreate(BaseModel):
     organization_pk: UUID | None = Field(None, description="The Kendra or the central Mahila Sangha; left out, the one active Kendra is used")
     auditor_name: str = Field(..., min_length=1, max_length=200)
     auditor_firm: str | None = Field(None, max_length=200)
-    appointed_on: date
-    appointment_reference: str = Field(..., min_length=1, max_length=100, description="The Governing Body resolution appointing the Auditor")
+    # The Governing Body meeting (and its decision) that appointed the Auditor - or that meeting recorded now (SOL-GOV-006 M-17 / M-18).
+    # The appointment date is the meeting's date.
+    meeting: MeetingLink
     notes: str | None = Field(None, max_length=2000)
 
 
@@ -1518,33 +1527,32 @@ class AuditReportWrite(BaseModel):
 
 
 class AuditGoverningBodyWrite(BaseModel):
-    """Placing the report before the Governing Body files a numbered letter Kendra -> Advisory Board in Correspondence, automatically."""
+    """Placing the report before the Governing Body (its HELD meeting + decision) files a numbered letter Kendra -> Advisory Board in
+    Correspondence, automatically. The date is the meeting's."""
 
-    gb_placed_on: date | None = Field(None, description="The day it was placed; today when left out")
-    gb_reference: str = Field(..., min_length=1, max_length=100, description="The Governing Body's resolution / minute reference")
+    meeting: MeetingLink
 
 
 class AuditApprovalWrite(BaseModel):
-    approved_on: date
-    approval_reference: str = Field(..., min_length=1, max_length=100, description="The combined meeting's resolution / minute reference")
+    """The Kendra: the combined meeting of the Governing Body and the Advisory Board. The Mahila Sangha: its Governing Body."""
+
+    meeting: MeetingLink
 
 
 class AuditGeneralBodyWrite(BaseModel):
-    general_body_on: date
-    general_body_reference: str = Field(..., min_length=1, max_length=100, description="The General Body's agenda / minute reference")
+    """The Secretary placed it before the General Body (the Kendra's, or the Mahila Sangha's)."""
+
+    meeting: MeetingLink
 
 
 class AuditCorrectWrite(BaseModel):
-    """A correction to recorded text (the status never moves); a reason is required and is kept, with the old and new text, in the audit trail."""
+    """A correction to recorded text (the status never moves); a reason is required and is kept, with the old and new text, in the audit trail.
+    The meeting steps are meeting records (SOL-GOV-006) and are corrected in their meetings' minutes, not here."""
 
     auditor_name: str | None = Field(None, min_length=1, max_length=200)
     auditor_firm: str | None = Field(None, max_length=200)
-    appointment_reference: str | None = Field(None, min_length=1, max_length=100)
     report_reference: str | None = Field(None, min_length=1, max_length=100)
     report_link: str | None = Field(None, max_length=500)
-    gb_reference: str | None = Field(None, min_length=1, max_length=100)
-    approval_reference: str | None = Field(None, min_length=1, max_length=100)
-    general_body_reference: str | None = Field(None, min_length=1, max_length=100)
     reason: str = Field(..., min_length=1, max_length=500, description="Why it is being corrected (required)")
 
 
@@ -1569,19 +1577,32 @@ class AuditResponse(BaseModel):
     auditor_name: str
     auditor_firm: str | None
     appointed_on: date
-    appointment_reference: str
+    # Each meeting step names its HELD meeting + decision (SOL-GOV-006 M-17); the date is that meeting's.
+    appointment_meeting_pk: UUID | None = None
+    appointment_meeting_id: str | None = None
+    appointment_decision_pk: UUID | None = None
+    appointment_decision_id: str | None = None
     report_reference: str | None
     report_date: date | None
     report_link: str | None
     gb_placed_on: date | None
-    gb_reference: str | None
+    gb_meeting_pk: UUID | None = None
+    gb_meeting_id: str | None = None
+    gb_decision_pk: UUID | None = None
+    gb_decision_id: str | None = None
     advisory_correspondence_pk: UUID | None
     advisory_letter_reference: str | None            # the Kendra's OUTWARD letter to the Advisory Board
     advisory_letter_inward_reference: str | None     # the Advisory Board's own INWARD number for the same letter
     approved_on: date | None
-    approval_reference: str | None
+    approval_meeting_pk: UUID | None = None
+    approval_meeting_id: str | None = None
+    approval_decision_pk: UUID | None = None
+    approval_decision_id: str | None = None
     general_body_on: date | None
-    general_body_reference: str | None
+    general_body_meeting_pk: UUID | None = None
+    general_body_meeting_id: str | None = None
+    general_body_decision_pk: UUID | None = None
+    general_body_decision_id: str | None = None
     next_step: str | None
     step_number: int
     steps_total: int

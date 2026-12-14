@@ -41,7 +41,7 @@ GATED = [
     ("DELETE", f"{BASE}/budgets/{FAKE_UUID}/lines/{FAKE_UUID}", None),
     ("POST", f"{BASE}/budgets/{FAKE_UUID}/refer", {"referred_on": "2020-01-01"}),
     ("POST", f"{BASE}/budgets/{FAKE_UUID}/advisory-views", _VIEWS),
-    ("POST", f"{BASE}/budgets/{FAKE_UUID}/pass", {"resolution_reference": "GB/1", "resolution_date": "2020-01-03"}),
+    ("POST", f"{BASE}/budgets/{FAKE_UUID}/pass", {"meeting": {"governance_meeting_pk": FAKE_UUID, "governance_meeting_decision_pk": FAKE_UUID}}),
     ("POST", f"{BASE}/budgets/{FAKE_UUID}/reopen", {"remarks": "x"}),
     ("POST", f"{BASE}/budgets/{FAKE_UUID}/correct", {"advisory_views_summary": "x", "reason": "typo"}),
 ]

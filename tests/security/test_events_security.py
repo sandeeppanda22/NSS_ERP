@@ -4,8 +4,8 @@ NSS ERP — Security tests for Programmes & Events (api/routers/events.py) and e
 
   * a route inventory: every route is in exactly one table below (a new route fails the guard until it is placed);
   * anonymous and garbage-token callers get 401 everywhere;
-  * a member with no role gets 403 from every EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE route and from the
-    Advisory Board minutes and decisions (ids are FAKE_UUID, so a request that got past the gate could only 404 / 422);
+  * a member with no role gets 403 from every EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE route (ids are FAKE_UUID, so a
+    request that got past the gate could only 404 / 422);
   * a read-only holder (NSS_ERP_AUDITOR: EVENT_VIEW) reads but never writes;
   * event attendance: someone who is neither a named marker nor an organizer's admin is refused, with the router's words.
 """
@@ -56,8 +56,6 @@ WRITES = [
     ("POST", f"{E}/venues", {"location_name": "X"}),
     ("PATCH", f"{E}/venues/{U}", {"location_name": "X"}),
     ("DELETE", f"{E}/venues/{U}", None),
-    ("PATCH", f"{E}/decisions/{U}", {"decision_text": "X"}),
-    ("POST", f"{E}/decisions/{U}/done", {}),
     ("POST", f"{E}/registrations/{U}/cancel", _REASON),
     ("POST", E, _EVENT),
     ("PATCH", f"{E}/{U}", {"event_name": "X"}),
@@ -73,13 +71,6 @@ WRITES = [
     ("DELETE", f"{E}/{U}/sessions/{U}", None),
     ("POST", f"{E}/{U}/markers", {"sangha_sevi_pk": U}),
     ("DELETE", f"{E}/{U}/markers/{U}", None),
-    ("PUT", f"{E}/{U}/minutes", {"minutes_text": "X", "minutes_recorded_on": "2030-01-01"}),
-    ("POST", f"{E}/{U}/decisions", {"decision_text": "X"}),
-]
-# Login only at the route, refused INSIDE the handler for a role-less member (Advisory Board admins / the Administrator only).
-MINUTES = [
-    ("GET", f"{E}/{U}/minutes", None),
-    ("GET", f"{E}/{U}/decisions", None),
 ]
 # Open to every signed-in member by design (decisions #15, B, A).
 LOGIN_ONLY = [
@@ -93,9 +84,10 @@ LOGIN_ONLY = [
     ("GET", f"{E}/my-marking", None),
     ("GET", f"{E}/notices", None),
     ("POST", f"{E}/notices/seen", None),
-    ("GET", f"{E}/my-decisions", None),
 ]
-ALL = READS + WRITES + MINUTES + LOGIN_ONLY
+# Meetings, their minutes and decisions are not events (owner 14-12-2026, SOL-MOD21-006 §19): their security is
+# tests/security/test_governance_meetings_security.py.
+ALL = READS + WRITES + LOGIN_ONLY
 _ids = [f"{m} {p.removeprefix(E) or '/'}" for m, p, _ in ALL]
 
 
@@ -123,13 +115,9 @@ class TestAuthentication:
 
 
 class TestPermissions:
-    @pytest.mark.parametrize("method,path,body", READS + WRITES + MINUTES, ids=[f"{m} {p.removeprefix(E) or '/'}" for m, p, _ in READS + WRITES + MINUTES])
+    @pytest.mark.parametrize("method,path,body", READS + WRITES, ids=[f"{m} {p.removeprefix(E) or '/'}" for m, p, _ in READS + WRITES])
     def test_a_member_with_no_role_is_403(self, method, path, body, client, plain_member_h):
         assert _call(client, method, path, body, plain_member_h).status_code == 403
-
-    def test_a_sakha_admin_does_not_see_advisory_board_minutes(self, client, sakha_admin_h):
-        r = client.get(f"{E}/{U}/minutes", headers=sakha_admin_h)
-        assert r.status_code == 403 and r.json()["detail"] == "Advisory Board minutes and decisions are seen by the Advisory Board's administrators only."
 
 
 @pytest.fixture(scope="module")
@@ -143,8 +131,7 @@ class TestReadOnly:
         assert client.get(E, headers=auditor_h).status_code == 200
         assert client.get(f"{E}/venues", headers=auditor_h).status_code == 200
 
-    @pytest.mark.parametrize("method,path,body", [w for w in WRITES if "/minutes" not in w[1] and "/decisions" not in w[1]],
-                             ids=[f"{m} {p.removeprefix(E) or '/'}" for m, p, _ in WRITES if "/minutes" not in p and "/decisions" not in p])
+    @pytest.mark.parametrize("method,path,body", WRITES, ids=[f"{m} {p.removeprefix(E) or '/'}" for m, p, _ in WRITES])
     def test_the_auditor_never_writes(self, method, path, body, client, auditor_h):
         assert _call(client, method, path, body, auditor_h).status_code == 403
 

@@ -42,16 +42,14 @@ HISTORY_ACTIONS = ("CREATED", "PUBLISHED", "STARTED", "RESCHEDULED", "CANCELLED"
 NOTICE_ACTIONS = ("PUBLISHED", "RESCHEDULED", "CANCELLED")                 # §9: notices for everyone
 REGISTRATION_STATUSES = ("REGISTERED", "PENDING_PAYMENT", "CONFIRMED", "CANCELLED")
 LIVE_REGISTRATION = ("REGISTERED", "PENDING_PAYMENT", "CONFIRMED")
-DECISION_STATUSES = ("OPEN", "DONE")
 
 # Default organizer levels of a programme type (owner 13-12-2026, §18: which LEVEL may organize a type is configured on the
 # programme type later; none is fixed now, so every type starts open to these): the Kendra, the Sakha-like types (from the ONE
 # definition, api/helpers.py SAKHA_LIKE_ORG_TYPES; never a hard-coded Sakha literal), the Anchalika / Zilla Sangha, the Patha
-# Chakra and the CENTRAL Mahila Sangha (its parent is the Kendra). The Advisory Board is never a choice: it organizes only its
-# own meetings, and gets them automatically.
+# Chakra and the CENTRAL Mahila Sangha (its parent is the Kendra). The Advisory Board organizes no event (§18 item 3, §19):
+# its meetings are Governance's (api/services/meeting_service.py).
 DEFAULT_ORGANIZER_TYPES = ("KENDRA", *SAKHA_LIKE_ORG_TYPES, "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA")
 ADVISORY_BOARD_TYPE = "ADVISORY_BOARD"
-ADVISORY_BOARD_MEETING = "ADVISORY_BOARD_MEETING"
 PARTICIPANT_TYPE_CATEGORY = "EVENT_PARTICIPANT_TYPE"
 
 MAX_EVENT_DAYS = 60                     # §17 item 3 (chk_event_length: end - start <= 59)
@@ -177,21 +175,10 @@ def copied_session_day(old_day_number: int | None, new_day_count: int) -> int | 
     return old_day_number
 
 
-def can_see_minutes(user: UserContext) -> bool:
-    """§11 + follow-up 2: Advisory Board minutes and decisions - the Advisory Board admins (scope level
-    ADVISORY_BOARD: its President / Secretary by seat or the appointed admin) and the NSS ERP Administrator only.
-    Deliberately NOT general admin scope: a Kendra admin (Kendra Governing Body seats included) reaches every
-    organization but must not see them by virtue of those seats."""
-    return user.is_super_admin() or any(s.scope_level == "ADVISORY_BOARD" for s in user.scopes)
-
-
 def can_manage_event(cur, user: UserContext, event: dict) -> bool:
-    """EVENT_MANAGE + admin scope on the organizer (§3); an Advisory Board meeting is managed only by those who may
-    see its minutes (can_see_minutes). Shared by the events router and the event attendance endpoints."""
+    """EVENT_MANAGE + admin scope on the organizer (§3). Shared by the events router and the event attendance endpoints."""
     if not user.has_permission("EVENT_MANAGE"):
         return False
-    if event["programme_type_code"] == ADVISORY_BOARD_MEETING:
-        return can_see_minutes(user)
     return org_in_scope(cur, user, event["organizer_organization_pk"])
 
 
@@ -382,8 +369,8 @@ def set_participant_types(cur, event_pk, codes: list[str], *, actor_pk: str | No
 
 
 def organizer_check(cur, organization_pk, programme_type: dict) -> dict:
-    """The organizer must be an ACTIVE organization the programme type allows (central Mahila only; the Advisory Board for its
-    meetings only - the type's allowed levels already say so)."""
+    """The organizer must be an ACTIVE organization the programme type allows (central Mahila only; never the Advisory
+    Board - the type's allowed levels and the DDL CHECK already say so)."""
     cur.execute(
         """
         SELECT o.organization_pk, o.organization_name, md.value_code AS type_code, pmd.value_code AS parent_type_code,
@@ -414,8 +401,7 @@ _ORG_CANDIDATE_SQL = """
       LEFT JOIN nss.master_data pmd ON pmd.master_data_pk = p.organization_type_master_data_pk
      WHERE o.is_active = TRUE AND (o.organization_pk::text = ANY(%(pks)s)
            OR (%(kendra)s AND md.value_code = 'KENDRA')
-           OR (%(mahila)s AND md.value_code = 'MAHILA_SANGHA' AND pmd.value_code = 'KENDRA')
-           OR (%(ab)s AND md.value_code = 'ADVISORY_BOARD'))
+           OR (%(mahila)s AND md.value_code = 'MAHILA_SANGHA' AND pmd.value_code = 'KENDRA'))
      ORDER BY o.organization_name
 """
 
@@ -423,24 +409,19 @@ _ORG_CANDIDATE_SQL = """
 def default_organizer(cur, user: UserContext, programme_type: dict | None = None) -> dict | None:
     """Owner 13-12-2026 (§18): the admin creating an event has THEIR OWN organization selected as organizer. Read from the
     admin's scopes: a scoped admin -> the organization of the scope (a Sakha / Zilla / Anchalika / Patha Chakra admin);
-    an NSS-wide or Kendra admin and the NSS ERP Administrator -> the Kendra; the Mahila admin -> the central Mahila Sangha;
-    an Advisory Board meeting -> the Advisory Board (never offered for anything else). Only organizations the programme type
-    allows count (all default levels when no type is given). Returns {organization_pk, organization_name}, or None when the
-    caller's scope gives no single answer (several organizations, or none) - the form then asks them to choose."""
-    meeting = programme_type is not None and programme_type["programme_type_code"] == ADVISORY_BOARD_MEETING
+    an NSS-wide or Kendra admin and the NSS ERP Administrator -> the Kendra; the Mahila admin -> the central Mahila Sangha.
+    The Advisory Board is never one (§19). Only organizations the programme type allows count (all default levels when no
+    type is given). Returns {organization_pk, organization_name}, or None when the caller's scope gives no single answer
+    (several organizations, or none) - the form then asks them to choose."""
     allowed = programme_type["allowed_organizer_type_codes"] if programme_type else list(DEFAULT_ORGANIZER_TYPES)
     pks = sorted({str(s.organization_pk) for s in user.scopes if s.organization_pk})
     cur.execute(_ORG_CANDIDATE_SQL, {
         "pks": pks,
         "kendra": user.is_super_admin() or user.is_nss_wide(),
         "mahila": any(s.scope_level == "KENDRA_MAHILA_SANGHA" for s in user.scopes),
-        "ab": meeting and can_see_minutes(user),
     })
-    fits = [r for r in rows(cur) if organizer_problem(r["type_code"], r["parent_type_code"], allowed) is None]
-    if meeting:
-        fits = [r for r in fits if r["type_code"] == ADVISORY_BOARD_TYPE]
-    else:
-        fits = [r for r in fits if r["type_code"] != ADVISORY_BOARD_TYPE]
+    fits = [r for r in rows(cur) if r["type_code"] != ADVISORY_BOARD_TYPE
+            and organizer_problem(r["type_code"], r["parent_type_code"], allowed) is None]
     if len(fits) != 1:
         return None
     return {"organization_pk": fits[0]["organization_pk"], "organization_name": fits[0]["organization_name"]}
@@ -448,7 +429,7 @@ def default_organizer(cur, user: UserContext, programme_type: dict | None = None
 
 def load_programme_type(cur, programme_type_pk=None, *, code: str | None = None, active_only: bool = True) -> dict:
     sql = ("SELECT programme_type_pk, programme_type_code, programme_type_name, description, allowed_organizer_type_codes, "
-           "is_annual, default_festival_master_pk, is_system, status FROM nss.programme_type WHERE is_active = TRUE AND ")
+           "is_annual, default_festival_master_pk, status FROM nss.programme_type WHERE is_active = TRUE AND ")
     if code is not None:
         cur.execute(sql + "programme_type_code = %s", (code,))
     else:

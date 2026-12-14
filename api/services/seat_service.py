@@ -181,3 +181,40 @@ def seat_body_pks_held(cur, person_pk, position_code: str) -> set[str]:
         (str(person_pk), position_code, str(person_pk), position_code),
     )
     return {str(r[0]) for r in cur.fetchall()}
+
+
+# ── Membership of a body (any seat, MEMBER included) ─────────────────────
+# Governance meetings (SOL-GOV-006): a member of a body reads its meetings' minutes and decisions, may be
+# marked present and may be given a decision. "Sits on the body" = any substantive seat or a live acting
+# delegate covering one. The acting row names a person, so it is mapped to that person's active Sangha Sevi.
+
+_SITS_ON_SQL = f"""
+    SELECT a.body_master_pk, a.sangha_sevi_pk, pm.position_code, FALSE AS is_acting
+      FROM nss.body_member_assignment a
+      JOIN nss.position_master pm ON pm.position_master_pk = a.position_master_pk
+     WHERE {_SUBSTANTIVE_SEAT_SQL}
+    UNION
+    SELECT apa.body_master_pk, ss.sangha_sevi_pk, pm.position_code, TRUE AS is_acting
+      FROM nss.acting_position_assignment apa
+      JOIN nss.position_master pm ON pm.position_master_pk = apa.position_master_pk
+      JOIN nss.sangha_sevi ss ON ss.person_pk = apa.person_pk AND ss.is_active = TRUE
+     WHERE {_ACTING_SEAT_SQL}
+"""
+
+
+def body_pks_sat_on(cur, sangha_sevi_pk) -> set[str]:
+    """Every body_master_pk on which this member holds any seat today (substantive or live acting)."""
+    if sangha_sevi_pk is None:
+        return set()
+    cur.execute(f"SELECT DISTINCT s.body_master_pk FROM ({_SITS_ON_SQL}) s WHERE s.sangha_sevi_pk = %s", (str(sangha_sevi_pk),))
+    return {str(r[0]) for r in cur.fetchall()}
+
+
+def seated_members(cur, body_pks) -> list[tuple]:
+    """(body_master_pk, sangha_sevi_pk, position_code, is_acting) for everyone seated on these bodies today."""
+    pks = [str(p) for p in body_pks]
+    if not pks:
+        return []
+    cur.execute(f"SELECT s.body_master_pk, s.sangha_sevi_pk, s.position_code, s.is_acting FROM ({_SITS_ON_SQL}) s "
+                "WHERE s.body_master_pk = ANY(%s::uuid[])", (pks,))
+    return [(str(r[0]), str(r[1]), r[2], r[3]) for r in cur.fetchall()]

@@ -7,15 +7,13 @@ event ATTENDANCE (owned by Attendance, frozen BR-029) is in api/routers/attendan
 
 Who may do what (§3):
   * every member with an active Sangha Sevi ID (login only): published events of every Sakha,
-    register / cancel their own registration, their notices, decisions assigned to them, the
-    events they are named to mark;
+    register / cancel their own registration, their notices, the events they are named to mark;
   * EVENT_VIEW / EVENT_MANAGE + admin scope on the event's ORGANIZER: drafts, create / edit /
     publish / reschedule / cancel / complete / correct / copy, days, sessions, registrations,
     attendance markers, venues (no President step, no seat check - decision #5);
-  * EVENT_CONFIGURE: programme types;
-  * Advisory Board meetings, their minutes and decisions: the Advisory Board admins and the
-    NSS ERP Administrator only (event_service.can_see_minutes) - not the Kendra Governing Body by
-    its seats, so general NSS-wide scope is deliberately not enough here (follow-up 2).
+  * EVENT_CONFIGURE: programme types.
+A meeting is never an event (owner 14-12-2026, SOL-MOD21-006 §19): meetings, their minutes and
+decisions are Governance's (api/routers/governance_meetings.py, SOL-GOV-006).
 
 Static paths are declared before /{event_pk} (a UUID path parameter would otherwise answer 422 for
 "/venues"). Every write first catches stored statuses up (event_service.start_due_events).
@@ -59,24 +57,13 @@ def _member(user: UserContext) -> str:
     return str(user.sangha_sevi_pk)
 
 
-def _is_meeting(event: dict) -> bool:
-    return event["programme_type_code"] == ES.ADVISORY_BOARD_MEETING
-
-
 def _require_manage(cur, user: UserContext, event: dict) -> None:
-    if _is_meeting(event) and not ES.can_see_minutes(user):
-        raise ES.forbidden("Advisory Board meetings are managed by the Advisory Board's administrators.")
     require_org_in_scope(cur, user, event["organizer_organization_pk"], "manage this organization's events")
 
 
 def _require_not_final(event: dict) -> None:
     if event["status"] in ES.FINAL:
         raise ES.invalid(f"This event is {event['status'].lower()}: only its recorded text can be corrected.")
-
-
-def _require_minutes_access(user: UserContext) -> None:
-    if not ES.can_see_minutes(user):
-        raise ES.forbidden("Advisory Board minutes and decisions are seen by the Advisory Board's administrators only.")
 
 
 def _venue(cur, venue_pk) -> None:
@@ -174,7 +161,6 @@ def _detail(cur, user: UserContext, event_pk, *, member_view: bool = False) -> S
         "days": _days(cur, event_pk),
         "sessions": _sessions(cur, event_pk),
         "collection": collection if collection and (can_manage or e["registration_needs_payment"]) else None,
-        "is_advisory_board_meeting": _is_meeting(e),
         "can_manage": can_manage,
     }
     may_mark = can_manage or ES.is_marker(cur, event_pk, user)
@@ -200,7 +186,7 @@ def _detail(cur, user: UserContext, event_pk, *, member_view: bool = False) -> S
 _PROGRAMME_TYPE_SELECT = """
     SELECT pt.programme_type_pk, pt.programme_type_code, pt.programme_type_name, pt.description,
            pt.allowed_organizer_type_codes, pt.is_annual, pt.default_festival_master_pk, fm.festival_name AS default_festival_name,
-           pt.is_system, pt.status,
+           pt.status,
            (SELECT COUNT(*) FROM nss.event e WHERE e.programme_type_pk = pt.programme_type_pk AND e.is_active = TRUE) AS event_count
       FROM nss.programme_type pt
       LEFT JOIN nss.festival_master fm ON fm.festival_master_pk = pt.default_festival_master_pk
@@ -243,7 +229,7 @@ def reference(user: UserContext = Depends(get_current_user), conn=Depends(get_co
         festivals=festivals, festival_dates=festival_dates,
         max_event_days=ES.MAX_EVENT_DAYS, late_marking_days=ES.LATE_MARKING_DAYS,
         can_view=user.has_any_permission("EVENT_VIEW", "EVENT_MANAGE"), can_manage=user.has_permission("EVENT_MANAGE"),
-        can_configure=user.has_permission("EVENT_CONFIGURE"), can_see_minutes=ES.can_see_minutes(user),
+        can_configure=user.has_permission("EVENT_CONFIGURE"),
         default_organizer=default_org,
     )
 
@@ -252,7 +238,7 @@ def reference(user: UserContext = Depends(get_current_user), conn=Depends(get_co
 # Programme types (EVENT_CONFIGURE)
 # ═══════════════════════════════════════════════════════════════════════
 
-def _check_organizer_types(cur, code: str, codes: list[str]) -> list[str]:
+def _check_organizer_types(cur, codes: list[str]) -> list[str]:
     codes = sorted({c.strip().upper() for c in codes if c and c.strip()})
     if not codes:
         raise ES.invalid("Choose at least one type of organization that may organize this programme.")
@@ -267,8 +253,8 @@ def _check_organizer_types(cur, code: str, codes: list[str]) -> list[str]:
     unknown = sorted(set(codes) - known)
     if unknown:
         raise ES.invalid("Unknown organization type: " + ", ".join(unknown) + ".")
-    if ES.ADVISORY_BOARD_TYPE in codes and code != ES.ADVISORY_BOARD_MEETING:
-        raise ES.invalid("The Advisory Board organizes its own meetings only (decision #12).")
+    if ES.ADVISORY_BOARD_TYPE in codes:
+        raise ES.invalid("The Advisory Board organizes no event; its meetings are recorded in Governance.")
     return codes
 
 
@@ -294,7 +280,7 @@ def create_programme_type(body: S.ProgrammeTypeCreate, user: UserContext = Depen
     if not code.replace("_", "").isalnum() or not code[0].isalpha():
         raise ES.invalid("A programme type code uses capital letters, digits and underscores, starting with a letter.")
     with conn.cursor() as cur:
-        organizers = _check_organizer_types(cur, code, body.allowed_organizer_type_codes or list(ES.DEFAULT_ORGANIZER_TYPES))
+        organizers = _check_organizer_types(cur, body.allowed_organizer_type_codes or list(ES.DEFAULT_ORGANIZER_TYPES))
         cur.execute("SELECT 1 FROM nss.programme_type WHERE programme_type_code = %s", (code,))
         if cur.fetchone():
             raise ES.conflict(f"A programme type {code} already exists.")
@@ -330,9 +316,7 @@ def update_programme_type(programme_type_pk: UUID, body: S.ProgrammeTypeUpdate, 
         if "status" in given and body.status:
             sets["status"] = body.status
         if "allowed_organizer_type_codes" in given and body.allowed_organizer_type_codes is not None:
-            if pt["is_system"]:
-                raise ES.invalid(f"{pt['programme_type_name']} is a system type: who organizes it is fixed.")
-            sets["allowed_organizer_type_codes"] = _check_organizer_types(cur, pt["programme_type_code"], body.allowed_organizer_type_codes)
+            sets["allowed_organizer_type_codes"] = _check_organizer_types(cur, body.allowed_organizer_type_codes)
         if not sets:
             raise ES.invalid("Nothing to change.")
         cols = ", ".join(f"{c} = %s" for c in sets)
@@ -639,104 +623,6 @@ def notices_seen(user: UserContext = Depends(get_current_user), conn=Depends(get
         )
 
 
-# ── Decisions assigned to me (§11) ─────────────────────────────────────
-
-_DECISION_SELECT = f"""
-    SELECT d.advisory_board_decision_pk, d.decision_id, e.event_pk, e.event_id, e.start_date AS meeting_date, d.decision_text,
-           d.assigned_to_sangha_sevi_pk, ass.sangha_sevi_id AS assigned_to_sangha_sevi_id,
-           NULLIF({_person_name_sql('ap')}, '') AS assigned_to_name,
-           d.assigned_to_organization_pk, ao.organization_name AS assigned_to_organization_name,
-           d.target_date, d.status, d.done_on, d.done_note
-      FROM nss.advisory_board_decision d
-      JOIN nss.advisory_board_meeting m ON m.advisory_board_meeting_pk = d.advisory_board_meeting_pk
-      JOIN nss.event e ON e.event_pk = m.event_pk
-      LEFT JOIN nss.sangha_sevi ass ON ass.sangha_sevi_pk = d.assigned_to_sangha_sevi_pk
-      LEFT JOIN nss.person ap ON ap.person_pk = ass.person_pk
-      LEFT JOIN nss.organization ao ON ao.organization_pk = d.assigned_to_organization_pk
-     WHERE d.is_active = TRUE
-"""
-
-
-@router.get("/my-decisions", response_model=list[S.DecisionResponse])
-def my_decisions(user: UserContext = Depends(get_current_user), conn=Depends(get_connection)):
-    """The Advisory Board decisions assigned to the caller (they see their own decisions only, §11)."""
-    me = _member(user)
-    with conn.cursor() as cur:
-        cur.execute(_DECISION_SELECT + " AND d.assigned_to_sangha_sevi_pk = %s ORDER BY d.status, d.target_date NULLS LAST, d.decision_id",
-                    (me,))
-        return [S.DecisionResponse(**r) for r in ES.rows(cur)]
-
-
-def _load_decision(cur, pk, *, lock: bool = False) -> dict:
-    cur.execute(_DECISION_SELECT + " AND d.advisory_board_decision_pk = %s" + (" FOR UPDATE OF d" if lock else ""), (str(pk),))
-    row = ES.one(cur)
-    if row is None:
-        raise ES.not_found("Decision not found.")
-    return row
-
-
-@router.patch("/decisions/{advisory_board_decision_pk}", response_model=S.DecisionResponse)
-def update_decision(advisory_board_decision_pk: UUID, body: S.DecisionUpdate, user: UserContext = Depends(_MANAGE),
-                    conn=Depends(get_write_connection)):
-    _require_minutes_access(user)
-    with conn.cursor() as cur:
-        d = _load_decision(cur, advisory_board_decision_pk, lock=True)
-        event = ES.load_event(cur, d["event_pk"])
-        sets: dict = {}
-        given = body.model_fields_set
-        if "decision_text" in given and body.decision_text:
-            sets["decision_text"] = body.decision_text.strip()
-        for f in ("assigned_to_sangha_sevi_pk", "assigned_to_organization_pk"):
-            if f in given:
-                sets[f] = str(getattr(body, f)) if getattr(body, f) else None
-        if "target_date" in given:
-            sets["target_date"] = body.target_date
-        if not sets:
-            raise ES.invalid("Nothing to change.")
-        _check_assignees(cur, sets.get("assigned_to_sangha_sevi_pk"), sets.get("assigned_to_organization_pk"))
-        text_change = "decision_text" in sets and sets["decision_text"] != d["decision_text"]
-        if text_change and event["status"] == "COMPLETED":
-            if not (body.reason or "").strip():
-                raise ES.invalid("The meeting is completed: give a reason for correcting the decision's text.")
-            ES.add_history(cur, d["event_pk"], "CORRECTED", actor_pk=user.actor_pk, reason=body.reason.strip(),
-                           old={"decision_id": d["decision_id"], "decision_text": d["decision_text"]},
-                           new={"decision_id": d["decision_id"], "decision_text": sets["decision_text"]})
-        cols = ", ".join(f"{c} = %s" for c in sets)
-        cur.execute(f"UPDATE nss.advisory_board_decision SET {cols}, updated_at = NOW(), updated_by_sangha_sevi_pk = %s "
-                    "WHERE advisory_board_decision_pk = %s", [*sets.values(), user.actor_pk, str(advisory_board_decision_pk)])
-        _audit(cur, user, "UPDATE", "advisory_board_decision", advisory_board_decision_pk, f"Updated decision {d['decision_id']}",
-               {"changed": sorted(sets)})
-        return S.DecisionResponse(**_load_decision(cur, advisory_board_decision_pk))
-
-
-@router.post("/decisions/{advisory_board_decision_pk}/done", response_model=S.DecisionResponse)
-def decision_done(advisory_board_decision_pk: UUID, body: S.DecisionDone, user: UserContext = Depends(_MANAGE),
-                  conn=Depends(get_write_connection)):
-    """OPEN -> DONE with a closing note (confirmed default 1). DONE is final."""
-    _require_minutes_access(user)
-    with conn.cursor() as cur:
-        d = _load_decision(cur, advisory_board_decision_pk, lock=True)
-        if d["status"] == "DONE":
-            raise ES.conflict(f"Decision {d['decision_id']} is already done.")
-        done_on = body.done_on or ES.today_ist(cur)
-        cur.execute("UPDATE nss.advisory_board_decision SET status = 'DONE', done_on = %s, done_note = %s, updated_at = NOW(), "
-                    "updated_by_sangha_sevi_pk = %s WHERE advisory_board_decision_pk = %s",
-                    (done_on, (body.done_note or "").strip() or None, user.actor_pk, str(advisory_board_decision_pk)))
-        _audit(cur, user, "STATUS_CHANGE", "advisory_board_decision", advisory_board_decision_pk, f"Decision {d['decision_id']} done")
-        return S.DecisionResponse(**_load_decision(cur, advisory_board_decision_pk))
-
-
-def _check_assignees(cur, sangha_sevi_pk, organization_pk) -> None:
-    if sangha_sevi_pk:
-        cur.execute("SELECT 1 FROM nss.sangha_sevi WHERE sangha_sevi_pk = %s AND is_active = TRUE", (sangha_sevi_pk,))
-        if cur.fetchone() is None:
-            raise ES.invalid("The member a decision is assigned to must have an active Sangha Sevi ID.")
-    if organization_pk:
-        cur.execute("SELECT 1 FROM nss.organization WHERE organization_pk = %s AND is_active = TRUE", (organization_pk,))
-        if cur.fetchone() is None:
-            raise ES.invalid("Organization not found.")
-
-
 # ── An admin cancels someone's registration ─────────────────────────────
 
 @router.post("/registrations/{event_registration_pk}/cancel", response_model=S.RegistrationRow)
@@ -826,14 +712,11 @@ def list_events(
 
 @router.post("", response_model=S.EventDetail, status_code=status.HTTP_201_CREATED)
 def create_event(body: S.EventCreate, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
-    """A new DRAFT event: EVT<n>, its days, its participant types (and, for an Advisory Board meeting, its minutes record).
-    No organizer given = the creator's own organization (owner 13-12-2026, event_service.default_organizer); an Advisory
-    Board meeting is always organized by the Advisory Board, which is never a choice for anything else."""
+    """A new DRAFT event: EVT<n>, its days and its participant types. No organizer given = the creator's own organization
+    (owner 13-12-2026, event_service.default_organizer); the Advisory Board organizes no event (§19)."""
     with conn.cursor() as cur:
         ES.start_due_events(cur)
         pt = ES.load_programme_type(cur, body.programme_type_pk)
-        if pt["programme_type_code"] == ES.ADVISORY_BOARD_MEETING and not ES.can_see_minutes(user):
-            raise ES.forbidden("Advisory Board meetings are organized by the Advisory Board's administrators.")
         organizer = body.organizer_organization_pk
         if organizer is None:
             found = ES.default_organizer(cur, user, pt)
@@ -866,8 +749,6 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_MANAGE), conn
         pk = cur.fetchone()[0]
         ES.sync_days(cur, pk, body.start_date, end, actor_pk=user.actor_pk)
         ES.set_participant_types(cur, pk, codes, actor_pk=user.actor_pk)
-        if pt["programme_type_code"] == ES.ADVISORY_BOARD_MEETING:
-            cur.execute("INSERT INTO nss.advisory_board_meeting (event_pk, created_by_sangha_sevi_pk) VALUES (%s, %s)", (str(pk), user.actor_pk))
         ES.add_history(cur, pk, "CREATED", actor_pk=user.actor_pk, to_status="DRAFT",
                        new={"start_date": body.start_date, "end_date": end})
         _audit(cur, user, "CREATE", "event", pk, f"Created event {event_id} ({body.event_name.strip()})")
@@ -900,9 +781,6 @@ def update_event(event_pk: UUID, body: S.EventUpdate, user: UserContext = Depend
                 raise ES.invalid("Once published, the dates change by Reschedule, and the type and organizer are fixed.")
         if draft and ("programme_type_pk" in given or "organizer_organization_pk" in given):
             pt = ES.load_programme_type(cur, body.programme_type_pk or e["programme_type_pk"])
-            if pt["programme_type_code"] == ES.ADVISORY_BOARD_MEETING or e["programme_type_code"] == ES.ADVISORY_BOARD_MEETING:
-                if pt["programme_type_code"] != e["programme_type_code"]:
-                    raise ES.invalid("An Advisory Board meeting cannot change to or from another type; create a new event instead.")
             org = body.organizer_organization_pk or e["organizer_organization_pk"]
             require_org_in_scope(cur, user, org, "organize events for this organization")
             ES.organizer_check(cur, org, pt)
@@ -1068,8 +946,8 @@ def correct_event(event_pk: UUID, body: S.CorrectBody, user: UserContext = Depen
 @router.post("/{event_pk}/copy", response_model=S.EventDetail, status_code=status.HTTP_201_CREATED)
 def copy_event(event_pk: UUID, body: S.CopyBody, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
     """Next year's event (§5.6): a new DRAFT with the same type, organizer, name, description, venue, participant types,
-    registration settings and sessions (by day number), and NEW dates. Registrations, attendance, history, finance, the
-    festival link and minutes are not copied."""
+    registration settings and sessions (by day number), and NEW dates. Registrations, attendance, history, finance and the
+    festival link are not copied."""
     with conn.cursor() as cur:
         ES.start_due_events(cur)
         src = ES.load_event(cur, event_pk)
@@ -1109,8 +987,6 @@ def copy_event(event_pk: UUID, body: S.CopyBody, user: UserContext = Depends(_MA
                 (str(pk), str(new_days[number]) if number else None, s["session_name"], s["description"], s["start_time"], s["end_time"],
                  str(s["event_location_pk"]) if s["event_location_pk"] else None, s["display_order"], user.actor_pk),
             )
-        if _is_meeting(src):
-            cur.execute("INSERT INTO nss.advisory_board_meeting (event_pk, created_by_sangha_sevi_pk) VALUES (%s, %s)", (str(pk), user.actor_pk))
         ES.add_history(cur, pk, "COPIED", actor_pk=user.actor_pk, to_status="DRAFT", old={"copied_from": src["event_id"]},
                        new={"start_date": body.start_date, "end_date": end})
         _audit(cur, user, "CREATE", "event", pk, f"Copied event {src['event_id']} to {event_id}")
@@ -1316,93 +1192,3 @@ def remove_marker(event_pk: UUID, event_attendance_marker_pk: UUID, user: UserCo
             raise ES.not_found("Marker not found.")
         _audit(cur, user, "DELETE", "event_attendance_marker", event_attendance_marker_pk, f"Removed an attendance marker from {e['event_id']}")
         return _markers(cur, event_pk)
-
-
-# ── Advisory Board minutes and decisions (§11) ─────────────────────────
-
-def _meeting(cur, event_pk) -> tuple[dict, dict]:
-    e = ES.load_event(cur, event_pk)
-    if not _is_meeting(e):
-        raise ES.invalid("Minutes and decisions belong to Advisory Board meetings only.")
-    cur.execute(
-        f"""
-        SELECT m.advisory_board_meeting_pk, m.minutes_text, m.minutes_recorded_on, NULLIF({_MEMBER_NAME}, '') AS recorded_by_name
-          FROM nss.advisory_board_meeting m
-          LEFT JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = m.minutes_recorded_by_sangha_sevi_pk
-          LEFT JOIN nss.person mp ON mp.person_pk = ss.person_pk
-         WHERE m.event_pk = %s AND m.is_active = TRUE
-        """,
-        (str(event_pk),),
-    )
-    m = ES.one(cur)
-    if m is None:
-        raise ES.not_found("This meeting has no minutes record.")
-    return e, m
-
-
-@router.get("/{event_pk}/minutes", response_model=S.MinutesResponse)
-def get_minutes(event_pk: UUID, user: UserContext = Depends(get_current_user), conn=Depends(get_connection)):
-    _require_minutes_access(user)
-    with conn.cursor() as cur:
-        _e, m = _meeting(cur, event_pk)
-        return S.MinutesResponse(event_pk=event_pk, minutes_text=m["minutes_text"], minutes_recorded_on=m["minutes_recorded_on"],
-                                 recorded_by_name=m["recorded_by_name"])
-
-
-@router.put("/{event_pk}/minutes", response_model=S.MinutesResponse)
-def put_minutes(event_pk: UUID, body: S.MinutesBody, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
-    """Record or change the minutes. Once the meeting is COMPLETED a change is a correction with a reason (§11, §5.3)."""
-    _require_minutes_access(user)
-    with conn.cursor() as cur:
-        ES.start_due_events(cur)
-        e, m = _meeting(cur, event_pk)
-        if e["status"] == "CANCELLED":
-            raise ES.invalid("This meeting was cancelled.")
-        if body.minutes_recorded_on > ES.today_ist(cur):
-            raise ES.invalid("Minutes cannot be dated in the future.")
-        text = body.minutes_text.strip()
-        if e["status"] == "COMPLETED" and m["minutes_text"] is not None and text != m["minutes_text"]:
-            if not (body.reason or "").strip():
-                raise ES.invalid("The meeting is completed: give a reason for correcting its minutes.")
-            ES.add_history(cur, event_pk, "CORRECTED", actor_pk=user.actor_pk, reason=body.reason.strip(),
-                           old={"minutes": "changed"}, new={"minutes_recorded_on": body.minutes_recorded_on})
-        cur.execute("UPDATE nss.advisory_board_meeting SET minutes_text = %s, minutes_recorded_on = %s, minutes_recorded_by_sangha_sevi_pk = %s, "
-                    "updated_at = NOW(), updated_by_sangha_sevi_pk = %s WHERE advisory_board_meeting_pk = %s",
-                    (text, body.minutes_recorded_on, user.actor_pk, user.actor_pk, str(m["advisory_board_meeting_pk"])))
-        _audit(cur, user, "UPDATE", "advisory_board_meeting", m["advisory_board_meeting_pk"], f"Recorded minutes of {e['event_id']}")
-        _e, m = _meeting(cur, event_pk)
-        return S.MinutesResponse(event_pk=event_pk, minutes_text=m["minutes_text"], minutes_recorded_on=m["minutes_recorded_on"],
-                                 recorded_by_name=m["recorded_by_name"])
-
-
-@router.get("/{event_pk}/decisions", response_model=list[S.DecisionResponse])
-def list_decisions(event_pk: UUID, user: UserContext = Depends(get_current_user), conn=Depends(get_connection)):
-    _require_minutes_access(user)
-    with conn.cursor() as cur:
-        _meeting(cur, event_pk)
-        cur.execute(_DECISION_SELECT + " AND e.event_pk = %s ORDER BY d.decision_id", (str(event_pk),))
-        return [S.DecisionResponse(**r) for r in ES.rows(cur)]
-
-
-@router.post("/{event_pk}/decisions", response_model=S.DecisionResponse, status_code=status.HTTP_201_CREATED)
-def add_decision(event_pk: UUID, body: S.DecisionCreate, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
-    """A decision of the meeting: ABD<n>, the text, who it is assigned to (a member and / or an organization), an optional target date."""
-    _require_minutes_access(user)
-    with conn.cursor() as cur:
-        ES.start_due_events(cur)
-        e, m = _meeting(cur, event_pk)
-        if e["status"] == "CANCELLED":
-            raise ES.invalid("This meeting was cancelled.")
-        member = str(body.assigned_to_sangha_sevi_pk) if body.assigned_to_sangha_sevi_pk else None
-        org = str(body.assigned_to_organization_pk) if body.assigned_to_organization_pk else None
-        _check_assignees(cur, member, org)
-        decision_id = next_id(cur, "ADVISORY_BOARD_DECISION")
-        cur.execute(
-            "INSERT INTO nss.advisory_board_decision (decision_id, advisory_board_meeting_pk, decision_text, assigned_to_sangha_sevi_pk, "
-            "assigned_to_organization_pk, target_date, created_by_sangha_sevi_pk) VALUES (%s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING advisory_board_decision_pk",
-            (decision_id, str(m["advisory_board_meeting_pk"]), body.decision_text.strip(), member, org, body.target_date, user.actor_pk),
-        )
-        pk = cur.fetchone()[0]
-        _audit(cur, user, "CREATE", "advisory_board_decision", pk, f"Recorded decision {decision_id} of {e['event_id']}")
-        return S.DecisionResponse(**_load_decision(cur, pk))

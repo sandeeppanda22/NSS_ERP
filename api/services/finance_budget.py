@@ -45,7 +45,8 @@ _BUDGET_COLUMNS = """
     ric.reference_number AS referral_inward_reference,
     b.advisory_reference, b.views_correspondence_pk, vic.reference_number AS views_inward_reference,
     b.advisory_views_date, b.advisory_views_summary,
-    b.resolution_reference, b.resolution_date, b.created_at, b.updated_at,
+    b.resolution_meeting_pk, rm.meeting_id AS resolution_meeting_id, b.resolution_decision_pk, rd.decision_id AS resolution_decision_id,
+    rd.decision_text AS resolution_decision_text, b.resolution_date, b.created_at, b.updated_at,
     (od.value_code = 'KENDRA') AS has_steps
 """
 # The two letters are read back from the Correspondence register (the number of each side of the letter), never copied.
@@ -58,6 +59,8 @@ _BUDGET_FROM = """
       LEFT JOIN nss.correspondence ric ON ric.correspondence_pk = rc.counterpart_correspondence_pk
       LEFT JOIN nss.correspondence vc ON vc.correspondence_pk = b.views_correspondence_pk
       LEFT JOIN nss.correspondence vic ON vic.correspondence_pk = vc.counterpart_correspondence_pk
+      LEFT JOIN nss.governance_meeting rm ON rm.governance_meeting_pk = b.resolution_meeting_pk
+      LEFT JOIN nss.governance_meeting_decision rd ON rd.governance_meeting_decision_pk = b.resolution_decision_pk
 """
 
 
@@ -96,7 +99,7 @@ def next_step(budget_status: str, line_count: int, has_steps: bool = True) -> st
     if budget_status == REFERRED:
         return "Record the Advisory Board's considered views."
     if budget_status == VIEWS_RECEIVED:
-        return "Record the Governing Body's resolution passing the budget."
+        return "Record the Governing Body meeting (and its decision) that passed the budget."
     return None
 
 
@@ -447,12 +450,21 @@ def record_views(cur, actor_pk, budget: dict, *, reference: str, views_date: dat
                                                        "advisory_views_summary": summary, "views_correspondence_pk": str(letter_pk)})
 
 
-def pass_budget(cur, actor_pk, budget: dict, *, reference: str, resolution_date: date) -> None:
+def validate_pass(budget: dict) -> None:
+    """The budget's own rules for passing, nothing written - run BEFORE a meeting is recorded in the same save (M-18), so a
+    refused step records nothing."""
     require_status(budget, (VIEWS_RECEIVED,), "passing it (the Advisory Board's views must be on file first)")
-    reference = require_blank(reference, "The resolution reference")
-    check_not_future(resolution_date, "The resolution date")
+
+
+def pass_budget(cur, actor_pk, budget: dict, *, link: dict) -> None:
+    """The Governing Body passed the budget: *link* is the HELD Kendra Governing Body meeting and its decision
+    (meeting_service.resolve_step, SOL-GOV-006 M-17); the resolution date is the meeting's date."""
+    validate_pass(budget)
+    resolution_date = link["meeting_date"]
+    check_not_future(resolution_date, "The meeting date")
     check_dates_in_order(referred_on=budget["referred_on"], views_date=budget["advisory_views_date"], resolution_date=resolution_date)
-    _set(cur, actor_pk, budget["finance_budget_pk"], {"status": PASSED, "resolution_reference": reference, "resolution_date": resolution_date})
+    _set(cur, actor_pk, budget["finance_budget_pk"], {"status": PASSED, "resolution_meeting_pk": link["meeting_pk"],
+                                                       "resolution_decision_pk": link["decision_pk"], "resolution_date": resolution_date})
 
 
 def reopen(cur, actor_pk, budget: dict) -> None:
@@ -464,10 +476,11 @@ def reopen(cur, actor_pk, budget: dict) -> None:
                                                        "referral_correspondence_pk": None, "views_correspondence_pk": None})
 
 
-def validate_correction(budget: dict, *, summary: str | None, resolution_reference: str | None, reason: str | None) -> dict:
+def validate_correction(budget: dict, *, summary: str | None, reason: str | None) -> dict:
     """
-    Correcting what was recorded (owner 2026-11-24): the Advisory Board's summary from VIEWS_RECEIVED on, the resolution reference once PASSED, always with
-    a reason. Returns the columns that really change ({} is refused: nothing to correct). Nothing is written.
+    Correcting what was recorded (owner 2026-11-24): the Advisory Board's summary from VIEWS_RECEIVED on, always with a reason. The Governing
+    Body's decision is a meeting record now (SOL-GOV-006 M-17), corrected in its meeting's minutes, not here. Returns the columns that really
+    change ({} is refused: nothing to correct). Nothing is written.
     """
     require_status(budget, (VIEWS_RECEIVED, PASSED), "correcting what was recorded")
     why = require_blank(reason, "The reason for the correction")
@@ -476,21 +489,15 @@ def validate_correction(budget: dict, *, summary: str | None, resolution_referen
         new_summary = require_blank(summary, "The summary of the views")
         if new_summary != budget["advisory_views_summary"]:
             changes["advisory_views_summary"] = new_summary
-    if resolution_reference is not None:
-        if budget["status"] != PASSED:
-            raise _invalid("There is no resolution to correct yet; the budget has not passed.")
-        new_reference = require_blank(resolution_reference, "The resolution reference")
-        if new_reference != budget["resolution_reference"]:
-            changes["resolution_reference"] = new_reference
     if not changes:
-        raise _invalid("Nothing to correct: send a summary or a resolution reference that differs from what is recorded.")
+        raise _invalid("Nothing to correct: send a summary that differs from what is recorded.")
     changes["_reason"] = why
     return changes
 
 
-def correct(cur, actor_pk, budget: dict, *, summary: str | None, resolution_reference: str | None, reason: str | None) -> dict:
+def correct(cur, actor_pk, budget: dict, *, summary: str | None, reason: str | None) -> dict:
     """Apply a correction; returns {"reason", "changed": {column: (old, new)}} for the audit event. The status does not move."""
-    changes = validate_correction(budget, summary=summary, resolution_reference=resolution_reference, reason=reason)
+    changes = validate_correction(budget, summary=summary, reason=reason)
     why = changes.pop("_reason")
     _set(cur, actor_pk, budget["finance_budget_pk"], changes)
     return {"reason": why, "changed": {col: (budget[col], new) for col, new in changes.items()}}

@@ -42,11 +42,12 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
 )
 from tests.reparent_support import kendra_pks
 from tests.finance_support import single_approval_levels  # noqa: F401  (fixture)
+from tests.meeting_support import meeting_link, meetings  # noqa: F401  (fixture)
 
 # The Kendra now has approval rules (SOL-FIN-006): its entries are approved by the seats. These tests exercise the other machinery
 # (sinking-fund dues, the budget, the Bye-Law disbursement controls), so the entries are moved by an approver as before; the seat chain
 # itself is tested in test_finance_approval.py and test_finance_transfer_approval.py.
-pytestmark = pytest.mark.usefixtures("single_approval_levels")
+pytestmark = pytest.mark.usefixtures("single_approval_levels", "meetings")
 
 # Each test takes a year of its own (one budget per year), counting DOWN from 2100 so the years other helpers reuse (2040 upwards) stay free.
 _years = itertools.count(2100, -1)
@@ -116,7 +117,8 @@ def _views(client, h, budget, days_ago=6, expect=200, **over):
 
 
 def _pass(client, h, budget, days_ago=2, expect=200, **over):
-    body = {"resolution_reference": "GB/2026/118", "resolution_date": _days_ago(days_ago)}
+    """The Governing Body passes it: a HELD Kendra Governing Body meeting *days_ago* and its decision (SOL-GOV-006 M-17)."""
+    body = {"meeting": meeting_link("KENDRA_GOVERNING_BODY", days_ago=days_ago)}
     body.update(over)
     return _step(client, h, budget, "pass", body, expect)
 
@@ -246,9 +248,11 @@ class TestTheSteps:
         r = _refer(client, admin_h, b)
         assert r["status"] == "REFERRED" and r["referred_on"] == _days_ago(10) and "Advisory Board's considered views" in r["next_step"]
         v = _views(client, admin_h, b)
-        assert v["status"] == "VIEWS_RECEIVED" and "/OUT/" in v["advisory_reference"] and "resolution" in v["next_step"]
+        assert v["status"] == "VIEWS_RECEIVED" and "/OUT/" in v["advisory_reference"] and "Governing Body meeting" in v["next_step"]
         p = _pass(client, admin_h, b)
-        assert p["status"] == "PASSED" and p["resolution_reference"] == "GB/2026/118" and p["next_step"] is None and p["changes_need_reason"] is True
+        assert p["status"] == "PASSED" and p["next_step"] is None and p["changes_need_reason"] is True
+        assert p["resolution_meeting_id"].startswith("GMT") and p["resolution_decision_id"].startswith("GMDT")
+        assert p["resolution_date"] == _days_ago(2)                                     # the meeting's date
 
     def test_a_budget_without_lines_cannot_be_referred(self, client, admin_h):
         _, b = _budget(client, admin_h)
@@ -275,17 +279,40 @@ class TestTheSteps:
         _refer(client, admin_h, b, days_ago=10)
         _views(client, admin_h, b, days_ago=12, expect=422)                      # views before the referral
         _views(client, admin_h, b, days_ago=6)
-        _pass(client, admin_h, b, days_ago=8, expect=422)                        # resolution before the views
+        _pass(client, admin_h, b, days_ago=8, expect=422)                        # the meeting before the views
 
     def test_a_date_in_the_future_is_refused(self, client, admin_h, drafted):
         _step(client, admin_h, drafted["budget"], "refer", {"referred_on": (_TODAY + timedelta(days=3)).isoformat()}, expect=422)
 
-    def test_blank_references_are_refused(self, client, admin_h, drafted):
+    def test_the_meeting_must_be_a_held_kendra_governing_body_meeting_and_its_own_decision(self, client, admin_h, drafted):
+        """SOL-GOV-006 M-17: the step names the meeting it happened in - of the right body - and a decision OF that meeting."""
+        b = drafted["budget"]
+        _refer(client, admin_h, b)
+        _views(client, admin_h, b, advisory_views_summary="Supports it.")
+        r = _step(client, admin_h, b, "pass", {"meeting": meeting_link("COMBINED", days_ago=1)}, expect=422)
+        assert "Kendra Governing Body" in str(r)
+        one, other = meeting_link("KENDRA_GOVERNING_BODY", days_ago=1), meeting_link("KENDRA_GOVERNING_BODY", days_ago=1)
+        mixed = {"governance_meeting_pk": one["governance_meeting_pk"], "governance_meeting_decision_pk": other["governance_meeting_decision_pk"]}
+        assert "was not taken at" in str(_step(client, admin_h, b, "pass", {"meeting": mixed}, expect=422))
+        _step(client, admin_h, b, "pass", {"meeting": {}}, expect=422)                    # nothing named
+
+    def test_recording_the_meeting_now_needs_the_convening_bodys_secretary(self, client, admin_h, drafted):
+        """M-18: the meeting may be recorded in the same save, but only by the Kendra Governing Body's seated Secretary - the
+        Administrator is not one, and nothing is saved when it is refused."""
+        b = drafted["budget"]
+        _refer(client, admin_h, b)
+        _views(client, admin_h, b)
+        record = {"meeting_date": _days_ago(1), "decision_text": "The budget is passed."}
+        r = client.post(f"{BASE}/budgets/{b['finance_budget_pk']}/pass", json={"meeting": {"record_meeting": record}}, headers=admin_h)
+        assert r.status_code in (403, 422), r.text                     # not the Secretary (403), or no Secretary seated here (422)
+        assert client.get(f"{BASE}/budgets/{b['finance_budget_pk']}", headers=admin_h).json()["status"] == "VIEWS_RECEIVED"
+
+    def test_the_meeting_is_named_not_typed(self, client, admin_h, drafted):
         b = drafted["budget"]
         _refer(client, admin_h, b)
         _views(client, admin_h, b, expect=422, advisory_views_summary="   ")
         _views(client, admin_h, b)
-        _pass(client, admin_h, b, expect=422, resolution_reference="   ")
+        _step(client, admin_h, b, "pass", {"resolution_reference": "GB/1", "resolution_date": _days_ago(1)}, expect=422)   # the old typed form
 
     def test_the_views_are_views_not_a_veto(self, client, admin_h, drafted):
         """Whatever the Advisory Board said, the Governing Body can pass."""
@@ -304,15 +331,16 @@ class TestTheSteps:
 
 
 class TestCorrectingWhatWasRecorded:
-    """Owner 2026-11-24: the Advisory Board's summary and the resolution reference of a passed budget can be corrected, with a reason."""
+    """Owner 2026-11-24: the Advisory Board's summary can be corrected, with a reason. The Governing Body's decision is a meeting record
+    (owner 2026-12-14, SOL-GOV-006): it is corrected in the meeting's minutes, not on the budget."""
 
-    def test_the_summary_and_the_resolution_reference_are_corrected_with_a_reason(self, client, admin_h, drafted):
+    def test_the_summary_is_corrected_with_a_reason(self, client, admin_h, drafted):
         b = drafted["budget"]
         _refer(client, admin_h, b)
         _views(client, admin_h, b)
         _pass(client, admin_h, b)
-        fixed = _step(client, admin_h, b, "correct", {"advisory_views_summary": "Corrected summary", "resolution_reference": "GB/2026/118-A", "reason": "typing slip"})
-        assert fixed["status"] == "PASSED" and fixed["advisory_views_summary"] == "Corrected summary" and fixed["resolution_reference"] == "GB/2026/118-A"
+        fixed = _step(client, admin_h, b, "correct", {"advisory_views_summary": "Corrected summary", "reason": "typing slip"})
+        assert fixed["status"] == "PASSED" and fixed["advisory_views_summary"] == "Corrected summary"
 
     def test_a_reason_is_required_and_something_must_change(self, client, admin_h, drafted):
         b = drafted["budget"]
@@ -321,12 +349,9 @@ class TestCorrectingWhatWasRecorded:
         _step(client, admin_h, b, "correct", {"advisory_views_summary": "x"}, expect=422)                      # no reason
         _step(client, admin_h, b, "correct", {"reason": "nothing to change"}, expect=422)                       # no change
 
-    def test_nothing_is_corrected_before_the_views_are_on_file_or_a_resolution_before_it_has_passed(self, client, admin_h, drafted):
+    def test_nothing_is_corrected_before_the_views_are_on_file(self, client, admin_h, drafted):
         b = drafted["budget"]
         _step(client, admin_h, b, "correct", {"advisory_views_summary": "x", "reason": "r"}, expect=422)       # still a draft
-        _refer(client, admin_h, b)
-        _views(client, admin_h, b)
-        _step(client, admin_h, b, "correct", {"resolution_reference": "GB/1", "reason": "r"}, expect=422)      # not passed yet
 
 
 class TestSendingItBack:
@@ -550,7 +575,8 @@ class TestASakhasOwnBudget:
         assert r.status_code == 201, r.text
         b = r.json()
         assert b["has_steps"] is False and b["organization_pk"] == str(register_org_pk) and b["next_step"] is None and b["changes_need_reason"] is False
-        for step, body in (("refer", {}), ("advisory-views", {"advisory_views_summary": "x"}), ("pass", {"resolution_reference": "R", "resolution_date": "2020-01-01"}),
+        for step, body in (("refer", {}), ("advisory-views", {"advisory_views_summary": "x"}),
+                           ("pass", {"meeting": meeting_link("KENDRA_GOVERNING_BODY", days_ago=1)}),
                            ("reopen", {"remarks": "x"}), ("correct", {"advisory_views_summary": "x", "reason": "r"})):
             _step(client, admin_h, b, step, body, expect=422)
 

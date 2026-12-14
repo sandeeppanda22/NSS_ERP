@@ -34,10 +34,14 @@ D = lambda n: TODAY - timedelta(days=n)       # noqa: E731  (n days ago)
 
 def _audit(status=A.APPOINTED, basis="MAHILA", **kw):
     base = {"finance_year_audit_pk": "p", "audit_basis": basis, "status": status, "appointed_on": D(50), "report_date": None, "gb_placed_on": None,
-            "approved_on": None, "report_reference": None, "report_link": None, "gb_reference": None, "approval_reference": None,
-            "general_body_reference": None, "auditor_name": "A. Auditor", "auditor_firm": None, "appointment_reference": "GB/1", "year_code": "2025-26"}
+            "approved_on": None, "report_reference": None, "report_link": None, "auditor_name": "A. Auditor", "auditor_firm": None, "year_code": "2025-26"}
     base.update(kw)
     return base
+
+
+def L(n):
+    """A HELD meeting n days ago and its decision, as meeting_service.resolve_step returns it (SOL-GOV-006 M-17)."""
+    return {"meeting_pk": "M", "decision_pk": "DEC", "meeting_date": D(n), "meeting_id": "GM1", "decision_id": "GMD1"}
 
 
 class _Cur:
@@ -62,38 +66,38 @@ class TestTheMahilaAuditHasFourSteps:
 
     def test_the_governing_body_approves_straight_after_the_report(self):
         cur = _Cur()
-        A.approve(cur, "actor", _audit(A.REPORT_RECEIVED, report_date=D(40)), approved_on=D(20), reference="GB/9")
-        assert A.APPROVED in cur.params and "GB/9" in cur.params
+        A.approve(cur, "actor", _audit(A.REPORT_RECEIVED, report_date=D(40)), link=L(20))
+        assert A.APPROVED in cur.params and "DEC" in cur.params
 
     def test_the_general_body_comes_only_after_that_approval(self):
         with pytest.raises(HTTPException) as e:
-            A.place_before_general_body(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(40)), placed_on=D(1), reference="X")
+            A.place_before_general_body(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(40)), link=L(1))
         assert e.value.status_code == 422 and "only after" in e.value.detail
         cur = _Cur()
-        A.place_before_general_body(cur, "actor", _audit(A.APPROVED, report_date=D(40), approved_on=D(20)), placed_on=D(10), reference="GBM/1")
+        A.place_before_general_body(cur, "actor", _audit(A.APPROVED, report_date=D(40), approved_on=D(20)), link=L(10))
         assert A.PLACED_BEFORE_GENERAL_BODY in cur.params
 
     def test_there_is_no_placement_before_the_governing_body_for_the_mahila_sangha(self):
         with pytest.raises(HTTPException) as e:
-            A.validate_gb(_audit(A.REPORT_RECEIVED, report_date=D(40)), placed_on=D(1), reference="GB/2")
+            A.validate_gb(_audit(A.REPORT_RECEIVED, report_date=D(40)))
         assert e.value.status_code == 422 and "Kendra" in e.value.detail
 
     def test_the_kendra_still_needs_its_placement_first(self):
         with pytest.raises(HTTPException):
-            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, basis="KENDRA", report_date=D(40)), approved_on=D(1), reference="X")
-        assert A.validate_gb(_audit(A.REPORT_RECEIVED, basis="KENDRA", report_date=D(40)), placed_on=D(1), reference="GB/2") == "GB/2"
+            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, basis="KENDRA", report_date=D(40)), link=L(1))
+        A.validate_gb(_audit(A.REPORT_RECEIVED, basis="KENDRA", report_date=D(40)))          # allowed for the Kendra
 
     def test_dates_keep_the_order_and_are_never_in_the_future(self):
         with pytest.raises(HTTPException) as e:
-            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(10)), approved_on=D(20), reference="X")
+            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(10)), link=L(20))
         assert "approved by the Governing Body" in e.value.detail
         with pytest.raises(HTTPException):
-            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(10)), approved_on=TODAY + timedelta(days=1), reference="X")
+            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(10)), link=L(-1))
 
-    def test_a_blank_reference_is_refused(self):
-        with pytest.raises(HTTPException) as e:
-            A.approve(_Cur(), None, _audit(A.REPORT_RECEIVED, report_date=D(10)), approved_on=D(1), reference="   ")
-        assert "Governing Body" in e.value.detail
+    def test_each_mahila_step_happens_in_its_own_meeting(self):
+        """SOL-GOV-006 M-17: the Mahila Governing Body appoints and approves; the Mahila General Body hears the report."""
+        assert A.step_purpose(A.APPROVED, FA.MAHILA) == "MAHILA_GOVERNING_BODY"
+        assert A.step_purpose(A.PLACED_BEFORE_GENERAL_BODY, FA.MAHILA) == "MAHILA_GENERAL_BODY"
 
     def test_the_next_step_and_the_numbering(self):
         assert [A.next_step(s, FA.MAHILA) is None for s in A.MAHILA_STEP_ORDER] == [False, False, False, True]
@@ -152,7 +156,7 @@ class TestTheAuditTable:
         assert "CHECK (audit_basis IN ('KENDRA', 'MAHILA'))" in DDL
         gb = re.search(r"CONSTRAINT chk_finance_year_audit_gb(.*?)\n    CONSTRAINT chk_finance_year_audit_approval", DDL, re.S).group(1)
         assert "audit_basis = 'KENDRA'" in gb and "audit_basis = 'MAHILA' AND status <> 'PLACED_BEFORE_GB'" in gb
-        assert "gb_placed_on IS NULL AND gb_reference IS NULL AND advisory_correspondence_pk IS NULL" in gb.split("audit_basis = 'MAHILA'")[1]
+        assert "gb_placed_on IS NULL AND gb_meeting_pk IS NULL AND gb_decision_pk IS NULL" in " ".join(gb.split("audit_basis = 'MAHILA'")[1].split())
 
     def test_no_alter_statement_in_the_table_file(self):
         assert "ALTER TABLE" not in "\n".join(line for line in DDL.splitlines() if not line.strip().startswith("--"))
