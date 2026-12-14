@@ -5,7 +5,7 @@ FastAPI application — the only web/API layer in the codebase. Implements **Tie
 Organization), **Tier 3** (Person), and **Tier 4** (Family + Membership) —
 no ORM — behind a cross-tier security middleware stack (headers, opt-in CORS, rate limiting,
 plus a new Content-Security-Policy) and a shared error-handler layer (`error_handlers.py`).
-32 router modules, 415 registered endpoints (counted from `app.routes`, 2026-12-06; a `@router.*` decorator grep undercounts by the 12 of `assets_property.py`'s 26 that `_register_entity_routes` adds). The per-tier counts below are historical. Finance (Tier 12, 122 endpoints in 11 routers, all `/api/v1/finance`): `finance.py` 31, `finance_setup.py` 17, `finance_upi.py` 15, `finance_authority.py` 6, `finance_approval.py` 13, `finance_approval_rules.py` 10, `finance_receipt_pdf.py` 3, `finance_budget.py` 10, `finance_sinking.py` 7, `finance_closing.py` 2, `finance_audit.py` 8; rules live in the matching `services/finance_*.py` (approvals `finance_approval.py` + `finance_rules.py` + `finance_rule_change.py`, SOL-FIN-006) and `services/upi_gateway.py` is the provider adapter layer; `membership_status.py` adds 6; Assets & Property adds `assets_property.py` 26; Tier 6 adds `governance.py` 56 + `membership_change_request.py` 5 + `correspondence.py` 19, admin 28→33; Attendance adds `attendance.py` 21; Sakha re-parent approvals add `org_reparent.py` 4. The endpoint inventory and per-router counts live in
+33 router modules, 463 endpoints (recounted 2026-12-14: 451 `@router.<verb>` decorators in `api/routers/*.py` + the 12 of `assets_property.py`'s 26 that `_register_entity_routes` adds with `add_api_route`; 415 / 32 on 2026-12-06 before Programmes & Events: `events.py` 43, 4 event-attendance routes in `attendance.py`, `POST /foundation/festivals`). The per-tier counts below are historical. Finance (Tier 12, 122 endpoints in 11 routers, all `/api/v1/finance`): `finance.py` 31, `finance_setup.py` 17, `finance_upi.py` 15, `finance_authority.py` 6, `finance_approval.py` 13, `finance_approval_rules.py` 10, `finance_receipt_pdf.py` 3, `finance_budget.py` 10, `finance_sinking.py` 7, `finance_closing.py` 2, `finance_audit.py` 8; rules live in the matching `services/finance_*.py` (approvals `finance_approval.py` + `finance_rules.py` + `finance_rule_change.py`, SOL-FIN-006) and `services/upi_gateway.py` is the provider adapter layer; `membership_status.py` adds 6; Assets & Property adds `assets_property.py` 26; Tier 6 adds `governance.py` 56 + `membership_change_request.py` 5 + `correspondence.py` 19, admin 28→33; Attendance adds `attendance.py` 21; Sakha re-parent approvals add `org_reparent.py` 4. The endpoint inventory and per-router counts live in
 `docs/03_Solution/api/API_CONTRACT.md`.
 **Partway through this branch's development, Tiers 1-3
 and Membership (Tier 4) gained authenticated gating** — they were read-only/no-auth through
@@ -45,7 +45,7 @@ api/
 │                        outermost, so security headers wrap everything — CSP is emitted by that
 │                        same security-headers middleware, not a separate layer), registers the
 │                        `error_handlers.py` handlers (validation / `psycopg2.IntegrityError` /
-│                        catch-all), includes all 32 routers (the six Tier 0-4 ones plus, Tier 5,
+│                        catch-all), includes all 33 routers (the six Tier 0-4 ones plus, Tier 5,
 │                        `auth`/`admin`/`registration`/`claim_approval`/`audit`/`geo_approval`, then Tier 6
 │                        `governance`/`membership_change_request`/`correspondence`),
 │                        mounts `frontend/assets/` at `/assets`. A `lifespan` hook logs a
@@ -178,7 +178,7 @@ api/
 │                        the `-Report-Only` variant when CSP_REPORT_ONLY is set; nothing when
 │                        CSP_ENABLED is false), skipping `CSP_EXEMPT_PATHS` — `/docs`, `/redoc`,
 │                        `/openapi.json` — because Swagger UI embeds an inline script
-├── routers/             32 routers; module docstrings of `foundation.py`,
+├── routers/             33 routers; module docstrings of `foundation.py`,
 │   │                    `membership.py`, `person.py`, `admin.py`, `auth.py`, `registration.py`
 │   │                    and `family.py` still describe their original/partial endpoint set — see
 │   │                    "Known gaps" at the bottom of this file
@@ -301,7 +301,13 @@ api/
 │   │                     `{changed:[{table_name, change_seq}]}` for tables in `LIVE_FEED_TABLES` (authoritative
 │   │                     whitelist, equal to the trigger list in `ddl/12_live_refresh/02_live_change_triggers.sql`);
 │   │                     no cursor, no data, no ids
-│   ├── attendance.py     Tier 6 — 22 endpoints under /api/v1/attendance: Weekly Sangha Puja
+│   ├── events.py         Tier 8 — 43 endpoints under /api/v1/events (Programmes & Events, Module #21,
+│   │                     SOL-MOD21-006): programme types (`EVENT_CONFIGURE`), venues, events + lifecycle, days/sessions,
+│   │                     registrations, attendance markers, notices, member views (login + active Sangha Sevi);
+│   │                     `EVENT_VIEW`/`EVENT_MANAGE` + admin scope on the organizer; rules in `services/event_service.py`.
+│   │                     STALE: its minutes/decisions code still reads the removed `advisory_board_*` tables (SOL-GOV-006
+│   │                     moved meetings to Governance, database layer only; API not yet adapted)
+│   ├── attendance.py     Tier 6 — 26 endpoints (22 weekly puja + 4 event-attendance `/events/{pk}/register|live|marks|member-lookup`) under /api/v1/attendance: Weekly Sangha Puja
 │   │                     (`/pujas`, `/pujas/{pk}/attendance` (optimistic `expected_version` -> 409 conflicts), `/pujas/{pk}/live` (adaptive poll, 2 s active, ETag/304), `/records`), `/exceptions`, Attendance
 │   │                     Review workflow (`/reviews*`: close/defer/revisit/escalate-to-president/
 │   │                     escalate-to-parichalak/reopen/override), `/watch-list`, `/stats/*`.
@@ -434,6 +440,7 @@ api/
                           (remarks required on REJECT), ReparentCancelRequest
     ├── guide.py          GuideResponse / GuideTopicOut / GuideStepOut / GuideFaqOut (User Guide)
     ├── live.py           LiveChangesResponse / LiveTableChange (live-refresh feed)
+    ├── events.py         Tier 8 — Programme type / Event / Venue / Registration / Notice request + response models
     ├── attendance.py     Tier 6 — Puja/AttendanceRecord/Exception/Review request + response
     │                     models, WatchList*, Org/Member attendance stats
     ├── assets_property.py Module #22 — Property/Asset Create/Update/Response/ListResponse,

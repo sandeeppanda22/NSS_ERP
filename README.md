@@ -322,8 +322,7 @@ Founder & Heritage under `backend/`, but it was fully archived and removed once 
 direction was adopted. Solution-layer design documentation (overview/ERD/lifecycle/business-
 rules/table-design) is complete for essentially every module on this roadmap — ahead of, and not
 yet reconciled with, any code implementation for the modules beyond those listed above.
-**Programmes & Events is the one exception**: still DRAFT, explicitly not frozen, though its
-cross-module reconciliation gates are closed and its candidate table set has settled.
+**Programmes & Events** is no longer an exception: its owner decisions (SOL-MOD21-006) were frozen on 2026-12-12 and it is built through DB, API and screens (Tier 8, unreleased; see below).
 See `docs/PROJECT_DOCUMENTATION.md` for the current, code-verified status of each.*
 
 ## Foundation
@@ -736,7 +735,7 @@ Completed:
   values, shared across modules) — now consumed by the Tier 2 Organization API (see below). This
   diverges from the frozen 3-table module design — see `docs/PROJECT_DOCUMENTATION.md` →
   Gotchas. Combined with Foundation, Bootstrap RBAC, Person, Family, Membership, Authentication +
-  Administration (Tier 5) and Governance + Correspondence (Tier 6) and Attendance and Sakha re-parent approvals (Tier 6) and Assets & Property (Module #22, Tier 6) and the live-refresh marker table and Finance (Tier 12, on `develop`, unreleased): **108 tables implemented** (counted from `CREATE TABLE` names, 2026-12-06; 105 on 2026-12-02 before the 3 User Guide tables) — see `database/README.md`)
+  Administration (Tier 5) and Governance + Correspondence (Tier 6) and Attendance and Sakha re-parent approvals (Tier 6) and Assets & Property (Module #22, Tier 6) and the live-refresh marker table and Finance (Tier 12, on `develop`, unreleased) and Programmes & Events (Tier 8) and the Governance meetings database layer: **125 tables implemented** (distinct `CREATE TABLE` names in `database/ddl/**`, 2026-12-14; 108 on 2026-12-06) — see `database/README.md`)
 * Bootstrap RBAC DDL (`role_master`/`permission_master`/`role_permission`, `SOL-BOOT-001`/
   `SOL-ARCH-011` — DDL implemented and committed; `role_master` seeded with 11 roles
   (incl. `NSS_ERP_ADVISORY_BOARD_ADMIN` and `NSS_ERP_ATTENDANCE_MARKER`, Tier 6); `permission_master` (30 permissions, incl. `ASSET_VIEW`/`ASSET_MANAGE` from the idempotent `05_assets_property_permissions_patch.sql`, 12 grants - Anchalika/Zilla admins view-only, Mahila admin none, the 4 withdrawn grants soft-deleted by `06_assets_property_permissions_revoke_patch.sql`;
@@ -874,9 +873,10 @@ Completed:
 * Finance Module Design (v1.0.0, SOURCE ALIGNED — 7 tables: financial_year, financial_scope,
   fund_master, financial_transaction, financial_receipt, financial_payment, financial_transfer;
   derives from NSS Bye-Law Section F and Mahila Sangha Bye-Law Clause 7)
-* Programmes & Events Module Design (Module #21, v0.1.0, DRAFT — NOT FROZEN — Programme Type →
-  Event Instance two-level model; 7 candidate common tables, all cross-module reconciliation
-  gates closed (`SOL-EVT-007`) but no table frozen DDL yet)
+* Programmes & Events Module Design (Module #21; the DRAFT SOL-MOD21-001..005 were replaced by the
+  frozen owner decisions `SOL-MOD21-006` of 2026-12-12 — Programme Type → Event two-level model,
+  built in `ddl/16_programmes_events/`; meetings of governance bodies moved to Governance by
+  `SOL-GOV-006`, 2026-12-14)
 * Assets & Property Module Design (Module #22, v1.0.0, SOURCE ALIGNED — 7 tables: property,
   asset, custodianship, property_statutory_record, maintenance_record, property_document,
   asset_document; 74 business rules)
@@ -922,7 +922,7 @@ Completed:
   Two new routers: `governance.py` (56 endpoints, `GOVERNANCE_VIEW`/`GOVERNANCE_MANAGE`) and
   `membership_change_request.py` (5 endpoints, Sakha Transfer / Apply for Darshak workflow) and
   `correspondence.py` (19 endpoints, Correspondence Register, `CORRESPONDENCE_VIEW`/`CORRESPONDENCE_MANAGE`) —
-  **415 endpoints, 32 router modules, 108 tables on `develop` as of 2026-12-06 (2026-12-02: 413 / 31 / 105; since then the User Guide router and `GET /attendance/my-family`) (earlier: 284 endpoints, 19 routers, 79 tables (71 tables / 252 endpoints / 17 routers at the first Tier 6 merge; since then the Assets & Property module: `assets_property.py` + 7 tables, the live-refresh feed `live.py` + marker table `live_change_marker`, and the extra `audit.py` endpoints; since then Tier 12 Finance (11 routers, 25 tables) and `membership_status.py`) (incl. Tier 6 `attendance.py` + 4 attendance tables, `correspondence_approval_step`, and `org_reparent.py` + 2 re-parent approval tables))**. New role `NSS_ERP_ADVISORY_BOARD_ADMIN`
+  **463 endpoints, 33 router modules, 125 tables on the working branch as of 2026-12-14 (2026-12-06: 415 / 32 / 108; 2026-12-02: 413 / 31 / 105; since then the User Guide router and `GET /attendance/my-family`) (earlier: 284 endpoints, 19 routers, 79 tables (71 tables / 252 endpoints / 17 routers at the first Tier 6 merge; since then the Assets & Property module: `assets_property.py` + 7 tables, the live-refresh feed `live.py` + marker table `live_change_marker`, and the extra `audit.py` endpoints; since then Tier 12 Finance (11 routers, 25 tables) and `membership_status.py`) (incl. Tier 6 `attendance.py` + 4 attendance tables, `correspondence_approval_step`, and `org_reparent.py` + 2 re-parent approval tables))**. New role `NSS_ERP_ADVISORY_BOARD_ADMIN`
   (auto-granted by `rbac_service.load_composite_grants`); 28 permissions (adds `CORRESPONDENCE_*`, `GEO_ENTRY_APPROVE`, `ATTENDANCE_*`), 11 roles (adds `NSS_ERP_ATTENDANCE_MARKER`).
 
 Current Focus:
@@ -931,8 +931,8 @@ Current Focus:
 * Reconciling Solution-layer design docs with actual SQL/API implementation across all 22
   documented modules — every module has a complete (or largely complete) design, and
   several groups have real SQL: Bootstrap RBAC (3 tables), Foundation (15), Organization (1, plus the 2 re-parent approval tables counted below), Person
-  (2), Family (6), Membership (17), Authentication (5), Administration (2) and Governance (10), Correspondence (5), Attendance (4) and Organization re-parent approval (2, within the Organization module)
-  and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop`, Finance (25, Tier 12, on `develop`, unreleased) and the User Guide (3, `ddl/15_guide`) — 108 tables in total.
+  (2), Family (6), Membership (17), Authentication (5), Administration (2) and Governance (16: 10 + the 6 meeting tables, database layer only), Correspondence (5), Attendance (5, incl. `event_attendance`) and Organization re-parent approval (2, within the Organization module)
+  and Assets & Property (7) and Live refresh (1, `live_change_marker`), the last two merged into `develop`, Finance (25, Tier 12, on `develop`, unreleased) the User Guide (3, `ddl/15_guide`) and Programmes & Events (10, `ddl/16_programmes_events`) — 125 tables in total.
   Released API/UI slices: Tier 0 (v0.6.0), Foundation (v0.7.0), Organization (v0.8.0), Person
   (v0.9.0), Family + Membership (v0.10.0, hotfixes through v0.10.4). The pytest suite has grown
   well beyond its v0.10.4 size (410 tests; 7645 collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; source count of test functions 2026-12-12: api 3365, db 269, security 497, ui 1053; the owner's last full DB run (2026-11-20) was 5430 passed, 198 skipped, 55 failed — since fixed, unconfirmed) — see `tests/README.md` for current counts and the
@@ -954,7 +954,9 @@ Each tier follows the vertical slice pattern: **DB -> API -> Web UI -> Flutter M
 | **5** | Authentication, Administration | `user_account`, `password_history`, `registration_claim`, `password_reset_token`, `user_session`, `user_role`, `admin_scope` (5 auth + 2 admin tables, plus supporting tables added to Family/Membership/Foundation) — RBAC management, JWT, audit | Done (v0.11.0) | Done (auth, registration, claim-approval, admin, audit, geo-approval routers; 108 endpoints at release incl. Tier 1-4 additions) | Done (login/register/dashboard/admin pages) | -- |
 | **6** | Governance (+ Correspondence, Membership change requests, Attendance, Assets & Property backend) | Unified body governance + elections (10 tables: `database/ddl/08_governance/`), Sakha Transfer / Apply for Darshak workflow; weekly Sangha Puja attendance (Tier 6 `attendance.py`, 4 tables) and Sakha re-parent approvals (`org_reparent.py`, 2 tables) implemented; Assets & Property (`assets_property.py`, 7 tables, plus admin UI tabs, merged into `develop`) | In progress (10 governance + 5 correspondence + 4 attendance + 2 re-parent + 2 membership + 7 assets & property tables) | In progress (`governance.py` 56 + `membership_change_request.py` 5 + `correspondence.py` 19 + `attendance.py` 21 + `org_reparent.py` 4 + `assets_property.py` 26 + `live.py` 1 endpoints, plus admin credential and audit-diagnostics endpoints; 284 total across all tiers on `develop`) | In progress (newest UI not yet browser-checked) | -- |
 | **7** | Heritage (Founder & Heritage) | Founder record, teachings, objectives, milestones, publications framework (8 tables) | Not started | Not started | Not started | -- |
-| **8** | Programmes & Events | Common event framework (DRAFT, not frozen) — programme types, event instances, sessions | Not started | Not started | Not started | -- |
+| **8** | Programmes & Events | Common event framework (SOL-MOD21-006 frozen 2026-12-12) — programme types, events, days/sessions, venues, registration, event attendance, Finance fee collection | Built (10 tables + `event_attendance`, `ddl/16_programmes_events/`; in `develop`, unreleased) | Built (`events.py`, 43 endpoints, + 4 event-attendance routes in `attendance.py`) | Built (admin Programmes & Events group, member Events tab; never opened in a browser) | -- |
+
+Governance meetings (SOL-GOV-006, frozen 2026-12-14) have only their database layer (`ddl/08_governance/14`-`20`, 6 tables). It removed the Advisory Board meeting/decision tables from Programmes & Events, and the Programmes & Events API/UI and `finance_budget` code have **not** been adapted yet (they still reference the removed tables / typed resolution text), so a rebuild from this branch's DDL breaks them until the API follows. There is no `v0.13.0` tag or release notes yet.
 | **9** | Kumari Sangha, Kishor Puja, Sevak Sangha | Youth/seva modules — KM/KH identity, annual events, guardian assignment, SS transition, Sevak volunteer/training/seva | Not started | Not started | Not started | -- |
 | **10** | Mahila Sangha | Mahila governance (unified body model) | Not started | Not started | Not started | -- |
 | **11** | Publications, UPBS | Publication catalogue + UPBS event operations (registration, delegate cards, prasad patra) | Not started | Not started | Not started | -- |
@@ -966,7 +968,7 @@ Each tier follows the vertical slice pattern: **DB -> API -> Web UI -> Flutter M
 - **Not started** — design docs complete, no implementation yet
 - **--** — Mobile (Flutter) starts after Web UI stabilizes per tier; no mobile work planned until core tiers (0-5) have working web UIs
 
-Tier ordering follows the unified build-order sequence (0–13). Tier 13 (Reports, Backup & Technical) is last because it is downstream of nearly every other module. Programmes & Events (Tier 8) remains DRAFT (not frozen) but provides common event infrastructure for the later programme modules, so it precedes them rather than coming last.
+Tier ordering follows the unified build-order sequence (0–13). Tier 13 (Reports, Backup & Technical) is last because it is downstream of nearly every other module. Programmes & Events (Tier 8; decisions frozen 2026-12-12) provides common event infrastructure for the later programme modules, so it precedes them rather than coming last.
 
 **Release convention:** one git tag per completed tier. Each tag is merged to `main` with a
 release document under `docs/05_Releases/` before the next tier begins.
@@ -988,7 +990,7 @@ Next Release Target:
 Tier 6 Governance — unified body governance (bodies, positions, assignments, acting
 assignments) + elections (nominations, ballots, results, vote participation), the
 Sakha Transfer / Apply for Darshak change-request workflow, ADVISORY_BOARD admin scope.
-(All Tier 6 work, including Assets & Property, was released as v0.12.0 on 2026-11-10; this block is kept as the Tier 6 scope statement. Next tier: Programmes & Events (#21) / Tier 7+.)
+(All Tier 6 work, including Assets & Property, was released as v0.12.0 on 2026-11-10; this block is kept as the Tier 6 scope statement. Programmes & Events (#21) is since built, unreleased.)
 ```
 
 ---

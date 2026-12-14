@@ -19,7 +19,7 @@
 
 # 1. Overview
 
-The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **415 endpoints** across 32 router modules (counted from the registered routes of `app.routes` on `develop` at `375d7c5`, 2026-12-02; a `@router.*` decorator grep undercounts by the 12 `add_api_route` CRUD routes of `assets_property.py`; 252 / 17 at the first Tier 6 merge). Tiers 0-4 were originally read-only and unauthenticated; **Tier 5
+The NSS ERP exposes a REST API (FastAPI, raw `psycopg2`, no ORM) of **463 endpoints** across 33 router modules (recounted 2026-12-14: 451 `@router.<verb>` decorators in `api/routers/*.py` + the 12 `add_api_route` routes of `assets_property.py`; 415 / 32 on 2026-12-06 and 413 / 31 at `375d7c5`, 2026-12-02, before Programmes & Events; a `@router.*` decorator grep undercounts by the 12 `add_api_route` CRUD routes of `assets_property.py`; 252 / 17 at the first Tier 6 merge). Tiers 0-4 were originally read-only and unauthenticated; **Tier 5
 (released as v0.11.0)** added JWT authentication, RBAC, write endpoints, and gated almost everything:
 
 - **Only the 4 Tier 0 `bootstrap.py` endpoints and the 13 `/api/v1/register` endpoints (public
@@ -644,7 +644,7 @@ responsible person/organization already set on the row, and now also fires autom
 
 # 12e. Tier 6 — Attendance
 
-**Router prefix:** `/api/v1/attendance` (`api/routers/attendance.py`) — 22 endpoints. Gates: `ATTENDANCE_VIEW` / `ATTENDANCE_MANAGE` (+ admin scope; the per-Sakha `NSS_ERP_ATTENDANCE_MARKER` role holds both for marking). Attendance Review actions and exception creation additionally call `_require_review_authority()` — the live Secretary/President seat on the member's home Sakha `SAKHA_GOVERNING_BODY` (President only for escalate-to-parichalak, reopen, override, and closing a review already ESCALATED_TO_PRESIDENT); `NSS_ERP_ADMIN` overrides.
+**Router prefix:** `/api/v1/attendance` (`api/routers/attendance.py`) — 26 endpoints (22 weekly puja + 4 event attendance, see Programmes & Events below). Gates: `ATTENDANCE_VIEW` / `ATTENDANCE_MANAGE` (+ admin scope; the per-Sakha `NSS_ERP_ATTENDANCE_MARKER` role holds both for marking). Attendance Review actions and exception creation additionally call `_require_review_authority()` — the live Secretary/President seat on the member's home Sakha `SAKHA_GOVERNING_BODY` (President only for escalate-to-parichalak, reopen, override, and closing a review already ESCALATED_TO_PRESIDENT); `NSS_ERP_ADMIN` overrides.
 
 | Method | Path | Gate | Description |
 |---|---|---|---|
@@ -1021,7 +1021,7 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | POST | `/events/my-registrations/{pk}/cancel` | Cancel one's own before the event ends (reason optional) (login) |
 | GET | `/events/my-marking` | Events the caller is named to mark (login) |
 | GET | `/events/notices` / POST `/events/notices/seen` | In-app notices: published / rescheduled / cancelled events and changes to my registrations, read from history; `unseen_count`; "seen" moves the member's marker (login) |
-| GET | `/events/my-decisions` | Advisory Board decisions assigned to the caller (login) |
+| GET | `/events/my-decisions` | Advisory Board decisions assigned to the caller (login) (superseded by SOL-GOV-006, see `/events/{pk}/minutes` below; still reads the removed `advisory_board_decision` table) |
 | PATCH | `/events/decisions/{pk}` | Edit a decision (a reason once the meeting is COMPLETED) |
 | POST | `/events/decisions/{pk}/done` | OPEN -> DONE with a note; 409 when already done |
 | POST | `/events/registrations/{pk}/cancel` | An admin cancels a registration (reason required; the member is notified) |
@@ -1033,7 +1033,7 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | POST / PATCH / DELETE | `/events/{pk}/sessions[/{session_pk}]` | Optional organizer-defined sessions |
 | GET | `/events/{pk}/registrations` | Registrations with counts per status |
 | GET / POST / DELETE | `/events/{pk}/markers[/{marker_pk}]` | The event's named attendance markers (any active Sangha Sevi) |
-| GET / PUT | `/events/{pk}/minutes` | Advisory Board meeting minutes (a reason to change them once COMPLETED) |
+| GET / PUT | `/events/{pk}/minutes` | Advisory Board meeting minutes (a reason to change them once COMPLETED). **Superseded by SOL-GOV-006 (2026-12-14): the minutes / decisions routes still read the removed `advisory_board_*` tables and are to be replaced by Governance meeting endpoints, which do not exist yet** |
 | GET / POST | `/events/{pk}/decisions` | Advisory Board decisions, `ABD<n>`, assigned to a member and / or an organization |
 
 **Event attendance** (Attendance owns the records, frozen BR-029) — 4 endpoints in `attendance.py` under `/api/v1/attendance/events/{pk}/`: `GET register` (days, the registered roster, current marks), `GET live` (the weekly register's contract: `since` + ETag / 304, per-user `LIVE_ATTENDANCE_RATE_LIMIT`), `POST marks` (present / remove, per day or the whole event - `event_day_pk` null; anyone may be marked, walk-ins included; `expected_version` turns on the weekly register's conflict rules, 409 `detail.conflicts`, resend with `overwrite_keys`), `GET member-lookup?q=` (find a walk-in by Sangha Sevi ID or name). Who: the event's named markers (login only, being named is the authority) or `EVENT_MANAGE` on the organizer; watching also `EVENT_VIEW`. When: from the first day until 7 days after COMPLETED.
@@ -1072,7 +1072,7 @@ Authority: `docs/03_Solution/modules/programmes_events/06_programmes_events_owne
 | 12 | Membership Status workflow | 6 |
 | **Total** | | **463** (33 router modules; counted from `app.routes` 2026-12-13) |
 
-(per-router, counted from `app.routes` 2026-12-02: admin 33, assets_property 26, attendance 22, guide 1, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33, geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
+(per-router, counted from `app.routes` 2026-12-02, except where the Tier 8 additions changed it (attendance 26, foundation 34, events 43; total recounted 2026-12-14: 451 `@router` decorators + 12 `add_api_route` routes): admin 33, assets_property 26, attendance 22, guide 1, audit 5, auth 10, bootstrap 4, claim_approval 5, correspondence 19, family 16, foundation 33 (34 now), geo_approval 4, governance 56, live 1, membership 9, membership_change_request 5, org_reparent 4, organization 12, person 9, registration 13.)
 
 The endpoint numbers in the tables above are stable identifiers, not path order: #1-#46 are the
 original Tier 0-4 set; #47-#137 were appended as Tier 5 endpoints landed. Tier 6 endpoints (sections 8b, 12c and the `T6` admin rows) are not numbered.

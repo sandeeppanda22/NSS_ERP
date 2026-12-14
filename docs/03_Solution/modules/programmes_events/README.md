@@ -13,7 +13,8 @@ DRAFT background material. Each now carries a note where SOL-MOD21-006 replaces 
 A two-level **Programme Type → Event** structure:
 
 - A Programme Type (e.g. `KISHOR_PUJA`, `JANMOUTSABA`, `SARADIYA_ALOCHANA_CHAKRA`, `UPBS`,
-  `RASOUTSABA`, `ADVISORY_BOARD_MEETING`, `SPECIAL_EVENT`) is a reusable definition.
+  `RASOUTSABA`, `SPECIAL_EVENT`) is a reusable definition. (`ADVISORY_BOARD_MEETING` was a type until
+  14-12-2026; SOL-MOD21-006 §19 / SOL-GOV-006 moved meetings to Governance.)
 - Each occurrence (e.g. "UPBS 2027", `EVT<n>`) is an independent event. It has its own
   lifecycle, organizer, venue, days, optional sessions, registration and attendance.
 
@@ -62,7 +63,7 @@ Two frozen boundaries carry over:
 - **Festivals:** an event may take its date from the festival calendar. An event admin may ADD a
   festival or a missing year's date for their own event, but never one flagged
   `is_erp_reference_date` (Dola Purnima).
-- **Advisory Board meetings:** minutes, and decisions (`ABD<n>`, assigned to a member and/or an
+- **Advisory Board meetings (superseded 14-12-2026, SOL-MOD21-006 §19 and SOL-GOV-006 — a meeting is a Governance record, not an event; the API and screens described here have NOT been adapted yet):** minutes, and decisions (`ABD<n>`, assigned to a member and/or an
   organization, OPEN → DONE). These are seen only by the Advisory Board admins, the NSS ERP
   Administrator and each assignee.
 
@@ -88,8 +89,9 @@ Two frozen boundaries carry over:
 - **Database** written (`database/ddl/16_programmes_events/` + Attendance's `event_attendance`).
 - **API** written: `api/routers/events.py` (43 endpoints), `api/services/event_service.py` (the rules) and the event
   attendance endpoints in `api/routers/attendance.py`. See `docs/03_Solution/api/API_CONTRACT.md`.
-- Both were verified in a throwaway database with the full build: the whole backend test suite passes. Neither has
+- Both were verified in a throwaway database with the full build on 13-12-2026 (before the Governance meetings change below). Neither has
   run against the project database yet.
+- **Governance meetings (SOL-GOV-006, frozen 14-12-2026): database layer only** (`ddl/08_governance/14`-`20`). It removed `advisory_board_meeting` / `advisory_board_decision` from this module's DDL, so `events.py` (minutes / decisions), `event_service.can_see_minutes`, `api/schemas/events.py`, the event screens and several event tests still point at tables that no longer exist, until the API and UI follow. Committed on `feature/tier8-programmes-events`; `develop` / `main` (`2eaa84f`) hold the earlier P&E layers; no `v0.13.0` release yet.
 - **Screens** written (13-12-2026): the admin console's "Programmes & Events" group (Events, Venues, Programme Types)
   in `frontend/assets/js/events-admin.js`, the member dashboard's "Events" tab in `events-member.js`, and one live
   attendance register for both in `event-register.js`. Checked by `tests/ui/test_ui_events.py` (source and node

@@ -31,7 +31,7 @@ tests/
 ├── reparent_support.py       # Shared builders for the Sakha re-parent tests (fresh Anchalika/Sakha via the admin API, Kendra/GB/Anchalika seat helpers, patch/decide shortcuts; builds on test_correspondence.py/attendance_support.py helpers; not a test file)
 ├── README.md            # This file
 │
-├── api/                 # API integration tests (FastAPI TestClient, no browser) — 36 files
+├── api/                 # API integration tests (FastAPI TestClient, no browser) — 91 `test_*.py` files on 2026-12-14 (the tree below lists only part of them)
 │   ├── test_admin.py              # Tier 5 — admin CRUD, roles (incl. Assign-Role self-assign guard), orgs (87; 119)
 │   ├── test_admin_credentials.py  # Tier 6 — member credential list/timeline/issue/promote (16; 16)
 │   ├── test_legacy_local_number.py    # GDR-009 legacy-vs-new Local Sakha Number: validator, admin create matrix, attendance helper, registration_claim columns/patch (52; 26 run without a DB). NOT yet run against a DB
@@ -90,7 +90,7 @@ tests/
 │   ├── test_savepoint_isolation.py # tests/conftest.py SAVEPOINT architecture itself (11; 11). NOT yet run
 │   └── test_sorting.py            # Shared column-sort-whitelist helper (14; 27)
 │
-├── db/                  # Database integrity tests (direct SQL via write_conn) — 9 files
+├── db/                  # Database integrity tests (direct SQL via write_conn) — 17 `test_*.py` files on 2026-12-14
 │   ├── test_assets_property_schema.py # Module #22 — constraint/index/trigger presence, no financial columns, property-only statutory records, reference-data/permission seed, XOR + one-ACTIVE-custodian + history-preservation + lifecycle guards (43; 150; incl. `fn_is_asset_custodian_org_type()` and the custodian-eligibility trigger on INSERT/UPDATE, the post-2026-11-02 grant set, withdrawn grants never active, `belongs_to_organization_pk` column + FK). NOT yet run
 │   ├── test_finance_schema.py     # Finance schema + parity: DDL CHECK lists vs api/schemas/finance.py, lifecycle table sanity, seed-patch content, live-feed + build-script wiring + live-trigger build order (DB-free, ran); table/seed/permission/constraint tests (DB, NOT yet run) (37)
 │   ├── test_correspondence_schema.py # Tier 6 — Correspondence Register table invariants (32; 76)
@@ -103,7 +103,7 @@ tests/
 │   └── test_live_change_marker.py # live_change_marker + trg_live_change_marker: one bump per statement, rollback, SECURITY DEFINER, backend read, not audited, column-scoped `user_account` trigger (login bookkeeping does not bump; status/password/delete/insert do) (20; 20). NOT yet run against the project DB (the SQL itself ran once in a throwaway PostgreSQL 18 single-user instance)
 │   (guide tables, Phase 11j: `test_guide_schema.py` 9, `test_guide_seed_applies.py` 5, `test_guide_seed_shape.py` 10 test functions; need a DB, never run)
 │
-├── security/            # Cross-tier security assertions — 17 files
+├── security/            # Cross-tier security assertions — 29 `test_*.py` files on 2026-12-14
 │   ├── test_assets_property_security.py # Assets & Property: 401/403 matrix over all 34 (kind-expanded) route rows incl. Attendance Marker / Advisory Board admin / view-only role, custodian-scope refusals with exact messages, custodian-less records NSS-wide only, transfer needs both scopes (24; 292; incl. `include_sub_organizations` never widens scope, Mahila admin has no access, Anchalika/Zilla admins cannot write). NOT yet run
 │   ├── test_finance_budget_security.py # Kendra annual budget routes: inventory guard, 401/403/404 matrix, view-only cannot write, hostile text stored as text (never run against a DB)
 │   ├── test_finance_authority_security.py # Bye-Law authority routes: inventory guard, 401/403 matrix, view-only cannot write, scoped Sakha admin cannot reach Kendra money, a permission without the seat cannot sign (NOT yet run)
@@ -130,7 +130,7 @@ tests/
 │   ├── test_registration_security.py  # Registration endpoint gating incl. public surface (11; 11)
 │   └── test_security_headers.py       # Headers, CSP, rate limiting, CORS, DEBUG_MODE (34; 34)
 │
-└── ui/                  # Browser UI tests (Playwright + Chromium, headless) — 31 files. Several are
+└── ui/                  # Browser UI tests (Playwright + Chromium, headless) — 60 `test_*.py` files on 2026-12-14. Several are
     │                    # source-parsing tests that need no browser/server (marked "source-level")
     ├── conftest.py              # Browser/page fixtures (page, admin_page, member_page), login helpers, session-owned server (_ui_server)
     ├── register_support.py      # Shared register-form helpers (not a test file)
@@ -184,6 +184,12 @@ tests/
 **Current totals** (re-counted 2026-12-02 with `python3 -m pytest --collect-only -qq` and per-suite `--collect-only`): **7645 collected items** — `tests/api/` 4135, `tests/db/` 548, `tests/security/` 1739, `tests/ui/` 1223 (nothing was run for this count). Source count of test functions (`def test_` grep, not collected items; parametrized tests expand) 2026-12-12: api 3365, db 269, security 497, ui 1053. The owner's last full DB run on 2026-11-20 was 5430 passed, 198 skipped, 55 failed: about 40 failures were the shared admin login in `tests/conftest.py::admin_view_token` picking a Sakha-scoped admin (it now prefers `NSS_ERP_ADMIN`, deterministically), the rest stale finance expectations — fixed since, unconfirmed; everything added after that run is unconfirmed against a DB.
 
 New since 2026-11-10 (all DB-free unless noted): `tests/ui/test_ui_theme.py` (the shared theme: scoping, no `!important`, tab titles, Member Directory tiles, locked Sakha name), `tests/api/test_member_search_params.py` (the 11-placeholder member search incl. the name prefix), `tests/api/test_sakha_treasurer_role.py` (the Treasurer composite rule + role patch + build wiring), `tests/db/test_build_schema_report.py` (the build summary's created / already-there / altered report, bash + awk), the Funds-tab / head-edit / delete / online-payment tests in `tests/ui/test_ui_finance.py` and `tests/api/test_finance_*.py` (database), the own-save live-refresh tests in `tests/ui/test_ui_live_refresh.py` (node-run). The figures below are the 2026-11-10 totals, kept for the per-file detail: **5189 collected items** —
+
+**Tier 8 / Programmes & Events and Governance meetings test files not in the tree above** (added 2026-12-12..14; function counts are `def test_` counts, not collected items). Run status, from the files and the project notes: nothing here has run against the PROJECT database or in a browser. The DB-free parts (`--noconftest`) were run by the author; the DB-backed backend items ran only in a throwaway PostgreSQL 18 on 2026-12-13, BEFORE the 2026-12-14 Governance meetings change. After SOL-GOV-006 removed `advisory_board_meeting` / `advisory_board_decision` and the API/UI were NOT adapted, every item touching those tables or the old budget / audit resolution columns is expected to fail until the API follows — do not read any of it as passing.
+- `tests/api/test_event_service.py` (41; DB-free: the pure rules of `api/services/event_service.py`; still names the removed Advisory Board tables in its minutes parts), `tests/api/test_events.py` (55; DB: `events.py`, the 4 event-attendance routes in `attendance.py`, `POST /finance/events` with `event_pk`, the add-only festival endpoints; SAVEPOINT-isolated).
+- `tests/security/test_events_security.py` (10; 401/403 matrix over the events routes).
+- `tests/ui/test_ui_events.py` (27; source parsing + node, DB-free: `events-admin.js` / `events-member.js` / `event-register.js`, `NSS.EVENT_*`; NOT opened in a browser).
+- `tests/db/test_programmes_events_schema.py` (32; DB-free half = DDL/seed/build-script wiring and parity, DB half = the guard triggers) and `tests/db/test_governance_meetings_schema.py` (21; same two halves for `ddl/08_governance/14`-`20`, SOL-GOV-006). `tests/ui/test_ui_live_refresh.py::test_every_whitelisted_table_is_used_by_some_page_map` is expected to fail until the UI maps the four new meeting feed tables.
 
 **Finance test files not in the tree above** (the tree predates them; shared builders: `tests/finance_support.py`, `tests/finance_approval_support.py`; "DB-free" = runs without a database, "DB" = needs a bootstrapped database and has never been confirmed by a run unless stated in `CLAUDE.md`):
 - `tests/api/`: `test_finance_approval_service.py` (DB-free; approval-rule driven chain), `test_finance_approval.py` (DB), `test_finance_rule_change_service.py` (DB-free; who may change an approval rule, `validate_steps`/`apply_steps`), `test_finance_transfer_approval_service.py` (DB-free), `test_finance_transfer_approval.py` (DB), `test_finance_contribution_service.py` (DB-free) / `test_finance_contributions.py` (DB), `test_finance_pay_multiple_service.py` (DB-free) / `test_finance_pay_multiple.py` (DB), `test_receipt_pdf.py` (DB-free) / `test_finance_receipt_pdf.py` (DB), `test_finance_scope_code.py`, `test_finance_owner_decisions_2026_11_24.py` (DB-free), `test_finance_sinking_service.py` (DB-free) / `test_finance_sinking.py` (DB), `test_finance_year_closing_service.py` (DB-free) / `test_finance_year_closing.py` (DB), `test_finance_active_year_money.py`, `test_finance_audit_service.py` (DB-free) / `test_finance_audit.py` (DB).

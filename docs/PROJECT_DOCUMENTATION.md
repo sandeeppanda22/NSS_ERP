@@ -20,14 +20,14 @@ What exists today:
 
 | Layer | State |
 |---|---|
-| API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 32 router modules, 415 endpoints (registered routes counted from `app.routes`, 2026-12-02 — a `@router.*` decorator grep undercounts by the 12 added by `assets_property.py::_register_entity_routes`). |
-| Database (`database/`) | Hand-written PostgreSQL DDL, 108 tables in schema `nss` (Finance, Tier 12: 25, on `develop`; User Guide: 3; counted from `CREATE TABLE` names 2026-12-06), no migration tool. |
+| API (`api/`) | FastAPI + raw `psycopg2`, no ORM. 33 router modules, 463 endpoints (451 `@router.<verb>` decorators in `api/routers/*.py` + the 12 routes `assets_property.py::_register_entity_routes` adds with `add_api_route`, recounted 2026-12-14; includes Programmes & Events: `events.py` 43, 4 event-attendance routes in `attendance.py`, `POST /foundation/festivals`). |
+| Database (`database/`) | Hand-written PostgreSQL DDL, 125 tables in schema `nss` (distinct `CREATE TABLE` names in `database/ddl/**`, 2026-12-14: Finance 25, User Guide 3, Programmes & Events 10 + `event_attendance`, Governance meetings 6 — database layer only), no migration tool. |
 | Frontend (`frontend/`) | Five static pages (`login`, `register`, `dashboard`, `admin`, `guide`), Tailwind + DaisyUI + Alpine.js, served by the same FastAPI app. |
 | Tests (`tests/`) | pytest, real-DB integration tests plus Playwright UI tests (7645 items collected on 2026-12-02: api 4135, db 548, security 1739, ui 1223; not run in this refresh). |
 | Docs (`docs/`) | A mature governance and solution-design corpus, well ahead of the code (22 module design folders; only some are implemented). |
 
-Not built: Flutter mobile client, Tiers 7-13 (Heritage, Programmes & Events, Kumari/Kishor/Sevak,
-Mahila, Publications/UPBS, Reports/Backup) (Finance, Tier 12, is built and merged into `develop` but not yet in a tagged release; Assets & Property backend and admin UI are built; the owner has reviewed the redone UI by hand, Playwright runs of the newest screens have not happened). Render.com + Neon.dev
+Not built: Flutter mobile client, Tiers 7, 9-11, 13 (Heritage, Kumari/Kishor/Sevak,
+Mahila, Publications/UPBS, Reports/Backup) (Finance, Tier 12, and Programmes & Events, Tier 8, are built and merged into `develop` but not yet in a tagged release; the Governance meetings (SOL-GOV-006) exist as a database layer only; Assets & Property backend and admin UI are built; the owner has reviewed the redone UI by hand, Playwright runs of the newest screens have not happened). Render.com + Neon.dev
 deployment is declared (`render.yaml`, `render_build.sh`, env templates in `deploy/`); the DEV build succeeded on Render + Neon on 2026-11-09 (phases 0-14, 79 tables) and PROD is not yet rebuilt.
 
 ### Tier status
@@ -42,11 +42,13 @@ deployment is declared (`render.yaml`, `render_build.sh`, env templates in `depl
 | 5 | Authentication + Administration + Audit | Released v0.11.0 (on `develop` and `main`) |
 | 6 | Governance + Correspondence + Membership change requests + Attendance + Sakha re-parent approvals | Merged into `develop` 2026-11-02 (merge `bc6e42f`; 37 commits from `feature/tier6-governance`, incl. the 2026-10-30/31 work: Advisory Board org type, null-org scopes, re-parent workflow, Sakha Asana parity, member address editor, local Sakha ID / legacy numbering, live attendance), **released as `v0.12.0` on 2026-11-10 (pushed and published)**; fix 1 (per-user `/live` rate limit, `api/rate_limit.py`) and fix 2 (adaptive live polling in `attendance-register.js`, `_attRegisterShown()` hooks in `admin.js`/`dashboard.js`, UI tests) are committed |
 | 6 (rest) | Assets & Property (Module #22) | **Implemented 2026-11-02, committed 2026-11-03, merged into `develop` 2026-11-09 (`a83e896`)** — 7 tables (`ddl/11_assets_property/`, build Phase 11g), `assets_property.py` (26 endpoints), `ASSET_VIEW`/`ASSET_MANAGE`, 757 backend tests collected (never run against a DB); implementation decisions in GDR-010 (`Proposed`). Admin UI added 2026-11-02: `admin.html` group "Assets & Property" with Properties / Assets tabs, logic in `assets-property.js`, 83 UI source-parsing tests; never opened in a browser. Owner decisions 2026-11-03 (GDR-010 §2E/§2F, uncommitted): optional `ACQUISITION_METHOD` master-data column on `property`/`asset`; DISPOSED/RETIRED END the active custodianship in the same transaction while the last custodian stays on the record (effective custodian = active, else the last ENDED one for a terminal record, used by detail/list/filters/scope checks; `custodian_is_last`/`custodian_ended_at`); patch `12_…terminal_custody_patch.sql` (the `acquisition_method` column is in the table DDL since 2026-12-02); guard `trg_custodianship_terminal_guard`. |
-| 7-11, 13 | Heritage, Programmes & Events, Kumari/Kishor/Sevak (9), Mahila (10), Publications + UPBS, Reports + Backup | Design only |
+| 7, 9-11, 13 | Heritage, Kumari/Kishor/Sevak (9), Mahila (10), Publications + UPBS, Reports + Backup | Design only |
+| 8 | Programmes & Events (Module #21; decisions SOL-MOD21-006 frozen 2026-12-12) | **Built, in `develop` (`e43f72a` DB, `2eaa84f` API, `891b9a4` screens), unreleased, never run against the project DB or opened in a browser.** DB: `ddl/16_programmes_events/` (10 tables) + `ddl/10_attendance/06`-`07` (`event_attendance`), seed `seed/16_programmes_events/`, permissions patch `seed/00_bootstrap/13_event_permissions_patch.sql`. API: `api/routers/events.py` (43 endpoints, `/api/v1/events`), `api/schemas/events.py`, rules in `api/services/event_service.py`, 4 event-attendance routes in `attendance.py`, `POST /foundation/festivals`, Finance event collection. UI: admin sidebar group "Programmes & Events" + member dashboard "Events" tab (`events-admin.js`, `events-member.js`, `event-register.js`). Tests: `tests/api/test_events.py`, `test_event_service.py`, `tests/security/test_events_security.py`, `tests/ui/test_ui_events.py`, `tests/db/test_programmes_events_schema.py`. |
+| 8 / 6 | Governance meetings (SOL-GOV-006, frozen 2026-12-14) | **Database layer only** (`f6f7284`): `ddl/08_governance/14`-`20` (6 tables + guards, build Phase 11h3), `seed/08_governance/05`, `tests/db/test_governance_meetings_schema.py`. It REMOVED `advisory_board_meeting` / `advisory_board_decision` from P&E and made `finance_budget` / `finance_year_audit` link a held meeting + decision instead of typed resolution text. **The API and UI have NOT been adapted:** `api/routers/events.py`, `api/schemas/events.py`, `api/services/event_service.py`, the event screens (`admin.html`, `dashboard.html`, `events-admin.js`) and several event tests still reference the removed tables, and `api/services/finance_budget.py` still uses `resolution_reference`. A rebuild from this branch's DDL breaks those until the API follows; there are no governance-meeting endpoints or screens. |
 | 12 | Finance (Tier 12): years, scopes, funds, heads, transactions, receipts, payments, transfers, UPI / card collection through the MOCK and Razorpay gateways, member Pranami, the approval chain for entries and transfers with the rules held as data and change-controlled (SOL-FIN-006), PDF receipts, the Bye-Law disbursement controls, the Kendra annual budget (Advisory Board referral, FIN-BR-041) and annual audit (Section G), Sinking Fund reimbursement, per-Sangha year closing | Built; merged into `develop` (`a5950a2`, `8a221ab`) and continued there (`develop` = `feature/tier12-finance`; not yet in a release). 122 endpoints in 11 routers, 25 tables, roles `NSS_ERP_SAKHA_TREASURER` / `*_FINANCE_ADMIN`; open items in `CLAUDE.md` |
 
 `main` = `org/main` = `e4e5a7b` (tag `v0.12.0` = `6827daa`, Tier 6, 2026-11-10), on top of tag `v0.11.0` (= `c8f2c9c`; both tags and their GitHub Releases are published);
-`develop` = the checked-out `feature/tier12-finance` = `personal/feature/tier12-finance` = `f76c9c4` (96 ahead of `main`, all of Finance and the Guide module, unreleased; 95 ahead of `personal/develop` = `b0c1c3d`; 266 ahead of `org/develop` = `abd3dc0`; `feature/guide` = `6fba763` is merged; checked 2026-12-12) (merges `bc6e42f` and `a83e896` are in `main`). Release notes: `docs/05_Releases/`. The
+Checked 2026-12-14: `main` = `develop` = `personal/main` = `personal/develop` = `2eaa84f` (585 commits; `main` was fast-forwarded locally to `develop`, which holds Finance, the Guide and the P&E database/API layers). **There is no `v0.13.0` tag and no `docs/05_Releases/v0.13.0.md` yet** — the latest release is still `v0.12.0`. `org/main` = `e4e5a7b` is 102 commits behind `main`; `org/develop` = `abd3dc0` is 272 behind `develop`. The checked-out `feature/tier8-programmes-events` = `f6f7284` is 2 commits ahead of `develop` (P&E screens `891b9a4`, Governance meetings database layer `f6f7284`); `feature/tier12-finance` = `f76c9c4` and `feature/guide` are merged into `develop` (merges `bc6e42f` and `a83e896` are in `main`). Release notes: `docs/05_Releases/`. The
 owner's last full DB run on record (2026-11-20, Python 3.15) was 55 failed (fixed since, unconfirmed), 5430 passed, 198 skipped, so the backend suites have now run against a real DB; Playwright/browser checks of the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics, the x-show fix) have not (see `tests/README.md`). `feature/tier6-governance` was merged into `develop` on 2026-11-09 (`a83e896`: Assets & Property, Aadhaar, live-refresh marker, audit diagnostics, audit-actor FKs, post-DB-run test fixes); the x-show UI fix is committed (`f2610e4`); pending Tier 6 work is listed in `CLAUDE.md` → Open items.
 
 ## Architecture
@@ -59,7 +61,7 @@ Middleware: SlowAPI rate limit → CORS (only if configured) → security header
   │
   ├─ GET /, /login, /register, /dashboard, /admin   api/main.py::_serve_page() → frontend/*.html
   ├─ GET /assets/*                                  StaticFiles → frontend/assets/
-  └─ /api/v1/<router>/...                           api/routers/*.py (32 routers)
+  └─ /api/v1/<router>/...                           api/routers/*.py (33 routers)
         │  Depends: get_current_user / require_permission / require_org_in_scope
         │  helpers: api/helpers.py   services: api/services/
         ▼
@@ -75,7 +77,7 @@ All mounted in `api/main.py` with the prefix shown. Auth model is **per router**
 | Router | Prefix | Endpoints | Gate |
 |---|---|---:|---|
 | `bootstrap.py` | `/api/v1/bootstrap` | 4 | Unauthenticated (health, roles, permissions) |
-| `foundation.py` | `/api/v1/foundation` | 33 | `FOUNDATION_VIEW` reads, `FOUNDATION_MANAGE` writes; `/*/propose` needs login + active Sangha Sevi |
+| `foundation.py` | `/api/v1/foundation` | 34 (33 + add-only `POST /festivals`, `EVENT_MANAGE`) | `FOUNDATION_VIEW` reads, `FOUNDATION_MANAGE` writes; `/*/propose` needs login + active Sangha Sevi |
 | `organization.py` | `/api/v1/organization` | 12 | `ORGANIZATION_VIEW` |
 | `person.py` | `/api/v1/person` | 9 | `PERSON_VIEW`; detail + addresses via self-or-permission; address POST/PATCH/DELETE = self or `PERSON_MANAGE` in scope |
 | `family.py` | `/api/v1/family` | 16 | Ownership model (`_require_family_view/manage/head`); `FAMILY_VIEW/MANAGE` as admin override |
@@ -89,9 +91,10 @@ All mounted in `api/main.py` with the prefix shown. Auth model is **per router**
 | `governance.py` | `/api/v1/governance` | 56 | `GOVERNANCE_VIEW/MANAGE` + org scope; `/public/*`, open-for-voting and `votes/self` need login only |
 | `membership_change_request.py` | `/api/v1/membership/change-requests` | 5 | Member-initiated Sakha Transfer / Apply for Darshak |
 | `correspondence.py` | `/api/v1/correspondence` | 19 | `CORRESPONDENCE_VIEW/MANAGE` + org scope; member-facing and approval-step endpoints |
-| `attendance.py` | `/api/v1/attendance` | 22 | `ATTENDANCE_VIEW/MANAGE` + scope; review actions gated by live Secretary/President seat |
+| `attendance.py` | `/api/v1/attendance` | 26 (22 + 4 event-attendance: `/events/{pk}/register\|live\|marks\|member-lookup`) | `ATTENDANCE_VIEW/MANAGE` + scope; review actions gated by live Secretary/President seat |
 | `org_reparent.py` | `/api/v1/org-reparent` | 4 | login-only; Sakha re-parent approvals decided by live President seat (no admin override) |
 | `assets_property.py` | `/api/v1/assets-property` | 26 | `ASSET_VIEW/MANAGE` + admin scope on the record's EFFECTIVE custodian organization (the active one, or the last one for a DISPOSED/RETIRED record — the terminal transition ENDs the custodianship in the same transaction, GDR-010 §2F) (`ASSET_MANAGE`: Admin/Kendra/Sakha/Patha Chakra; Anchalika/Zilla view-only; Mahila none); records with no effective custodian global-authority only; transfer needs scope over both organizations; custodian must be a physical organization (422 otherwise); optional informational `belongs_to_organization_pk` and `acquisition_method_code` (master data `ACQUISITION_METHOD`, GDR-010 §2E); responses add `custodian_is_last`/`custodian_ended_at`; lists accept `include_sub_organizations`, `belongs_to_organization_pk` and `acquisition_method_code`; no member/public exposure |
+| `events.py` | `/api/v1/events` | 43 | Programmes & Events (Module #21): members (login + active Sangha Sevi) see published events and register; `EVENT_VIEW`/`EVENT_MANAGE` + admin scope on the event's organizer for drafts and management; `EVENT_CONFIGURE` for programme types. Rules in `api/services/event_service.py`. Its minutes/decisions code still reads the removed `advisory_board_*` tables (see Tier status) |
 | `guide.py` | `/api/v1/guide` | 1 | login only; in-app User Guide read from `guide_topic`/`guide_step`/`guide_faq`, filtered on the server (MEMBER rows for all, ADMIN topics only where the caller holds the topic's `permission_code`); page `frontend/guide.html` at `/guide`, logic `frontend/assets/js/guide.js`, build Phase 11j (`database/ddl/15_guide/`, `database/seed/15_guide/`) |
 | `membership_status.py` | `/api/v1/membership-status` | 6 | login; Membership status change requests filed by a Governing Body member / admin in scope, decided by seat (`membership_status_service.py`) |
 | `finance.py` + `finance_setup.py` + `finance_upi.py` + `finance_authority.py` | `/api/v1/finance` | 31 + 17 + 15 + 6 | `FINANCE_VIEW/MANAGE/APPROVE/CONFIGURE` + admin scope on the scope's organization; member `my-pranami/*` login only; Bye-Law disbursement authority by live seat |
@@ -108,7 +111,7 @@ Endpoint-level contract: `docs/03_Solution/api/API_CONTRACT.md`. Per-file layer 
 - **Services (`api/services/`):** `family_graph.py` (BFS kinship graph), `family_majority.py`,
   `family_membership.py`, `person_scope.py`, `auth_service.py` (Argon2 + JWT),
   `rbac_service.py` (`UserContext`, permission and admin-scope loading, §63 composite grants),
-  `seat_service.py` (live office-seat lookups incl. acting cover; shared by Correspondence and re-parent),
+  `event_service.py` (Programmes & Events rules: statuses, start-by-itself, reschedule, registration, marking window, organizer rule), `seat_service.py` (live office-seat lookups incl. acting cover; shared by Correspondence and re-parent),
   `org_reparent_service.py` (Sakha re-parent chain), `membership_status_service.py`, and the Finance rules (one module per area: `finance_approval.py`, `finance_rules.py` (reads `finance_approval_rule`), `finance_rule_change.py` (how a rule may change), `finance_authority.py`, `finance_contribution.py`, `finance_budget.py`, `finance_sinking.py`, `finance_year_closing.py`, `finance_audit.py`, `upi_gateway.py`, `receipt_pdf.py` + `simple_pdf.py`); see `api/services/README.md`.
 - **Dependencies (`api/dependencies/`):** `auth.py` (`get_current_user`, auditing
   `get_write_connection`) and `rbac.py` (`require_permission`, `require_any_permission`,
@@ -170,12 +173,12 @@ reference: `frontend/README.md`, `frontend/assets/js/README.md`, `frontend/asset
 
 ### Data layer
 
-Hand-written DDL under `database/ddl/` (numbered module folders `00_bootstrap` … `11_assets_property`),
+Hand-written DDL under `database/ddl/` (numbered module folders `00_bootstrap` … `16_programmes_events`),
 seeds under `database/seed/`, scripts under `database/scripts/`. All tables are in schema `nss`
 with explicit `nss.` prefixes; extensions (pgcrypto, pg_trgm, btree_gin, postgis) live in
 `public`. Table inventory by phase: `database/README.md`. Table count by module:
 Bootstrap 3, Foundation 15 (incl. `system_event_log`), Organization 3 (`organization` + the 2 re-parent approval tables), Person 2, Family 6,
-Membership 16, Authentication 5, Administration 2, Governance 10, Correspondence 5, Attendance 4, Assets & Property 7, Live refresh 1 = 79.
+Membership 17, Authentication 5, Administration 2, Governance 16 (10 + 6 meeting tables), Correspondence 5, Attendance 5 (incl. `event_attendance`), Assets & Property 7, Live refresh 1, Finance 25, User Guide 3, Programmes & Events 10 = 125 (counted 2026-12-14; per-module breakdown with phases: `database/README.md`).
 
 ### Documentation corpus (`03_Solution/` detail)
 
@@ -201,10 +204,10 @@ are listed under Conventions & gotchas.
 ```
 NSS_ERP/
 ├── api/            FastAPI app: main.py, config.py, database.py, helpers.py, middleware.py,
-│                   error_handlers.py, routers/ (32), schemas/, services/, dependencies/
+│                   error_handlers.py, routers/ (33), schemas/, services/, dependencies/
 ├── frontend/       login|register|dashboard|admin|guide .html + assets/{js,css,img}
 ├── database/
-│   ├── ddl/        00_bootstrap … 15_guide (hand-written, run by 02_build)
+│   ├── ddl/        00_bootstrap … 16_programmes_events (hand-written, run by 02_build)
 │   ├── seed/       reference data per module; 04_admin/ admin superuser; demo/ (gitignored)
 │   └── scripts/    00_create_database.sql, 01_extensions.sql, 02_build.sh/.ps1,
 │                   03_validate.sh/.ps1, 04_grant_backend.sql, 05_create_writer_role.sql,
@@ -240,7 +243,7 @@ Run everything from the **repository root**.
       including a random `JWT_SECRET_KEY`. On Windows set passwords with `ALTER ROLE` and write
       `api/.env` by hand.
    4. `02_build.sh` / `02_build.ps1` (as `nss_db_owner`) — all DDL and seed in phase order
-      (0 Bootstrap RBAC … 11e Attendance, 11f Sakha re-parent approval, 11g Assets & Property, 12 writer grants, 13 admin seed, 13b geo backfill, 13c audit-actor FKs,
+      (0 Bootstrap RBAC … 11e Attendance, 11f Sakha re-parent approval, 11g Assets & Property, 11h live refresh, 11h2 Programmes & Events, 11h3 Governance meetings, 11i Finance, 11j User Guide, 12 writer grants, 13 admin seed, 13b geo backfill, 13c audit-actor FKs,
       14 audit, optional 15 demo seed). The Foundation seed includes all-India geography, so
       Phase 2 is slow. Seeds the admin superuser via `scripts/bootstrap_admin.py` (login `SS1`/`P1`,
       password `Admin@123`; INSERT-only, never resets an existing password).
@@ -282,7 +285,7 @@ overrides both pool dependencies to yield one session-scoped writer connection a
 module in a `SAVEPOINT` rolled back at teardown — this is why the suite passes on a seed-less DB.
 An autouse fixture resets the process-wide rate-limit singleton before every test. UI tests use
 `NSS_UI_BASE_URL` / `NSS_UI_NO_SERVER=1` to target an external server. `python3 -m pytest --collect-only -qq`
-reports 7645 items (api 4135, db 548, security 1739, ui 1223; 2026-12-02; source count of test functions 2026-12-12: api 3365, db 269, security 497, ui 1053); per-file counts are in `tests/README.md`. **Use `python3 -m pytest`, not bare `pytest`**: the `pytest` launcher can resolve to an old interpreter (the project is Python 3.15, `.python-version`). The owner's last full DB run (after a rebuild): 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been checked in a browser. No
+reports 7645 items (api 4135, db 548, security 1739, ui 1223; 2026-12-02; source count of test functions 2026-12-12: api 3365, db 269, security 497, ui 1053); per-file counts are in `tests/README.md`. Tier 8 additions since that count (not in it): `tests/api/test_events.py`, `tests/api/test_event_service.py` (DB-free), `tests/security/test_events_security.py`, `tests/ui/test_ui_events.py`, `tests/db/test_programmes_events_schema.py`, `tests/db/test_governance_meetings_schema.py`; the API/UI ones that touch the removed `advisory_board_*` tables fail until the API follows SOL-GOV-006. **Use `python3 -m pytest`, not bare `pytest`**: the `pytest` launcher can resolve to an old interpreter (the project is Python 3.15, `.python-version`). The owner's last full DB run (after a rebuild): 2 failed (since fixed, unconfirmed), ~4336 passed, 47 skipped; the newest UI has not been checked in a browser. No
 lint/format tooling is configured.
 
 ### Deployment (Render + Neon)
@@ -563,7 +566,7 @@ deliberately no cursor: `change_seq` is taken at write time, so a global cursor 
 that commits later with a smaller number; the client compares each table's number with the one it saw last
 (`changedTabs()`; the first reply is only the baseline). The whitelist `LIVE_FEED_TABLES` in `live.py` is
 authoritative (credential/session/counter/ballot tables never appear) and must equal the literal table list in
-`02_live_change_triggers.sql` (`tests/api/test_live_changes.py::TestSqlParity`; 55 tables since batch 2). An entry of that list may carry an ignored-column suffix, `'table!col1,col2'`: the trigger is then created `AFTER INSERT OR DELETE OR UPDATE OF <every other column>`. Only `user_account` uses it (`failed_login_attempts, locked_until, last_failed_login_at, last_login_at, updated_at` are login bookkeeping and never bump its marker; status, password, force-change and soft-delete changes do). Batch 2 (Users, Organizations, Person/Member directories, Credentials, Reference Data, Geography, Location Approvals, System Settings and the member dashboard personal/membership/family/governance tabs + admin stat tiles) was added by editing that list and the whitelist; existing databases pick up the new triggers and marker rows by re-running `02_live_change_triggers.sql` (Phase 11h, every build). The marker table is excluded from
+`02_live_change_triggers.sql` (`tests/api/test_live_changes.py::TestSqlParity`; `LIVE_FEED_TABLES` and the `watched` array both hold 92 tables on 2026-12-14; 55 after batch 2). An entry of that list may carry an ignored-column suffix, `'table!col1,col2'`: the trigger is then created `AFTER INSERT OR DELETE OR UPDATE OF <every other column>`. Only `user_account` uses it (`failed_login_attempts, locked_until, last_failed_login_at, last_login_at, updated_at` are login bookkeeping and never bump its marker; status, password, force-change and soft-delete changes do). Batch 2 (Users, Organizations, Person/Member directories, Credentials, Reference Data, Geography, Location Approvals, System Settings and the member dashboard personal/membership/family/governance tabs + admin stat tiles) was added by editing that list and the whitelist; existing databases pick up the new triggers and marker rows by re-running `02_live_change_triggers.sql` (Phase 11h, every build). The marker table is excluded from
 `fn_audit_trigger()` (CROSS_MODULE_PRINCIPLES §7.1). `frontend/assets/js/live-refresh.js` runs ONE poll per
 open page (policy `LIVE_FEED`: 5 s active, 15 s after 60 s idle, 4/8/16/30 s back-off with `Retry-After`, paused
 while the browser tab is hidden, immediate poll on return). `admin.js` and `dashboard.js` each declare a
@@ -748,7 +751,7 @@ are the source of truth for permissions; the §63 rules are the source of truth 
   process; a `GOV-ORG-00X` rule-ID collision exists in the governance layer; two files are
   numbered `06` in `docs/03_Solution/modules/administration/`
   (`06_bootstrap_rbac_table_design.md`, `06_correspondence_register_erd.md`).
-- **Programmes & Events (Module #21)** is the one module not SOURCE ALIGNED / frozen.
+- **Programmes & Events (Module #21):** its owner decisions SOL-MOD21-006 are frozen (2026-12-12); the older SOL-MOD21-001..005 carry "Replaced" notes.
   `docs/03_Solution/modules/foundation/` describes 10 tables; Foundation implements more
   (e.g. `postal_code`, `city_village_postal_code_map`).
 
@@ -759,8 +762,7 @@ are the source of truth for permissions; the §63 rules are the source of truth 
 **Release / process**
 - Tier 6 is released (`v0.12.0`, 2026-11-10: pushed, tagged, GitHub Release); the next release follows the same steps (tag, `docs/05_Releases/vX.Y.Z.md`, GitHub Release).
 - Add the NSS Governing Body's own approval reference to GDR-005..009 if its minutes exist (the records are `Approved` on the project owner's instruction).
-- Advisory Board meetings and decisions are not modelled (planned inside Programmes & Events, Module #21;
-  owner to specify the fields).
+- Advisory Board meetings and decisions: decided 2026-12-14 (SOL-MOD21-006 §19, SOL-GOV-006: a meeting is a Governance record, not an event); only the database layer exists. **To do: adapt the API and UI** (`events.py` minutes/decisions, `event_service.can_see_minutes`, `finance_budget.py` / `finance_audit.py` references, `programme_type.is_system`, the event screens, the tests that still name `advisory_board_*`) and build the Governance meetings endpoints and screens.
 - Existing DBs: run the diagnostic SELECT in `database/scripts/README.md` for duplicate singleton
   organizations before the next build (the singleton trigger never scans existing rows).
 - Re-run the full suite (`python3 -m pytest`) on the post-fix tree to confirm the 2 failures from the owner's last DB run are gone, and open the newest UI (Assets & Property, Aadhaar, live refresh, audit diagnostics) in a browser/Playwright.
@@ -797,7 +799,7 @@ are the source of truth for permissions; the §63 rules are the source of truth 
   Assets vs. Heritage) — still PENDING after the Assets & Property implementation; owner decisions for
   GDR-010 (`Proposed`) are listed in its §7.
 - Review/approve GDR-010 (the Assets & Property admin tabs are built, but never opened in a browser).
-- Freeze Module #21 (Programmes & Events).
+- Release the P&E work: no `v0.13.0` tag or release notes yet.
 - Add `SOL-LIFE-001`/`SOL-LIFE-002` cross-references to the six lifecycle docs that restate the
   death-cascade rules.
 - Deferred to later tiers: mobile/email verification, Organization contact-format CHECKs,

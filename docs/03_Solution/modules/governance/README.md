@@ -3,7 +3,7 @@
 Status: DRAFT — SOURCE ALIGNED, v1.0.0/v0.1.0 (lifecycle doc). Full Solution design now 5 files.
 **Tier 6 implementation is merged into `develop` and released in v0.12.0**:
 `database/ddl/08_governance/` (10 tables), `database/seed/08_governance/`, `api/routers/governance.py`
-(56 endpoints), `api/schemas/governance.py`, `tests/api/test_governance.py`. The design docs below
+(56 endpoints), `api/schemas/governance.py`, `tests/api/test_governance.py`. **Meetings (SOL-GOV-006, frozen 14-12-2026, `06_governance_meetings_owner_decisions.md`): database layer only** — 6 tables in `database/ddl/08_governance/14`-`20` (build Phase 11h3, so `08_governance/` now holds 16 tables) and `database/seed/08_governance/05`, tested by `tests/db/test_governance_meetings_schema.py`; no meeting API or screens exist yet, and the Programmes & Events API still references the removed `advisory_board_*` tables. The design docs below
 have not all been reconciled to it (see "Implementation drift"). (The Django prototype, which never had more than an empty
 `governance` app stub, was removed from the repository entirely — see
 `docs/03_Solution/architecture/TECH_STACK_DECISIONS.md`).
@@ -28,6 +28,8 @@ Purpose: `body_master` states (CREATED/ACTIVE/RECONSTITUTED/HISTORICAL), `positi
 `body_member_assignment`/`acting_position_assignment` (ACTIVE/ENDED), election lifecycle
 (PLANNED→…→COMPLETED/CANCELLED), Mahila selection+election, vacancy lifecycle, Person-death
 cascade effects.
+
+06_governance_meetings_owner_decisions.md — SOL-GOV-006, FROZEN 14-12-2026: meetings of every governance body, the combined Kendra GB + Advisory Board meeting and the General Bodies as Governance records (decision text not summarised here).
 
 04_governance_business_rules.md — Version 1.0.0, GOV-BR-001–GOV-BR-093 (was `03_...` before
 the lifecycle doc was inserted and file numbers shifted down one slot)
