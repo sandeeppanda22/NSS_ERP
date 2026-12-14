@@ -29,6 +29,28 @@ then the assignment tables, then the election chain. The `#` column is the globa
 | `09_election_result.sql` | `election_result` | 75 | 6 | `election`, `election_nomination`, `position_master`, `person` |
 | `10_election_vote_participation.sql` | `election_vote_participation` | — (added in Tier 6; not in the frozen sequence) | 6 | `election`, `position_master`, `person` |
 
+## Meetings (SOL-GOV-006, FROZEN 14-12-2026) — build Phase 11h3
+
+A meeting is a Governance record, never an event (SOL-MOD21-006 §19). These files run in **Phase 11h3**,
+AFTER Programmes & Events (the meeting points at the shared venue list and, for the Kendra's General Body,
+at that year's UPBS event) and BEFORE Finance (`finance_budget` and `finance_year_audit` name the meeting +
+decision each step happened in, by one composite FK onto `governance_meeting_decision`).
+
+| File | Table | Holds |
+|------|-------|-------|
+| `14_governance_meeting.sql` | `governance_meeting` | `GM<n>`; kind `BODY` / `COMBINED` / `GENERAL_BODY` / `MAHILA_GENERAL_BODY`; date, time, venue or place, agenda; `SCHEDULED` → `HELD` / `CANCELLED` (reason); minutes; UPBS link (Kendra General Body only) |
+| `15_governance_meeting_body.sql` | `governance_meeting_body` | the body (one row; a combined meeting: the Kendra Governing Body, convening, + the Advisory Board; a General Body: none) |
+| `16_governance_meeting_attendance.sql` | `governance_meeting_attendance` | who was present (soft delete; the live register's last-change index) |
+| `17_governance_meeting_decision.sql` | `governance_meeting_decision` | `GMD<n>`; text, one assignee (a member of the body), target date, `OPEN` → `DONE` |
+| `18_governance_meeting_history.sql` | `governance_meeting_history` | append-only story; the source of the members' notices; a minutes correction keeps the old text |
+| `19_governance_meeting_notice_seen.sql` | `governance_meeting_notice_seen` | how far each member has read their meeting notices |
+| `20_governance_meeting_guards.sql` | *(no table)* | idempotent `run_sql`: statuses final, held only on or after the date, the combined meeting's two bodies, attendance / decisions for a held meeting only, done is final, history append-only |
+
+The numbers `GM<n>` / `GMD<n>` come from `next_id()`; their sequences are seeded by
+`seed/08_governance/05_governance_meeting_reference_data_patch.sql` (idempotent, every build). Who may
+act — the convening body's seated Secretary (M-1) — is checked by the API from the live seats, never
+by a permission. Tests: `tests/db/test_governance_meetings_schema.py`.
+
 > **Ballot immutability.** `11_governance_immutability.sql` adds a function + `BEFORE UPDATE`
 > triggers on `election_vote` and `election_vote_participation` — not a table, run via `run_sql`
 > (idempotent `CREATE OR REPLACE` / `DROP..CREATE TRIGGER`), not `run_ddl`.

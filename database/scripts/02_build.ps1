@@ -7,6 +7,9 @@
 # modules only.
 #
 # Authority: SOL-ARCH-010, SOL-ARCH-011
+# Version: 2.17 - Phase 11h3 Governance meetings (SOL-GOV-006, FROZEN 14-12-2026): 6 tables + guards + the GM / GMD
+#            number sequences, after Programmes & Events and before Finance; the two Advisory Board meeting tables leave
+#            Programmes & Events (SOL-MOD21-006 §19); the budget / audit name their meeting + decision; 125 tables (2026-12-14).
 # Version: 2.16 - Phase 11h2 Programmes & Events (Tier 8, SOL-MOD21-006): 11 P&E tables + Attendance's event_attendance
 #            BEFORE Finance (financial_scope.event_pk points at nss.event) and event_registration AFTER it (it points
 #            at nss.financial_transaction); + Phase 0 EVENT_* permissions patch; 121 tables (2026-12-12).
@@ -86,11 +89,14 @@
 #              triggers + reference-data patch (GDR-010)
 #   Phase 11h- Live refresh DDL (1 table: live_change_marker + sequence live_change_seq;
 #              idempotent statement-level triggers on the watched tables)
-#   Phase 11h2- Programmes & Events DDL (Tier 8; 11 tables: programme_type, event_location, event,
+#   Phase 11h2- Programmes & Events DDL (Tier 8; 9 tables: programme_type, event_location, event,
 #              event_participant_type, event_day, event_session, event_history, event_attendance_marker,
-#              event_notice_seen, advisory_board_meeting, advisory_board_decision) + Attendance's
-#              event_attendance + guard triggers + reference data; event_registration (the 12th P&E
+#              event_notice_seen) + Attendance's
+#              event_attendance + guard triggers + reference data; event_registration (the 10th P&E
 #              table) runs at the end of Phase 11i, after the Finance tables it points at
+#   Phase 11h3- Governance meetings DDL (6 tables: governance_meeting, governance_meeting_body,
+#              governance_meeting_attendance, governance_meeting_decision, governance_meeting_history,
+#              governance_meeting_notice_seen) + guard triggers + GM / GMD number sequences
 #   Phase 11i- Finance DDL (25 tables, listed in ddl/14_finance/README.md; the first: financial_year, financial_scope, fund_master, financial_account,
 #              finance_head, financial_transaction, financial_receipt, financial_payment, financial_transfer,
 #              upi_payment_request, finance_gateway_event — Module Finance, Tier 12)
@@ -129,8 +135,10 @@
 #   Phase 0   seed/00_bootstrap/13_event_permissions_patch.sql (EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants)
 #   Phase 11h2 ddl/16_programmes_events/13_programmes_events_guards.sql
 #             ddl/10_attendance/07_event_attendance_guard.sql
-#             seed/16_programmes_events/01_programmes_events_reference_data_patch.sql (EVT/VEN/ABD ids, participant types, programme types)
-# Table count: 121 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+13+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11h2 (12 P&E incl. event_registration + event_attendance),11i,11j,14).
+#             seed/16_programmes_events/01_programmes_events_reference_data_patch.sql (EVT/VEN ids, participant types, programme types)
+#   Phase 11h3 ddl/08_governance/20_governance_meeting_guards.sql
+#             seed/08_governance/05_governance_meeting_reference_data_patch.sql (GM / GMD ids)
+# Table count: 125 (3+14+1+2+6+16+5+2+10+5+4+3+7+1+11+6+25+3+1 = Phases 0,1,3,5,6,7,10,11,11b,11d,11e,11f,11g,11h,11h2 (10 P&E incl. event_registration + event_attendance),11h3,11i,11j,14).
 #
 # NOT executed:
 #   - database/seed/03_person/ (no seed data - Person data lives in
@@ -695,7 +703,7 @@ Write-Host ""
 # points at nss.event); event_attendance is Attendance-owned but built here; event_registration
 # points at nss.financial_transaction and is built at the END of Phase 11i.
 # -------------------------------------------------
-Write-Host "[Phase 11h2] Programmes & Events - DDL (11 tables + event_attendance; event_registration after Finance)" -ForegroundColor Cyan
+Write-Host "[Phase 11h2] Programmes & Events - DDL (9 tables + event_attendance; event_registration after Finance)" -ForegroundColor Cyan
 Invoke-Ddl "programme_type" "programme_type" "$DdlBase\16_programmes_events\01_programme_type.sql"
 Invoke-Ddl "event_location" "event_location" "$DdlBase\16_programmes_events\02_event_location.sql"
 Invoke-Ddl "event" "event" "$DdlBase\16_programmes_events\03_event.sql"
@@ -705,13 +713,27 @@ Invoke-Ddl "event_session" "event_session" "$DdlBase\16_programmes_events\06_eve
 Invoke-Ddl "event_history" "event_history" "$DdlBase\16_programmes_events\07_event_history.sql"
 Invoke-Ddl "event_attendance_marker" "event_attendance_marker" "$DdlBase\16_programmes_events\08_event_attendance_marker.sql"
 Invoke-Ddl "event_notice_seen" "event_notice_seen" "$DdlBase\16_programmes_events\09_event_notice_seen.sql"
-Invoke-Ddl "advisory_board_meeting" "advisory_board_meeting" "$DdlBase\16_programmes_events\10_advisory_board_meeting.sql"
-Invoke-Ddl "advisory_board_decision" "advisory_board_decision" "$DdlBase\16_programmes_events\11_advisory_board_decision.sql"
 Invoke-Ddl "event_attendance" "event_attendance" "$DdlBase\10_attendance\06_event_attendance.sql"
 Invoke-Sql "programmes_events_guards" "$DdlBase\16_programmes_events\13_programmes_events_guards.sql"
 # After the P&E guards: it reuses their nss.fn_event_day_matches_event().
 Invoke-Sql "event_attendance_guard" "$DdlBase\10_attendance\07_event_attendance_guard.sql"
 Invoke-Sql "programmes_events reference data patch" "$SeedBase\16_programmes_events\01_programmes_events_reference_data_patch.sql"
+Write-Host ""
+
+# -------------------------------------------------
+# Phase 11h3: Governance meetings (6 tables, SOL-GOV-006 FROZEN 14-12-2026)
+# Same order and placement as 02_build.sh Phase 11h3: AFTER Programmes & Events (venue, UPBS event)
+# and BEFORE Finance (the budget and the audit name their meeting + decision).
+# -------------------------------------------------
+Write-Host "[Phase 11h3] Governance meetings - DDL (6 tables)" -ForegroundColor Cyan
+Invoke-Ddl "governance_meeting" "governance_meeting" "$DdlBase\08_governance\14_governance_meeting.sql"
+Invoke-Ddl "governance_meeting_body" "governance_meeting_body" "$DdlBase\08_governance\15_governance_meeting_body.sql"
+Invoke-Ddl "governance_meeting_attendance" "governance_meeting_attendance" "$DdlBase\08_governance\16_governance_meeting_attendance.sql"
+Invoke-Ddl "governance_meeting_decision" "governance_meeting_decision" "$DdlBase\08_governance\17_governance_meeting_decision.sql"
+Invoke-Ddl "governance_meeting_history" "governance_meeting_history" "$DdlBase\08_governance\18_governance_meeting_history.sql"
+Invoke-Ddl "governance_meeting_notice_seen" "governance_meeting_notice_seen" "$DdlBase\08_governance\19_governance_meeting_notice_seen.sql"
+Invoke-Sql "governance_meeting_guards" "$DdlBase\08_governance\20_governance_meeting_guards.sql"
+Invoke-Sql "governance meeting reference data patch" "$SeedBase\08_governance\05_governance_meeting_reference_data_patch.sql"
 Write-Host ""
 
 # -------------------------------------------------

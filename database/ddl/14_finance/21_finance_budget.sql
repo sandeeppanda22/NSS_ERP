@@ -3,8 +3,9 @@
 -- Module: Finance (Tier 12)
 -- File: 21_finance_budget.sql
 -- Table: nss.finance_budget
--- Depth: 3 (depends on financial_year, organization)
--- Version: 1.0
+-- Depth: 7 (depends on financial_year, organization, correspondence, governance_meeting_decision)
+-- Version: 1.1 (2026-12-14: the Governing Body's resolution is the HELD meeting + its decision, not typed text -
+--          SOL-GOV-006 M-17; full rebuild)
 -- Authority: NSS Bye-Law (Kendra Governing Body passes an annual budget; the draft is referred to the Advisory Board
 --            for its considered views before the Governing Body's final consideration); business rule FIN-BR-041;
 --            owner request 2026-11-22.
@@ -12,7 +13,7 @@
 -- Note: ONE budget per Kendra organization per financial year. It moves through four recorded facts, never skipping one:
 --         DRAFT -> REFERRED (sent to the Advisory Board on referred_on)
 --               -> VIEWS_RECEIVED (the Advisory Board's considered views are on file: reference, date, summary)
---               -> PASSED (the Governing Body's resolution: reference + date).
+--               -> PASSED (the Governing Body's decision: the HELD meeting + its decision; the date is the meeting's).
 --       The Advisory Board's views are REQUIRED to be on file before the budget can pass, but they are views, not a veto:
 --       whatever they say, the Governing Body decides. A budget can be sent back to DRAFT until it is PASSED (the referral
 --       facts are cleared, the audit trail keeps what they were); a PASSED budget is final.
@@ -47,8 +48,12 @@ CREATE TABLE IF NOT EXISTS nss.finance_budget
 
     advisory_views_summary TEXT NULL,
 
-    -- The Governing Body's resolution passing the budget.
-    resolution_reference VARCHAR(100) NULL,
+    -- The Governing Body's decision passing the budget (SOL-GOV-006 M-17, owner 14-12-2026): the HELD Kendra Governing
+    -- Body meeting and the decision of that meeting, never typed text. resolution_date is the meeting's date (set by the
+    -- API). The composite FK makes the database refuse a decision of another meeting.
+    resolution_meeting_pk UUID NULL,
+
+    resolution_decision_pk UUID NULL,
 
     resolution_date DATE NULL,
 
@@ -92,6 +97,14 @@ CREATE TABLE IF NOT EXISTS nss.finance_budget
         FOREIGN KEY (views_correspondence_pk)
         REFERENCES nss.correspondence (correspondence_pk) ON DELETE RESTRICT,
 
+    CONSTRAINT fk_finance_budget_resolution_meeting
+        FOREIGN KEY (resolution_meeting_pk)
+        REFERENCES nss.governance_meeting (governance_meeting_pk) ON DELETE RESTRICT,
+
+    CONSTRAINT fk_finance_budget_resolution_decision
+        FOREIGN KEY (resolution_meeting_pk, resolution_decision_pk)
+        REFERENCES nss.governance_meeting_decision (governance_meeting_pk, governance_meeting_decision_pk) ON DELETE RESTRICT,
+
     CONSTRAINT chk_finance_budget_status
         CHECK (status IN ('DRAFT', 'REFERRED', 'VIEWS_RECEIVED', 'PASSED')),
 
@@ -113,10 +126,11 @@ CREATE TABLE IF NOT EXISTS nss.finance_budget
     CONSTRAINT chk_finance_budget_resolution
         CHECK (
             (status = 'PASSED'
-             AND resolution_reference IS NOT NULL AND BTRIM(resolution_reference) <> ''
+             AND resolution_meeting_pk IS NOT NULL AND resolution_decision_pk IS NOT NULL
              AND resolution_date IS NOT NULL)
             OR
-            (status <> 'PASSED' AND resolution_reference IS NULL AND resolution_date IS NULL)
+            (status <> 'PASSED' AND resolution_meeting_pk IS NULL AND resolution_decision_pk IS NULL
+             AND resolution_date IS NULL)
         ),
 
     -- The order of the facts: referral, then the views, then the resolution.
@@ -142,3 +156,5 @@ CREATE INDEX IF NOT EXISTS idx_finance_budget_referral_letter
     ON nss.finance_budget (referral_correspondence_pk) WHERE referral_correspondence_pk IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_finance_budget_views_letter
     ON nss.finance_budget (views_correspondence_pk) WHERE views_correspondence_pk IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_finance_budget_resolution_meeting
+    ON nss.finance_budget (resolution_meeting_pk) WHERE resolution_meeting_pk IS NOT NULL;

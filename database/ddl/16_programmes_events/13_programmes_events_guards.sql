@@ -2,9 +2,9 @@
 -- NSS ERP
 -- Module: Programmes & Events (Module #21, Tier 8)
 -- File: 13_programmes_events_guards.sql (idempotent: CREATE OR REPLACE + DROP/CREATE TRIGGER)
--- Not a table - run with run_sql / Invoke-Sql on every build, after 01..11.
--- Version: 1.0 (2026-12-12)
--- Authority: SOL-MOD21-006 §5 and §11 (FROZEN 12-12-2026); BR-040/041, BR-080.
+-- Not a table - run with run_sql / Invoke-Sql on every build, after 01..09 and 12.
+-- Version: 1.1 (2026-12-14: the Advisory Board meeting guard is gone with its table, SOL-MOD21-006 §19)
+-- Authority: SOL-MOD21-006 §5 (FROZEN 12-12-2026); BR-040/041, BR-080.
 --
 -- DB-level backstop for the rules the API enforces first:
 --
@@ -26,9 +26,6 @@
 --     - a row's event_day_pk (when set) belongs to the row's own event_pk.
 --       The same function guards the Attendance-owned nss.event_attendance
 --       (ddl/10_attendance/07_event_attendance_guard.sql, run after this file).
---
---   nss.fn_advisory_board_meeting_guard()  BEFORE INSERT OR UPDATE on nss.advisory_board_meeting
---     - the event is of programme type ADVISORY_BOARD_MEETING (decision #12)
 --
 -- All violations raise ERRCODE check_violation so the global
 -- psycopg2.IntegrityError handler maps them to 422 rather than 500.
@@ -115,28 +112,3 @@ DROP TRIGGER IF EXISTS trg_event_session_day_guard ON nss.event_session;
 CREATE TRIGGER trg_event_session_day_guard
     BEFORE INSERT OR UPDATE OF event_pk, event_day_pk ON nss.event_session
     FOR EACH ROW EXECUTE FUNCTION nss.fn_event_day_matches_event();
-
-
-CREATE OR REPLACE FUNCTION nss.fn_advisory_board_meeting_guard()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM nss.event e
-        JOIN nss.programme_type pt ON pt.programme_type_pk = e.programme_type_pk
-        WHERE e.event_pk = NEW.event_pk
-          AND pt.programme_type_code = 'ADVISORY_BOARD_MEETING'
-    ) THEN
-        RAISE EXCEPTION 'Minutes and decisions belong to Advisory Board meetings only.'
-            USING ERRCODE = 'check_violation';
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_advisory_board_meeting_guard ON nss.advisory_board_meeting;
-CREATE TRIGGER trg_advisory_board_meeting_guard
-    BEFORE INSERT OR UPDATE OF event_pk ON nss.advisory_board_meeting
-    FOR EACH ROW EXECUTE FUNCTION nss.fn_advisory_board_meeting_guard();

@@ -989,8 +989,6 @@ check_table_exists "event_history"
 check_table_exists "event_registration"
 check_table_exists "event_attendance_marker"
 check_table_exists "event_notice_seen"
-check_table_exists "advisory_board_meeting"
-check_table_exists "advisory_board_decision"
 check_table_exists "event_attendance"
 check_column_exists "event" "event_id"
 check_column_exists "event" "organizer_organization_pk"
@@ -1013,12 +1011,12 @@ check_fk_integrity "event_attendance -> event_day of the same event (whole-event
 check_fk_integrity "financial_scope -> event (EVENT scopes only)" \
     "SELECT COUNT(*) FROM nss.financial_scope s LEFT JOIN nss.event e ON s.event_pk = e.event_pk WHERE s.event_pk IS NOT NULL AND (e.event_pk IS NULL OR s.scope_type <> 'EVENT');"
 echo "  Patch-delivered objects:"
-check_fk_integrity "EVENT / EVENT_LOCATION / ADVISORY_BOARD_DECISION id sequences present (reference data patch ran)" \
-    "SELECT 3 - COUNT(*) FROM nss.id_sequence_master WHERE sequence_code IN ('EVENT', 'EVENT_LOCATION', 'ADVISORY_BOARD_DECISION');"
+check_fk_integrity "EVENT / EVENT_LOCATION id sequences present (reference data patch ran)" \
+    "SELECT 2 - COUNT(*) FROM nss.id_sequence_master WHERE sequence_code IN ('EVENT', 'EVENT_LOCATION');"
 check_fk_integrity "EVENT_PARTICIPANT_TYPE master_data present (reference data patch ran)" \
     "SELECT CASE WHEN COUNT(*) >= 4 THEN 0 ELSE 1 END FROM nss.master_data d JOIN nss.master_category c ON c.master_category_pk = d.master_category_pk WHERE c.category_code = 'EVENT_PARTICIPANT_TYPE';"
-check_fk_integrity "ADVISORY_BOARD_MEETING programme type present, Advisory Board organizer only" \
-    "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.programme_type WHERE programme_type_code = 'ADVISORY_BOARD_MEETING' AND allowed_organizer_type_codes = ARRAY['ADVISORY_BOARD']::VARCHAR(50)[]) THEN 0 ELSE 1 END;"
+check_fk_integrity "no programme type is a meeting or organized by the Advisory Board (SOL-MOD21-006 §19)" \
+    "SELECT COUNT(*) FROM nss.programme_type WHERE programme_type_code = 'ADVISORY_BOARD_MEETING' OR 'ADVISORY_BOARD' = ANY (allowed_organizer_type_codes);"
 check_fk_integrity "EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE present (event permissions patch ran)" \
     "SELECT 3 - COUNT(*) FROM nss.permission_master WHERE permission_code IN ('EVENT_VIEW', 'EVENT_MANAGE', 'EVENT_CONFIGURE') AND is_active;"
 check_fk_integrity "EVENT_MANAGE actively granted to >= 8 roles" \
@@ -1026,11 +1024,47 @@ check_fk_integrity "EVENT_MANAGE actively granted to >= 8 roles" \
 check_fk_integrity "event guard triggers present (trg_event_guard, trg_event_history_append_only, trg_event_attendance_day_guard)" \
     "SELECT 3 - COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('trg_event_guard', 'trg_event_history_append_only', 'trg_event_attendance_day_guard');"
 echo "  Seed (reference data patch; minimums only WARN):"
-check_row_count "programme_type" 6
+check_row_count "programme_type" 5
 echo "  Unique constraints:"
 check_no_duplicates "event" "event_id"
 check_no_duplicates "event_location" "location_id"
-check_no_duplicates "advisory_board_decision" "decision_id"
+echo ""
+
+# =====================================================
+# Governance meetings (Phase 11h3, ddl/08_governance/14-20) — SOL-GOV-006
+# =====================================================
+echo -e "${CYAN}--- Governance meetings (Phase 11h3) ---${NC}"
+echo "  Tables and columns:"
+check_table_exists "governance_meeting"
+check_table_exists "governance_meeting_body"
+check_table_exists "governance_meeting_attendance"
+check_table_exists "governance_meeting_decision"
+check_table_exists "governance_meeting_history"
+check_table_exists "governance_meeting_notice_seen"
+check_column_exists "governance_meeting" "meeting_id"
+check_column_exists "governance_meeting" "meeting_kind"
+check_column_exists "governance_meeting" "event_pk"
+check_column_exists "finance_budget" "resolution_decision_pk"
+check_column_exists "finance_year_audit" "approval_decision_pk"
+echo "  Foreign keys:"
+check_fk_integrity "governance_meeting_body -> governance_meeting" \
+    "SELECT COUNT(*) FROM nss.governance_meeting_body b LEFT JOIN nss.governance_meeting m ON b.governance_meeting_pk = m.governance_meeting_pk WHERE m.governance_meeting_pk IS NULL;"
+check_fk_integrity "governance_meeting_body -> body_master" \
+    "SELECT COUNT(*) FROM nss.governance_meeting_body b LEFT JOIN nss.body_master bm ON b.body_master_pk = bm.body_master_pk WHERE bm.body_master_pk IS NULL;"
+check_fk_integrity "governance_meeting_decision -> governance_meeting" \
+    "SELECT COUNT(*) FROM nss.governance_meeting_decision d LEFT JOIN nss.governance_meeting m ON d.governance_meeting_pk = m.governance_meeting_pk WHERE m.governance_meeting_pk IS NULL;"
+check_fk_integrity "governance_meeting_attendance -> governance_meeting" \
+    "SELECT COUNT(*) FROM nss.governance_meeting_attendance a LEFT JOIN nss.governance_meeting m ON a.governance_meeting_pk = m.governance_meeting_pk WHERE m.governance_meeting_pk IS NULL;"
+check_fk_integrity "a body meeting has its convening body, a General Body meeting none" \
+    "SELECT COUNT(*) FROM nss.governance_meeting m WHERE m.is_active AND ((m.meeting_kind IN ('BODY', 'COMBINED')) <> EXISTS (SELECT 1 FROM nss.governance_meeting_body b WHERE b.governance_meeting_pk = m.governance_meeting_pk AND b.is_convening AND b.is_active));"
+echo "  Patch-delivered objects:"
+check_fk_integrity "GOVERNANCE_MEETING / GOVERNANCE_MEETING_DECISION id sequences present (reference data patch ran)" \
+    "SELECT 2 - COUNT(*) FROM nss.id_sequence_master WHERE sequence_code IN ('GOVERNANCE_MEETING', 'GOVERNANCE_MEETING_DECISION');"
+check_fk_integrity "meeting guard triggers present (meeting, body, attendance / decision held, decision, history)" \
+    "SELECT 6 - COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('trg_governance_meeting_guard', 'trg_governance_meeting_body_guard', 'trg_governance_meeting_attendance_held', 'trg_governance_meeting_decision_held', 'trg_governance_meeting_decision_guard', 'trg_governance_meeting_history_append_only');"
+echo "  Unique constraints:"
+check_no_duplicates "governance_meeting" "meeting_id"
+check_no_duplicates "governance_meeting_decision" "decision_id"
 echo ""
 
 # =====================================================

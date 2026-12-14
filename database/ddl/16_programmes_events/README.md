@@ -6,7 +6,7 @@ Programmes & Events (Module #21, Tier 8). Built from the frozen owner decisions 
 
 ## Build order
 
-1. Files `01`-`11` run **before** Finance (Phase 11i), because Finance's `financial_scope.event_pk`
+1. Files `01`-`09` run **before** Finance (Phase 11i), because Finance's `financial_scope.event_pk`
    points at `nss.event`.
 2. `ddl/10_attendance/06_event_attendance.sql` runs next. Attendance owns that table, but it points at
    `event` / `event_day`.
@@ -20,7 +20,7 @@ Programmes & Events (Module #21, Tier 8). Built from the frozen owner decisions 
 
 | File | Contents |
 |---|---|
-| `01_programme_type.sql` | `nss.programme_type`: a reusable programme definition. It has a code fixed at creation, a name, the `allowed_organizer_type_codes` (ORGANIZATION_TYPE codes), `is_annual`, an optional `default_festival_master_pk`, `is_system`, and status ACTIVE / INACTIVE. A CHECK keeps `ADVISORY_BOARD` as an organizer for `ADVISORY_BOARD_MEETING` only, and that type takes the Advisory Board only. |
+| `01_programme_type.sql` | `nss.programme_type`: a reusable programme definition. It has a code fixed at creation, a name, the `allowed_organizer_type_codes` (ORGANIZATION_TYPE codes), `is_annual`, an optional `default_festival_master_pk`, and status ACTIVE / INACTIVE. A CHECK keeps `ADVISORY_BOARD` out of every type's organizers (§18 item 3, §19). |
 | `02_event_location.sql` | `nss.event_location`: the reusable venue list, `VEN<n>`. It has a name, address text, an optional district, a 6-digit PIN, and an https-only map link. A venue belongs to no organization. |
 | `03_event.sql` | `nss.event`: one occurrence, `EVT<n>`. It has a type, organizer, venue (required once published), start / end dates (at most 60 days), an optional festival date, the registration settings (open, closing date, needs payment), and the status (DRAFT / PUBLISHED / ACTIVE / COMPLETED / CANCELLED), with the facts each status needs. A cancellation needs its reason. It also records `copied_from_event_pk`. |
 | `04_event_participant_type.sql` | `nss.event_participant_type`: the participant types an event takes (master data `EVENT_PARTICIPANT_TYPE`). One live row per type per event. |
@@ -29,10 +29,12 @@ Programmes & Events (Module #21, Tier 8). Built from the frozen owner decisions 
 | `07_event_history.sql` | `nss.event_history`: **append-only**. Each row has an action (CREATED / PUBLISHED / STARTED / RESCHEDULED / CANCELLED / COMPLETED / CORRECTED / COPIED), from / to status, old / new values (JSONB), a reason (required for RESCHEDULED / CANCELLED / CORRECTED) and the actor. The members' in-app notices are read from it. |
 | `08_event_attendance_marker.sql` | `nss.event_attendance_marker`: the members named to mark attendance at ONE event. |
 | `09_event_notice_seen.sql` | `nss.event_notice_seen`: one row per member, holding the time up to which they have seen their notices. No soft delete. |
-| `10_advisory_board_meeting.sql` | `nss.advisory_board_meeting`: the extension of an `ADVISORY_BOARD_MEETING` event, one per meeting. It holds the minutes and the date they were recorded. |
-| `11_advisory_board_decision.sql` | `nss.advisory_board_decision`: `ABD<n>`. It has the decision text, who it is assigned to (a member and / or an organization), an optional target date, and OPEN → DONE (`done_on` required). |
 | `12_event_registration.sql` | `nss.event_registration`: REGISTERED / PENDING_PAYMENT / CONFIRMED / CANCELLED. CONFIRMED needs the booked `financial_transaction_pk`. One live registration per member per event, and re-registering after a cancellation is allowed. One booked payment confirms one registration. |
-| `13_programmes_events_guards.sql` | Not a table: idempotent `run_sql` on every build. It holds four guards: `trg_event_guard` (identifiers immutable; status moves DRAFT→PUBLISHED/CANCELLED, PUBLISHED→ACTIVE/CANCELLED, ACTIVE→COMPLETED/CANCELLED/PUBLISHED; COMPLETED / CANCELLED final, with dates, type and organizer frozen), `trg_event_history_append_only`, `trg_event_session_day_guard` (via `fn_event_day_matches_event()`, which Attendance's event-attendance guard also uses) and `trg_advisory_board_meeting_guard`. |
+| `13_programmes_events_guards.sql` | Not a table: idempotent `run_sql` on every build. It holds three guards: `trg_event_guard` (identifiers immutable; status moves DRAFT→PUBLISHED/CANCELLED, PUBLISHED→ACTIVE/CANCELLED, ACTIVE→COMPLETED/CANCELLED/PUBLISHED; COMPLETED / CANCELLED final, with dates, type and organizer frozen), `trg_event_history_append_only` and `trg_event_session_day_guard` (via `fn_event_day_matches_event()`, which Attendance's event-attendance guard also uses). |
+
+There are no files `10` and `11` any more: the Advisory Board meeting tables were removed on 14-12-2026
+(SOL-MOD21-006 §19, "a meeting is a meeting, not an event"). Meetings of every governance body, the
+combined meeting and the General Body are Governance's: `ddl/08_governance/14`-`20` (SOL-GOV-006).
 
 ## Elsewhere in this tier
 

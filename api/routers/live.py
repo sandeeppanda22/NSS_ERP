@@ -70,7 +70,10 @@ LIVE_FEED_TABLES = frozenset({
     # "seen up to" marker) and, like every attendance table, event_attendance and
     # event_attendance_marker (high-churn marking; the event screen reloads its own list).
     "programme_type", "event_location", "event", "event_participant_type", "event_day", "event_session",
-    "event_history", "event_registration", "advisory_board_meeting", "advisory_board_decision",
+    "event_history", "event_registration",
+    # Governance meetings (SOL-GOV-006). Withheld on purpose: governance_meeting_notice_seen (a
+    # member's own read marker) and governance_meeting_attendance (marked through its own live register).
+    "governance_meeting", "governance_meeting_body", "governance_meeting_decision", "governance_meeting_history",
     # Member dashboard "Pending Items"
     "organization_reparent_request", "organization_reparent_step",
     # Batch 2 - Users tab + user detail. user_account's routine login churn

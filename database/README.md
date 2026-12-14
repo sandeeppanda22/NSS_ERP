@@ -96,7 +96,8 @@ Build phases (authoritative detail in `scripts/README.md`):
 | 11f | Organization re-parent approval DDL — 2 tables (`02_organization/06`-`07`; the former source-role patch `09_` was folded into `07_`) + `membership_status_change_request` (`05_membership/21_`; built here because it FKs `user_account`, so Membership totals 17) |
 | 11g | Assets & Property DDL — 7 tables (`11_assets_property/`) + idempotent guard triggers `08_assets_property_guards.sql` + idempotent `09_asset_custodian_org_type_function.sql` (custodian-eligible org types function + `trg_custodianship_custodian_guard`) + idempotent patch `12_…terminal_custody_patch.sql` (GDR-010 §2F, after the reference data; the `belongs_to` and `acquisition_method` columns are in `01_property.sql`/`02_asset.sql`, their former patches removed 2026-12-02) + idempotent reference-data patch (`seed/11_assets_property/01_…_patch.sql`: `PROPERTY`/`ASSET` id sequences, 7 master categories incl. `ACQUISITION_METHOD`, 38 values incl. the `DISPOSED`/`RETIRED` custodianship end reasons) |
 | 11h | Live refresh DDL — 1 table `live_change_marker` + sequence `live_change_seq` (`12_live_refresh/01_`, existence-gated) and the idempotent statement-level change-marker triggers on the watched tables (`02_live_change_triggers.sql`, `run_sql` every build; owner decision 2026-11-03). `live_change_marker` is excluded from `fn_audit_trigger()` (Phase 14) |
-| 11h2 | Programmes & Events DDL (Tier 8, SOL-MOD21-006 frozen 12-12-2026) — 11 tables (`16_programmes_events/01_`-`11_`) + Attendance's `event_attendance` (`10_attendance/06_`), BEFORE Finance because `financial_scope.event_pk` points at `event`; idempotent guards `16_programmes_events/13_` + `10_attendance/07_` and the reference-data patch `seed/16_programmes_events/01_` (EVT/VEN/ABD ids, participant types, 7 programme types). The 12th table, `event_registration` (`12_`), runs at the END of Phase 11i, after the Finance tables it points at. See `ddl/16_programmes_events/README.md` |
+| 11h2 | Programmes & Events DDL (Tier 8, SOL-MOD21-006 frozen 12-12-2026) — 9 tables (`16_programmes_events/01_`-`09_`) + Attendance's `event_attendance` (`10_attendance/06_`), BEFORE Finance because `financial_scope.event_pk` points at `event`; idempotent guards `16_programmes_events/13_` + `10_attendance/07_` and the reference-data patch `seed/16_programmes_events/01_` (EVT/VEN ids, participant types, 5 programme types). The 10th table, `event_registration` (`12_`), runs at the END of Phase 11i, after the Finance tables it points at. See `ddl/16_programmes_events/README.md` |
+| 11h3 | Governance meetings DDL (SOL-GOV-006 frozen 14-12-2026) — 6 tables (`08_governance/14_`-`19_`) + idempotent guards `08_governance/20_` + the GM / GMD number sequences `seed/08_governance/05_`; AFTER Programmes & Events (venue, UPBS event) and BEFORE Finance (the budget and the audit name their meeting + decision). See `ddl/08_governance/README.md` |
 | 11i | Finance DDL — 25 tables (`14_finance/` files `01`-`30`, existence-gated; see `ddl/14_finance/README.md`) + the idempotent Finance seed patches `seed/12_finance/01`-`08` (reference data, head templates, disbursement purposes, head approval flags, fund / scope type codes, Sinking Fund reimbursement, approval-rule matrix); the live-refresh trigger file is invoked at the END of this phase |
 | 11j | User Guide DDL — 3 tables `guide_topic`, `guide_step`, `guide_faq` (`15_guide/01_`-`03_`, existence-gated) and the English guide content (`seed/15_guide/*.sql`, one file per area, `run_sql` on EVERY build, `ON CONFLICT DO NOTHING` so an administrator's edits survive; owner request 2026-12-04). Runs after the live-refresh triggers (end of Phase 11i) and before Phase 12, so the writer grant and the Phase 14 audit trigger cover the three tables |
 | 12 | Grant `nss_db_writer` |
@@ -151,9 +152,9 @@ Depth/Seq# breakdown lives in their own module READMEs rather than being duplica
   `festival_master`/`festival_calendar_date`, and Phase 14's
   `system_event_log` (15th Foundation table) and `fn_audit_trigger()`
 
-**Total implemented: 121 tables** — 3 Bootstrap RBAC + 15 Foundation (12 reference/geography + 2 festival + `system_event_log`) +
-3 Organization (`organization` + `organization_reparent_request`/`organization_reparent_step`) + 2 Person + 6 Family + 17 Membership + 5 Authentication + 2 Administration + 10 Governance + 5 Correspondence + 5 Attendance (incl. Tier 8 `event_attendance`) + 7 Assets & Property + 1 Live refresh + 25 Finance (Tier 12, `ddl/14_finance/` files 01-30, Phase 11i; `ddl/14_finance/README.md`) + 3 User Guide (`ddl/15_guide/`, Phase 11j) + 12 Programmes & Events (Tier 8, `ddl/16_programmes_events/`, Phase 11h2)
-(`live_change_marker` is the live-refresh one; 2026-12-12: 3+15+3+2+6+17+5+2+10+5+5+7+1+25+3+12 = 121; it was 108 before Programmes & Events, 105 on 2026-12-02 before the guide tables). Of those, 11 are Tier 5 additions
+**Total implemented: 125 tables** — 3 Bootstrap RBAC + 15 Foundation (12 reference/geography + 2 festival + `system_event_log`) +
+3 Organization (`organization` + `organization_reparent_request`/`organization_reparent_step`) + 2 Person + 6 Family + 17 Membership + 5 Authentication + 2 Administration + 16 Governance (10 + 6 meeting tables, Phase 11h3) + 5 Correspondence + 5 Attendance (incl. Tier 8 `event_attendance`) + 7 Assets & Property + 1 Live refresh + 25 Finance (Tier 12, `ddl/14_finance/` files 01-30, Phase 11i; `ddl/14_finance/README.md`) + 3 User Guide (`ddl/15_guide/`, Phase 11j) + 10 Programmes & Events (Tier 8, `ddl/16_programmes_events/`, Phase 11h2)
+(`live_change_marker` is the live-refresh one; 2026-12-14: 3+15+3+2+6+17+5+2+16+5+5+7+1+25+3+10 = 125 - the two Advisory Board meeting tables left Programmes & Events and the six Governance meeting tables arrived, SOL-GOV-006; it was 121 on 2026-12-12, 108 before Programmes & Events, 105 on 2026-12-02 before the guide tables). Of those, 11 are Tier 5 additions
 (see the banner above), 3 more Foundation tables arrived on the same branch, 16+1 are Tier 6 (10 Governance + 5 Correspondence incl. `correspondence_approval_step` + 2 Membership) 4 are Tier 6 (Attendance) 7 are Assets & Property (Module #22, Tier 6) and 1 is the live-refresh marker; the v0.10.4
 baseline was 34.
 **Organization type/status moved to Foundation `master_data` — standalone tables retired.**
@@ -220,7 +221,7 @@ database/
 │   │                     password_reset_token, user_session (Tier 5) + GDR-009 legacy-member columns in `03_registration_claim.sql`
 │   │                     (idempotent `run_sql` patch, GDR-009: `is_legacy_member`/`darshak_is_legacy_member` + CHECKs)
 │   ├── 07_administration/ 2 tables: user_role, admin_scope (Tier 5)
-│   ├── 08_governance/    10 tables (bodies, assignments, elections, ballots) + `11_governance_immutability.sql`, `12_governance_seat_limits.sql`, `13_governance_nomination_refile_index.sql` (Tier 6)
+│   ├── 08_governance/    10 tables (bodies, assignments, elections, ballots) + `11_governance_immutability.sql`, `12_governance_seat_limits.sql`, `13_governance_nomination_refile_index.sql` (Tier 6) + 6 meeting tables `14`-`19` + `20_governance_meeting_guards.sql` (SOL-GOV-006, Phase 11h3)
 │   ├── 09_correspondence/ 5 tables (Tier 6)
 │   ├── 10_attendance/    4 tables: weekly_sangha_puja, weekly_sangha_puja_attendance, attendance_exception, attendance_review (Tier 6) + event_attendance (`06_`, Tier 8, built in Phase 11h2) + its guard `07_`
 │   └── 11_assets_property/ 7 tables (property, asset, custodianship, property_statutory_record, maintenance_record, property_document, asset_document) + `08_assets_property_guards.sql` (idempotent lifecycle/history triggers) + `09_asset_custodian_org_type_function.sql` (physical-organization custodian guard) + patches `10`/`11` (columns) and `12` (terminal custody) (Module #22, Tier 6)
@@ -228,7 +229,7 @@ database/
 │   ├── 13_audit_actor_fk/ `01_audit_actor_fk_patch.sql` — idempotent catalog-driven audit-actor FK patch, no table (Phase 13c)
 │   ├── 14_finance/       25 tables (files 01-30; Tier 12, Phase 11i; see its README)
 │   ├── 15_guide/         3 tables: guide_topic, guide_step, guide_faq (in-app User Guide, Phase 11j; see its README)
-│   └── 16_programmes_events/ 12 tables + `13_programmes_events_guards.sql` (Tier 8, Phase 11h2; `12_event_registration` after Finance; see its README)
+│   └── 16_programmes_events/ 10 tables (files 01-09, 12) + `13_programmes_events_guards.sql` (Tier 8, Phase 11h2; `12_event_registration` after Finance; see its README)
 ├── seed/
 │   ├── 00_bootstrap/     11 roles, 28 permissions, 166 role-permission mappings (+ patches 04, 05 = ASSET_VIEW/ASSET_MANAGE, 30/178, 06 = revoke of 4 withdrawn asset grants, 07 = Auditor Aadhaar revoke, 08-12 = Finance permissions and roles, 13 = EVENT_VIEW/EVENT_MANAGE/EVENT_CONFIGURE + 20 grants)
 │   ├── 01_foundation/    reference + bulk geography data (files 01-11b; `09_sakha_postal_codes.sql` runs in Phase 4)
@@ -237,11 +238,11 @@ database/
 │   ├── 04_admin/         one admin superuser, via scripts/bootstrap_admin.py (not plain psql)
 │   ├── 04_family/        no seed data (README only)
 │   ├── 05_membership/    no seed data (README only)
-│   ├── 08_governance/    8 body types, 10 positions, 3 NSS-wide bodies + Sakha Asana governing-body patch (Tier 6)
+│   ├── 08_governance/    8 body types, 10 positions, 3 NSS-wide bodies + Sakha Asana governing-body patch (Tier 6) + `05` meeting number sequences GM / GMD (Phase 11h3)
 │   ├── 11_assets_property/ idempotent reference-data patch only: `PROPERTY`/`ASSET` id sequences, 7 master categories, 38 master-data values (Module #22)
 │   ├── 12_finance/       idempotent Finance patches `01`-`08` (reference data, head templates, purposes, type codes, approval-rule matrix; Phase 11i)
 │   ├── 15_guide/         the English User Guide text, one idempotent `run_sql` file per area (Phase 11j; see its README)
-│   ├── 16_programmes_events/ idempotent reference-data patch `01` (EVT/VEN/ABD ids, participant types, 7 programme types; Phase 11h2)
+│   ├── 16_programmes_events/ idempotent reference-data patch `01` (EVT/VEN ids, participant types, 5 programme types; Phase 11h2)
 │   └── demo/             optional local-only demo seed (gitignored; RUN_DEMO_SEED)
 │                         (no seed folders for 06_authentication/07_administration)
 └── README.md             this file
@@ -275,7 +276,7 @@ There is no `database/migrations/` or `database/fixes/` folder.
 | Heritage | 4 | ⬜ NOT YET | — |
 
 Table counts for the implemented modules above are the actual counts of tables created by their
-DDL files (total 121 on 2026-12-12, with Programmes & Events). Family (6) and Membership (17) exceed the frozen SOL-ARCH-010 inventory
+DDL files (total 125 on 2026-12-14, with Programmes & Events and the Governance meetings). Family (6) and Membership (17) exceed the frozen SOL-ARCH-010 inventory
 figures used in earlier planning (3 and 9 respectively) — the implemented slice grew during
 design; this is a known SOL-ARCH-010 inventory drift to reconcile in a future governance pass,
 not a build error. Modules not listed above have frozen table counts but are further down the
@@ -391,7 +392,8 @@ Validates the build. **Does NOT execute any DDL or seed scripts** — run `02_bu
 | Family (6), Membership (17, incl. `credential_sequence_counter`, `sakha_local_number_counter`, `membership_change_request`, `membership_status_change_request`), `system_event_log` | Existence only (no seed data, no key-column or FK checks) |
 | Finance (25 tables, Module 10) | Existence of every Finance table (including `finance_year_closing`, `finance_year_audit`, `finance_transfer_approval_step`, `finance_approval_rule`, `finance_approval_rule_change`), key columns and FK-orphan checks for the newer ones; the initial year, `PAYMENT_METHOD` data and `FINANCE_*` permissions from the idempotent patches |
 | User Guide (3 tables, Phase 11j) | Existence, key columns, FK-orphan checks, every active guide topic has at least one step |
-| Programmes & Events (12 tables + `event_attendance`, Phase 11h2) | Existence, key columns (incl. `financial_scope.event_pk`), FK-orphan checks (incl. attendance on a day of the same event), the patch-delivered id sequences / participant types / Advisory Board meeting type / `EVENT_*` grants / guard triggers |
+| Programmes & Events (10 tables + `event_attendance`, Phase 11h2) | Existence, key columns (incl. `financial_scope.event_pk`), FK-orphan checks (incl. attendance on a day of the same event), the patch-delivered id sequences / participant types / no meeting type (§19) / `EVENT_*` grants / guard triggers |
+| Governance meetings (6 tables, Phase 11h3, SOL-GOV-006) | Existence, key columns (incl. the Finance meeting links), FK-orphan checks, a body meeting has its convening body, the `GM` / `GMD` sequences and the six guard triggers |
 | Governance (10 tables, Module 8) | Existence for all 10, plus 3 key columns and 3 FK-orphan checks in the `.sh` only (the `.ps1` has the table checks but not the key-column/FK checks); no seed minimums |
 | Correspondence (5 tables: `correspondence`, `correspondence_document`, `correspondence_finance_reference`, `correspondence_sequence_counter`, `correspondence_approval_step`) | Existence, key columns, FK-orphan checks, unique `correspondence.reference_number` (no seed). The `correspondence_finance_reference` -> `financial_transaction` FK is deliberately not checked (Finance not built) |
 

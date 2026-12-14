@@ -10,8 +10,8 @@ Two halves:
   AFTER the Finance tables, because it points at nss.financial_transaction; the live
   triggers after the last watched table); the CHECK lists match the frozen decisions;
   the guard's allowed status moves match §5.1/§5.2; the RBAC patch grants exactly the
-  §3 table; the reference-data patch seeds the seven programme types with the Advisory
-  Board organizing its meetings only; the validate scripts check every table; the
+  §3 table; the reference-data patch seeds the five programme types (no meeting type, the
+  Advisory Board organizes nothing - §19, 14-12-2026); the validate scripts check every table; the
   live feed lists the right tables (no attendance table, no read marker).
 
   DB (need a build with Phase 11h2): the tables, seeds and grants exist, and the
@@ -55,8 +55,6 @@ TABLE_FILES = [
     ("07_event_history.sql", "event_history"),
     ("08_event_attendance_marker.sql", "event_attendance_marker"),
     ("09_event_notice_seen.sql", "event_notice_seen"),
-    ("10_advisory_board_meeting.sql", "advisory_board_meeting"),
-    ("11_advisory_board_decision.sql", "advisory_board_decision"),
     ("12_event_registration.sql", "event_registration"),
 ]
 GUARDS = "13_programmes_events_guards.sql"
@@ -74,7 +72,7 @@ ALLOWED_MOVES = {
 HISTORY_ACTIONS = {"CREATED", "PUBLISHED", "STARTED", "RESCHEDULED", "CANCELLED", "COMPLETED", "CORRECTED", "COPIED"}
 REGISTRATION_STATUSES = {"REGISTERED", "PENDING_PAYMENT", "CONFIRMED", "CANCELLED"}
 PROGRAMME_TYPES = {"KISHOR_PUJA", "JANMOUTSABA", "SARADIYA_ALOCHANA_CHAKRA", "UPBS",
-                   "SPECIAL_EVENT", "ADVISORY_BOARD_MEETING"}          # Rasoutsaba not seeded (owner 13-12-2026)
+                   "SPECIAL_EVENT"}          # Rasoutsaba not seeded (owner 13-12-2026); no meeting type (§19, 14-12-2026)
 # SOL-MOD21-006 §3 grant table.
 GRANTS = {
     "NSS_ERP_ADMIN": {"EVENT_VIEW", "EVENT_MANAGE", "EVENT_CONFIGURE"},
@@ -166,7 +164,7 @@ def test_build_order(rel):
     live = _pos(text, "02_live_change_triggers.sql")
     assert event < scope, "the P&E core must be built before financial_scope (event_pk FK)"
     assert transaction < registration, "event_registration must be built after financial_transaction"
-    assert _pos(text, "11_advisory_board_decision.sql") < attendance < guards < att_guard, \
+    assert _pos(text, "09_event_notice_seen.sql") < attendance < guards < att_guard, \
         "event_attendance after the P&E tables; its guard after the P&E guards it reuses"
     assert registration < live, "the live triggers must run after the last watched table exists"
     assert _pos(text, "12_finance_permissions_revoke_patch.sql") < _pos(text, RBAC.name)
@@ -192,7 +190,7 @@ def test_validate_scripts_check_every_table(rel):
     for table in TABLES:
         assert re.search(rf"(?:check_table_exists|Check-TableExists) \"{table}\"", text), f"{rel} does not check {table}"
     for needle in ("financial_scope\" \"event_pk", "EVENT_PARTICIPANT_TYPE master_data present",
-                   "ADVISORY_BOARD_MEETING programme type present", "event guard triggers present"):
+                   "no programme type is a meeting or organized by the Advisory Board", "event guard triggers present"):
         assert needle in text, f"{rel}: missing '{needle}'"
 
 
@@ -223,8 +221,13 @@ def test_guard_allows_exactly_the_frozen_moves():
     assert "OLD.status IN ('COMPLETED', 'CANCELLED')" in guard      # final: no reopening (decision #4)
 
 
-def test_decision_statuses_are_open_and_done():
-    assert _check_values(_text(DDL / "11_advisory_board_decision.sql"), "chk_advisory_board_decision_status") == {"OPEN", "DONE"}
+def test_no_meeting_is_an_event():
+    """SOL-MOD21-006 §19 (owner 14-12-2026): meetings are Governance's; the Advisory Board organizes no event."""
+    assert not (DDL / "10_advisory_board_meeting.sql").exists() and not (DDL / "11_advisory_board_decision.sql").exists()
+    code = _code_only(_text(DDL / "01_programme_type.sql"))
+    assert "CHECK (NOT ('ADVISORY_BOARD' = ANY (allowed_organizer_type_codes)))" in code
+    assert "is_system" not in code and "ADVISORY_BOARD_MEETING" not in code
+    assert "advisory_board" not in _code_only(_text(DDL / GUARDS))
 
 
 def test_financial_scope_links_its_event_in_the_create_table():
@@ -245,19 +248,20 @@ def _seeded_types() -> set[str]:
     return set(re.findall(r"^\s+\('([A-Z_]+)', '", block, re.M))
 
 
-def test_six_programme_types_open_to_the_default_levels():
+def test_five_programme_types_open_to_the_default_levels():
     assert _seeded_types() == PROGRAMME_TYPES
     sql = _code_only(_text(SEED))
-    # the Sakha-like types come from the ONE SQL definition; only the meeting type takes the Advisory Board
+    # the Sakha-like types come from the ONE SQL definition; the Advisory Board organizes nothing (§19)
     assert "nss.fn_is_sakha_like_org_type(md.value_code)" in sql
-    assert "CASE WHEN v.code = 'ADVISORY_BOARD_MEETING' THEN ARRAY['ADVISORY_BOARD']::VARCHAR(50)[] ELSE o.codes END" in sql
+    assert "ADVISORY_BOARD" not in sql and "is_system" not in sql
     assert "'SAKHA_SANGHA'" not in sql
 
 
 def test_reference_patch_seeds_ids_and_participant_types():
     sql = _text(SEED)
-    for code, prefix in (("EVENT", "EVT"), ("EVENT_LOCATION", "VEN"), ("ADVISORY_BOARD_DECISION", "ABD")):
+    for code, prefix in (("EVENT", "EVT"), ("EVENT_LOCATION", "VEN")):
         assert re.search(rf"\('{code}',\s*'[^']+',\s*'{prefix}',\s*0,\s*0\)", sql), code
+    assert "ADVISORY_BOARD_DECISION" not in _code_only(sql)          # meeting numbers are Governance's (GM / GMD)
     assert set(re.findall(r"\('EVENT_PARTICIPANT_TYPE', '([A-Z_]+)'", sql)) == {"PARTICIPANT", "DELEGATE", "GUEST", "VOLUNTEER"}
     assert "festival" not in _code_only(sql).lower()          # answer E: no festivals seeded
     for stmt in ("id_sequence_master", "master_category", "master_data", "programme_type"):
@@ -362,7 +366,7 @@ def test_reference_data_and_grants_are_seeded(write_conn):
         cur.execute("SELECT programme_type_code FROM nss.programme_type WHERE is_active")
         assert PROGRAMME_TYPES <= {r[0] for r in cur.fetchall()}
         cur.execute("SELECT sequence_code, prefix FROM nss.id_sequence_master WHERE sequence_code IN ('EVENT','EVENT_LOCATION','ADVISORY_BOARD_DECISION')")
-        assert dict(cur.fetchall()) == {"EVENT": "EVT", "EVENT_LOCATION": "VEN", "ADVISORY_BOARD_DECISION": "ABD"}
+        assert dict(cur.fetchall()) == {"EVENT": "EVT", "EVENT_LOCATION": "VEN"}
         cur.execute("""SELECT md.value_code FROM nss.master_data md JOIN nss.master_category mc USING (master_category_pk)
                        WHERE mc.category_code = 'EVENT_PARTICIPANT_TYPE' AND md.is_active""")
         assert {"PARTICIPANT", "DELEGATE", "GUEST", "VOLUNTEER"} <= {r[0] for r in cur.fetchall()}
@@ -381,8 +385,8 @@ def test_guard_triggers_exist(write_conn):
     with write_conn.cursor() as cur:
         cur.execute("""SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname IN
                        ('trg_event_guard','trg_event_history_append_only','trg_event_session_day_guard',
-                        'trg_advisory_board_meeting_guard','trg_event_attendance_day_guard')""")
-        assert len(cur.fetchall()) == 5
+                        'trg_event_attendance_day_guard')""")
+        assert len(cur.fetchall()) == 4
 
 
 @db
@@ -501,19 +505,14 @@ def test_registration_rules(write_conn):
 
 @db
 @pytest.mark.integration
-def test_minutes_only_on_advisory_board_meetings(write_conn):
-    with _savepoint(write_conn) as cur:
-        ev = _fixture(cur)["event"]
-        _expect(cur, psycopg2.errors.CheckViolation, "INSERT INTO nss.advisory_board_meeting (event_pk) VALUES (%s)", (ev,))
-
-
-@db
-@pytest.mark.integration
-def test_the_advisory_board_organizes_its_meetings_only(write_conn):
+def test_the_advisory_board_organizes_no_event(write_conn):
     with _savepoint(write_conn) as cur:
         _expect(cur, psycopg2.errors.CheckViolation,
                 "INSERT INTO nss.programme_type (programme_type_code, programme_type_name, allowed_organizer_type_codes) "
                 "VALUES ('TEST_TYPE_X', 'X', ARRAY['KENDRA','ADVISORY_BOARD'])")
+        _expect(cur, psycopg2.errors.CheckViolation,
+                "INSERT INTO nss.programme_type (programme_type_code, programme_type_name, allowed_organizer_type_codes) "
+                "VALUES ('TEST_TYPE_Y', 'Y', ARRAY['ADVISORY_BOARD'])")
 
 
 @db

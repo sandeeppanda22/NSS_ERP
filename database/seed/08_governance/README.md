@@ -20,6 +20,7 @@ seed is skipped — see `database/scripts/README.md`). Order matters: `01` and `
 | `02_position_master.sql` | 10 positions: `PRESIDENT`, `VICE_PRESIDENT`, `PARICHALAK`, `SECRETARY`, `ASSISTANT_SECRETARY`, `JOINT_SECRETARY`, `TREASURER`, `CASHIER`, `MUKHYA_PUJAKA`, `MEMBER` |
 | `03_body_master.sql` | 3 NSS-wide singleton bodies with `organization_pk = NULL`: `KENDRA_GB` (Kendra Governing Body), `ADVISORY_BOARD`, `KENDRA_MAHILA_PM` (central Mahila Parichalana Mandali) |
 | `04_sakha_asana_governing_body_patch.sql` | Idempotent patch (`run_sql`, 2026-10-30): one empty `SAKHA_GOVERNING_BODY` shell per ACTIVE `SAKHA_ASANA` organization that has none — a Sakha Asana has its own Governing Body and President like a Sakha Sangha (the seed above shells `SAKHA_SANGHA` only and is existence-gated) |
+| `05_governance_meeting_reference_data_patch.sql` | Idempotent patch (`run_sql`, every build, Phase 11h3, 2026-12-14, SOL-GOV-006): the `id_sequence_master` rows `GOVERNANCE_MEETING` (`GM<n>`) and `GOVERNANCE_MEETING_DECISION` (`GMD<n>`), unpadded, `ON CONFLICT DO NOTHING` (a re-run never resets a counter). The numbers are made by `next_id()`; nobody types them (owner 14-12-2026) |
 
 ## Notes
 

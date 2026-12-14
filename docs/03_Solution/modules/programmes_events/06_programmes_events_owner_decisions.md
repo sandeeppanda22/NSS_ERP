@@ -457,3 +457,22 @@ Recorded on the owner's instruction. Overrides decision #6 and §4 where they di
 
    It may be changed, within the admin's scope, while the event is a draft. When the scope names no single organization
    that the type allows, the admin chooses.
+
+# 19. Addendum — meetings leave Programmes & Events (owner 14-12-2026)
+
+Recorded on the owner's instruction ("an Advisory Board meeting is a meeting, not an event"). Overrides decision #11,
+§11 and §18 items 3-5 where they mention the meeting. The meeting rules themselves are in Governance:
+`docs/03_Solution/modules/governance/06_governance_meetings_owner_decisions.md` (SOL-GOV-006, FROZEN 14-12-2026).
+
+1. **An event is never a meeting.** The `ADVISORY_BOARD_MEETING` programme type is removed from the seed. The seeded
+   types are Kishor Puja, Janmoutsaba, Saradiya Alochana Chakra, UPBS and Special Event.
+2. **The meeting tables leave this module.** `advisory_board_meeting` and `advisory_board_decision` are removed from
+   `ddl/16_programmes_events/`; Governance's meeting tables take their place, for every body, the combined meeting and
+   the General Body. Full rebuild.
+3. **Removed from the events API and screens:** the minutes and decisions endpoints, `can_see_minutes`, the admin
+   "Minutes & decisions" section and the member "Decisions assigned to me" view (it moves to the member's Governance /
+   Advisory Board tab, for body members only).
+4. **The Advisory Board is never an organizer** (§18 item 3 stands); with its meeting type gone it organizes no event.
+5. **UPBS and the General Body.** The Bye-Law holds the General Body "at the time of Utkal Pradeshik Bhakta Sammilani"
+   (REF-003-E[b]), so a General Body meeting is linked to that year's UPBS event (SOL-GOV-006 rule M-15). The event
+   itself is unchanged.

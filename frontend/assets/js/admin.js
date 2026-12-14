@@ -166,8 +166,6 @@ const LIVE_TABLE_TABS = {
     event_session: ["evtEvents"],
     event_history: ["evtEvents"],
     event_registration: ["evtEvents"],
-    advisory_board_meeting: ["evtEvents"],
-    advisory_board_decision: ["evtEvents"],
     // ── Batch 2 ──
     // Users tab + user detail. user_account's login churn (last_login_at, failed-login
     // counters, locked_until) never bumps its marker (ignored-column trigger), so a login

@@ -92,7 +92,10 @@ DECLARE
         -- Programmes & Events (Tier 8). Withheld: event_notice_seen (a member's own read marker) and, like every
         -- attendance table, event_attendance / event_attendance_marker (high-churn marking).
         'programme_type', 'event_location', 'event', 'event_participant_type', 'event_day', 'event_session',
-        'event_history', 'event_registration', 'advisory_board_meeting', 'advisory_board_decision',
+        'event_history', 'event_registration',
+        -- Governance meetings (SOL-GOV-006). Withheld: governance_meeting_notice_seen (a member's own read marker)
+        -- and governance_meeting_attendance (attendance, marked through its own live register).
+        'governance_meeting', 'governance_meeting_body', 'governance_meeting_decision', 'governance_meeting_history',
         -- Member dashboard "Pending Items"
         'organization_reparent_request', 'organization_reparent_step',
         -- Batch 2 - Users tab + user detail (roles, admin scope). user_account: login churn ignored.

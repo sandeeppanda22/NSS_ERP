@@ -31,6 +31,10 @@
 # BEFORE Finance) and event_registration (after the Finance tables), + the EVENT_* permissions patch (Phase 0):
 # 121 tables. Mirrored from 02_build.sh, same order. Needs a FULL rebuild (financial_scope gains event_pk).
 #
+# Governance meetings (2026-12-14, SOL-GOV-006): Phase 11h3 (6 tables, after Programmes & Events and BEFORE Finance);
+# the two Advisory Board meeting tables leave Programmes & Events (SOL-MOD21-006 §19); finance_budget /
+# finance_year_audit name their meeting + decision: 125 tables. Mirrored from 02_build.sh, same order. FULL rebuild.
+#
 # Existence-gated bootstrap (Version 3.0, 2026-10-05) —
 # "only genuinely new tables are ever created or seeded; a
 # table that already exists is never dropped, re-created, or
@@ -175,7 +179,7 @@
 #
 # Keep phase order in sync with database/scripts/02_build.sh
 # if it changes. Verified identical on 2026-11-09: every DDL/seed/patch file
-# below is run in the same order as 02_build.sh (121 tables at 2026-12-12; Phase 11h2 Programmes & Events and Phase 11i Finance added; Phase 11g
+# below is run in the same order as 02_build.sh (125 tables at 2026-12-14; Phase 11h3 Governance meetings, Phase 11h2 Programmes & Events and Phase 11i Finance added; Phase 11g
 # Assets & Property + the ASSET_* permissions patch added 2026-11-02; Phase 11h
 # live-refresh change marker added 2026-11-03; Phase 13c audit-actor FK patch;
 # the Aadhaar audit-trigger redaction ships inside the audit trigger file, which
@@ -606,7 +610,7 @@ echo "--- Phase 11h: Live refresh — DDL (1 table: live_change_marker + idempot
 run_ddl "live_change_marker" "live_change_marker" "${DDL_BASE}/12_live_refresh/01_live_change_marker.sql"
 
 echo ""
-echo "--- Phase 11h2: Programmes & Events — DDL (11 tables + event_attendance, BEFORE Finance; event_registration after the Finance tables) ---"
+echo "--- Phase 11h2: Programmes & Events — DDL (9 tables + event_attendance, BEFORE Finance; event_registration after the Finance tables) ---"
 run_ddl "programme_type" "programme_type" "${DDL_BASE}/16_programmes_events/01_programme_type.sql"
 run_ddl "event_location" "event_location" "${DDL_BASE}/16_programmes_events/02_event_location.sql"
 run_ddl "event" "event" "${DDL_BASE}/16_programmes_events/03_event.sql"
@@ -616,13 +620,22 @@ run_ddl "event_session" "event_session" "${DDL_BASE}/16_programmes_events/06_eve
 run_ddl "event_history" "event_history" "${DDL_BASE}/16_programmes_events/07_event_history.sql"
 run_ddl "event_attendance_marker" "event_attendance_marker" "${DDL_BASE}/16_programmes_events/08_event_attendance_marker.sql"
 run_ddl "event_notice_seen" "event_notice_seen" "${DDL_BASE}/16_programmes_events/09_event_notice_seen.sql"
-run_ddl "advisory_board_meeting" "advisory_board_meeting" "${DDL_BASE}/16_programmes_events/10_advisory_board_meeting.sql"
-run_ddl "advisory_board_decision" "advisory_board_decision" "${DDL_BASE}/16_programmes_events/11_advisory_board_decision.sql"
 run_ddl "event_attendance" "event_attendance" "${DDL_BASE}/10_attendance/06_event_attendance.sql"
 run_sql "programmes_events_guards" "${DDL_BASE}/16_programmes_events/13_programmes_events_guards.sql"
 # After the P&E guards: it reuses their nss.fn_event_day_matches_event().
 run_sql "event_attendance_guard" "${DDL_BASE}/10_attendance/07_event_attendance_guard.sql"
 run_sql "programmes_events reference data patch" "${SEED_BASE}/16_programmes_events/01_programmes_events_reference_data_patch.sql"
+
+echo ""
+echo "--- Phase 11h3: Governance meetings — DDL (6 tables, SOL-GOV-006; after Programmes & Events, BEFORE Finance) ---"
+run_ddl "governance_meeting" "governance_meeting" "${DDL_BASE}/08_governance/14_governance_meeting.sql"
+run_ddl "governance_meeting_body" "governance_meeting_body" "${DDL_BASE}/08_governance/15_governance_meeting_body.sql"
+run_ddl "governance_meeting_attendance" "governance_meeting_attendance" "${DDL_BASE}/08_governance/16_governance_meeting_attendance.sql"
+run_ddl "governance_meeting_decision" "governance_meeting_decision" "${DDL_BASE}/08_governance/17_governance_meeting_decision.sql"
+run_ddl "governance_meeting_history" "governance_meeting_history" "${DDL_BASE}/08_governance/18_governance_meeting_history.sql"
+run_ddl "governance_meeting_notice_seen" "governance_meeting_notice_seen" "${DDL_BASE}/08_governance/19_governance_meeting_notice_seen.sql"
+run_sql "governance_meeting_guards" "${DDL_BASE}/08_governance/20_governance_meeting_guards.sql"
+run_sql "governance meeting reference data patch" "${SEED_BASE}/08_governance/05_governance_meeting_reference_data_patch.sql"
 
 echo ""
 echo "--- Phase 11i: Finance — DDL (25 tables, Tier 12; the first: financial_year, financial_scope, fund_master, financial_transaction, financial_receipt, financial_payment, financial_transfer) ---"

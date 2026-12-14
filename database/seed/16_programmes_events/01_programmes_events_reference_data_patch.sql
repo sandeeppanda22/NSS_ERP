@@ -2,11 +2,13 @@
 -- NSS ERP
 -- Module: Programmes & Events (Module #21, Tier 8)
 -- File: 01_programmes_events_reference_data_patch.sql (idempotent patch)
--- Version: 1.1 (2026-12-13: owner - organizer levels are configurable, none fixed now; Zilla / Anchalika added to the default;
---          Rasoutsaba not seeded; SOL-MOD21-006 §18)
+-- Version: 1.2 (2026-12-14: owner - a meeting is not an event, SOL-MOD21-006 §19: no Advisory Board Meeting type, no
+--          ABD sequence; meetings and their numbers are Governance's, seed/08_governance/05)
+-- Earlier: 1.1 (2026-12-13: owner - organizer levels are configurable, none fixed now; Zilla / Anchalika added to the
+--          default; Rasoutsaba not seeded; SOL-MOD21-006 §18)
 -- Authority: docs/03_Solution/modules/programmes_events/
---            06_programmes_events_owner_decisions.md (SOL-MOD21-006 §4, §6, §18,
---            decisions #8 / #12, answer E; FROZEN 12-12-2026); BR-003, BR-099.
+--            06_programmes_events_owner_decisions.md (SOL-MOD21-006 §4, §6, §18, §19,
+--            decision #8, answer E; FROZEN 12-12-2026); BR-003, BR-099.
 -- =====================================================
 -- The Foundation seeds are existence-gated, so this module carries its OWN
 -- reference data here, applied with run_sql / Invoke-Sql on every build after
@@ -14,13 +16,11 @@
 -- a value or programme type an admin has since renamed or switched off).
 --
 -- Adds:
---   id_sequence_master   EVENT (EVT1, EVT2 ...), EVENT_LOCATION (VEN1 ...),
---                        ADVISORY_BOARD_DECISION (ABD1 ...) - unpadded.
+--   id_sequence_master   EVENT (EVT1, EVT2 ...), EVENT_LOCATION (VEN1 ...) - unpadded.
 --   master_category      EVENT_PARTICIPANT_TYPE
 --   master_data          PARTICIPANT, DELEGATE, GUEST, VOLUNTEER (admin-extendable)
---   programme_type       Kishor Puja, Janmoutsaba, Saradiya Alochana Chakra, UPBS (BR-003),
---                        Special Event (BR-099) and Advisory Board Meeting (system type,
---                        the Advisory Board organization only). Rasoutsaba is NOT seeded
+--   programme_type       Kishor Puja, Janmoutsaba, Saradiya Alochana Chakra, UPBS (BR-003)
+--                        and Special Event (BR-099). Rasoutsaba is NOT seeded
 --                        (owner 13-12-2026); admins add it as a programme type when needed.
 --                        Owner 13-12-2026 (§18): which LEVEL may organize a type is set by
 --                        the programme-type administrators later; none is fixed now, so
@@ -34,9 +34,8 @@
 INSERT INTO nss.id_sequence_master
     (sequence_code, sequence_name, prefix, current_value, padding_length)
 VALUES
-    ('EVENT',                   'Event ID',                   'EVT', 0, 0),
-    ('EVENT_LOCATION',          'Venue ID',                   'VEN', 0, 0),
-    ('ADVISORY_BOARD_DECISION', 'Advisory Board Decision ID', 'ABD', 0, 0)
+    ('EVENT',          'Event ID', 'EVT', 0, 0),
+    ('EVENT_LOCATION', 'Venue ID', 'VEN', 0, 0)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO nss.master_category (category_code, category_name, description, display_order)
@@ -59,7 +58,7 @@ ON CONFLICT (master_category_pk, value_code) DO NOTHING;
 
 -- Default organizers (§18): the Kendra, every Sakha-like type (from the ONE SQL definition nss.fn_is_sakha_like_org_type() -
 -- never a hard-coded Sakha literal, tests/api/test_sakha_asana_parity.py), the Anchalika / Zilla Sangha, the Patha Chakra and
--- the (central) Mahila Sangha. ADVISORY_BOARD_MEETING alone takes the Advisory Board organization (never offered as a choice).
+-- the (central) Mahila Sangha. The Advisory Board organizes no event (§18 item 3, §19).
 WITH organizers AS (
     SELECT ARRAY['KENDRA']::VARCHAR(50)[]
            || ARRAY(SELECT md.value_code::VARCHAR(50)
@@ -69,18 +68,14 @@ WITH organizers AS (
            || ARRAY['ANCHALIKA_SANGHA', 'ZILLA_SANGHA', 'PATHA_CHAKRA', 'MAHILA_SANGHA']::VARCHAR(50)[] AS codes
 )
 INSERT INTO nss.programme_type
-    (programme_type_code, programme_type_name, description, allowed_organizer_type_codes, is_annual, is_system)
-SELECT v.code, v.name, v.description,
-       CASE WHEN v.code = 'ADVISORY_BOARD_MEETING' THEN ARRAY['ADVISORY_BOARD']::VARCHAR(50)[] ELSE o.codes END,
-       v.is_annual, v.code = 'ADVISORY_BOARD_MEETING'
+    (programme_type_code, programme_type_name, description, allowed_organizer_type_codes, is_annual)
+SELECT v.code, v.name, v.description, o.codes, v.is_annual
   FROM (VALUES
     ('KISHOR_PUJA', 'Kishor Puja', 'Kishor Puja (BR-003).', TRUE),
     ('JANMOUTSABA', 'Janmoutsaba', 'Janmoutsaba (BR-003).', TRUE),
     ('SARADIYA_ALOCHANA_CHAKRA', 'Saradiya Alochana Chakra', 'Saradiya Alochana Chakra (BR-003).', TRUE),
     ('UPBS', 'UPBS', 'UPBS (BR-003). Its own extension (sessions mapping, BR-018/020/021) comes in a later tier.', TRUE),
-    ('SPECIAL_EVENT', 'Special Event', 'A one-off event that is not a recurring programme (BR-099).', FALSE),
-    ('ADVISORY_BOARD_MEETING', 'Advisory Board Meeting',
-     'A meeting of the Advisory Board, with its minutes and decisions (SOL-MOD21-006 decision #12). Organized by the Advisory Board organization only.', FALSE)
+    ('SPECIAL_EVENT', 'Special Event', 'A one-off event that is not a recurring programme (BR-099).', FALSE)
   ) AS v (code, name, description, is_annual)
  CROSS JOIN organizers o
 ON CONFLICT (programme_type_code) DO NOTHING;

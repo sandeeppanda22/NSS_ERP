@@ -387,7 +387,6 @@ const LIVE_TABLE_TABS = {
     event_session: ["events"],
     event_location: ["events"],
     event_participant_type: ["events"],
-    advisory_board_decision: ["events"],
 };
 // LIVE_TABLE_TABS:end
 
