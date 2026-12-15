@@ -27,6 +27,7 @@
     <script src="/assets/js/attendance-register.js"></script>
     <script src="/assets/js/event-register.js"></script>
     <script src="/assets/js/events-member.js"></script>
+    <script src="/assets/js/governance-meetings.js"></script>
     <script src="/assets/js/live-refresh.js"></script>
     <script src="/assets/js/org-dashboard.js"></script>
     <style>
@@ -904,6 +905,16 @@
                 </svg>
                 Governance
                 <span class="count-badge" x-show="myPendingActingApprovalsCount() > 0" x-text="myPendingActingApprovalsCount()"></span>
+                <span class="count-badge" x-show="gmUnseen > 0" x-text="gmUnseen" title="Meeting notices you have not seen"></span>
+            </a>
+
+            <!-- Advisory Board MEMBERS (not admins) reach the Advisory Board tab for their Board's meetings and decisions (SOL-GOV-006
+                 M-12); Advisory Board admins have their own entry under Dashboards below. -->
+            <a class="nav-item" :class="{ active: tab === 'advisoryBoard' }" x-show="gmOnAdvisoryBoard && !canViewAdvisoryBoardDashboard" @click="switchTab('advisoryBoard')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                </svg>
+                Advisory Board
             </a>
 
             <a class="nav-item" :class="{ active: tab === 'pranami' }" @click="switchTab('pranami')">
@@ -3849,13 +3860,13 @@
                     </div>
 
                     <!-- ═══ Advisory Board Dashboard ═══
-                         Data: GET /api/v1/governance/advisory-board/dashboard (adbDash).
-                         TODO (owner has not specified them yet): Advisory Board
-                         meetings and decisions do not exist in the system — nothing
-                         is rendered or stubbed for them here. -->
+                         Data: GET /api/v1/governance/advisory-board/dashboard (adbDash) - Advisory Board admins and the
+                         NSS-wide admins only. Advisory Board MEMBERS also reach this tab for their Board's meetings and the
+                         decisions assigned to them (SOL-GOV-006 M-12): the shared meetings block below the Governance tab. -->
                     <div x-show="tab === 'advisoryBoard'" x-cloak>
                         <h1 class="text-2xl font-bold mb-1">Advisory Board</h1>
-                        <p class="text-sm text-base-content/60 mb-6">Sakha representatives, vacancies, office bearers and acting cover.</p>
+                        <p class="text-sm text-base-content/60 mb-6" x-text="canViewAdvisoryBoardDashboard ? 'Sakha representatives, vacancies, office bearers and acting cover.' : 'Your Board\'s meetings and the decisions assigned to you.'"></p>
+                        <div x-show="canViewAdvisoryBoardDashboard">
 
                         <div class="flex" style="align-items: center; justify-content: center; padding: 3rem 0;" x-show="adbDash.loading && !adbDash.loaded">
                             <div class="spinner"></div>
@@ -3963,6 +3974,7 @@
                                 </div></div>
                             </div>
                         </template>
+                        </div>
                     </div>
 
                     <!-- ═══ Governance Tab ═══ -->
@@ -4544,10 +4556,476 @@
                         </template>
                     </div>
 
+                    <!-- ═══ Governance meetings (SOL-GOV-006) ═══
+                         On the Governance tab (meetings of the member's bodies, decisions assigned to me, notices) and, for Advisory Board
+                         members, on the Advisory Board tab (M-12). The block between MEETINGS:begin and MEETINGS:end is the SAME in admin.html
+                         (tests/ui/test_ui_governance_meetings.py compares the two copies). Logic: governance-meetings.js. -->
+                    <div x-show="gmTabShown" class="mb-8">
+                    <!-- MEETINGS:begin -->
+                    <div x-show="gmShowBlock">
+                        <div class="data-card">
+                            <div class="flex" style="gap:0.5rem; flex-wrap:wrap; padding:0.75rem 1.25rem; align-items:center;">
+                                <h2 class="data-card-title" style="margin-right:auto;" x-text="gmPlace === 'advisory' ? 'Advisory Board meetings' : 'Meetings'"></h2>
+                                <button class="btn-action" :class="{ primary: gmView === 'list' || gmView === 'meeting' }" @click="gmShow('list')">Meetings</button>
+                                <button class="btn-action" x-show="gmOnDashboard && gmSitsOnBody" :class="{ primary: gmView === 'decisions' }" @click="gmShow('decisions')">Decisions assigned to me</button>
+                                <button class="btn-action" x-show="gmOnDashboard" :class="{ primary: gmView === 'notices' }" @click="gmShow('notices')">
+                                    Notices <span class="count-badge" x-show="gmUnseenHere() > 0" x-text="gmUnseenHere()"></span>
+                                </button>
+                                <button class="btn-action primary" x-show="gmCanSchedule && gmView === 'list' && !gmForm.show" @click="gmOpenSchedule()">+ Schedule a meeting</button>
+                            </div>
+                        </div>
+                        <div class="alert-msg alert-success" x-show="gmNote" x-text="gmNote" style="margin: 0 0 0.75rem;"></div>
+                        <div class="alert-msg alert-error" x-show="gmError" x-text="gmError" style="margin: 0 0 0.75rem;"></div>
+
+                        <!-- Schedule a meeting (the convening body's seated Secretary, M-1) -->
+                        <div class="data-card" x-show="gmForm.show && gmView === 'list'">
+                            <div class="data-card-header"><h2 class="data-card-title">Schedule a meeting</h2></div>
+                            <div class="data-card-body">
+                                <p class="form-hint">You can call the meetings of the bodies where you are the Secretary. The members get an in-app notice. The meeting number is given automatically.</p>
+                                <div class="form-group">
+                                    <label class="form-label">Meeting of</label>
+                                    <select class="nss-select" x-model="gmForm.choice">
+                                        <option value="">Choose…</option>
+                                        <template x-for="c in gmScheduleChoices" :key="c.value"><option :value="c.value" x-text="c.label"></option></template>
+                                    </select>
+                                </div>
+                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                    <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" x-model="gmForm.meeting_date"></div>
+                                    <div class="form-group"><label class="form-label">Starts at (optional)</label><input type="time" class="form-input" x-model="gmForm.start_time"></div>
+                                    <div class="form-group"><label class="form-label">Ends at (optional)</label><input type="time" class="form-input" x-model="gmForm.end_time"></div>
+                                </div>
+                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                    <div class="form-group" x-show="gmVenues.length > 0">
+                                        <label class="form-label">Venue (optional)</label>
+                                        <select class="nss-select" x-model="gmForm.event_location_pk">
+                                            <option value="">Not from the list</option>
+                                            <template x-for="v in gmVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="flex:1; min-width:16rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="gmForm.place_text" placeholder="Where the meeting is held"></div>
+                                </div>
+                                <div class="form-group typeahead-wrap" x-show="gmFormKind === 'GENERAL_BODY'">
+                                    <label class="form-label">The year's Utkal Pradeshik Bhakta Sammilani (optional)</label>
+                                    <input type="text" class="form-input" x-model="gmForm.upbs.query" @input="gmUpbsInput(gmForm.upbs)" placeholder="Search the event by name…" autocomplete="off">
+                                    <div class="typeahead-menu" x-show="gmForm.upbs.results.length > 0">
+                                        <template x-for="e in gmForm.upbs.results" :key="e.event_pk">
+                                            <div class="typeahead-item" @click="gmUpbsPick(gmForm.upbs, e)"><span x-text="e.event_name"></span><span class="meta" x-text="e.event_id + ' · ' + gmDate(e.start_date)"></span></div>
+                                        </template>
+                                    </div>
+                                    <p class="form-hint">The Bye-Law holds the General Body at the time of the Sammilani (REF-003-E[b]).</p>
+                                </div>
+                                <div class="form-group"><label class="form-label">Agenda (optional)</label><textarea class="form-input" rows="5" maxlength="20000" x-model="gmForm.agenda"></textarea></div>
+                                <div class="alert-msg alert-error" x-show="gmForm.error" x-text="gmForm.error"></div>
+                                <div class="flex" style="gap:0.6rem; margin-top:0.5rem;">
+                                    <button class="btn-action primary" :disabled="gmForm.saving" @click="gmSubmitSchedule()" x-text="gmForm.saving ? 'Saving…' : 'Schedule and notify the members'"></button>
+                                    <button class="btn-action" :disabled="gmForm.saving" @click="gmForm.show = false">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- The list (an administrator outside the body sees the date, status and attendance count only, M-8a) -->
+                        <div class="data-card" x-show="gmView === 'list'">
+                            <div class="dir-toolbar" style="padding:0.75rem 1.25rem;">
+                                <div class="form-group">
+                                    <label class="form-label">Body</label>
+                                    <select class="nss-select" x-model="gmFilter.body_master_pk">
+                                        <option value="">All</option>
+                                        <template x-for="o in gmBodyOptions" :key="o.value"><option :value="o.value" x-text="o.label"></option></template>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Status</label>
+                                    <select class="nss-select" x-model="gmFilter.status">
+                                        <option value="">All</option>
+                                        <template x-for="s in ((gmRef && gmRef.statuses) || [])" :key="s"><option :value="s" x-text="gmStatusLabel(s)"></option></template>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Kind</label>
+                                    <select class="nss-select" x-model="gmFilter.meeting_kind">
+                                        <option value="">All</option>
+                                        <template x-for="k in ((gmRef && gmRef.kinds) || [])" :key="k"><option :value="k" x-text="NSS.meetingKindLabel(k)"></option></template>
+                                    </select>
+                                </div>
+                                <div class="form-group"><label class="form-label">From</label><input type="date" class="form-input" x-model="gmFilter.date_from"></div>
+                                <div class="form-group"><label class="form-label">To</label><input type="date" class="form-input" x-model="gmFilter.date_to"></div>
+                                <div class="form-group" style="align-self:end;">
+                                    <button class="btn-action primary" @click="gmApplyFilters()">Apply</button>
+                                    <button class="btn-action" @click="gmClearFilters()">Clear</button>
+                                </div>
+                            </div>
+                            <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="gmLoading"><div class="spinner"></div></div>
+                            <div style="padding: 0 1.25rem 1rem; overflow-x:auto;" x-show="!gmLoading">
+                                <p x-show="gmRows.length === 0" style="color:#6b7280;">No meeting to show.</p>
+                                <table class="table table-sm" x-show="gmRows.length > 0">
+                                    <thead><tr>
+                                        <th style="cursor:pointer;" @click="gmSortBy('meeting_id')" x-text="'No.' + gmSortMark('meeting_id')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('title')" x-text="'Meeting' + gmSortMark('title')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('meeting_date')" x-text="'Date' + gmSortMark('meeting_date')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('status')" x-text="'Status' + gmSortMark('status')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('attendance_count')" x-text="'Present' + gmSortMark('attendance_count')"></th>
+                                    </tr></thead>
+                                    <tbody>
+                                        <template x-for="m in gmRows" :key="m.governance_meeting_pk">
+                                            <tr style="cursor:pointer;" @click="gmOpen(m.governance_meeting_pk)">
+                                                <td class="mono" x-text="m.meeting_id"></td>
+                                                <td><span x-text="m.title"></span>
+                                                    <div class="form-hint" x-show="m.full_view && m.place" x-text="m.place"></div>
+                                                    <div class="form-hint" x-show="!m.full_view">Not a member of this body: date, status and attendance count only.</div></td>
+                                                <td><span x-text="gmDate(m.meeting_date)"></span> <span class="form-hint" x-text="gmTime(m)"></span></td>
+                                                <td><span class="badge badge-xs" :class="gmStatusBadge(m.status)" x-text="gmStatusLabel(m.status)"></span></td>
+                                                <td x-text="m.attendance_count"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- One meeting -->
+                        <div x-show="gmView === 'meeting'">
+                            <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="gmDetailLoading"><div class="spinner"></div></div>
+                            <div class="alert-msg alert-error" x-show="gmDetailError" x-text="gmDetailError"></div>
+                            <template x-if="gmSelected && !gmDetailLoading">
+                                <div>
+                                    <div class="data-card">
+                                        <div class="data-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                                            <div style="margin-right:auto;">
+                                                <h2 class="data-card-title"><span class="mono" x-text="gmSelected.meeting_id"></span> · <span x-text="gmSelected.title"></span></h2>
+                                                <div class="form-hint" x-text="gmBodiesText(gmSelected)"></div>
+                                            </div>
+                                            <span class="badge badge-xs" :class="gmStatusBadge(gmSelected.status)" x-text="gmStatusLabel(gmSelected.status)"></span>
+                                            <button class="btn-action" @click="gmBack()">Back to the list</button>
+                                        </div>
+                                        <div class="data-card-body">
+                                            <p class="form-hint" x-show="!gmFull">You are not a member of this body: you see the date, the status and how many attended. The agenda, minutes, decisions and who attended are for its members only.</p>
+                                            <div class="data-row"><span class="data-label">Date</span><span class="data-value"><span x-text="gmDate(gmSelected.meeting_date)"></span> <span x-show="gmFull" x-text="gmTime(gmSelected)"></span></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.place"><span class="data-label">Place</span><span class="data-value" x-text="gmSelected.place"></span></div>
+                                            <div class="data-row" x-show="gmSelected.organization_name"><span class="data-label">Sangha</span><span class="data-value" x-text="gmSelected.organization_name"></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.event_id"><span class="data-label">Held at</span><span class="data-value" x-text="(gmSelected.event_name || '') + ' (' + gmSelected.event_id + ')'"></span></div>
+                                            <div class="data-row"><span class="data-label">Present</span><span class="data-value" x-text="gmSelected.attendance_count"></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.presiding"><span class="data-label">Presides</span><span class="data-value"><span x-text="gmSelected.presiding && gmSelected.presiding.who"></span> <span class="form-hint" x-text="gmSelected.presiding ? '(' + gmSelected.presiding.basis + ')' : ''"></span></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.quorum"><span class="data-label">Quorum</span>
+                                                <span class="data-value" x-text="gmSelected.quorum ? (gmSelected.quorum.present + ' present of ' + gmSelected.quorum.needed + ' needed - ' + (gmSelected.quorum.met ? 'quorum present' : 'quorum not present')) : ''"></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.frequency"><span class="data-label">This financial year</span>
+                                                <span class="data-value" x-text="gmSelected.frequency ? (gmSelected.frequency.held + ' held of at least ' + gmSelected.frequency.minimum + ' (' + gmDate(gmSelected.frequency.year_start) + ' – ' + gmDate(gmSelected.frequency.year_end) + ')') : ''"></span></div>
+                                            <div class="data-row" x-show="gmSelected.cancellation_reason"><span class="data-label">Why cancelled</span><span class="data-value" x-text="gmSelected.cancellation_reason"></span></div>
+
+                                            <!-- The Secretary's moves (M-1, M-4) -->
+                                            <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;" x-show="gmIsSecretary && gmSelected.status === 'SCHEDULED' && !gmAction.kind">
+                                                <button class="btn-action" x-show="gmMoves.edit" @click="gmOpenAction('edit')">Edit details</button>
+                                                <button class="btn-action" x-show="gmMoves.reschedule" @click="gmOpenAction('reschedule')">Reschedule</button>
+                                                <button class="btn-action danger" x-show="gmMoves.cancel" @click="gmOpenAction('cancel')">Cancel the meeting</button>
+                                                <button class="btn-action primary" x-show="gmMoves.held" :disabled="!gmSelected.can_hold" @click="gmMarkHeld()">Record as held</button>
+                                            </div>
+                                            <p class="form-hint" x-show="gmIsSecretary && gmSelected.status === 'SCHEDULED' && !gmSelected.can_hold && gmSelected.hold_problem" x-text="gmSelected.hold_problem"></p>
+                                            <div class="pend-box" style="margin-top:0.75rem;" x-show="gmAction.kind">
+                                                <div x-show="gmAction.kind === 'edit'">
+                                                    <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                        <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="gmAction.start_time"></div>
+                                                        <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="gmAction.end_time"></div>
+                                                        <div class="form-group" x-show="gmVenues.length > 0">
+                                                            <label class="form-label">Venue</label>
+                                                            <select class="nss-select" x-model="gmAction.event_location_pk">
+                                                                <option value="">Not from the list</option>
+                                                                <template x-for="v in gmVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <div class="form-group" style="flex:1; min-width:16rem;"><label class="form-label">Place</label><input type="text" class="form-input" maxlength="300" x-model="gmAction.place_text"></div>
+                                                    </div>
+                                                    <div class="form-group typeahead-wrap" x-show="gmSelected.meeting_kind === 'GENERAL_BODY'">
+                                                        <label class="form-label">The year's Utkal Pradeshik Bhakta Sammilani</label>
+                                                        <input type="text" class="form-input" x-model="gmAction.upbs.query" @input="gmUpbsInput(gmAction.upbs)" placeholder="Search the event by name…" autocomplete="off">
+                                                        <div class="typeahead-menu" x-show="gmAction.upbs.results.length > 0">
+                                                            <template x-for="e in gmAction.upbs.results" :key="e.event_pk">
+                                                                <div class="typeahead-item" @click="gmUpbsPick(gmAction.upbs, e)"><span x-text="e.event_name"></span><span class="meta" x-text="e.event_id + ' · ' + gmDate(e.start_date)"></span></div>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group"><label class="form-label">Agenda</label><textarea class="form-input" rows="6" maxlength="20000" x-model="gmAction.agenda"></textarea></div>
+                                                </div>
+                                                <div x-show="gmAction.kind === 'reschedule'" class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                    <div class="form-group"><label class="form-label">New date</label><input type="date" class="form-input" x-model="gmAction.meeting_date"></div>
+                                                    <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="gmAction.start_time"></div>
+                                                    <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="gmAction.end_time"></div>
+                                                </div>
+                                                <div class="form-group" x-show="gmAction.kind === 'reschedule' || gmAction.kind === 'cancel'">
+                                                    <label class="form-label" x-text="gmAction.kind === 'cancel' ? 'Why is it cancelled? (the members are told)' : 'Why is it moved? (the members are told)'"></label>
+                                                    <input type="text" class="form-input" maxlength="2000" x-model="gmAction.reason">
+                                                </div>
+                                                <div class="alert-msg alert-error" x-show="gmAction.error" x-text="gmAction.error"></div>
+                                                <div class="flex" style="gap:0.6rem;">
+                                                    <button class="btn-action primary" :disabled="gmAction.saving" @click="gmSubmitAction()" x-text="gmAction.saving ? 'Saving…' : (gmAction.kind === 'cancel' ? 'Cancel the meeting' : 'Save')"></button>
+                                                    <button class="btn-action" :disabled="gmAction.saving" @click="gmAction.kind = ''">Back</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Sections (members of the body only) -->
+                                    <div class="data-card" x-show="gmFull">
+                                        <div class="flex" style="gap:0.5rem; flex-wrap:wrap; padding:0.75rem 1.25rem;">
+                                            <template x-for="s in gmSections" :key="s.key">
+                                                <button class="btn-action" :class="{ primary: gmSection === s.key }" @click="gmShowSection(s.key)" x-text="s.label"></button>
+                                            </template>
+                                        </div>
+                                        <div style="padding: 0 1.25rem 1.25rem;">
+                                            <!-- Overview: the agenda -->
+                                            <div x-show="gmSection === 'overview'">
+                                                <h3 class="form-section-title">Agenda</h3>
+                                                <p x-show="!gmSelected.agenda" style="color:#6b7280;">No agenda recorded yet.</p>
+                                                <div x-show="gmSelected.agenda" style="white-space:pre-line;" x-text="gmSelected.agenda"></div>
+                                            </div>
+
+                                            <!-- Attendance: the Secretary marks on the live register; members read the list -->
+                                            <div x-show="gmSection === 'attendance'">
+                                                <p x-show="gmSelected.status === 'SCHEDULED'" style="color:#6b7280;">Attendance is recorded once the meeting is recorded as held.</p>
+                                                <div x-show="!gmMoves.register && gmSelected.status === 'HELD'">
+                                                    <p x-show="(gmSelected.attendees || []).length === 0" style="color:#6b7280;">No attendance recorded yet.</p>
+                                                    <table class="table table-sm" x-show="(gmSelected.attendees || []).length > 0">
+                                                        <thead><tr><th>Member</th><th>Sakha</th></tr></thead>
+                                                        <tbody>
+                                                            <template x-for="a in gmSelected.attendees" :key="a.sangha_sevi_pk">
+                                                                <tr><td><span x-text="a.member_name || a.sangha_sevi_id"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="a.sangha_sevi_id"></span></td><td x-text="a.sakha_name || '—'"></td></tr>
+                                                            </template>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div x-show="gmMoves.register">
+                                                    <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evrLoading"><div class="spinner"></div></div>
+                                                    <div class="alert-msg alert-error" x-show="evrError" x-text="evrError"></div>
+                                                    <template x-if="evrEvent && evrKind === 'meeting'">
+                                                        <div>
+                                                            <div class="flex" style="gap:0.75rem; align-items:center; flex-wrap:wrap;">
+                                                                <span class="count-chip" x-text="evrPresentCount + ' present'"></span>
+                                                                <span class="form-hint" x-show="evrLiveReconnecting">Reconnecting… changes will show when the connection is back.</span>
+                                                                <span class="form-hint" x-show="!evrLiveReconnecting">Live: changes appear within seconds.</span>
+                                                            </div>
+                                                            <p x-show="!evrCanMark && evrEvent.marking_problem" style="color:#b45309;" x-text="evrEvent.marking_problem"></p>
+                                                            <div class="dir-toolbar">
+                                                                <div class="form-group typeahead-wrap" x-show="evrCanMark">
+                                                                    <label class="form-label" x-text="evrSearchOnly ? 'Find the member who came (name, Sangha Sevi ID or Local Sakha Number)' : 'Find a member of the body'"></label>
+                                                                    <input type="text" class="form-input" x-model="evrLookup.query" @input="evrLookupInput()" placeholder="Name, Sangha Sevi ID or Local Sakha Number…" autocomplete="off">
+                                                                    <div class="typeahead-menu" x-show="evrLookup.results.length > 0">
+                                                                        <template x-for="m in evrLookup.results" :key="m.sangha_sevi_pk">
+                                                                            <div class="typeahead-item" @click="evrAddWalkIn(m)">
+                                                                                <span x-text="m.member_name || m.sangha_sevi_id"></span>
+                                                                                <span class="meta" x-text="m.sangha_sevi_id + (m.local_sakha_number ? ' · ' + m.local_sakha_number : '') + (m.sakha_name ? ' · ' + m.sakha_name : '')"></span>
+                                                                            </div>
+                                                                        </template>
+                                                                    </div>
+                                                                </div>
+                                                                <div class="form-group" style="align-self:end;" x-show="evrCanMark && !evrSearchOnly"><button class="btn-action" @click="evrMarkAll(true)">Mark everyone present</button></div>
+                                                            </div>
+                                                            <p x-show="evrRows.length === 0" style="color:#6b7280;" x-text="evrSearchOnly ? 'Find each member who came with the search above.' : 'This body has nobody seated.'"></p>
+                                                            <table class="table table-sm" x-show="evrRows.length > 0">
+                                                                <thead><tr><th>Member</th><th>Sakha</th><th>Seat</th><th>Present</th><th>Marked by</th></tr></thead>
+                                                                <tbody>
+                                                                    <template x-for="r in evrRows" :key="r.sangha_sevi_pk">
+                                                                        <tr :style="evrFlash[evrKey(r)] ? 'background:#fef9c3;' : ''">
+                                                                            <td><span x-text="r.member_name || r.sangha_sevi_id"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="r.sangha_sevi_id"></span></td>
+                                                                            <td x-text="r.sakha_name || '—'"></td>
+                                                                            <td x-text="r.position_code ? NSS.codeLabel(r.position_code) + (r.body_name ? ' · ' + r.body_name : '') : '—'"></td>
+                                                                            <td>
+                                                                                <button class="btn-action" :class="{ primary: evrIsPresent(r) }" :disabled="!evrCanMark" @click="evrToggle(r)" x-text="evrIsPresent(r) ? 'Present' : 'Not marked'"></button>
+                                                                                <span x-show="Object.prototype.hasOwnProperty.call(evrPending, evrKey(r))" style="color:#b45309; font-size:0.75rem;">unsaved</span>
+                                                                            </td>
+                                                                            <td style="color:#6b7280; font-size:0.8rem;" x-text="evrMarkedBy(r)"></td>
+                                                                        </tr>
+                                                                    </template>
+                                                                </tbody>
+                                                            </table>
+                                                            <div class="alert-msg alert-success" x-show="evrNote" x-text="evrNote" style="margin-top:0.5rem;"></div>
+                                                            <div class="flex" style="gap:0.6rem; margin-top:0.75rem;" x-show="evrCanMark">
+                                                                <button class="btn-action primary" :disabled="evrSaving || !evrDirtyCount" @click="evrSave()"
+                                                                        x-text="evrSaving ? 'Saving…' : (evrDirtyCount ? 'Save ' + evrDirtyCount + ' change(s)' : 'Nothing to save')"></button>
+                                                                <button class="btn-action" :disabled="evrSaving || !evrDirtyCount" @click="evrDiscard()">Discard</button>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <!-- Minutes (every member reads them; the Secretary writes and corrects them, M-8 / M-9) -->
+                                            <div x-show="gmSection === 'minutes'">
+                                                <p x-show="gmSelected.status !== 'HELD'" style="color:#6b7280;">Minutes are written after the meeting is held.</p>
+                                                <div x-show="gmSelected.status === 'HELD' && !gmMinutesForm.editing">
+                                                    <p x-show="!gmSelected.minutes_text" style="color:#6b7280;">No minutes recorded yet.</p>
+                                                    <div x-show="gmSelected.minutes_recorded_on" class="form-hint" x-text="'Recorded on ' + gmDate(gmSelected.minutes_recorded_on)"></div>
+                                                    <div x-show="gmSelected.minutes_text" style="white-space:pre-line; margin-top:0.5rem;" x-text="gmSelected.minutes_text"></div>
+                                                    <button class="btn-action" style="margin-top:0.75rem;" x-show="gmMoves.minutes" @click="gmEditMinutes()" x-text="gmSelected.minutes_text ? 'Correct the minutes' : 'Write the minutes'"></button>
+                                                </div>
+                                                <div x-show="gmMinutesForm.editing">
+                                                    <div class="form-group" style="max-width:12rem;"><label class="form-label">Recorded on</label><input type="date" class="form-input" x-model="gmMinutesForm.minutes_recorded_on"></div>
+                                                    <textarea class="form-input" rows="12" maxlength="50000" x-model="gmMinutesForm.minutes_text"></textarea>
+                                                    <div class="form-group" x-show="gmMinutesCorrection">
+                                                        <label class="form-label">Why are they corrected? (the earlier text is kept in the history)</label>
+                                                        <input type="text" class="form-input" maxlength="2000" x-model="gmMinutesForm.reason">
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="gmMinutesForm.error" x-text="gmMinutesForm.error"></div>
+                                                    <div class="flex" style="gap:0.6rem; margin-top:0.5rem;">
+                                                        <button class="btn-action primary" :disabled="gmMinutesForm.saving" @click="gmSaveMinutes()" x-text="gmMinutesForm.saving ? 'Saving…' : 'Save the minutes'"></button>
+                                                        <button class="btn-action" :disabled="gmMinutesForm.saving" @click="gmMinutesForm.editing = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Decisions (assigned within the body only, M-10; the assignee marks done, M-11) -->
+                                            <div x-show="gmSection === 'decisions'">
+                                                <p x-show="(gmSelected.decisions || []).length === 0" style="color:#6b7280;">No decision recorded.</p>
+                                                <table class="table table-sm" x-show="(gmSelected.decisions || []).length > 0">
+                                                    <thead><tr><th>No.</th><th>Decision</th><th>Assigned to</th><th>Target</th><th>Status</th><th></th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="d in gmSelected.decisions" :key="d.governance_meeting_decision_pk">
+                                                            <tr>
+                                                                <td class="mono" x-text="d.decision_id"></td>
+                                                                <td style="white-space:pre-line;" x-text="d.decision_text"></td>
+                                                                <td x-text="d.assigned_to_name || d.assigned_to_sangha_sevi_id || '—'"></td>
+                                                                <td x-text="gmDate(d.target_date)"></td>
+                                                                <td><span class="badge badge-xs" :class="gmDecisionBadge(d.status)" x-text="gmDecisionLabel(d.status)"></span>
+                                                                    <div class="form-hint" x-show="d.done_on" x-text="'Done ' + gmDate(d.done_on) + (d.done_note ? ' - ' + d.done_note : '')"></div></td>
+                                                                <td>
+                                                                    <button class="btn-action" x-show="gmIsSecretary && d.status === 'OPEN'" @click="gmOpenDecision(d)">Change</button>
+                                                                    <button class="btn-action primary" x-show="d.can_mark_done" @click="gmOpenDone(d)">Mark done</button>
+                                                                </td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <button class="btn-action" style="margin-top:0.5rem;" x-show="gmMoves.decisions && !gmDecisionForm.show" @click="gmOpenDecision(null)">+ Record a decision</button>
+                                                <div class="pend-box" style="margin-top:0.75rem;" x-show="gmDecisionForm.show">
+                                                    <div class="form-group"><label class="form-label">Decision</label><textarea class="form-input" rows="3" maxlength="10000" x-model="gmDecisionForm.decision_text"></textarea></div>
+                                                    <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                        <div class="form-group typeahead-wrap" style="flex:1; min-width:16rem;">
+                                                            <label class="form-label">Assigned to (optional; a member of the body)</label>
+                                                            <input type="text" class="form-input" x-model="gmDecisionForm.assignee.query" @input="gmAssigneeInput()" placeholder="Name, Sangha Sevi ID or Local Sakha Number…" autocomplete="off">
+                                                            <div class="typeahead-menu" x-show="gmDecisionForm.assignee.results.length > 0">
+                                                                <template x-for="m in gmDecisionForm.assignee.results" :key="m.sangha_sevi_pk">
+                                                                    <div class="typeahead-item" @click="gmAssigneePick(m)"><span x-text="m.member_name || m.sangha_sevi_id"></span><span class="meta" x-text="m.sangha_sevi_id"></span></div>
+                                                                </template>
+                                                            </div>
+                                                            <a class="link-action" style="font-size:0.78rem;" x-show="gmDecisionForm.assignee.selected" @click="gmAssigneeClear()">No one</a>
+                                                        </div>
+                                                        <div class="form-group"><label class="form-label">Target date (optional)</label><input type="date" class="form-input" x-model="gmDecisionForm.target_date"></div>
+                                                    </div>
+                                                    <div class="form-group" x-show="gmDecisionForm.pk && gmDecisionForm.decision_text.trim() !== gmDecisionForm.originalText.trim()">
+                                                        <label class="form-label">Why is the decision's text changed?</label>
+                                                        <input type="text" class="form-input" maxlength="2000" x-model="gmDecisionForm.reason">
+                                                    </div>
+                                                    <!-- From the meeting (M-18): this decision is also the Finance step it rests on, recorded in the same save -->
+                                                    <div class="form-group" x-show="!gmDecisionForm.pk && gmDecisionSteps.length > 0">
+                                                        <label class="form-label">Is this decision a Finance step? (optional)</label>
+                                                        <select class="nss-select" x-model="gmDecisionForm.step" @change="gmDecisionStepChanged()">
+                                                            <option value="">No</option>
+                                                            <template x-for="s in gmDecisionSteps" :key="s.step + s.basis"><option :value="s.step" x-text="s.label"></option></template>
+                                                        </select>
+                                                        <div x-show="gmDecisionForm.step" style="margin-top:0.5rem;">
+                                                            <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="gmDecisionForm.targetsLoading"><div class="spinner"></div></div>
+                                                            <select class="nss-select" x-show="gmDecisionForm.targets.length > 0" x-model="gmDecisionForm.targetPk">
+                                                                <option value="">Choose…</option>
+                                                                <template x-for="t in gmDecisionForm.targets" :key="t.pk"><option :value="t.pk" x-text="t.label"></option></template>
+                                                            </select>
+                                                            <p class="form-hint" x-show="gmDecisionForm.targetsNote" x-text="gmDecisionForm.targetsNote"></p>
+                                                            <p class="form-hint">Saved in one go: the decision is recorded, then the Finance step. If either is refused, nothing is saved.</p>
+                                                        </div>
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="gmDecisionForm.error" x-text="gmDecisionForm.error"></div>
+                                                    <div class="flex" style="gap:0.6rem;">
+                                                        <button class="btn-action primary" :disabled="gmDecisionForm.saving" @click="gmSaveDecision()" x-text="gmDecisionForm.saving ? 'Saving…' : 'Save the decision'"></button>
+                                                        <button class="btn-action" :disabled="gmDecisionForm.saving" @click="gmDecisionForm.show = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- History (minutes corrections keep the old text) -->
+                                            <div x-show="gmSection === 'history'">
+                                                <p x-show="gmHistory.length === 0" style="color:#6b7280;">Nothing recorded yet.</p>
+                                                <table class="table table-sm" x-show="gmHistory.length > 0">
+                                                    <thead><tr><th>When</th><th>What</th><th>By</th><th>Reason</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="(h, i) in gmHistory" :key="i">
+                                                            <tr>
+                                                                <td x-text="NSS.formatDateTime(h.created_at)"></td>
+                                                                <td><span x-text="gmHistoryLabel(h.action)"></span>
+                                                                    <div class="form-hint" x-show="h.old_values && h.old_values.minutes_text" style="white-space:pre-line;" x-text="'Earlier text: ' + (h.old_values ? h.old_values.minutes_text : '')"></div></td>
+                                                                <td x-text="h.by_name || h.by_sangha_sevi_id || '—'"></td>
+                                                                <td x-text="h.reason || '—'"></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Mark a decision done (the person it is assigned to, M-11) -->
+                        <div class="data-card" x-show="gmDoneForm.pk">
+                            <div class="data-card-header"><h2 class="data-card-title">Mark the decision done</h2></div>
+                            <div class="data-card-body">
+                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                    <div class="form-group"><label class="form-label">Done on</label><input type="date" class="form-input" x-model="gmDoneForm.done_on"></div>
+                                    <div class="form-group" style="flex:1; min-width:16rem;"><label class="form-label">Note (optional)</label><input type="text" class="form-input" maxlength="2000" x-model="gmDoneForm.done_note"></div>
+                                </div>
+                                <div class="alert-msg alert-error" x-show="gmDoneForm.error" x-text="gmDoneForm.error"></div>
+                                <div class="flex" style="gap:0.6rem;">
+                                    <button class="btn-action primary" :disabled="gmDoneForm.saving" @click="gmSaveDone()" x-text="gmDoneForm.saving ? 'Saving…' : 'Mark done'"></button>
+                                    <button class="btn-action" :disabled="gmDoneForm.saving" @click="gmDoneForm.pk = null">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Decisions assigned to me (members of a body only, M-12) -->
+                        <div class="data-card" x-show="gmView === 'decisions'">
+                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
+                                <p x-show="gmDecisionRows.length === 0" style="color:#6b7280;">No decision is assigned to you.</p>
+                                <table class="table table-sm" x-show="gmDecisionRows.length > 0">
+                                    <thead><tr><th>No.</th><th>Decision</th><th>Meeting</th><th>Target</th><th>Status</th><th></th></tr></thead>
+                                    <tbody>
+                                        <template x-for="d in gmDecisionRows" :key="d.governance_meeting_decision_pk">
+                                            <tr style="cursor:pointer;" @click="gmOpen(d.governance_meeting_pk)">
+                                                <td class="mono" x-text="d.decision_id"></td>
+                                                <td style="white-space:pre-line;" x-text="d.decision_text"></td>
+                                                <td><span x-text="d.meeting_title"></span><div class="form-hint" x-text="d.meeting_id + ' · ' + gmDate(d.meeting_date)"></div></td>
+                                                <td x-text="gmDate(d.target_date)"></td>
+                                                <td><span class="badge badge-xs" :class="gmDecisionBadge(d.status)" x-text="gmDecisionLabel(d.status)"></span></td>
+                                                <td><button class="btn-action primary" x-show="d.can_mark_done" @click.stop="gmOpenDone(d)">Mark done</button></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Notices: meetings called, moved or cancelled (§10, in-app only) -->
+                        <div class="data-card" x-show="gmView === 'notices'">
+                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
+                                <p x-show="gmNoticeRows.length === 0" style="color:#6b7280;">No notice.</p>
+                                <table class="table table-sm" x-show="gmNoticeRows.length > 0">
+                                    <thead><tr><th>Notice</th><th>Meeting</th><th>Date</th><th>Reason</th></tr></thead>
+                                    <tbody>
+                                        <template x-for="(n, i) in gmNoticeRows" :key="i">
+                                            <tr style="cursor:pointer;" @click="gmOpen(n.governance_meeting_pk)" :style="{ fontWeight: n.unseen ? 600 : 400 }">
+                                                <td x-text="gmNoticeLabel(n.kind)"></td>
+                                                <td><span x-text="n.title"></span><div class="form-hint" x-text="n.meeting_id"></div></td>
+                                                <td x-text="gmDate(n.meeting_date)"></td>
+                                                <td x-text="n.reason || '—'"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- MEETINGS:end -->
+                    </div>
+
                     <!-- ── Events (Programmes & Events, Tier 8; SOL-MOD21-006) ──
                          Every published event of every Sakha, the member's own registrations, in-app notices, the events the
-                         member is NAMED to mark (the shared live register, event-register.js) and the Advisory Board decisions
-                         assigned to them. Logic: events-member.js. The server decides who may do what; this page only shows it. -->
+                         member is NAMED to mark (the shared live register, event-register.js). A meeting is not an event (SOL-MOD21-006
+                         §19): meetings and their decisions are on the Governance / Advisory Board tabs. Logic: events-member.js. The server decides who may do what; this page only shows it. -->
                     <div x-show="tab === 'events'">
                         <div class="data-card">
                             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0.75rem 1.25rem;">
@@ -4558,7 +5036,6 @@
                                     Notices <span class="count-badge" x-show="evmUnseenCount() > 0" x-text="evmUnseenCount()"></span>
                                 </button>
                                 <button class="btn-action" :class="{ primary: evm.view === 'marking' || evm.view === 'register' }" @click="evmShow('marking')">Events I mark</button>
-                                <button class="btn-action" :class="{ primary: evm.view === 'decisions' }" @click="evmShow('decisions')">Decisions assigned to me</button>
                             </div>
                         </div>
 
@@ -4756,7 +5233,7 @@
                             <div style="margin-bottom: 0.5rem;"><button class="btn-action" @click="evmBack()">Back</button></div>
                             <div class="data-card" x-show="evrLoading"><div class="flex" style="justify-content:center; padding:2rem;"><div class="spinner"></div></div></div>
                             <div class="alert-msg alert-error" x-show="evrError" x-text="evrError"></div>
-                            <template x-if="evrEvent">
+                            <template x-if="evrEvent && evrKind === 'event'">
                                 <div class="data-card">
                                     <div class="data-card-header">
                                         <h2 class="data-card-title"><span x-text="'Attendance: ' + evrEvent.event_name"></span></h2>
@@ -4821,27 +5298,6 @@
                             </template>
                         </div>
 
-                        <!-- Decisions assigned to me (Advisory Board, §11) -->
-                        <div class="data-card" x-show="evm.view === 'decisions' && !evm.loading">
-                            <div class="data-card-header"><h2 class="data-card-title">Decisions assigned to me</h2></div>
-                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
-                                <p x-show="evm.decisions.length === 0" style="color:#6b7280;">No Advisory Board decision is assigned to you.</p>
-                                <table class="table table-sm" x-show="evm.decisions.length > 0">
-                                    <thead><tr><th>No.</th><th>Decision</th><th>Meeting</th><th>Target</th><th>Status</th></tr></thead>
-                                    <tbody>
-                                        <template x-for="d in evm.decisions" :key="d.advisory_board_decision_pk">
-                                            <tr>
-                                                <td x-text="d.decision_id"></td>
-                                                <td x-text="d.decision_text" style="white-space: pre-line;"></td>
-                                                <td x-text="formatDate(d.meeting_date)"></td>
-                                                <td x-text="d.target_date ? formatDate(d.target_date) : '—'"></td>
-                                                <td><span class="badge badge-xs" :class="NSS.eventDecisionBadgeClass(d.status)" x-text="NSS.eventDecisionLabel(d.status)"></span></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
                     </div>
 
                     <!-- ═══ Documents Tab ═══ -->

@@ -91,7 +91,7 @@ const ADMIN_TAB_LABELS = {
     personDir: "Person Directory", memberDir: "Member Directory", orgHierarchy: "Organization Hierarchy", assignSakha: "Assign Sakhas to Anchalika/Zilla",
     refData: "Reference Data", geography: "Geography", geoApprovals: "Location Approvals", sysSettings: "System Settings", credentials: "Member Credentials",
     correspondence: "Correspondence",
-    govBodies: "Governance Bodies", govAssignments: "Governance Assignments", govElections: "Elections", govCatalog: "Body Types & Positions",
+    govBodies: "Governance Bodies", govAssignments: "Governance Assignments", govElections: "Elections", govMeetings: "Meetings", govCatalog: "Body Types & Positions",
     attPujas: "Weekly Sangha Puja", attReviews: "Attendance Reviews", attWatchList: "Watch List & Stats",
     properties: "Properties", assets: "Assets",
     finOverview: "Finance Overview", finStructure: "Finance Years & Scopes", finFunds: "Finance Funds", finBudget: "Kendra Annual Budget", finAudit: "Kendra Annual Audit", finRules: "Finance Approval Rules", finSinking: "Sinking Fund Dues", finTransactions: "Finance Transactions", finTransfers: "Finance Transfers",
@@ -193,6 +193,12 @@ const LIVE_TABLE_TABS = {
     system_setting: ["sysSettings"],
     festival_master: ["sysSettings"],
     festival_calendar_date: ["sysSettings"],
+    // Governance meetings (SOL-GOV-006, governance-meetings.js). Meeting attendance and notices-seen are not on the feed (the register
+    // polls on its own, like the event and weekly registers).
+    governance_meeting: ["govMeetings"],
+    governance_meeting_body: ["govMeetings"],
+    governance_meeting_decision: ["govMeetings"],
+    governance_meeting_history: ["govMeetings"],
 };
 // LIVE_TABLE_TABS:end
 
@@ -244,6 +250,8 @@ const LIVE_REFRESH_CONFIG = {
             busy: (h) => !!(h.govElectionForm.show || h.govNominationForm.show || h.govVoteForm.show
                 || h.govResultForm.show || h.govResetForm.show || h.govRemovalForm.show || h.govElectionBusy),
         },
+        // Governance meetings: the list / open meeting re-read in place; held back while a meeting form is open or unsaved marks are on screen.
+        govMeetings: { reload: (h) => h.gmLiveReload(), busy: (h) => h.gmLiveBusy() },
         orgDashboard: {
             reload: (h) => { const t = NSSLiveRefresh.target("orgDashboard"); return t ? t.liveReload() : null; },
             busy: (h) => { const t = NSSLiveRefresh.target("orgDashboard"); return !!(t && t.liveBusy()); },
@@ -353,10 +361,11 @@ function adminApp() {
     // endpoints, not the live feed.
     // NSSLiveRefresh.install() adds the shared live-refresh poller (one
     // /live/changes poll per open page; LIVE_REFRESH_CONFIG above says what to re-run).
-    // NSSEventsAdmin.install() adds the Programmes & Events tabs (events-admin.js, Tier 8); NSSEventRegister.install() the shared
-    // live event-attendance register (event-register.js), also used by the member dashboard. events-admin is installed first so
-    // its `_evrShown` host hook wins over the register's default.
-    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsAdmin.install({
+    // NSSEventsAdmin.install() adds the Programmes & Events tabs (events-admin.js, Tier 8) and NSSGovMeetings.install() Governance >
+    // Meetings (governance-meetings.js, SOL-GOV-006; also the meeting link of the Finance budget / audit steps); NSSEventRegister.install()
+    // the ONE live attendance register (event-register.js) both open, also used by the member dashboard. Each mixin brings its own host
+    // hook (`_evtRegisterShown` / `_gmRegisterShown`).
+    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsAdmin.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1729,6 +1738,7 @@ function adminApp() {
                     govBodies: () => this.canViewGovernance && this.loadGovBodies(),
                     govAssignments: () => this.canViewGovernance && this.loadGovAssignments(),
                     govElections: () => this.canViewGovernance && this.loadGovElections(),
+                    govMeetings: () => this.canViewGovernance && this.gmEnter(),
                     attPujas: () => this.canViewAttendance && this.loadAttPujas(),
                     attReviews: () => this.canViewAttendance && this.loadAttReviews(),
                     attWatchList: () => this.canViewAttendance && Promise.all([this.loadAttWatchList(), this.loadAttOrgStats()]),
@@ -9711,5 +9721,5 @@ function adminApp() {
                 f.saving = false;
             }
         },
-    }))))))))))))), LIVE_REFRESH_CONFIG);
+    }), { host: "admin" }))))))))))))), LIVE_REFRESH_CONFIG);
 }

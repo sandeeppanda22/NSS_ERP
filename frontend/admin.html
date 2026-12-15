@@ -28,6 +28,7 @@
     <script src="/assets/js/attendance-register.js"></script>
     <script src="/assets/js/event-register.js"></script>
     <script src="/assets/js/events-admin.js"></script>
+    <script src="/assets/js/governance-meetings.js"></script>
     <script src="/assets/js/assets-property.js"></script>
     <script src="/assets/js/finance.js"></script>
     <script src="/assets/js/finance-setup.js"></script>
@@ -791,6 +792,17 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                                 </svg>
                                 Elections
+                            </a>
+
+                            <!-- Meetings (SOL-GOV-006): every governance body's meetings, the combined meeting and the General
+                                 Bodies. Login-only API; an admin outside the body sees date / status / attendance count only (M-8a);
+                                 only the convening body's seated Secretary acts (M-1). Logic: governance-meetings.js. -->
+                            <a class="nav-item" :class="{ active: activeTab === 'govMeetings' }"
+                               @click="activeTab = 'govMeetings'; gmEnter()">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                                </svg>
+                                Meetings
                             </a>
                         </div>
                     </template>
@@ -5725,6 +5737,472 @@
                     </div>
 
                     <!-- ═══════════════════════════════════════════
+                         VIEW: Governance > Meetings (SOL-GOV-006). The block between MEETINGS:begin and MEETINGS:end is the
+                         SAME in dashboard.html (tests/ui/test_ui_governance_meetings.py compares the two copies).
+                         ═══════════════════════════════════════════ -->
+                    <div x-show="activeTab === 'govMeetings' && canViewGovernance" x-cloak>
+                    <!-- MEETINGS:begin -->
+                    <div x-show="gmShowBlock">
+                        <div class="data-card">
+                            <div class="flex" style="gap:0.5rem; flex-wrap:wrap; padding:0.75rem 1.25rem; align-items:center;">
+                                <h2 class="data-card-title" style="margin-right:auto;" x-text="gmPlace === 'advisory' ? 'Advisory Board meetings' : 'Meetings'"></h2>
+                                <button class="btn-action" :class="{ primary: gmView === 'list' || gmView === 'meeting' }" @click="gmShow('list')">Meetings</button>
+                                <button class="btn-action" x-show="gmOnDashboard && gmSitsOnBody" :class="{ primary: gmView === 'decisions' }" @click="gmShow('decisions')">Decisions assigned to me</button>
+                                <button class="btn-action" x-show="gmOnDashboard" :class="{ primary: gmView === 'notices' }" @click="gmShow('notices')">
+                                    Notices <span class="count-badge" x-show="gmUnseenHere() > 0" x-text="gmUnseenHere()"></span>
+                                </button>
+                                <button class="btn-action primary" x-show="gmCanSchedule && gmView === 'list' && !gmForm.show" @click="gmOpenSchedule()">+ Schedule a meeting</button>
+                            </div>
+                        </div>
+                        <div class="alert-msg alert-success" x-show="gmNote" x-text="gmNote" style="margin: 0 0 0.75rem;"></div>
+                        <div class="alert-msg alert-error" x-show="gmError" x-text="gmError" style="margin: 0 0 0.75rem;"></div>
+
+                        <!-- Schedule a meeting (the convening body's seated Secretary, M-1) -->
+                        <div class="data-card" x-show="gmForm.show && gmView === 'list'">
+                            <div class="data-card-header"><h2 class="data-card-title">Schedule a meeting</h2></div>
+                            <div class="data-card-body">
+                                <p class="form-hint">You can call the meetings of the bodies where you are the Secretary. The members get an in-app notice. The meeting number is given automatically.</p>
+                                <div class="form-group">
+                                    <label class="form-label">Meeting of</label>
+                                    <select class="nss-select" x-model="gmForm.choice">
+                                        <option value="">Choose…</option>
+                                        <template x-for="c in gmScheduleChoices" :key="c.value"><option :value="c.value" x-text="c.label"></option></template>
+                                    </select>
+                                </div>
+                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                    <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" x-model="gmForm.meeting_date"></div>
+                                    <div class="form-group"><label class="form-label">Starts at (optional)</label><input type="time" class="form-input" x-model="gmForm.start_time"></div>
+                                    <div class="form-group"><label class="form-label">Ends at (optional)</label><input type="time" class="form-input" x-model="gmForm.end_time"></div>
+                                </div>
+                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                    <div class="form-group" x-show="gmVenues.length > 0">
+                                        <label class="form-label">Venue (optional)</label>
+                                        <select class="nss-select" x-model="gmForm.event_location_pk">
+                                            <option value="">Not from the list</option>
+                                            <template x-for="v in gmVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="flex:1; min-width:16rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="gmForm.place_text" placeholder="Where the meeting is held"></div>
+                                </div>
+                                <div class="form-group typeahead-wrap" x-show="gmFormKind === 'GENERAL_BODY'">
+                                    <label class="form-label">The year's Utkal Pradeshik Bhakta Sammilani (optional)</label>
+                                    <input type="text" class="form-input" x-model="gmForm.upbs.query" @input="gmUpbsInput(gmForm.upbs)" placeholder="Search the event by name…" autocomplete="off">
+                                    <div class="typeahead-menu" x-show="gmForm.upbs.results.length > 0">
+                                        <template x-for="e in gmForm.upbs.results" :key="e.event_pk">
+                                            <div class="typeahead-item" @click="gmUpbsPick(gmForm.upbs, e)"><span x-text="e.event_name"></span><span class="meta" x-text="e.event_id + ' · ' + gmDate(e.start_date)"></span></div>
+                                        </template>
+                                    </div>
+                                    <p class="form-hint">The Bye-Law holds the General Body at the time of the Sammilani (REF-003-E[b]).</p>
+                                </div>
+                                <div class="form-group"><label class="form-label">Agenda (optional)</label><textarea class="form-input" rows="5" maxlength="20000" x-model="gmForm.agenda"></textarea></div>
+                                <div class="alert-msg alert-error" x-show="gmForm.error" x-text="gmForm.error"></div>
+                                <div class="flex" style="gap:0.6rem; margin-top:0.5rem;">
+                                    <button class="btn-action primary" :disabled="gmForm.saving" @click="gmSubmitSchedule()" x-text="gmForm.saving ? 'Saving…' : 'Schedule and notify the members'"></button>
+                                    <button class="btn-action" :disabled="gmForm.saving" @click="gmForm.show = false">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- The list (an administrator outside the body sees the date, status and attendance count only, M-8a) -->
+                        <div class="data-card" x-show="gmView === 'list'">
+                            <div class="dir-toolbar" style="padding:0.75rem 1.25rem;">
+                                <div class="form-group">
+                                    <label class="form-label">Body</label>
+                                    <select class="nss-select" x-model="gmFilter.body_master_pk">
+                                        <option value="">All</option>
+                                        <template x-for="o in gmBodyOptions" :key="o.value"><option :value="o.value" x-text="o.label"></option></template>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Status</label>
+                                    <select class="nss-select" x-model="gmFilter.status">
+                                        <option value="">All</option>
+                                        <template x-for="s in ((gmRef && gmRef.statuses) || [])" :key="s"><option :value="s" x-text="gmStatusLabel(s)"></option></template>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Kind</label>
+                                    <select class="nss-select" x-model="gmFilter.meeting_kind">
+                                        <option value="">All</option>
+                                        <template x-for="k in ((gmRef && gmRef.kinds) || [])" :key="k"><option :value="k" x-text="NSS.meetingKindLabel(k)"></option></template>
+                                    </select>
+                                </div>
+                                <div class="form-group"><label class="form-label">From</label><input type="date" class="form-input" x-model="gmFilter.date_from"></div>
+                                <div class="form-group"><label class="form-label">To</label><input type="date" class="form-input" x-model="gmFilter.date_to"></div>
+                                <div class="form-group" style="align-self:end;">
+                                    <button class="btn-action primary" @click="gmApplyFilters()">Apply</button>
+                                    <button class="btn-action" @click="gmClearFilters()">Clear</button>
+                                </div>
+                            </div>
+                            <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="gmLoading"><div class="spinner"></div></div>
+                            <div style="padding: 0 1.25rem 1rem; overflow-x:auto;" x-show="!gmLoading">
+                                <p x-show="gmRows.length === 0" style="color:#6b7280;">No meeting to show.</p>
+                                <table class="table table-sm" x-show="gmRows.length > 0">
+                                    <thead><tr>
+                                        <th style="cursor:pointer;" @click="gmSortBy('meeting_id')" x-text="'No.' + gmSortMark('meeting_id')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('title')" x-text="'Meeting' + gmSortMark('title')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('meeting_date')" x-text="'Date' + gmSortMark('meeting_date')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('status')" x-text="'Status' + gmSortMark('status')"></th>
+                                        <th style="cursor:pointer;" @click="gmSortBy('attendance_count')" x-text="'Present' + gmSortMark('attendance_count')"></th>
+                                    </tr></thead>
+                                    <tbody>
+                                        <template x-for="m in gmRows" :key="m.governance_meeting_pk">
+                                            <tr style="cursor:pointer;" @click="gmOpen(m.governance_meeting_pk)">
+                                                <td class="mono" x-text="m.meeting_id"></td>
+                                                <td><span x-text="m.title"></span>
+                                                    <div class="form-hint" x-show="m.full_view && m.place" x-text="m.place"></div>
+                                                    <div class="form-hint" x-show="!m.full_view">Not a member of this body: date, status and attendance count only.</div></td>
+                                                <td><span x-text="gmDate(m.meeting_date)"></span> <span class="form-hint" x-text="gmTime(m)"></span></td>
+                                                <td><span class="badge badge-xs" :class="gmStatusBadge(m.status)" x-text="gmStatusLabel(m.status)"></span></td>
+                                                <td x-text="m.attendance_count"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- One meeting -->
+                        <div x-show="gmView === 'meeting'">
+                            <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="gmDetailLoading"><div class="spinner"></div></div>
+                            <div class="alert-msg alert-error" x-show="gmDetailError" x-text="gmDetailError"></div>
+                            <template x-if="gmSelected && !gmDetailLoading">
+                                <div>
+                                    <div class="data-card">
+                                        <div class="data-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                                            <div style="margin-right:auto;">
+                                                <h2 class="data-card-title"><span class="mono" x-text="gmSelected.meeting_id"></span> · <span x-text="gmSelected.title"></span></h2>
+                                                <div class="form-hint" x-text="gmBodiesText(gmSelected)"></div>
+                                            </div>
+                                            <span class="badge badge-xs" :class="gmStatusBadge(gmSelected.status)" x-text="gmStatusLabel(gmSelected.status)"></span>
+                                            <button class="btn-action" @click="gmBack()">Back to the list</button>
+                                        </div>
+                                        <div class="data-card-body">
+                                            <p class="form-hint" x-show="!gmFull">You are not a member of this body: you see the date, the status and how many attended. The agenda, minutes, decisions and who attended are for its members only.</p>
+                                            <div class="data-row"><span class="data-label">Date</span><span class="data-value"><span x-text="gmDate(gmSelected.meeting_date)"></span> <span x-show="gmFull" x-text="gmTime(gmSelected)"></span></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.place"><span class="data-label">Place</span><span class="data-value" x-text="gmSelected.place"></span></div>
+                                            <div class="data-row" x-show="gmSelected.organization_name"><span class="data-label">Sangha</span><span class="data-value" x-text="gmSelected.organization_name"></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.event_id"><span class="data-label">Held at</span><span class="data-value" x-text="(gmSelected.event_name || '') + ' (' + gmSelected.event_id + ')'"></span></div>
+                                            <div class="data-row"><span class="data-label">Present</span><span class="data-value" x-text="gmSelected.attendance_count"></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.presiding"><span class="data-label">Presides</span><span class="data-value"><span x-text="gmSelected.presiding && gmSelected.presiding.who"></span> <span class="form-hint" x-text="gmSelected.presiding ? '(' + gmSelected.presiding.basis + ')' : ''"></span></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.quorum"><span class="data-label">Quorum</span>
+                                                <span class="data-value" x-text="gmSelected.quorum ? (gmSelected.quorum.present + ' present of ' + gmSelected.quorum.needed + ' needed - ' + (gmSelected.quorum.met ? 'quorum present' : 'quorum not present')) : ''"></span></div>
+                                            <div class="data-row" x-show="gmFull && gmSelected.frequency"><span class="data-label">This financial year</span>
+                                                <span class="data-value" x-text="gmSelected.frequency ? (gmSelected.frequency.held + ' held of at least ' + gmSelected.frequency.minimum + ' (' + gmDate(gmSelected.frequency.year_start) + ' – ' + gmDate(gmSelected.frequency.year_end) + ')') : ''"></span></div>
+                                            <div class="data-row" x-show="gmSelected.cancellation_reason"><span class="data-label">Why cancelled</span><span class="data-value" x-text="gmSelected.cancellation_reason"></span></div>
+
+                                            <!-- The Secretary's moves (M-1, M-4) -->
+                                            <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;" x-show="gmIsSecretary && gmSelected.status === 'SCHEDULED' && !gmAction.kind">
+                                                <button class="btn-action" x-show="gmMoves.edit" @click="gmOpenAction('edit')">Edit details</button>
+                                                <button class="btn-action" x-show="gmMoves.reschedule" @click="gmOpenAction('reschedule')">Reschedule</button>
+                                                <button class="btn-action danger" x-show="gmMoves.cancel" @click="gmOpenAction('cancel')">Cancel the meeting</button>
+                                                <button class="btn-action primary" x-show="gmMoves.held" :disabled="!gmSelected.can_hold" @click="gmMarkHeld()">Record as held</button>
+                                            </div>
+                                            <p class="form-hint" x-show="gmIsSecretary && gmSelected.status === 'SCHEDULED' && !gmSelected.can_hold && gmSelected.hold_problem" x-text="gmSelected.hold_problem"></p>
+                                            <div class="pend-box" style="margin-top:0.75rem;" x-show="gmAction.kind">
+                                                <div x-show="gmAction.kind === 'edit'">
+                                                    <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                        <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="gmAction.start_time"></div>
+                                                        <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="gmAction.end_time"></div>
+                                                        <div class="form-group" x-show="gmVenues.length > 0">
+                                                            <label class="form-label">Venue</label>
+                                                            <select class="nss-select" x-model="gmAction.event_location_pk">
+                                                                <option value="">Not from the list</option>
+                                                                <template x-for="v in gmVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <div class="form-group" style="flex:1; min-width:16rem;"><label class="form-label">Place</label><input type="text" class="form-input" maxlength="300" x-model="gmAction.place_text"></div>
+                                                    </div>
+                                                    <div class="form-group typeahead-wrap" x-show="gmSelected.meeting_kind === 'GENERAL_BODY'">
+                                                        <label class="form-label">The year's Utkal Pradeshik Bhakta Sammilani</label>
+                                                        <input type="text" class="form-input" x-model="gmAction.upbs.query" @input="gmUpbsInput(gmAction.upbs)" placeholder="Search the event by name…" autocomplete="off">
+                                                        <div class="typeahead-menu" x-show="gmAction.upbs.results.length > 0">
+                                                            <template x-for="e in gmAction.upbs.results" :key="e.event_pk">
+                                                                <div class="typeahead-item" @click="gmUpbsPick(gmAction.upbs, e)"><span x-text="e.event_name"></span><span class="meta" x-text="e.event_id + ' · ' + gmDate(e.start_date)"></span></div>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group"><label class="form-label">Agenda</label><textarea class="form-input" rows="6" maxlength="20000" x-model="gmAction.agenda"></textarea></div>
+                                                </div>
+                                                <div x-show="gmAction.kind === 'reschedule'" class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                    <div class="form-group"><label class="form-label">New date</label><input type="date" class="form-input" x-model="gmAction.meeting_date"></div>
+                                                    <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="gmAction.start_time"></div>
+                                                    <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="gmAction.end_time"></div>
+                                                </div>
+                                                <div class="form-group" x-show="gmAction.kind === 'reschedule' || gmAction.kind === 'cancel'">
+                                                    <label class="form-label" x-text="gmAction.kind === 'cancel' ? 'Why is it cancelled? (the members are told)' : 'Why is it moved? (the members are told)'"></label>
+                                                    <input type="text" class="form-input" maxlength="2000" x-model="gmAction.reason">
+                                                </div>
+                                                <div class="alert-msg alert-error" x-show="gmAction.error" x-text="gmAction.error"></div>
+                                                <div class="flex" style="gap:0.6rem;">
+                                                    <button class="btn-action primary" :disabled="gmAction.saving" @click="gmSubmitAction()" x-text="gmAction.saving ? 'Saving…' : (gmAction.kind === 'cancel' ? 'Cancel the meeting' : 'Save')"></button>
+                                                    <button class="btn-action" :disabled="gmAction.saving" @click="gmAction.kind = ''">Back</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Sections (members of the body only) -->
+                                    <div class="data-card" x-show="gmFull">
+                                        <div class="flex" style="gap:0.5rem; flex-wrap:wrap; padding:0.75rem 1.25rem;">
+                                            <template x-for="s in gmSections" :key="s.key">
+                                                <button class="btn-action" :class="{ primary: gmSection === s.key }" @click="gmShowSection(s.key)" x-text="s.label"></button>
+                                            </template>
+                                        </div>
+                                        <div style="padding: 0 1.25rem 1.25rem;">
+                                            <!-- Overview: the agenda -->
+                                            <div x-show="gmSection === 'overview'">
+                                                <h3 class="form-section-title">Agenda</h3>
+                                                <p x-show="!gmSelected.agenda" style="color:#6b7280;">No agenda recorded yet.</p>
+                                                <div x-show="gmSelected.agenda" style="white-space:pre-line;" x-text="gmSelected.agenda"></div>
+                                            </div>
+
+                                            <!-- Attendance: the Secretary marks on the live register; members read the list -->
+                                            <div x-show="gmSection === 'attendance'">
+                                                <p x-show="gmSelected.status === 'SCHEDULED'" style="color:#6b7280;">Attendance is recorded once the meeting is recorded as held.</p>
+                                                <div x-show="!gmMoves.register && gmSelected.status === 'HELD'">
+                                                    <p x-show="(gmSelected.attendees || []).length === 0" style="color:#6b7280;">No attendance recorded yet.</p>
+                                                    <table class="table table-sm" x-show="(gmSelected.attendees || []).length > 0">
+                                                        <thead><tr><th>Member</th><th>Sakha</th></tr></thead>
+                                                        <tbody>
+                                                            <template x-for="a in gmSelected.attendees" :key="a.sangha_sevi_pk">
+                                                                <tr><td><span x-text="a.member_name || a.sangha_sevi_id"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="a.sangha_sevi_id"></span></td><td x-text="a.sakha_name || '—'"></td></tr>
+                                                            </template>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div x-show="gmMoves.register">
+                                                    <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evrLoading"><div class="spinner"></div></div>
+                                                    <div class="alert-msg alert-error" x-show="evrError" x-text="evrError"></div>
+                                                    <template x-if="evrEvent && evrKind === 'meeting'">
+                                                        <div>
+                                                            <div class="flex" style="gap:0.75rem; align-items:center; flex-wrap:wrap;">
+                                                                <span class="count-chip" x-text="evrPresentCount + ' present'"></span>
+                                                                <span class="form-hint" x-show="evrLiveReconnecting">Reconnecting… changes will show when the connection is back.</span>
+                                                                <span class="form-hint" x-show="!evrLiveReconnecting">Live: changes appear within seconds.</span>
+                                                            </div>
+                                                            <p x-show="!evrCanMark && evrEvent.marking_problem" style="color:#b45309;" x-text="evrEvent.marking_problem"></p>
+                                                            <div class="dir-toolbar">
+                                                                <div class="form-group typeahead-wrap" x-show="evrCanMark">
+                                                                    <label class="form-label" x-text="evrSearchOnly ? 'Find the member who came (name, Sangha Sevi ID or Local Sakha Number)' : 'Find a member of the body'"></label>
+                                                                    <input type="text" class="form-input" x-model="evrLookup.query" @input="evrLookupInput()" placeholder="Name, Sangha Sevi ID or Local Sakha Number…" autocomplete="off">
+                                                                    <div class="typeahead-menu" x-show="evrLookup.results.length > 0">
+                                                                        <template x-for="m in evrLookup.results" :key="m.sangha_sevi_pk">
+                                                                            <div class="typeahead-item" @click="evrAddWalkIn(m)">
+                                                                                <span x-text="m.member_name || m.sangha_sevi_id"></span>
+                                                                                <span class="meta" x-text="m.sangha_sevi_id + (m.local_sakha_number ? ' · ' + m.local_sakha_number : '') + (m.sakha_name ? ' · ' + m.sakha_name : '')"></span>
+                                                                            </div>
+                                                                        </template>
+                                                                    </div>
+                                                                </div>
+                                                                <div class="form-group" style="align-self:end;" x-show="evrCanMark && !evrSearchOnly"><button class="btn-action" @click="evrMarkAll(true)">Mark everyone present</button></div>
+                                                            </div>
+                                                            <p x-show="evrRows.length === 0" style="color:#6b7280;" x-text="evrSearchOnly ? 'Find each member who came with the search above.' : 'This body has nobody seated.'"></p>
+                                                            <table class="table table-sm" x-show="evrRows.length > 0">
+                                                                <thead><tr><th>Member</th><th>Sakha</th><th>Seat</th><th>Present</th><th>Marked by</th></tr></thead>
+                                                                <tbody>
+                                                                    <template x-for="r in evrRows" :key="r.sangha_sevi_pk">
+                                                                        <tr :style="evrFlash[evrKey(r)] ? 'background:#fef9c3;' : ''">
+                                                                            <td><span x-text="r.member_name || r.sangha_sevi_id"></span> <span class="mono" style="color:#6b7280; font-size:0.75rem;" x-text="r.sangha_sevi_id"></span></td>
+                                                                            <td x-text="r.sakha_name || '—'"></td>
+                                                                            <td x-text="r.position_code ? NSS.codeLabel(r.position_code) + (r.body_name ? ' · ' + r.body_name : '') : '—'"></td>
+                                                                            <td>
+                                                                                <button class="btn-action" :class="{ primary: evrIsPresent(r) }" :disabled="!evrCanMark" @click="evrToggle(r)" x-text="evrIsPresent(r) ? 'Present' : 'Not marked'"></button>
+                                                                                <span x-show="Object.prototype.hasOwnProperty.call(evrPending, evrKey(r))" style="color:#b45309; font-size:0.75rem;">unsaved</span>
+                                                                            </td>
+                                                                            <td style="color:#6b7280; font-size:0.8rem;" x-text="evrMarkedBy(r)"></td>
+                                                                        </tr>
+                                                                    </template>
+                                                                </tbody>
+                                                            </table>
+                                                            <div class="alert-msg alert-success" x-show="evrNote" x-text="evrNote" style="margin-top:0.5rem;"></div>
+                                                            <div class="flex" style="gap:0.6rem; margin-top:0.75rem;" x-show="evrCanMark">
+                                                                <button class="btn-action primary" :disabled="evrSaving || !evrDirtyCount" @click="evrSave()"
+                                                                        x-text="evrSaving ? 'Saving…' : (evrDirtyCount ? 'Save ' + evrDirtyCount + ' change(s)' : 'Nothing to save')"></button>
+                                                                <button class="btn-action" :disabled="evrSaving || !evrDirtyCount" @click="evrDiscard()">Discard</button>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <!-- Minutes (every member reads them; the Secretary writes and corrects them, M-8 / M-9) -->
+                                            <div x-show="gmSection === 'minutes'">
+                                                <p x-show="gmSelected.status !== 'HELD'" style="color:#6b7280;">Minutes are written after the meeting is held.</p>
+                                                <div x-show="gmSelected.status === 'HELD' && !gmMinutesForm.editing">
+                                                    <p x-show="!gmSelected.minutes_text" style="color:#6b7280;">No minutes recorded yet.</p>
+                                                    <div x-show="gmSelected.minutes_recorded_on" class="form-hint" x-text="'Recorded on ' + gmDate(gmSelected.minutes_recorded_on)"></div>
+                                                    <div x-show="gmSelected.minutes_text" style="white-space:pre-line; margin-top:0.5rem;" x-text="gmSelected.minutes_text"></div>
+                                                    <button class="btn-action" style="margin-top:0.75rem;" x-show="gmMoves.minutes" @click="gmEditMinutes()" x-text="gmSelected.minutes_text ? 'Correct the minutes' : 'Write the minutes'"></button>
+                                                </div>
+                                                <div x-show="gmMinutesForm.editing">
+                                                    <div class="form-group" style="max-width:12rem;"><label class="form-label">Recorded on</label><input type="date" class="form-input" x-model="gmMinutesForm.minutes_recorded_on"></div>
+                                                    <textarea class="form-input" rows="12" maxlength="50000" x-model="gmMinutesForm.minutes_text"></textarea>
+                                                    <div class="form-group" x-show="gmMinutesCorrection">
+                                                        <label class="form-label">Why are they corrected? (the earlier text is kept in the history)</label>
+                                                        <input type="text" class="form-input" maxlength="2000" x-model="gmMinutesForm.reason">
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="gmMinutesForm.error" x-text="gmMinutesForm.error"></div>
+                                                    <div class="flex" style="gap:0.6rem; margin-top:0.5rem;">
+                                                        <button class="btn-action primary" :disabled="gmMinutesForm.saving" @click="gmSaveMinutes()" x-text="gmMinutesForm.saving ? 'Saving…' : 'Save the minutes'"></button>
+                                                        <button class="btn-action" :disabled="gmMinutesForm.saving" @click="gmMinutesForm.editing = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Decisions (assigned within the body only, M-10; the assignee marks done, M-11) -->
+                                            <div x-show="gmSection === 'decisions'">
+                                                <p x-show="(gmSelected.decisions || []).length === 0" style="color:#6b7280;">No decision recorded.</p>
+                                                <table class="table table-sm" x-show="(gmSelected.decisions || []).length > 0">
+                                                    <thead><tr><th>No.</th><th>Decision</th><th>Assigned to</th><th>Target</th><th>Status</th><th></th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="d in gmSelected.decisions" :key="d.governance_meeting_decision_pk">
+                                                            <tr>
+                                                                <td class="mono" x-text="d.decision_id"></td>
+                                                                <td style="white-space:pre-line;" x-text="d.decision_text"></td>
+                                                                <td x-text="d.assigned_to_name || d.assigned_to_sangha_sevi_id || '—'"></td>
+                                                                <td x-text="gmDate(d.target_date)"></td>
+                                                                <td><span class="badge badge-xs" :class="gmDecisionBadge(d.status)" x-text="gmDecisionLabel(d.status)"></span>
+                                                                    <div class="form-hint" x-show="d.done_on" x-text="'Done ' + gmDate(d.done_on) + (d.done_note ? ' - ' + d.done_note : '')"></div></td>
+                                                                <td>
+                                                                    <button class="btn-action" x-show="gmIsSecretary && d.status === 'OPEN'" @click="gmOpenDecision(d)">Change</button>
+                                                                    <button class="btn-action primary" x-show="d.can_mark_done" @click="gmOpenDone(d)">Mark done</button>
+                                                                </td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                                <button class="btn-action" style="margin-top:0.5rem;" x-show="gmMoves.decisions && !gmDecisionForm.show" @click="gmOpenDecision(null)">+ Record a decision</button>
+                                                <div class="pend-box" style="margin-top:0.75rem;" x-show="gmDecisionForm.show">
+                                                    <div class="form-group"><label class="form-label">Decision</label><textarea class="form-input" rows="3" maxlength="10000" x-model="gmDecisionForm.decision_text"></textarea></div>
+                                                    <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                        <div class="form-group typeahead-wrap" style="flex:1; min-width:16rem;">
+                                                            <label class="form-label">Assigned to (optional; a member of the body)</label>
+                                                            <input type="text" class="form-input" x-model="gmDecisionForm.assignee.query" @input="gmAssigneeInput()" placeholder="Name, Sangha Sevi ID or Local Sakha Number…" autocomplete="off">
+                                                            <div class="typeahead-menu" x-show="gmDecisionForm.assignee.results.length > 0">
+                                                                <template x-for="m in gmDecisionForm.assignee.results" :key="m.sangha_sevi_pk">
+                                                                    <div class="typeahead-item" @click="gmAssigneePick(m)"><span x-text="m.member_name || m.sangha_sevi_id"></span><span class="meta" x-text="m.sangha_sevi_id"></span></div>
+                                                                </template>
+                                                            </div>
+                                                            <a class="link-action" style="font-size:0.78rem;" x-show="gmDecisionForm.assignee.selected" @click="gmAssigneeClear()">No one</a>
+                                                        </div>
+                                                        <div class="form-group"><label class="form-label">Target date (optional)</label><input type="date" class="form-input" x-model="gmDecisionForm.target_date"></div>
+                                                    </div>
+                                                    <div class="form-group" x-show="gmDecisionForm.pk && gmDecisionForm.decision_text.trim() !== gmDecisionForm.originalText.trim()">
+                                                        <label class="form-label">Why is the decision's text changed?</label>
+                                                        <input type="text" class="form-input" maxlength="2000" x-model="gmDecisionForm.reason">
+                                                    </div>
+                                                    <!-- From the meeting (M-18): this decision is also the Finance step it rests on, recorded in the same save -->
+                                                    <div class="form-group" x-show="!gmDecisionForm.pk && gmDecisionSteps.length > 0">
+                                                        <label class="form-label">Is this decision a Finance step? (optional)</label>
+                                                        <select class="nss-select" x-model="gmDecisionForm.step" @change="gmDecisionStepChanged()">
+                                                            <option value="">No</option>
+                                                            <template x-for="s in gmDecisionSteps" :key="s.step + s.basis"><option :value="s.step" x-text="s.label"></option></template>
+                                                        </select>
+                                                        <div x-show="gmDecisionForm.step" style="margin-top:0.5rem;">
+                                                            <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="gmDecisionForm.targetsLoading"><div class="spinner"></div></div>
+                                                            <select class="nss-select" x-show="gmDecisionForm.targets.length > 0" x-model="gmDecisionForm.targetPk">
+                                                                <option value="">Choose…</option>
+                                                                <template x-for="t in gmDecisionForm.targets" :key="t.pk"><option :value="t.pk" x-text="t.label"></option></template>
+                                                            </select>
+                                                            <p class="form-hint" x-show="gmDecisionForm.targetsNote" x-text="gmDecisionForm.targetsNote"></p>
+                                                            <p class="form-hint">Saved in one go: the decision is recorded, then the Finance step. If either is refused, nothing is saved.</p>
+                                                        </div>
+                                                    </div>
+                                                    <div class="alert-msg alert-error" x-show="gmDecisionForm.error" x-text="gmDecisionForm.error"></div>
+                                                    <div class="flex" style="gap:0.6rem;">
+                                                        <button class="btn-action primary" :disabled="gmDecisionForm.saving" @click="gmSaveDecision()" x-text="gmDecisionForm.saving ? 'Saving…' : 'Save the decision'"></button>
+                                                        <button class="btn-action" :disabled="gmDecisionForm.saving" @click="gmDecisionForm.show = false">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- History (minutes corrections keep the old text) -->
+                                            <div x-show="gmSection === 'history'">
+                                                <p x-show="gmHistory.length === 0" style="color:#6b7280;">Nothing recorded yet.</p>
+                                                <table class="table table-sm" x-show="gmHistory.length > 0">
+                                                    <thead><tr><th>When</th><th>What</th><th>By</th><th>Reason</th></tr></thead>
+                                                    <tbody>
+                                                        <template x-for="(h, i) in gmHistory" :key="i">
+                                                            <tr>
+                                                                <td x-text="NSS.formatDateTime(h.created_at)"></td>
+                                                                <td><span x-text="gmHistoryLabel(h.action)"></span>
+                                                                    <div class="form-hint" x-show="h.old_values && h.old_values.minutes_text" style="white-space:pre-line;" x-text="'Earlier text: ' + (h.old_values ? h.old_values.minutes_text : '')"></div></td>
+                                                                <td x-text="h.by_name || h.by_sangha_sevi_id || '—'"></td>
+                                                                <td x-text="h.reason || '—'"></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Mark a decision done (the person it is assigned to, M-11) -->
+                        <div class="data-card" x-show="gmDoneForm.pk">
+                            <div class="data-card-header"><h2 class="data-card-title">Mark the decision done</h2></div>
+                            <div class="data-card-body">
+                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                    <div class="form-group"><label class="form-label">Done on</label><input type="date" class="form-input" x-model="gmDoneForm.done_on"></div>
+                                    <div class="form-group" style="flex:1; min-width:16rem;"><label class="form-label">Note (optional)</label><input type="text" class="form-input" maxlength="2000" x-model="gmDoneForm.done_note"></div>
+                                </div>
+                                <div class="alert-msg alert-error" x-show="gmDoneForm.error" x-text="gmDoneForm.error"></div>
+                                <div class="flex" style="gap:0.6rem;">
+                                    <button class="btn-action primary" :disabled="gmDoneForm.saving" @click="gmSaveDone()" x-text="gmDoneForm.saving ? 'Saving…' : 'Mark done'"></button>
+                                    <button class="btn-action" :disabled="gmDoneForm.saving" @click="gmDoneForm.pk = null">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Decisions assigned to me (members of a body only, M-12) -->
+                        <div class="data-card" x-show="gmView === 'decisions'">
+                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
+                                <p x-show="gmDecisionRows.length === 0" style="color:#6b7280;">No decision is assigned to you.</p>
+                                <table class="table table-sm" x-show="gmDecisionRows.length > 0">
+                                    <thead><tr><th>No.</th><th>Decision</th><th>Meeting</th><th>Target</th><th>Status</th><th></th></tr></thead>
+                                    <tbody>
+                                        <template x-for="d in gmDecisionRows" :key="d.governance_meeting_decision_pk">
+                                            <tr style="cursor:pointer;" @click="gmOpen(d.governance_meeting_pk)">
+                                                <td class="mono" x-text="d.decision_id"></td>
+                                                <td style="white-space:pre-line;" x-text="d.decision_text"></td>
+                                                <td><span x-text="d.meeting_title"></span><div class="form-hint" x-text="d.meeting_id + ' · ' + gmDate(d.meeting_date)"></div></td>
+                                                <td x-text="gmDate(d.target_date)"></td>
+                                                <td><span class="badge badge-xs" :class="gmDecisionBadge(d.status)" x-text="gmDecisionLabel(d.status)"></span></td>
+                                                <td><button class="btn-action primary" x-show="d.can_mark_done" @click.stop="gmOpenDone(d)">Mark done</button></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Notices: meetings called, moved or cancelled (§10, in-app only) -->
+                        <div class="data-card" x-show="gmView === 'notices'">
+                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
+                                <p x-show="gmNoticeRows.length === 0" style="color:#6b7280;">No notice.</p>
+                                <table class="table table-sm" x-show="gmNoticeRows.length > 0">
+                                    <thead><tr><th>Notice</th><th>Meeting</th><th>Date</th><th>Reason</th></tr></thead>
+                                    <tbody>
+                                        <template x-for="(n, i) in gmNoticeRows" :key="i">
+                                            <tr style="cursor:pointer;" @click="gmOpen(n.governance_meeting_pk)" :style="{ fontWeight: n.unseen ? 600 : 400 }">
+                                                <td x-text="gmNoticeLabel(n.kind)"></td>
+                                                <td><span x-text="n.title"></span><div class="form-hint" x-text="n.meeting_id"></div></td>
+                                                <td x-text="gmDate(n.meeting_date)"></td>
+                                                <td x-text="n.reason || '—'"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- MEETINGS:end -->
+                    </div>
+
+                    <!-- ═══════════════════════════════════════════
                          VIEW: Attendance — Weekly Sangha Puja (Tier 6)
                          api/routers/attendance.py. ATTENDANCE_MANAGE
                          gates create/mark; review actions are gated on
@@ -8893,7 +9371,7 @@
                                                     <td><span class="badge badge-xs" :class="finBadge(b.status)" x-show="b.has_steps !== false" x-text="finLabel(b.status)"></span><span class="fh-sub" x-show="b.has_steps === false">Plan</span></td>
                                                     <td style="font-size:0.82rem;" x-text="finDate(b.referred_on)"></td>
                                                     <td style="font-size:0.82rem;"><span x-text="b.advisory_reference || '-'"></span><div class="fh-sub" x-show="b.advisory_views_date" x-text="finDate(b.advisory_views_date)"></div></td>
-                                                    <td style="font-size:0.82rem;"><span x-text="b.resolution_reference || '-'"></span><div class="fh-sub" x-show="b.resolution_date" x-text="finDate(b.resolution_date)"></div></td>
+                                                    <td style="font-size:0.82rem;"><span class="mono" x-text="b.resolution_meeting_id ? b.resolution_meeting_id + ' / ' + b.resolution_decision_id : '-'"></span><div class="fh-sub" x-show="b.resolution_date" x-text="finDate(b.resolution_date)"></div></td>
                                                     <td><button class="link-action" @click="finBudgetOpen(b.finance_budget_pk)">Open</button></td>
                                                 </tr>
                                             </template>
@@ -8933,7 +9411,8 @@
                                             <div class="data-row" x-show="finBudget.advisory_reference"><span class="data-label">Advisory Board's reply</span><span class="data-value"><span class="mono" x-text="finBudget.advisory_reference"></span> · <span x-text="finDate(finBudget.advisory_views_date)"></span>
                                                 <span class="fh-sub" x-show="finBudget.views_inward_reference">Kendra's copy: <span class="mono" x-text="finBudget.views_inward_reference"></span></span></span></div>
                                             <div class="data-row" x-show="finBudget.advisory_views_summary"><span class="data-label">What it said</span><span class="data-value" x-text="finBudget.advisory_views_summary"></span></div>
-                                            <div class="data-row" x-show="finBudget.resolution_reference"><span class="data-label">Governing Body resolution</span><span class="data-value"><span x-text="finBudget.resolution_reference"></span> · <span x-text="finDate(finBudget.resolution_date)"></span></span></div>
+                                            <div class="data-row" x-show="finBudget.resolution_meeting_id"><span class="data-label">Passed by the Governing Body</span><span class="data-value"><span class="mono" x-text="finBudget.resolution_meeting_id"></span> · <span x-text="finDate(finBudget.resolution_date)"></span> · decision <span class="mono" x-text="finBudget.resolution_decision_id"></span>
+                                                <span class="fh-sub" x-show="finBudget.resolution_decision_text" x-text="finBudget.resolution_decision_text"></span></span></div>
                                         </div>
                                     </div>
                                 </div>
@@ -9030,16 +9509,12 @@
                                 <div class="data-card" x-show="finBudgetCanCorrect" x-cloak>
                                     <div class="data-card-header"><div>
                                         <h2 class="data-card-title">Correct what was recorded</h2>
-                                        <div class="data-card-subtitle">A slip in the Advisory Board's summary or in the resolution reference can be put right, with a reason. The old text and the reason stay in the record; the Correspondence letters are not rewritten.</div>
+                                        <div class="data-card-subtitle">A slip in the Advisory Board's summary can be put right, with a reason. The old text and the reason stay in the record; the Correspondence letters are not rewritten. The Governing Body's decision is the meeting's own record: its minutes and decisions are corrected on the meeting's page (Governance > Meetings).</div>
                                     </div>
                                     <button class="btn-action" x-show="!finBudgetFix.show" @click="finBudgetFixOpen()">Correct…</button></div>
                                     <div class="data-card-body" x-show="finBudgetFix.show" x-cloak>
                                         <label class="form-label">What the Advisory Board said</label>
                                         <textarea class="form-input" rows="3" maxlength="2000" x-model="finBudgetFix.summary"></textarea>
-                                        <div style="margin-top:0.6rem;" x-show="finBudget.status === 'PASSED'">
-                                            <label class="form-label">Governing Body resolution reference</label>
-                                            <input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finBudgetFix.reference">
-                                        </div>
                                         <div style="margin-top:0.6rem;">
                                             <label class="form-label">Why is it being corrected?</label>
                                             <textarea class="form-input" rows="2" maxlength="500" x-model="finBudgetFix.reason"></textarea>
@@ -9047,7 +9522,7 @@
                                         <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finBudgetFix.error" x-text="finBudgetFix.error"></div>
                                         <div class="fh-actions" style="margin-top:0.6rem;">
                                             <button class="btn-action primary" :disabled="finBudgetFix.saving" @click="finBudgetDoFix()">Save the correction</button>
-                                            <button class="btn-action" :disabled="finBudgetFix.saving" @click="finBudgetFix = { show: false, summary: '', reference: '', reason: '', saving: false, error: '' }">Cancel</button>
+                                            <button class="btn-action" :disabled="finBudgetFix.saving" @click="finBudgetFix = { show: false, summary: '', reason: '', saving: false, error: '' }">Cancel</button>
                                         </div>
                                     </div>
                                 </div>
@@ -9077,11 +9552,44 @@
                                             <button class="btn-action primary" style="margin-top:0.6rem;" :disabled="finBudgetViews.saving" @click="finBudgetDoViews()">Record the reply and file it</button>
                                         </div>
                                         <div x-show="finBudget.status === 'VIEWS_RECEIVED'">
-                                            <div class="form-grid-2">
-                                                <div><label class="form-label">Governing Body resolution</label>
-                                                    <input type="text" class="form-input" x-model="finBudgetPass.reference" maxlength="100" placeholder="Resolution reference"></div>
-                                                <div><label class="form-label">Date of the resolution</label>
-                                                    <input type="date" class="form-input" x-model="finBudgetPass.date" :min="finBudget.advisory_views_date" :max="finBudgetToday"></div>
+                                            <p class="form-hint" style="margin-top:0;">The Governing Body passes the budget at a meeting: name that held meeting and its decision (SOL-GOV-006 M-17). Its date is the meeting's date.</p>
+                                            <div class="pend-box" x-data="{ get L() { return finBudgetPass.link; } }">
+                                                <!-- MEETING_LINK:begin -->
+                                                <label class="form-label" x-text="'The meeting: ' + gmLinkLabel(L)"></label>
+                                                <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;" x-show="gmLinkCanRecord(L)">
+                                                    <button type="button" class="btn-action" :class="{ primary: L.mode === 'pick' }" @click="gmLinkSetMode(L, 'pick')">It is on record: choose it</button>
+                                                    <button type="button" class="btn-action" :class="{ primary: L.mode === 'record' }" @click="gmLinkSetMode(L, 'record')">Record the meeting now</button>
+                                                </div>
+                                                <div x-show="L.mode === 'pick'">
+                                                    <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.loading"><div class="spinner"></div></div>
+                                                    <p class="form-hint" x-show="!L.loading && L.meetings.length === 0" x-text="'Nothing on record yet: ' + gmLinkLabel(L) + ' must be held and recorded first (Governance > Meetings).'"></p>
+                                                    <select class="nss-select" x-show="L.meetings.length > 0" x-model="L.meetingPk" @change="gmLinkMeetingChanged(L)">
+                                                        <option value="">Choose the meeting…</option>
+                                                        <template x-for="m in L.meetings" :key="m.governance_meeting_pk"><option :value="m.governance_meeting_pk" x-text="m.meeting_id + ' · ' + gmDate(m.meeting_date) + ' · ' + m.title"></option></template>
+                                                    </select>
+                                                    <p class="form-hint" x-show="L.restricted">You are not a member of this body, so its decisions are not shown to you. Ask its Secretary to record this step from the meeting's page.</p>
+                                                    <div x-show="L.meetingPk && !L.restricted" style="margin-top:0.5rem;">
+                                                        <label class="form-label">The decision it rests on</label>
+                                                        <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.decisionsLoading"><div class="spinner"></div></div>
+                                                        <p class="form-hint" x-show="!L.decisionsLoading && L.decisions.length === 0">No decision is recorded for this meeting yet. Its Secretary records it on the meeting's page (Governance > Meetings).</p>
+                                                        <select class="nss-select" x-show="L.decisions.length > 0" x-model="L.decisionPk">
+                                                            <option value="">Choose the decision…</option>
+                                                            <template x-for="d in L.decisions" :key="d.governance_meeting_decision_pk"><option :value="d.governance_meeting_decision_pk" x-text="d.decision_id + ' · ' + d.decision_text.slice(0, 90)"></option></template>
+                                                        </select>
+                                                    </div>
+                                                    <a class="link-action" style="font-size:0.78rem;" @click="gmLinkLoad(L, { force: true })">Refresh the list</a>
+                                                </div>
+                                                <div x-show="L.mode === 'record'">
+                                                    <p class="form-hint" style="margin-top:0;">Saved in one go, in the Bye-Law order: the meeting is recorded as held, then its decision, then this step. If any check fails, nothing is saved. Record who attended on the meeting's page afterwards (Governance > Meetings).</p>
+                                                    <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                        <div><label class="form-label">Date of the meeting</label><input type="date" class="form-input" :max="finBudgetToday" x-model="L.record.meeting_date"></div>
+                                                        <div style="flex:1; min-width:14rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="L.record.place_text"></div>
+                                                    </div>
+                                                    <div style="margin-top:0.6rem;"><label class="form-label">The decision the meeting took</label><textarea class="form-input" rows="3" maxlength="10000" x-model="L.record.decision_text"></textarea></div>
+                                                    <div style="margin-top:0.6rem;"><label class="form-label">Minutes (optional)</label><textarea class="form-input" rows="3" maxlength="50000" x-model="L.record.minutes_text"></textarea></div>
+                                                </div>
+                                                <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="L.error" x-text="L.error"></div>
+                                                <!-- MEETING_LINK:end -->
                                             </div>
                                             <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finBudgetPass.error" x-text="finBudgetPass.error"></div>
                                             <button class="btn-action primary" style="margin-top:0.6rem;" :disabled="finBudgetPass.saving" @click="finBudgetDoPass()">Record that the budget is passed</button>
@@ -9334,7 +9842,7 @@
                                     <div class="pend-box" x-show="finAuditStart.show" x-cloak>
                                         <div x-show="finAuditHolders.length > 1" style="margin-bottom:0.6rem;">
                                             <label class="form-label">Whose accounts</label>
-                                            <select class="form-input" style="max-width:22rem;" x-model="finAuditStart.org" @change="finAuditStart.year = ''">
+                                            <select class="form-input" style="max-width:22rem;" x-model="finAuditStart.org" @change="finAuditStartOrgChanged()">
                                                 <template x-for="h in finAuditHolders" :key="h.value">
                                                     <option :value="h.value" x-text="h.label"></option>
                                                 </template>
@@ -9353,16 +9861,51 @@
                                             <input type="text" class="form-input" style="max-width:22rem;" maxlength="200" x-model="finAuditStart.name"></div>
                                         <div style="margin-top:0.6rem;"><label class="form-label">Firm (optional)</label>
                                             <input type="text" class="form-input" style="max-width:22rem;" maxlength="200" x-model="finAuditStart.firm"></div>
-                                        <div style="margin-top:0.6rem;"><label class="form-label">Date of the appointment</label>
-                                            <input type="date" class="form-input" style="max-width:14rem;" :max="finAuditToday" x-model="finAuditStart.date"></div>
-                                        <div style="margin-top:0.6rem;"><label class="form-label">Governing Body resolution appointing the Auditor</label>
-                                            <input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditStart.reference"></div>
+                                        <p class="form-hint" style="margin-top:0.6rem;">The Governing Body appoints the Auditor at a meeting: name that held meeting and its decision (SOL-GOV-006 M-17). The appointment date is the meeting date.</p>
+                                        <div style="margin-top:0.6rem;" x-data="{ get L() { return finAuditStart.link; } }">
+                                            <!-- MEETING_LINK:begin -->
+                                            <label class="form-label" x-text="'The meeting: ' + gmLinkLabel(L)"></label>
+                                            <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;" x-show="gmLinkCanRecord(L)">
+                                                <button type="button" class="btn-action" :class="{ primary: L.mode === 'pick' }" @click="gmLinkSetMode(L, 'pick')">It is on record: choose it</button>
+                                                <button type="button" class="btn-action" :class="{ primary: L.mode === 'record' }" @click="gmLinkSetMode(L, 'record')">Record the meeting now</button>
+                                            </div>
+                                            <div x-show="L.mode === 'pick'">
+                                                <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.loading"><div class="spinner"></div></div>
+                                                <p class="form-hint" x-show="!L.loading && L.meetings.length === 0" x-text="'Nothing on record yet: ' + gmLinkLabel(L) + ' must be held and recorded first (Governance > Meetings).'"></p>
+                                                <select class="nss-select" x-show="L.meetings.length > 0" x-model="L.meetingPk" @change="gmLinkMeetingChanged(L)">
+                                                    <option value="">Choose the meeting…</option>
+                                                    <template x-for="m in L.meetings" :key="m.governance_meeting_pk"><option :value="m.governance_meeting_pk" x-text="m.meeting_id + ' · ' + gmDate(m.meeting_date) + ' · ' + m.title"></option></template>
+                                                </select>
+                                                <p class="form-hint" x-show="L.restricted">You are not a member of this body, so its decisions are not shown to you. Ask its Secretary to record this step from the meeting's page.</p>
+                                                <div x-show="L.meetingPk && !L.restricted" style="margin-top:0.5rem;">
+                                                    <label class="form-label">The decision it rests on</label>
+                                                    <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.decisionsLoading"><div class="spinner"></div></div>
+                                                    <p class="form-hint" x-show="!L.decisionsLoading && L.decisions.length === 0">No decision is recorded for this meeting yet. Its Secretary records it on the meeting's page (Governance > Meetings).</p>
+                                                    <select class="nss-select" x-show="L.decisions.length > 0" x-model="L.decisionPk">
+                                                        <option value="">Choose the decision…</option>
+                                                        <template x-for="d in L.decisions" :key="d.governance_meeting_decision_pk"><option :value="d.governance_meeting_decision_pk" x-text="d.decision_id + ' · ' + d.decision_text.slice(0, 90)"></option></template>
+                                                    </select>
+                                                </div>
+                                                <a class="link-action" style="font-size:0.78rem;" @click="gmLinkLoad(L, { force: true })">Refresh the list</a>
+                                            </div>
+                                            <div x-show="L.mode === 'record'">
+                                                <p class="form-hint" style="margin-top:0;">Saved in one go, in the Bye-Law order: the meeting is recorded as held, then its decision, then this step. If any check fails, nothing is saved. Record who attended on the meeting's page afterwards (Governance > Meetings).</p>
+                                                <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                    <div><label class="form-label">Date of the meeting</label><input type="date" class="form-input" :max="finBudgetToday" x-model="L.record.meeting_date"></div>
+                                                    <div style="flex:1; min-width:14rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="L.record.place_text"></div>
+                                                </div>
+                                                <div style="margin-top:0.6rem;"><label class="form-label">The decision the meeting took</label><textarea class="form-input" rows="3" maxlength="10000" x-model="L.record.decision_text"></textarea></div>
+                                                <div style="margin-top:0.6rem;"><label class="form-label">Minutes (optional)</label><textarea class="form-input" rows="3" maxlength="50000" x-model="L.record.minutes_text"></textarea></div>
+                                            </div>
+                                            <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="L.error" x-text="L.error"></div>
+                                            <!-- MEETING_LINK:end -->
+                                        </div>
                                         <div style="margin-top:0.6rem;"><label class="form-label">Notes (optional)</label>
                                             <textarea class="form-input" rows="2" maxlength="2000" x-model="finAuditStart.notes"></textarea></div>
                                         <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finAuditStart.error" x-text="finAuditStart.error"></div>
                                         <div class="fh-actions" style="margin-top:0.6rem;">
                                             <button class="btn-action primary" :disabled="finAuditStart.saving" @click="finAuditStartSubmit()">Record the appointment</button>
-                                            <button class="btn-action" :disabled="finAuditStart.saving" @click="finAuditStart = { show: false, year: '', name: '', firm: '', date: '', reference: '', notes: '', saving: false, error: '' }">Cancel</button>
+                                            <button class="btn-action" :disabled="finAuditStart.saving" @click="finAuditStartCancel()">Cancel</button>
                                         </div>
                                     </div>
                                     <div class="alert-msg alert-error" x-show="finAuditsError" x-text="finAuditsError"></div>
@@ -9413,13 +9956,13 @@
                                             <p class="form-hint" x-show="finAudit.next_step"><strong>Next:</strong> <span x-text="finAudit.next_step"></span></p>
                                             <div class="data-rows md-facts bud-facts">
                                                 <div class="data-row"><span class="data-label">Auditor</span><span class="data-value"><span x-text="finAudit.auditor_name"></span><span x-show="finAudit.auditor_firm"> · <span x-text="finAudit.auditor_firm"></span></span></span></div>
-                                                <div class="data-row"><span class="data-label">Appointed by the Governing Body</span><span class="data-value"><span x-text="finDate(finAudit.appointed_on)"></span> · <span x-text="finAudit.appointment_reference"></span></span></div>
+                                                <div class="data-row"><span class="data-label">Appointed by the Governing Body</span><span class="data-value"><span x-text="finDate(finAudit.appointed_on)"></span> · <span class="mono" x-text="(finAudit.appointment_meeting_id || '') + ' / ' + (finAudit.appointment_decision_id || '')"></span></span></div>
                                                 <div class="data-row" x-show="finAudit.report_reference"><span class="data-label">Audit Report</span><span class="data-value"><span class="mono" x-text="finAudit.report_reference"></span> · <span x-text="finDate(finAudit.report_date)"></span>
                                                     <a class="link-action" x-show="finAudit.report_link" :href="finAudit.report_link" target="_blank" rel="noopener noreferrer"> · open the report</a></span></div>
-                                                <div class="data-row" x-show="finAudit.gb_reference"><span class="data-label">Placed before the Governing Body</span><span class="data-value"><span x-text="finDate(finAudit.gb_placed_on)"></span> · <span x-text="finAudit.gb_reference"></span>
+                                                <div class="data-row" x-show="finAudit.gb_meeting_id"><span class="data-label">Placed before the Governing Body</span><span class="data-value"><span x-text="finDate(finAudit.gb_placed_on)"></span> · <span class="mono" x-text="finAudit.gb_meeting_id + ' / ' + finAudit.gb_decision_id"></span>
                                                     <span class="fh-sub" x-show="finAudit.advisory_letter_reference">Letter to the Advisory Board <span class="mono" x-text="finAudit.advisory_letter_reference"></span><span x-show="finAudit.advisory_letter_inward_reference"> (its copy <span class="mono" x-text="finAudit.advisory_letter_inward_reference"></span>)</span></span></span></div>
-                                                <div class="data-row" x-show="finAudit.approval_reference"><span class="data-label" x-text="finAuditIsMahila ? 'Approved by the Governing Body' : 'Approved by the combined meeting'"></span><span class="data-value"><span x-text="finDate(finAudit.approved_on)"></span> · <span x-text="finAudit.approval_reference"></span></span></div>
-                                                <div class="data-row" x-show="finAudit.general_body_reference"><span class="data-label">Placed before the General Body</span><span class="data-value"><span x-text="finDate(finAudit.general_body_on)"></span> · <span x-text="finAudit.general_body_reference"></span></span></div>
+                                                <div class="data-row" x-show="finAudit.approval_meeting_id"><span class="data-label" x-text="finAuditIsMahila ? 'Approved by the Governing Body' : 'Approved by the combined meeting'"></span><span class="data-value"><span x-text="finDate(finAudit.approved_on)"></span> · <span class="mono" x-text="finAudit.approval_meeting_id + ' / ' + finAudit.approval_decision_id"></span></span></div>
+                                                <div class="data-row" x-show="finAudit.general_body_meeting_id"><span class="data-label">Placed before the General Body</span><span class="data-value"><span x-text="finDate(finAudit.general_body_on)"></span> · <span class="mono" x-text="finAudit.general_body_meeting_id + ' / ' + finAudit.general_body_decision_id"></span></span></div>
                                             </div>
 
                                             <!-- The next step's form: only the one the Bye-Law asks for now -->
@@ -9433,23 +9976,131 @@
                                             </div>
                                             <div class="pend-box" x-show="finAuditCanAct && finAudit.status === 'REPORT_RECEIVED' && !finAuditIsMahila">
                                                 <h3 class="form-label">Place the report before the Governing Body</h3>
-                                                <div><label class="form-label">Date (today when left empty)</label><input type="date" class="form-input" style="max-width:14rem;" :max="finAuditToday" x-model="finAuditGb.date"></div>
-                                                <div style="margin-top:0.6rem;"><label class="form-label">Governing Body resolution / minute reference</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditGb.reference"></div>
+                                                <div style="margin-top:0.6rem;" x-data="{ get L() { return finAuditGb.link; } }">
+                                                    <!-- MEETING_LINK:begin -->
+                                                    <label class="form-label" x-text="'The meeting: ' + gmLinkLabel(L)"></label>
+                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;" x-show="gmLinkCanRecord(L)">
+                                                        <button type="button" class="btn-action" :class="{ primary: L.mode === 'pick' }" @click="gmLinkSetMode(L, 'pick')">It is on record: choose it</button>
+                                                        <button type="button" class="btn-action" :class="{ primary: L.mode === 'record' }" @click="gmLinkSetMode(L, 'record')">Record the meeting now</button>
+                                                    </div>
+                                                    <div x-show="L.mode === 'pick'">
+                                                        <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.loading"><div class="spinner"></div></div>
+                                                        <p class="form-hint" x-show="!L.loading && L.meetings.length === 0" x-text="'Nothing on record yet: ' + gmLinkLabel(L) + ' must be held and recorded first (Governance > Meetings).'"></p>
+                                                        <select class="nss-select" x-show="L.meetings.length > 0" x-model="L.meetingPk" @change="gmLinkMeetingChanged(L)">
+                                                            <option value="">Choose the meeting…</option>
+                                                            <template x-for="m in L.meetings" :key="m.governance_meeting_pk"><option :value="m.governance_meeting_pk" x-text="m.meeting_id + ' · ' + gmDate(m.meeting_date) + ' · ' + m.title"></option></template>
+                                                        </select>
+                                                        <p class="form-hint" x-show="L.restricted">You are not a member of this body, so its decisions are not shown to you. Ask its Secretary to record this step from the meeting's page.</p>
+                                                        <div x-show="L.meetingPk && !L.restricted" style="margin-top:0.5rem;">
+                                                            <label class="form-label">The decision it rests on</label>
+                                                            <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.decisionsLoading"><div class="spinner"></div></div>
+                                                            <p class="form-hint" x-show="!L.decisionsLoading && L.decisions.length === 0">No decision is recorded for this meeting yet. Its Secretary records it on the meeting's page (Governance > Meetings).</p>
+                                                            <select class="nss-select" x-show="L.decisions.length > 0" x-model="L.decisionPk">
+                                                                <option value="">Choose the decision…</option>
+                                                                <template x-for="d in L.decisions" :key="d.governance_meeting_decision_pk"><option :value="d.governance_meeting_decision_pk" x-text="d.decision_id + ' · ' + d.decision_text.slice(0, 90)"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <a class="link-action" style="font-size:0.78rem;" @click="gmLinkLoad(L, { force: true })">Refresh the list</a>
+                                                    </div>
+                                                    <div x-show="L.mode === 'record'">
+                                                        <p class="form-hint" style="margin-top:0;">Saved in one go, in the Bye-Law order: the meeting is recorded as held, then its decision, then this step. If any check fails, nothing is saved. Record who attended on the meeting's page afterwards (Governance > Meetings).</p>
+                                                        <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                            <div><label class="form-label">Date of the meeting</label><input type="date" class="form-input" :max="finBudgetToday" x-model="L.record.meeting_date"></div>
+                                                            <div style="flex:1; min-width:14rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="L.record.place_text"></div>
+                                                        </div>
+                                                        <div style="margin-top:0.6rem;"><label class="form-label">The decision the meeting took</label><textarea class="form-input" rows="3" maxlength="10000" x-model="L.record.decision_text"></textarea></div>
+                                                        <div style="margin-top:0.6rem;"><label class="form-label">Minutes (optional)</label><textarea class="form-input" rows="3" maxlength="50000" x-model="L.record.minutes_text"></textarea></div>
+                                                    </div>
+                                                    <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="L.error" x-text="L.error"></div>
+                                                    <!-- MEETING_LINK:end -->
+                                                </div>
                                                 <p class="form-hint">A numbered letter to the Advisory Board is filed in Correspondence automatically, so it has the report for the combined meeting.</p>
                                                 <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finAuditGb.error" x-text="finAuditGb.error"></div>
                                                 <div class="fh-actions" style="margin-top:0.6rem;"><button class="btn-action primary" :disabled="finAuditGb.saving" @click="finAuditGbSubmit()">Record and send to the Advisory Board</button></div>
                                             </div>
                                             <div class="pend-box" x-show="finAuditCanAct && (finAudit.status === 'PLACED_BEFORE_GB' || (finAuditIsMahila && finAudit.status === 'REPORT_RECEIVED'))">
                                                 <h3 class="form-label" x-text="finAuditIsMahila ? 'The Governing Body gives its final approval of the report' : 'The combined meeting of the Governing Body and the Advisory Board approves the report'"></h3>
-                                                <div><label class="form-label" x-text="finAuditIsMahila ? 'Date of the Governing Body\'s approval' : 'Date of the combined meeting'"></label><input type="date" class="form-input" style="max-width:14rem;" :max="finAuditToday" x-model="finAuditApproval.date"></div>
-                                                <div style="margin-top:0.6rem;"><label class="form-label">Resolution / minute reference</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditApproval.reference"></div>
+                                                <div style="margin-top:0.6rem;" x-data="{ get L() { return finAuditApproval.link; } }">
+                                                    <!-- MEETING_LINK:begin -->
+                                                    <label class="form-label" x-text="'The meeting: ' + gmLinkLabel(L)"></label>
+                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;" x-show="gmLinkCanRecord(L)">
+                                                        <button type="button" class="btn-action" :class="{ primary: L.mode === 'pick' }" @click="gmLinkSetMode(L, 'pick')">It is on record: choose it</button>
+                                                        <button type="button" class="btn-action" :class="{ primary: L.mode === 'record' }" @click="gmLinkSetMode(L, 'record')">Record the meeting now</button>
+                                                    </div>
+                                                    <div x-show="L.mode === 'pick'">
+                                                        <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.loading"><div class="spinner"></div></div>
+                                                        <p class="form-hint" x-show="!L.loading && L.meetings.length === 0" x-text="'Nothing on record yet: ' + gmLinkLabel(L) + ' must be held and recorded first (Governance > Meetings).'"></p>
+                                                        <select class="nss-select" x-show="L.meetings.length > 0" x-model="L.meetingPk" @change="gmLinkMeetingChanged(L)">
+                                                            <option value="">Choose the meeting…</option>
+                                                            <template x-for="m in L.meetings" :key="m.governance_meeting_pk"><option :value="m.governance_meeting_pk" x-text="m.meeting_id + ' · ' + gmDate(m.meeting_date) + ' · ' + m.title"></option></template>
+                                                        </select>
+                                                        <p class="form-hint" x-show="L.restricted">You are not a member of this body, so its decisions are not shown to you. Ask its Secretary to record this step from the meeting's page.</p>
+                                                        <div x-show="L.meetingPk && !L.restricted" style="margin-top:0.5rem;">
+                                                            <label class="form-label">The decision it rests on</label>
+                                                            <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.decisionsLoading"><div class="spinner"></div></div>
+                                                            <p class="form-hint" x-show="!L.decisionsLoading && L.decisions.length === 0">No decision is recorded for this meeting yet. Its Secretary records it on the meeting's page (Governance > Meetings).</p>
+                                                            <select class="nss-select" x-show="L.decisions.length > 0" x-model="L.decisionPk">
+                                                                <option value="">Choose the decision…</option>
+                                                                <template x-for="d in L.decisions" :key="d.governance_meeting_decision_pk"><option :value="d.governance_meeting_decision_pk" x-text="d.decision_id + ' · ' + d.decision_text.slice(0, 90)"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <a class="link-action" style="font-size:0.78rem;" @click="gmLinkLoad(L, { force: true })">Refresh the list</a>
+                                                    </div>
+                                                    <div x-show="L.mode === 'record'">
+                                                        <p class="form-hint" style="margin-top:0;">Saved in one go, in the Bye-Law order: the meeting is recorded as held, then its decision, then this step. If any check fails, nothing is saved. Record who attended on the meeting's page afterwards (Governance > Meetings).</p>
+                                                        <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                            <div><label class="form-label">Date of the meeting</label><input type="date" class="form-input" :max="finBudgetToday" x-model="L.record.meeting_date"></div>
+                                                            <div style="flex:1; min-width:14rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="L.record.place_text"></div>
+                                                        </div>
+                                                        <div style="margin-top:0.6rem;"><label class="form-label">The decision the meeting took</label><textarea class="form-input" rows="3" maxlength="10000" x-model="L.record.decision_text"></textarea></div>
+                                                        <div style="margin-top:0.6rem;"><label class="form-label">Minutes (optional)</label><textarea class="form-input" rows="3" maxlength="50000" x-model="L.record.minutes_text"></textarea></div>
+                                                    </div>
+                                                    <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="L.error" x-text="L.error"></div>
+                                                    <!-- MEETING_LINK:end -->
+                                                </div>
                                                 <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finAuditApproval.error" x-text="finAuditApproval.error"></div>
                                                 <div class="fh-actions" style="margin-top:0.6rem;"><button class="btn-action primary" :disabled="finAuditApproval.saving" @click="finAuditApprovalSubmit()">Record the approval</button></div>
                                             </div>
                                             <div class="pend-box" x-show="finAuditCanAct && finAudit.status === 'APPROVED'">
                                                 <h3 class="form-label">The Secretary places the approved report before the General Body</h3>
-                                                <div><label class="form-label">Date of the General Body meeting</label><input type="date" class="form-input" style="max-width:14rem;" :max="finAuditToday" x-model="finAuditGeneral.date"></div>
-                                                <div style="margin-top:0.6rem;"><label class="form-label">Agenda / minute reference</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditGeneral.reference"></div>
+                                                <div style="margin-top:0.6rem;" x-data="{ get L() { return finAuditGeneral.link; } }">
+                                                    <!-- MEETING_LINK:begin -->
+                                                    <label class="form-label" x-text="'The meeting: ' + gmLinkLabel(L)"></label>
+                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;" x-show="gmLinkCanRecord(L)">
+                                                        <button type="button" class="btn-action" :class="{ primary: L.mode === 'pick' }" @click="gmLinkSetMode(L, 'pick')">It is on record: choose it</button>
+                                                        <button type="button" class="btn-action" :class="{ primary: L.mode === 'record' }" @click="gmLinkSetMode(L, 'record')">Record the meeting now</button>
+                                                    </div>
+                                                    <div x-show="L.mode === 'pick'">
+                                                        <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.loading"><div class="spinner"></div></div>
+                                                        <p class="form-hint" x-show="!L.loading && L.meetings.length === 0" x-text="'Nothing on record yet: ' + gmLinkLabel(L) + ' must be held and recorded first (Governance > Meetings).'"></p>
+                                                        <select class="nss-select" x-show="L.meetings.length > 0" x-model="L.meetingPk" @change="gmLinkMeetingChanged(L)">
+                                                            <option value="">Choose the meeting…</option>
+                                                            <template x-for="m in L.meetings" :key="m.governance_meeting_pk"><option :value="m.governance_meeting_pk" x-text="m.meeting_id + ' · ' + gmDate(m.meeting_date) + ' · ' + m.title"></option></template>
+                                                        </select>
+                                                        <p class="form-hint" x-show="L.restricted">You are not a member of this body, so its decisions are not shown to you. Ask its Secretary to record this step from the meeting's page.</p>
+                                                        <div x-show="L.meetingPk && !L.restricted" style="margin-top:0.5rem;">
+                                                            <label class="form-label">The decision it rests on</label>
+                                                            <div class="flex" style="justify-content:center; padding:0.5rem;" x-show="L.decisionsLoading"><div class="spinner"></div></div>
+                                                            <p class="form-hint" x-show="!L.decisionsLoading && L.decisions.length === 0">No decision is recorded for this meeting yet. Its Secretary records it on the meeting's page (Governance > Meetings).</p>
+                                                            <select class="nss-select" x-show="L.decisions.length > 0" x-model="L.decisionPk">
+                                                                <option value="">Choose the decision…</option>
+                                                                <template x-for="d in L.decisions" :key="d.governance_meeting_decision_pk"><option :value="d.governance_meeting_decision_pk" x-text="d.decision_id + ' · ' + d.decision_text.slice(0, 90)"></option></template>
+                                                            </select>
+                                                        </div>
+                                                        <a class="link-action" style="font-size:0.78rem;" @click="gmLinkLoad(L, { force: true })">Refresh the list</a>
+                                                    </div>
+                                                    <div x-show="L.mode === 'record'">
+                                                        <p class="form-hint" style="margin-top:0;">Saved in one go, in the Bye-Law order: the meeting is recorded as held, then its decision, then this step. If any check fails, nothing is saved. Record who attended on the meeting's page afterwards (Governance > Meetings).</p>
+                                                        <div class="flex" style="gap:1rem; flex-wrap:wrap;">
+                                                            <div><label class="form-label">Date of the meeting</label><input type="date" class="form-input" :max="finBudgetToday" x-model="L.record.meeting_date"></div>
+                                                            <div style="flex:1; min-width:14rem;"><label class="form-label">Place (optional)</label><input type="text" class="form-input" maxlength="300" x-model="L.record.place_text"></div>
+                                                        </div>
+                                                        <div style="margin-top:0.6rem;"><label class="form-label">The decision the meeting took</label><textarea class="form-input" rows="3" maxlength="10000" x-model="L.record.decision_text"></textarea></div>
+                                                        <div style="margin-top:0.6rem;"><label class="form-label">Minutes (optional)</label><textarea class="form-input" rows="3" maxlength="50000" x-model="L.record.minutes_text"></textarea></div>
+                                                    </div>
+                                                    <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="L.error" x-text="L.error"></div>
+                                                    <!-- MEETING_LINK:end -->
+                                                </div>
                                                 <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finAuditGeneral.error" x-text="finAuditGeneral.error"></div>
                                                 <div class="fh-actions" style="margin-top:0.6rem;"><button class="btn-action primary" :disabled="finAuditGeneral.saving" @click="finAuditGeneralSubmit()">Record it</button></div>
                                             </div>
@@ -9457,20 +10108,16 @@
                                             <!-- Correct recorded text -->
                                             <div class="pend-box" x-show="finAuditFix.show" x-cloak>
                                                 <h3 class="form-label">Correct what was recorded</h3>
-                                                <p class="form-hint">Only the text can be corrected; the dates and the order of the steps cannot. The old and new text are kept in the audit trail.</p>
+                                                <p class="form-hint">Only the Auditor and the report can be corrected here; the dates and the order of the steps cannot. The meetings are their own record: their minutes and decisions are corrected on the meeting's page (Governance > Meetings). The old and new text are kept in the audit trail.</p>
                                                 <div><label class="form-label">Auditor's name</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="200" x-model="finAuditFix.name"></div>
                                                 <div style="margin-top:0.6rem;"><label class="form-label">Firm</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="200" x-model="finAuditFix.firm"></div>
-                                                <div style="margin-top:0.6rem;"><label class="form-label">Appointment resolution</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditFix.appointment"></div>
                                                 <div style="margin-top:0.6rem;" x-show="finAudit.report_reference"><label class="form-label">Audit Report reference</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditFix.report"></div>
                                                 <div style="margin-top:0.6rem;" x-show="finAudit.report_reference"><label class="form-label">Report link (https)</label><input type="url" class="form-input" style="max-width:30rem;" maxlength="500" x-model="finAuditFix.link"></div>
-                                                <div style="margin-top:0.6rem;" x-show="finAudit.gb_reference"><label class="form-label">Governing Body reference</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditFix.gb"></div>
-                                                <div style="margin-top:0.6rem;" x-show="finAudit.approval_reference"><label class="form-label" x-text="finAuditIsMahila ? 'Governing Body approval reference' : 'Combined meeting reference'"></label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditFix.approval"></div>
-                                                <div style="margin-top:0.6rem;" x-show="finAudit.general_body_reference"><label class="form-label">General Body reference</label><input type="text" class="form-input" style="max-width:22rem;" maxlength="100" x-model="finAuditFix.general"></div>
                                                 <div style="margin-top:0.6rem;"><label class="form-label">Why is it being corrected?</label><textarea class="form-input" rows="2" maxlength="500" x-model="finAuditFix.reason"></textarea></div>
                                                 <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="finAuditFix.error" x-text="finAuditFix.error"></div>
                                                 <div class="fh-actions" style="margin-top:0.6rem;">
                                                     <button class="btn-action primary" :disabled="finAuditFix.saving" @click="finAuditFixSubmit()">Save the correction</button>
-                                                    <button class="btn-action" :disabled="finAuditFix.saving" @click="finAuditFix = { show: false, name: '', firm: '', appointment: '', report: '', link: '', gb: '', approval: '', general: '', reason: '', saving: false, error: '' }">Cancel</button>
+                                                    <button class="btn-action" :disabled="finAuditFix.saving" @click="finAuditFix = { show: false, name: '', firm: '', report: '', link: '', reason: '', saving: false, error: '' }">Cancel</button>
                                                 </div>
                                             </div>
 
@@ -11215,7 +11862,7 @@
                                             <label class="form-label">Event name</label>
                                             <input type="text" class="form-input" x-model="evtForm.event_name" maxlength="200">
                                         </div>
-                                        <div class="form-group typeahead-wrap" x-show="!evtFormIsMeeting">
+                                        <div class="form-group typeahead-wrap">
                                             <label class="form-label">Organizer</label>
                                             <input type="text" class="form-input" x-model="evtForm.organizer.query" @input="corrOnOrgQueryInput(evtForm.organizer)"
                                                    :disabled="!evtForm.draft" placeholder="Search an organization…" autocomplete="off">
@@ -11228,10 +11875,6 @@
                                                 </template>
                                             </div>
                                             <p class="form-hint">Your own organization is chosen for you; change it if another organizes the event.</p>
-                                        </div>
-                                        <div class="form-group" x-show="evtFormIsMeeting">
-                                            <label class="form-label">Organizer</label>
-                                            <p class="form-hint">The Advisory Board (set automatically for its meetings).</p>
                                         </div>
                                         <div class="form-group">
                                             <label class="form-label">Venue</label>
@@ -11421,7 +12064,6 @@
                                         <button class="btn-action" :class="{ primary: evtSection === 'registrations' }" @click="evtShowSection('registrations')">Registrations</button>
                                         <button class="btn-action" :class="{ primary: evtSection === 'markers' }" @click="evtShowSection('markers')">Markers</button>
                                         <button class="btn-action" :class="{ primary: evtSection === 'attendance' }" @click="evtShowSection('attendance')">Attendance</button>
-                                        <button class="btn-action" :class="{ primary: evtSection === 'minutes' }" x-show="evtIsMeeting && evtCanSeeMinutes" @click="evtShowSection('minutes')">Minutes &amp; decisions</button>
                                         <button class="btn-action" :class="{ primary: evtSection === 'history' }" @click="evtShowSection('history')">History</button>
                                     </div>
 
@@ -11677,7 +12319,7 @@
                                     <div x-show="evtSection === 'attendance'">
                                         <div class="flex" style="justify-content:center; padding:1.5rem;" x-show="evrLoading"><div class="spinner"></div></div>
                                         <div class="alert-msg alert-error" x-show="evrError" x-text="evrError"></div>
-                                        <template x-if="evrEvent">
+                                        <template x-if="evrEvent && evrKind === 'event'">
                                             <div>
                                                 <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
                                                     <span class="count-chip" x-text="evrPresentCount + ' present'"></span>
@@ -11732,77 +12374,6 @@
                                                 </div>
                                             </div>
                                         </template>
-                                    </div>
-
-                                    <!-- Minutes and decisions (Advisory Board meetings; Advisory Board admins and the Administrator only, §11) -->
-                                    <div x-show="evtSection === 'minutes' && evtIsMeeting && evtCanSeeMinutes">
-                                        <div class="form-section">
-                                            <h3 class="form-section-title">Minutes</h3>
-                                            <div class="form-group" style="max-width:12rem;">
-                                                <label class="form-label">Recorded on</label>
-                                                <input type="date" class="form-input" x-model="evtMinutesForm.minutes_recorded_on">
-                                            </div>
-                                            <textarea class="form-input" rows="10" x-model="evtMinutesForm.minutes_text" :disabled="!evtSelected.can_manage"></textarea>
-                                            <div class="form-group" x-show="evtSelected.status === 'COMPLETED'">
-                                                <label class="form-label">Reason for the correction (required after the meeting is completed)</label>
-                                                <input type="text" class="form-input" x-model="evtMinutesForm.reason">
-                                            </div>
-                                            <div class="alert-msg alert-error" x-show="evtMinutesForm.error" x-text="evtMinutesForm.error"></div>
-                                            <button class="btn-action primary" style="margin-top:0.5rem;" x-show="evtSelected.can_manage" :disabled="evtMinutesForm.saving || !evtMinutesForm.minutes_text.trim()"
-                                                    @click="evtSaveMinutes()" x-text="evtMinutesForm.saving ? 'Saving…' : 'Save minutes'"></button>
-                                        </div>
-                                        <div class="form-section" style="margin-top:1rem;">
-                                            <h3 class="form-section-title">Decisions</h3>
-                                            <table class="table table-sm" x-show="evtDecisions.length > 0">
-                                                <thead><tr><th>No.</th><th>Decision</th><th>Assigned to</th><th>Target</th><th>Status</th><th></th></tr></thead>
-                                                <tbody>
-                                                    <template x-for="d in evtDecisions" :key="d.advisory_board_decision_pk">
-                                                        <tr>
-                                                            <td class="mono" x-text="d.decision_id"></td>
-                                                            <td x-text="d.decision_text" style="white-space:pre-line;"></td>
-                                                            <td x-text="d.assigned_to_name || d.assigned_to_organization_name || '—'"></td>
-                                                            <td x-text="d.target_date ? NSS.formatDate(d.target_date) : '—'"></td>
-                                                            <td><span class="badge badge-xs" :class="NSS.eventDecisionBadgeClass(d.status)" x-text="NSS.eventDecisionLabel(d.status)"></span>
-                                                                <div x-show="d.done_on" style="font-size:0.75rem; color:#6b7280;" x-text="'Done ' + NSS.formatDate(d.done_on)"></div></td>
-                                                            <td>
-                                                                <button class="btn-action" x-show="evtSelected.can_manage" @click="evtOpenDecision(d)">Edit</button>
-                                                                <button class="btn-action primary" x-show="evtSelected.can_manage && d.status === 'OPEN'" @click="evtDecisionDone(d)">Done</button>
-                                                            </td>
-                                                        </tr>
-                                                    </template>
-                                                </tbody>
-                                            </table>
-                                            <p x-show="evtDecisions.length === 0" style="color:#6b7280;">No decision recorded.</p>
-                                            <button class="btn-action" style="margin-top:0.5rem;" x-show="evtSelected.can_manage && !evtDecisionForm.show" @click="evtOpenDecision(null)">+ Record a decision</button>
-                                            <template x-if="evtDecisionForm.show">
-                                                <div style="margin-top:0.5rem;">
-                                                    <div class="form-group"><label class="form-label">Decision</label><textarea class="form-input" rows="3" x-model="evtDecisionForm.decision_text"></textarea></div>
-                                                    <div class="form-grid-2">
-                                                        <div class="form-group typeahead-wrap">
-                                                            <label class="form-label">Assigned to (optional)</label>
-                                                            <input type="text" class="form-input" x-model="evtDecisionForm.assignee.query" @input="evtAssigneeInput()" placeholder="Sangha Sevi ID or name…" autocomplete="off">
-                                                            <div class="typeahead-menu" x-show="evtDecisionForm.assignee.results.length > 0">
-                                                                <template x-for="m in evtDecisionForm.assignee.results" :key="m.sangha_sevi_pk">
-                                                                    <div class="typeahead-item" @click="evtDecisionForm.assignee.selected = m; evtDecisionForm.assignee.query = m.member_name || m.sangha_sevi_id; evtDecisionForm.assignee.results = []">
-                                                                        <span x-text="m.member_name || m.sangha_sevi_id"></span><span class="meta" x-text="m.sangha_sevi_id"></span>
-                                                                    </div>
-                                                                </template>
-                                                            </div>
-                                                        </div>
-                                                        <div class="form-group"><label class="form-label">Target date (optional)</label><input type="date" class="form-input" x-model="evtDecisionForm.target_date"></div>
-                                                    </div>
-                                                    <div class="form-group" x-show="evtDecisionForm.pk && evtSelected.status === 'COMPLETED'">
-                                                        <label class="form-label">Reason (required to change the text after the meeting is completed)</label>
-                                                        <input type="text" class="form-input" x-model="evtDecisionForm.reason">
-                                                    </div>
-                                                    <div class="alert-msg alert-error" x-show="evtDecisionForm.error" x-text="evtDecisionForm.error"></div>
-                                                    <div style="display:flex; gap:0.6rem;">
-                                                        <button class="btn-action primary" :disabled="evtDecisionForm.saving || !evtDecisionForm.decision_text.trim()" @click="evtSaveDecision()" x-text="evtDecisionForm.saving ? 'Saving…' : 'Save decision'"></button>
-                                                        <button class="btn-action" @click="evtDecisionForm.show = false">Cancel</button>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </div>
                                     </div>
 
                                     <!-- History -->
@@ -11913,7 +12484,7 @@
                                         </label>
                                     </div>
                                     <div class="form-group"><label class="form-label">Description (optional)</label><textarea class="form-input" rows="2" x-model="evtTypeForm.description"></textarea></div>
-                                    <div class="form-group" x-show="!evtTypeForm.is_system">
+                                    <div class="form-group">
                                         <label class="form-label">May be organized by</label>
                                         <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
                                             <template x-for="l in evtLevelOptions" :key="l.code">
@@ -11925,10 +12496,9 @@
                                         </div>
                                         <p class="form-hint">The Advisory Board is never an organizer here; it holds only its own meetings.</p>
                                     </div>
-                                    <p class="form-hint" x-show="evtTypeForm.is_system">A built-in type: its organizer is fixed.</p>
                                     <div class="alert-msg alert-error" x-show="evtTypeForm.error" x-text="evtTypeForm.error"></div>
                                     <div style="display:flex; gap:0.6rem;">
-                                        <button class="btn-action primary" :disabled="evtTypeForm.saving || !evtTypeForm.programme_type_name.trim() || (!evtTypeForm.pk && !evtTypeForm.programme_type_code.trim()) || (!evtTypeForm.is_system && !evtTypeForm.levels.length)"
+                                        <button class="btn-action primary" :disabled="evtTypeForm.saving || !evtTypeForm.programme_type_name.trim() || (!evtTypeForm.pk && !evtTypeForm.programme_type_code.trim()) || !evtTypeForm.levels.length"
                                                 @click="evtSaveType()" x-text="evtTypeForm.saving ? 'Saving…' : 'Save'"></button>
                                         <button class="btn-action" @click="evtTypeForm.show = false">Cancel</button>
                                     </div>
@@ -11955,7 +12525,7 @@
                                                 <td><span class="badge badge-xs" :class="t.status === 'ACTIVE' ? 'badge-status-active' : 'badge-muted'" x-text="t.status === 'ACTIVE' ? 'On' : 'Off'"></span></td>
                                                 <td>
                                                     <button class="btn-action" @click="evtOpenType(t)">Edit</button>
-                                                    <button class="btn-action" x-show="!t.is_system" @click="evtSwitchType(t)" x-text="t.status === 'ACTIVE' ? 'Switch off' : 'Switch on'"></button>
+                                                    <button class="btn-action" @click="evtSwitchType(t)" x-text="t.status === 'ACTIVE' ? 'Switch off' : 'Switch on'"></button>
                                                 </td>
                                             </tr>
                                         </template>

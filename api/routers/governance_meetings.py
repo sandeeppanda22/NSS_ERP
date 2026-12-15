@@ -188,8 +188,9 @@ def reference(user: UserContext = Depends(get_current_user), conn=Depends(get_co
                 """,
                 (sorted(sat),),
             )
+            bodies = rows(cur)                          # read BEFORE the next query on this cursor replaces the result
             secretary_of = seat_service.seat_body_pks_held(cur, user.person_pk, MS.SECRETARY)
-            my_bodies = [S.MyBody(**b, is_secretary=str(b["body_master_pk"]) in secretary_of) for b in rows(cur)]
+            my_bodies = [S.MyBody(**b, is_secretary=str(b["body_master_pk"]) in secretary_of) for b in bodies]
 
         def secretary_of_type(body_type):
             body = MS.nss_wide_body(cur, body_type)

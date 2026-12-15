@@ -17,6 +17,7 @@ import pytest
 
 FE = Path(__file__).resolve().parents[2] / "frontend"
 BUDGET_JS = (FE / "assets/js/finance-budget.js").read_text(encoding="utf-8")
+GM_JS = (FE / "assets/js/governance-meetings.js").read_text(encoding="utf-8")
 ADMIN_JS = (FE / "assets/js/admin.js").read_text(encoding="utf-8")
 FIN_JS = (FE / "assets/js/finance.js").read_text(encoding="utf-8")
 CONFIG_JS = (FE / "assets/js/nss-config.js").read_text(encoding="utf-8")
@@ -116,7 +117,7 @@ class TestWhatThePageSends:
             "/lines`": (BudgetLineWrite, {"finance_head_pk", "amount", "notes"}),
             "/refer`": (BudgetReferWrite, {"referred_on"}),
             "/advisory-views`": (BudgetViewsWrite, {"advisory_views_date", "advisory_views_summary"}),
-            "/pass`": (BudgetPassWrite, {"resolution_reference", "resolution_date"}),
+            "/pass`": (BudgetPassWrite, {"meeting"}),                       # the held meeting + decision, or record_meeting (SOL-GOV-006 M-17 / M-18)
             "/reopen`": (BudgetReopenWrite, {"remarks"}),
         }
         for route, (model, sent) in bodies.items():
@@ -149,8 +150,10 @@ class TestMixinUnderNode:
         global.window = global; global.NSS = {{ formatDate: (d) => "D(" + d + ")" }};
         global.NSSDialog = {{ confirm: async () => true }};
         const calls = [];
+        {GM_JS}
         {BUDGET_JS}
         const host = {{
+            linkLoads: [], gmLinkLoad(link) {{ this.linkLoads.push(link.purpose); }},
             finYears: [{{ financial_year_pk: "y1", year_code: "2026-27", status: "OPEN" }}, {{ financial_year_pk: "y2", year_code: "2027-28", status: "PLANNED" }},
                        {{ financial_year_pk: "y0", year_code: "2025-26", status: "CLOSED" }}],
             canManageFinance: true, notes: [],
@@ -161,7 +164,9 @@ class TestMixinUnderNode:
             async _finSend(method, path, body) {{ calls.push([method, path, body]); return host.reply(method, path, body); }},
             server: () => ({{ items: [] }}), reply: () => ({{}}),
         }};
-        NSSFinanceBudget.install(host);
+        NSSFinanceBudget.install(host); NSSGovMeetings.install(host);
+        const picked = {{ governance_meeting_pk: "m1", governance_meeting_decision_pk: "d1" }};
+        const pickLink = () => Object.assign(NSSGovMeetings.newLink("KENDRA_GOVERNING_BODY"), {{ meetingPk: "m1", decisionPk: "d1" }});
         const detail = (over) => Object.assign({{ finance_budget_pk: "b1", organization_pk: "k1", status: "DRAFT", changes_need_reason: false, lines: [], unbudgeted: [] }}, over || {{}});
         (async () => {{ {scenario} }})().then((out) => console.log(JSON.stringify(out)));
         """
@@ -251,7 +256,7 @@ class TestMixinUnderNode:
             host.finBudgetViews = { date: "", summary: "   ", saving: false, error: "" }; await host.finBudgetDoViews(); const blocked = calls.length;
             host.finBudgetViews = { date: "2026-11-05", summary: " Supports it ", saving: false, error: "" };
             await host.finBudgetDoViews();
-            host.finBudgetPass = { reference: "GB/9", date: "2026-11-10", saving: false, error: "" };
+            host.finBudgetPass = { link: pickLink(), saving: false, error: "" };
             await host.finBudgetDoPass();
             host.finBudgetBack = { show: true, remarks: "  ", saving: false, error: "" }; await host.finBudgetDoBack(); const afterBlankBack = calls.length;
             host.finBudgetBack = { show: true, remarks: "raise the line", saving: false, error: "" }; await host.finBudgetDoBack();
@@ -261,7 +266,7 @@ class TestMixinUnderNode:
         assert out["calls"] == [
             ["POST", "/budgets/b1/refer", {"referred_on": "2026-11-01"}],
             ["POST", "/budgets/b1/advisory-views", {"advisory_views_date": "2026-11-05", "advisory_views_summary": "Supports it"}],
-            ["POST", "/budgets/b1/pass", {"resolution_reference": "GB/9", "resolution_date": "2026-11-10"}],
+            ["POST", "/budgets/b1/pass", {"meeting": {"governance_meeting_pk": "m1", "governance_meeting_decision_pk": "d1"}}],
             ["POST", "/budgets/b1/reopen", {"remarks": "raise the line"}],
         ]
 
@@ -269,11 +274,48 @@ class TestMixinUnderNode:
         out = self._run("""
             host._finSend = async () => { throw new Error("The budget is PASSED; it is final."); };
             host.finBudget = detail({ status: "VIEWS_RECEIVED" });
-            host.finBudgetPass = { reference: "GB/9", date: "2026-11-10", saving: false, error: "" };
+            host.finBudgetPass = { link: pickLink(), saving: false, error: "" };
             await host.finBudgetDoPass();
-            return { error: host.finBudgetPass.error, saving: host.finBudgetPass.saving, reference: host.finBudgetPass.reference, status: host.finBudget.status };
+            return { error: host.finBudgetPass.error, saving: host.finBudgetPass.saving, meeting: host.finBudgetPass.link.meetingPk, status: host.finBudget.status };
         """)
-        assert out == {"error": "The budget is PASSED; it is final.", "saving": False, "reference": "GB/9", "status": "VIEWS_RECEIVED"}
+        assert out == {"error": "The budget is PASSED; it is final.", "saving": False, "meeting": "m1", "status": "VIEWS_RECEIVED"}
+
+    def test_passing_names_the_held_meeting_or_records_it_now_and_nothing_goes_out_without_one(self):
+        out = self._run("""
+            host.reply = () => detail({ status: "PASSED" });
+            host.finBudget = detail({ status: "VIEWS_RECEIVED" });
+            host.finBudgetPass = { link: NSSGovMeetings.newLink("KENDRA_GOVERNING_BODY"), saving: false, error: "" };
+            await host.finBudgetDoPass(); const noMeeting = [calls.length, host.finBudgetPass.error];
+            host.finBudgetPass.link.meetingPk = "m1"; await host.finBudgetDoPass(); const noDecision = [calls.length, host.finBudgetPass.error];
+            host.finBudget = detail({ status: "VIEWS_RECEIVED" });
+            host.finBudgetPass = { link: NSSGovMeetings.newLink("KENDRA_GOVERNING_BODY"), saving: false, error: "" };
+            host.gmLinkSetMode(host.finBudgetPass.link, "record");
+            Object.assign(host.finBudgetPass.link.record, { meeting_date: "2026-11-10", decision_text: "  The budget is passed. ", place_text: " Puri " });
+            await host.finBudgetDoPass();
+            return { noMeeting, noDecision, call: calls[0], note: host.notes[0] };
+        """)
+        assert out["noMeeting"] == [0, "Choose a meeting of the Kendra Governing Body (a held one)."]
+        assert out["noDecision"] == [0, "Choose the decision of that meeting this step rests on."]
+        assert out["call"] == ["POST", "/budgets/b1/pass", {"meeting": {"record_meeting": {
+            "meeting_date": "2026-11-10", "decision_text": "The budget is passed.", "attendee_sangha_sevi_pks": [], "minutes_text": None, "place_text": "Puri"}}}]
+        assert out["note"] == "The meeting, its decision and the budget's passing are recorded."
+
+    def test_a_budget_waiting_to_pass_loads_the_kendra_governing_body_meetings(self):
+        out = self._run("""
+            host._finBudgetSet(detail({ status: "REFERRED" })); const before = host.linkLoads.length;
+            host._finBudgetSet(detail({ status: "VIEWS_RECEIVED" }));
+            host._finBudgetSet(detail({ status: "VIEWS_RECEIVED", has_steps: false }));
+            return { before, loads: host.linkLoads };
+        """)
+        assert out == {"before": 0, "loads": ["KENDRA_GOVERNING_BODY"]}
+
+    def test_the_resolution_is_no_longer_typed_and_the_correction_is_the_summary_only(self):
+        panel = _panel()
+        for gone in ("finBudgetPass.reference", "finBudgetPass.date", "finBudgetFix.reference", "finBudget.resolution_reference", "b.resolution_reference"):
+            assert gone not in panel + BUDGET_JS, gone
+        assert "resolution_reference" not in BUDGET_JS
+        assert "finBudget.resolution_meeting_id" in panel and "b.resolution_meeting_id" in panel
+        assert 'x-data="{ get L() { return finBudgetPass.link; } }"' in panel
 
     def test_a_line_is_saved_with_a_trimmed_amount_and_a_bad_amount_is_not_sent(self):
         out = self._run("""
@@ -373,7 +415,7 @@ class TestEditingABudget:
 
     @pytest.mark.skipif(NODE is None, reason="node not available")
     def test_edit_brings_the_lines_into_view_and_sending_back_is_a_separate_step(self):
-        script = "global.window = global;\n" + BUDGET_JS + """
+        script = "global.window = global;\n" + GM_JS + BUDGET_JS + """
         const seen = [];
         global.document = { getElementById: (id) => ({ scrollIntoView() { seen.push(id); } }) };
         const host = { canManageFinance: true, $nextTick: (f) => f() }; NSSFinanceBudget.install(host);
@@ -403,7 +445,7 @@ class TestEditMode:
 
     @pytest.mark.skipif(NODE is None, reason="node not available")
     def test_edit_opens_it_cancel_closes_it_and_drops_what_was_typed(self):
-        script = "global.window = global;\n" + BUDGET_JS + """
+        script = "global.window = global;\n" + GM_JS + BUDGET_JS + """
         const seen = []; global.document = { getElementById: (id) => ({ scrollIntoView() { seen.push(id); } }) };
         const host = { canManageFinance: true, $nextTick: (f) => f() }; NSSFinanceBudget.install(host);
         const r = { start: host.finBudgetEditing };
@@ -423,7 +465,7 @@ class TestEditMode:
 
     @pytest.mark.skipif(NODE is None, reason="node not available")
     def test_leaving_the_budget_or_the_list_always_ends_edit_mode(self):
-        script = "global.window = global;\n" + BUDGET_JS + """
+        script = "global.window = global;\n" + GM_JS + BUDGET_JS + """
         const host = { canManageFinance: true, finYears: [], finLoadYears: async () => {}, _finGet: async () => ({ items: [] }) };
         NSSFinanceBudget.install(host);
         (async () => {

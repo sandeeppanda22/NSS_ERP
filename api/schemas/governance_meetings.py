@@ -20,6 +20,7 @@ class MeetingBody(BaseModel):
     body_type_code: str
     body_type_name: str
     is_convening: bool = True
+    organization_pk: UUID | None = None           # None = an NSS-wide body (the Kendra's bodies, the central Mahila Sangha's)
 
 
 class MyBody(BaseModel):

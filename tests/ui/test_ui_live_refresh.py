@@ -259,7 +259,8 @@ def test_advisory_board_and_governance_catalog_tabs_have_live_hooks():
     dash = (JS / "dashboard.js").read_text()
     admin = (JS / "admin.js").read_text()
     # Member dashboard: the Advisory Board tab refreshes silently (no spinner, no error flash).
-    assert "reload: (h) => h._loadAdvisoryBoardDashboard({ silent: true })" in dash
+    # (since SOL-GOV-006 the same reload also re-reads the Advisory Board members' meetings, governance-meetings.js)
+    assert "h._loadAdvisoryBoardDashboard({ silent: true })" in dash and "h.gmLiveReload()" in dash
     assert "async _loadAdvisoryBoardDashboard(opts = {})" in dash
     for table in ("body_master", "body_member_assignment", "body_type_master", "position_master", "person"):
         assert re.search(rf'{table}: \[[^\]]*"advisoryBoard"', dash), table

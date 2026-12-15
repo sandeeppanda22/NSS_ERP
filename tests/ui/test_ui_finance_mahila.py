@@ -17,6 +17,7 @@ import pytest
 
 FE = Path(__file__).resolve().parents[2] / "frontend"
 AUDIT_JS = (FE / "assets/js/finance-audit.js").read_text(encoding="utf-8")
+GM_JS = (FE / "assets/js/governance-meetings.js").read_text(encoding="utf-8")
 FIN_JS = (FE / "assets/js/finance.js").read_text(encoding="utf-8")
 SETUP_JS = (FE / "assets/js/finance-setup.js").read_text(encoding="utf-8")
 DASH_JS = (FE / "assets/js/dashboard.js").read_text(encoding="utf-8")
@@ -71,8 +72,10 @@ class TestAuditMixinAsTheMahilaTreasurer:
         global.window = global; global.NSS = {{ formatDate: (d) => "D(" + d + ")", financeStatusLabel: (s) => s }};
         global.NSSDialog = {{ confirm: async () => true }};
         const calls = [];
+        {GM_JS}
         {AUDIT_JS}
         const host = {{
+            linkLoads: [], gmLinkLoad(link) {{ this.linkLoads.push(link.purpose); }},
             finYears: [{{ financial_year_pk: "y1", year_code: "2026-27", status: "OPEN" }}, {{ financial_year_pk: "y0", year_code: "2025-26", status: "CLOSED" }}],
             canManageFinance: true, finKendraSide: {str(kendra).lower()}, finMahilaOrg: {json.dumps({"organization_pk": "m1", "organization_name": "Mahila Sangha"} if mahila else None)}, notes: [],
             _finNote(t) {{ this.notes.push(t); }},
@@ -81,9 +84,10 @@ class TestAuditMixinAsTheMahilaTreasurer:
             async _finSend(method, path, body) {{ calls.push([method, path, body]); return host.reply(method, path, body); }},
             reply: () => ({{}}),
         }};
-        NSSFinanceAudit.install(host);
+        NSSFinanceAudit.install(host); NSSGovMeetings.install(host);
+        const pick = (link, m, d) => Object.assign(link, {{ meetingPk: m, decisionPk: d }});
         const detail = (over) => Object.assign({{ finance_year_audit_pk: "a1", audit_basis: "MAHILA", status: "APPOINTED", auditor_name: "A", auditor_firm: null,
-            appointment_reference: "GB/1", report_reference: null, report_link: null, gb_reference: null, approval_reference: null, general_body_reference: null }}, over || {{}});
+            appointment_meeting_id: "GM1", report_reference: null, report_link: null }}, over || {{}});
         (async () => {{ {scenario} }})().then((out) => console.log(JSON.stringify(out)));
         """
         done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
@@ -119,11 +123,12 @@ class TestAuditMixinAsTheMahilaTreasurer:
         out = self._run("""
             host.finAuditStartOpen();
             const f = host.finAuditStart;
-            f.year = "y1"; f.name = "A. Auditor"; f.date = "2026-12-01"; f.reference = "GB/1";
+            f.year = "y1"; f.name = "A. Auditor"; pick(f.link, "gm1", "gd1");
             host.reply = () => detail();
             await host.finAuditStartSubmit();
-            return { org: f.org, sent: calls[0][2].organization_pk, choices: host.finAuditYearChoices.map((y) => y.financial_year_pk) };""")
+            return { org: f.org, sent: calls[0][2].organization_pk, purpose: f.link.purpose, meeting: calls[0][2].meeting };""")
         assert out["sent"] == "m1"
+        assert out["purpose"] == "MAHILA_GOVERNING_BODY" and out["meeting"] == {"governance_meeting_pk": "gm1", "governance_meeting_decision_pk": "gd1"}
 
     def test_only_the_years_without_that_sangha_audit_are_offered(self):
         out = self._run("""
@@ -135,9 +140,11 @@ class TestAuditMixinAsTheMahilaTreasurer:
 
     def test_the_governing_body_approval_walks_through_the_approval_endpoint(self):
         out = self._run("""
-            host.finAudit = detail({ status: "REPORT_RECEIVED", report_reference: "R/1" });
-            const f = host.finAuditApproval; f.date = "2026-12-02"; f.reference = "GB/9";
-            host.reply = () => detail({ status: "APPROVED", approval_reference: "GB/9" });
+            host._finAuditSet(detail({ status: "REPORT_RECEIVED", report_reference: "R/1" }));
+            const f = host.finAuditApproval; pick(f.link, "gm9", "gd9");
+            host.reply = () => detail({ status: "APPROVED", approval_meeting_id: "GM9" });
             await host.finAuditApprovalSubmit();
-            return { call: calls[0].slice(0, 2), note: host.notes[0], status: host.finAudit.status };""")
-        assert out["call"] == ["POST", "/audits/a1/approval"] and "Governing Body's approval" in out["note"] and out["status"] == "APPROVED"
+            return { call: calls[0], note: host.notes[0], status: host.finAudit.status, purpose: f.link.purpose, loaded: host.linkLoads };""")
+        assert out["call"] == ["POST", "/audits/a1/approval", {"meeting": {"governance_meeting_pk": "gm9", "governance_meeting_decision_pk": "gd9"}}]
+        assert "Governing Body's approval" in out["note"] and out["status"] == "APPROVED"
+        assert out["purpose"] == "MAHILA_GOVERNING_BODY" and out["loaded"] == ["MAHILA_GOVERNING_BODY", "MAHILA_GENERAL_BODY"]    # its own Governing Body, then (approved) its General Body

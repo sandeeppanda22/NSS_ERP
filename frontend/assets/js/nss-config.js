@@ -497,8 +497,20 @@ const NSS = {
         REGISTERED: "badge-status-active", PENDING_PAYMENT: "badge-status-lapsed", CONFIRMED: "badge-status-approved",
         CANCELLED: "badge-status-cancelled",
     },
-    EVENT_DECISION_LABELS: { OPEN: "Open", DONE: "Done" },
-    EVENT_DECISION_BADGE_MAP: { OPEN: "badge-status-proposed", DONE: "badge-status-approved" },
+    // Governance meetings (SOL-GOV-006; parity-tested against api/services/meeting_service.py). A meeting is not an event.
+    MEETING_STATUS_LABELS: { SCHEDULED: "Scheduled", HELD: "Held", CANCELLED: "Cancelled" },
+    MEETING_STATUS_BADGE_MAP: { SCHEDULED: "badge-status-proposed", HELD: "badge-status-approved", CANCELLED: "badge-status-cancelled" },
+    MEETING_KIND_LABELS: {
+        BODY: "Meeting of a body", COMBINED: "Combined meeting (Kendra Governing Body and Advisory Board)",
+        GENERAL_BODY: "General Body of the Kendra Sangha", MAHILA_GENERAL_BODY: "General Body of the Mahila Sangha",
+    },
+    MEETING_DECISION_LABELS: { OPEN: "Open", DONE: "Done" },
+    MEETING_DECISION_BADGE_MAP: { OPEN: "badge-status-proposed", DONE: "badge-status-approved" },
+    MEETING_HISTORY_LABELS: {
+        SCHEDULED: "Scheduled", RESCHEDULED: "Rescheduled", CHANGED: "Details changed", CANCELLED: "Cancelled", HELD: "Recorded as held",
+        MINUTES_RECORDED: "Minutes recorded", MINUTES_CORRECTED: "Minutes corrected",
+    },
+    MEETING_NOTICE_LABELS: { SCHEDULED: "Meeting called", RESCHEDULED: "Date changed", CANCELLED: "Cancelled" },
     // History actions and notices, in plain words.
     EVENT_HISTORY_LABELS: {
         CREATED: "Created", PUBLISHED: "Published", STARTED: "Started (its first day came)", RESCHEDULED: "Rescheduled",
@@ -513,8 +525,13 @@ const NSS = {
     eventStatusBadgeClass(status) { return this.EVENT_STATUS_BADGE_MAP[status] || "badge-muted"; },
     eventRegistrationLabel(status) { return this.EVENT_REGISTRATION_LABELS[status] || this.codeLabel(status); },
     eventRegistrationBadgeClass(status) { return this.EVENT_REGISTRATION_BADGE_MAP[status] || "badge-muted"; },
-    eventDecisionLabel(status) { return this.EVENT_DECISION_LABELS[status] || this.codeLabel(status); },
-    eventDecisionBadgeClass(status) { return this.EVENT_DECISION_BADGE_MAP[status] || "badge-muted"; },
+    meetingStatusLabel(status) { return this.MEETING_STATUS_LABELS[status] || this.codeLabel(status); },
+    meetingStatusBadgeClass(status) { return this.MEETING_STATUS_BADGE_MAP[status] || "badge-muted"; },
+    meetingKindLabel(kind) { return this.MEETING_KIND_LABELS[kind] || this.codeLabel(kind); },
+    meetingDecisionLabel(status) { return this.MEETING_DECISION_LABELS[status] || this.codeLabel(status); },
+    meetingDecisionBadgeClass(status) { return this.MEETING_DECISION_BADGE_MAP[status] || "badge-muted"; },
+    meetingHistoryLabel(action) { return this.MEETING_HISTORY_LABELS[action] || this.codeLabel(action); },
+    meetingNoticeLabel(kind) { return this.MEETING_NOTICE_LABELS[kind] || this.codeLabel(kind); },
     eventHistoryLabel(action) { return this.EVENT_HISTORY_LABELS[action] || this.codeLabel(action); },
     eventNoticeLabel(kind) { return this.EVENT_NOTICE_LABELS[kind] || this.codeLabel(kind); },
     // "10 Jan 2027" or "10 Jan 2027 – 12 Jan 2027" (a calendar date never goes through a time format).

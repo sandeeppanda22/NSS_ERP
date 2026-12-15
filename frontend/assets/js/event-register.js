@@ -1,11 +1,21 @@
 /**
- * Shared Event Attendance Register (Programmes & Events, Tier 8; SOL-MOD21-006 §7 and the §17 addendum) - the one
- * implementation of "mark who attended an event", mixed into BOTH hosts:
+ * Shared live attendance register - the one implementation of "mark who was present", for TWO kinds of register:
  *
- *   - admin.js      `adminApp()`     - an event's detail in Administration > Programmes & Events (the organizer's admins);
+ *   - "event"   (Programmes & Events, Tier 8; SOL-MOD21-006 §7 / §17): /api/v1/attendance/events/{pk}/...; the rows are
+ *               the registered members, a mark is per day or for the WHOLE event;
+ *   - "meeting" (Governance meetings, SOL-GOV-006 M-14 / M-15): /api/v1/governance/meetings/{pk}/...; the rows are the
+ *               body's seated members (`roster`; a General Body has none - `search_only`, everyone is found by search),
+ *               one mark per person (no days, key `<sangha_sevi_pk>|WHOLE`). The server's twin is api/services/live_register.py.
+ *
+ * Mixed into BOTH hosts:
+ *
+ *   - admin.js      `adminApp()`     - an event's detail in Administration > Programmes & Events (the organizer's admins),
+ *                                      and a meeting's page in Governance > Meetings (the convening body's Secretary);
  *   - dashboard.js  `dashboardApp()` - the member dashboard's Events tab, for the members NAMED as markers of an event
- *                                      (being named is the authority; no admin access needed).
+ *                                      (being named is the authority; no admin access needed), and a meeting opened from the
+ *                                      Governance / Advisory Board tab.
  *
+ * Only one register is open at a time (`evrKind` says which).
  * Owner decisions it follows:
  *   - PRESENT only (removing a mark is a soft delete on the server); a mark is per day or for the WHOLE event (§17.1);
  *   - anyone may be marked, registered or not (walk-ins), found by Sangha Sevi ID or name;
@@ -14,9 +24,10 @@
  *     since + ETag contract (GET /api/v1/attendance/events/{pk}/live) and the same "someone else changed this" check
  *     (expected_version -> 409 detail.conflicts -> the marker confirms -> overwrite_keys).
  *
- * The server decides who may mark and when (event_service.marking_problem); the page only shows `can_mark` and the reason.
- * Hosts override `_evrShown()` (is the register on screen?) and may define `_afterEventAttendanceSaved()`; install() never
- * overwrites a property the host owns.
+ * The server decides who may mark and when (event_service.marking_problem / meeting_service); the page only shows
+ * `can_mark` and the reason. Host hooks, one per kind (install() never overwrites a property the host owns):
+ * `_evtRegisterShown()` / `_gmRegisterShown()` (is that register on screen?) and optionally `_afterEventAttendanceSaved()` /
+ * `_afterMeetingAttendanceSaved()`.
  */
 (function () {
     "use strict";
@@ -25,6 +36,13 @@
     const FLASH_MS = 1600;
 
     const key = (seviPk, dayPk) => `${seviPk}|${dayPk || WHOLE}`;
+
+    // Where each kind of register lives, and how its reply names things. Pure.
+    const KINDS = {
+        event: { base: (pk) => `/api/v1/attendance/events/${pk}`, pk: (d) => d.event_pk, people: (d) => d.registered, days: true },
+        meeting: { base: (pk) => `/api/v1/governance/meetings/${pk}`, pk: (d) => d.governance_meeting_pk, people: (d) => d.roster, days: false },
+    };
+    const kindOf = (k) => KINDS[k] || KINDS.event;
 
     /** The rows of the register: everyone registered, plus anyone already marked (walk-ins). Pure. */
     function registerRows(registered, marks) {
@@ -57,19 +75,23 @@
 
     function eventRegisterMixin() {
         return {
-            evrEvent: null,                     // GET /attendance/events/{pk}/register
+            evrKind: "event",                   // "event" | "meeting"
+            evrEvent: null,                     // GET .../register (an event's or a meeting's)
             evrLoading: false, evrError: "", evrNote: "",
-            evrDay: WHOLE,                      // the day being marked: an event_day_pk or "WHOLE"
+            evrDay: WHOLE,                      // the day being marked: an event_day_pk or "WHOLE" (a meeting: always WHOLE)
             evrMarks: {},                       // key -> the latest mark row (is_active false = removed)
             evrPending: {},                     // key -> present true / false: the marker's unsaved taps
-            evrWalkIns: [],                     // members added by search, not registered and not yet marked
+            evrWalkIns: [],                     // members added by search, not on the list and not yet marked
             evrSaving: false,
             evrFlash: {},                       // key -> true briefly after someone else's change arrived
             evrLookup: { query: "", results: [], searching: false, _timer: null },
             evrLiveReconnecting: false,
 
+            get evrPk() { return this.evrEvent ? kindOf(this.evrKind).pk(this.evrEvent) : null; },
+            get _evrBase() { return kindOf(this.evrKind).base(this.evrPk); },
+            get evrSearchOnly() { return !!(this.evrEvent && this.evrEvent.search_only); },
             get evrRows() {
-                const rows = registerRows(this.evrEvent ? this.evrEvent.registered : [], Object.values(this.evrMarks).filter((m) => m.is_active));
+                const rows = registerRows(this.evrEvent ? kindOf(this.evrKind).people(this.evrEvent) : [], Object.values(this.evrMarks).filter((m) => m.is_active));
                 const seen = new Set(rows.map((r) => r.sangha_sevi_pk));
                 for (const w of this.evrWalkIns) if (!seen.has(w.sangha_sevi_pk)) rows.push(w);
                 return rows;
@@ -91,19 +113,23 @@
             },
             evrMarkedBy(row) { const m = this.evrMarks[this.evrKey(row)]; return m && m.is_active ? (m.marked_by_name || m.marked_by_sangha_sevi_id || "") : ""; },
 
-            async evrOpen(eventPk) {
+            async evrOpen(pk, kind = "event") {
                 this._evrStopPolling();
+                this.evrKind = KINDS[kind] ? kind : "event";
                 this.evrEvent = null; this.evrError = ""; this.evrNote = "";
                 this.evrMarks = {}; this.evrPending = {}; this.evrWalkIns = []; this.evrFlash = {};
+                this.evrDay = WHOLE;
                 this.evrLoading = true;
                 try {
-                    const res = await NSSAuth.apiFetch(`/api/v1/attendance/events/${eventPk}/register`);
+                    const res = await NSSAuth.apiFetch(`${kindOf(this.evrKind).base(pk)}/register`);
                     const data = await res.json();
                     if (!res.ok) throw new Error(NSS.errorMessage(data, res.status));
                     this.evrEvent = data;
                     mergeMarks(this.evrMarks, data.marks);
-                    const todayDay = (data.days || []).find((d) => d.day_date === new Date().toISOString().slice(0, 10));
-                    this.evrDay = (data.days || []).length > 1 ? (todayDay ? todayDay.event_day_pk : WHOLE) : ((data.days || [])[0] || {}).event_day_pk || WHOLE;
+                    if (kindOf(this.evrKind).days) {
+                        const todayDay = (data.days || []).find((d) => d.day_date === new Date().toISOString().slice(0, 10));
+                        this.evrDay = (data.days || []).length > 1 ? (todayDay ? todayDay.event_day_pk : WHOLE) : ((data.days || [])[0] || {}).event_day_pk || WHOLE;
+                    }
                     this._evrPollSince = data.server_time;
                     this._evrStartPolling();
                 } catch (e) {
@@ -141,10 +167,12 @@
                 const records = Object.entries(this.evrPending).map(([k, present]) => {
                     const [seviPk, day] = k.split("|");
                     const cur = this.evrMarks[k];
-                    return { sangha_sevi_pk: seviPk, event_day_pk: day === WHOLE ? null : day, present, expected_version: cur ? cur.version : null };
+                    const rec = { sangha_sevi_pk: seviPk, present, expected_version: cur ? cur.version : null };
+                    if (kindOf(this.evrKind).days) rec.event_day_pk = day === WHOLE ? null : day;
+                    return rec;
                 });
                 try {
-                    const res = await NSSAuth.apiFetch(`/api/v1/attendance/events/${this.evrEvent.event_pk}/marks`, {
+                    const res = await NSSAuth.apiFetch(`${this._evrBase}/marks`, {
                         method: "POST", body: JSON.stringify({ records, overwrite_keys: overwriteKeys }),
                     });
                     const data = await res.json();
@@ -170,7 +198,8 @@
                     this.evrPending = { ...this.evrPending };
                     this.evrNote = "Attendance saved.";
                     this._evrTouch();
-                    if (typeof this._afterEventAttendanceSaved === "function") await this._afterEventAttendanceSaved();
+                    const after = this.evrKind === "meeting" ? this._afterMeetingAttendanceSaved : this._afterEventAttendanceSaved;
+                    if (typeof after === "function") await after.call(this);
                 } catch (e) {
                     this.evrError = e.message || "Could not save the attendance.";
                 } finally {
@@ -178,7 +207,7 @@
                 }
             },
 
-            // ── Find a walk-in (GET /attendance/events/{pk}/member-lookup) ──
+            // ── Find someone not on the list (GET .../member-lookup: Sangha Sevi ID, Local Sakha Number or name) ──
             evrLookupInput() {
                 clearTimeout(this.evrLookup._timer);
                 const q = (this.evrLookup.query || "").trim();
@@ -186,7 +215,7 @@
                 this.evrLookup._timer = setTimeout(async () => {
                     this.evrLookup.searching = true;
                     try {
-                        const res = await NSSAuth.apiFetch(`/api/v1/attendance/events/${this.evrEvent.event_pk}/member-lookup?q=${encodeURIComponent(q)}`);
+                        const res = await NSSAuth.apiFetch(`${this._evrBase}/member-lookup?q=${encodeURIComponent(q)}`);
                         this.evrLookup.results = res.ok ? await res.json() : [];
                     } finally { this.evrLookup.searching = false; }
                 }, 300);
@@ -205,8 +234,11 @@
             _evrPollFailures: 0, _evrPollRetryAfterMs: 0, _evrPollBusy: false, _evrPolling: false, _evrActivityAt: 0, _evrVis: null,
 
             _evrTouch() { this._evrActivityAt = Date.now(); },
-            // Host hook: is the register on screen? (admin.js / dashboard.js override it.)
-            _evrShown() { return true; },
+            // Is the open register on screen? Dispatches to the host hook of its kind (admin.js / dashboard.js mixins define them).
+            _evrShown() {
+                const hook = this.evrKind === "meeting" ? this._gmRegisterShown : this._evtRegisterShown;
+                return typeof hook === "function" ? !!hook.call(this) : true;
+            },
 
             _evrStartPolling() {
                 this._evrStopPolling();
@@ -240,7 +272,7 @@
                 if (this._evrPollBusy) return;
                 this._evrPollBusy = true;
                 try {
-                    const base = `/api/v1/attendance/events/${this.evrEvent.event_pk}/live`;
+                    const base = `${this._evrBase}/live`;
                     const url = this._evrPollSince ? `${base}?since=${encodeURIComponent(this._evrPollSince)}` : base;
                     const res = await NSSAuth.apiFetch(url, this._evrPollEtag ? { headers: { "If-None-Match": this._evrPollEtag } } : {});
                     if (gen !== this._evrPollGen) return;
@@ -282,7 +314,7 @@
     }
 
     window.NSSEventRegister = {
-        WHOLE, key, registerRows, mergeMarks,
+        WHOLE, KINDS, key, registerRows, mergeMarks,
         install(target) {
             const descriptors = Object.getOwnPropertyDescriptors(eventRegisterMixin());
             for (const k of Object.keys(descriptors)) {

@@ -9,8 +9,9 @@
  *   - Notices (answer A, in-app only): new / rescheduled / cancelled events and changes to my registrations, with a count
  *     badge on the sidebar; opening them marks them seen;
  *   - Events I mark: the events I am NAMED to mark (being named is the authority), opening the shared live attendance
- *     register (event-register.js);
- *   - Decisions assigned to me (Advisory Board, §11): only my own.
+ *     register (event-register.js).
+ * A meeting is not an event (SOL-MOD21-006 §19): meetings, minutes and decisions are on the Governance / Advisory Board
+ * tabs (governance-meetings.js).
  *
  * Nothing is decided here: the server returns `registration_problem`, `can_mark` and the like, and refuses the rest.
  */
@@ -29,11 +30,11 @@
     function eventsMemberMixin() {
         return {
             evm: {
-                view: "upcoming",           // upcoming | past | mine | notices | marking | decisions | detail | register
+                view: "upcoming",           // upcoming | past | mine | notices | marking | detail | register
                 back: "upcoming",           // where "Back" returns from a detail / the register
                 items: [], total: 0, q: "", loading: false, error: "", note: "",
                 detail: null, participantType: "", acting: false,
-                mine: [], notices: [], unseen: 0, marking: [], decisions: [],
+                mine: [], notices: [], unseen: 0, marking: [],
             },
 
             evmStatusLabel: (s) => NSS.eventStatusLabel(s),
@@ -45,7 +46,7 @@
             evmUnseenCount() { return this.evm.unseen || 0; },
 
             // The register is on screen only on this tab's register view (event-register.js host hook).
-            _evrShown() { return this.tab === "events" && this.evm.view === "register"; },
+            _evtRegisterShown() { return this.tab === "events" && this.evm.view === "register"; },
             _afterEventAttendanceSaved() { return null; },
 
             async _loadEvents(opts = {}) {
@@ -69,8 +70,6 @@
                         if (d.unseen_count) { await call(`${API}/notices/seen`, { method: "POST" }); this.evm.unseen = 0; }
                     } else if (v === "marking") {
                         this.evm.marking = (await call(`${API}/my-marking`)).items;
-                    } else if (v === "decisions") {
-                        this.evm.decisions = await call(`${API}/my-decisions`);
                     }
                 } catch (e) { this.evm.error = e.message; } finally { this.evm.loading = false; }
                 return null;
@@ -124,7 +123,7 @@
             async evmOpenRegister(pk) {
                 this.evm.back = this.evm.view === "register" ? this.evm.back : this.evm.view;
                 this.evm.view = "register";
-                await this.evrOpen(pk);
+                await this.evrOpen(pk, "event");
             },
         };
     }

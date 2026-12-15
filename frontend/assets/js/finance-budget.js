@@ -4,7 +4,9 @@
  * The Kendra Governing Body passes an annual budget; the draft is first referred to the Advisory Board for its considered views.
  * The screen walks the four steps the server enforces (api/services/finance_budget.py is the ONE home of the rules):
  *   Draft (lines) -> Referred to the Advisory Board -> Views received -> Passed by the Governing Body.
- * Each step records a reference and a date; the Advisory Board's views must be on file before the budget can pass, but they are views,
+ * Each step records its facts; passing names the HELD Kendra Governing Body meeting and its decision (SOL-GOV-006 M-17), or - the
+ * Kendra Secretary only - records that meeting in the same save (M-18), through the shared meeting link of governance-meetings.js
+ * (gmLink*). The Advisory Board's views must be on file before the budget can pass, but they are views,
  * not a veto; a budget can go back to draft until it has passed. The budget only FLAGS spending (over a line, or on a head with no
  * line) - it never blocks it.
  *
@@ -29,10 +31,12 @@
     const newLine = () => ({ show: true, head: "", amount: "", notes: "", editing: false, saving: false, error: "" });
     const newRefer = () => ({ date: "", saving: false, error: "" });
     const newViews = () => ({ date: "", summary: "", saving: false, error: "" });
-    const newPass = () => ({ reference: "", date: "", saving: false, error: "" });
+    // The meeting link (governance-meetings.js): the Kendra Governing Body's held meeting + decision, or the meeting recorded now.
+    const newPass = () => ({ link: NSSGovMeetings.newLink("KENDRA_GOVERNING_BODY"), saving: false, error: "" });
     const newBack = () => ({ show: false, remarks: "", saving: false, error: "" });
-    // Correcting what was recorded (owner 2026-11-24): the Advisory Board's summary, and - once passed - the resolution reference, with a reason.
-    const newFix = () => ({ show: false, summary: "", reference: "", reason: "", saving: false, error: "" });
+    // Correcting what was recorded (owner 2026-11-24): the Advisory Board's summary, with a reason. The Governing Body's decision is the
+    // meeting's own record (corrected there), so it is not retyped here.
+    const newFix = () => ({ show: false, summary: "", reason: "", saving: false, error: "" });
     const today = () => new Date().toISOString().slice(0, 10);
 
     function financeBudgetMixin() {
@@ -140,6 +144,7 @@
                 this.finBudget = detail;
                 this.finBudgetLine = newLine(); this.finBudgetRefer = newRefer(); this.finBudgetViews = newViews();
                 this.finBudgetPass = newPass(); this.finBudgetBack = newBack(); this.finBudgetFix = newFix(); this.finBudgetReason = "";
+                if (detail && detail.status === "VIEWS_RECEIVED" && detail.has_steps !== false) this.gmLinkLoad(this.finBudgetPass.link);
             },
             async _finBudgetLoadHeads() {
                 if (!this.finBudget || this.finBudgetHeads.length) return;
@@ -259,9 +264,10 @@
             },
             finBudgetDoPass() {
                 const f = this.finBudgetPass, pk = this.finBudget.finance_budget_pk;
-                if (!f.reference.trim() || !f.date) { f.error = "Enter the Governing Body's resolution reference and its date."; return; }
-                return this._finBudgetStep(f, () => this._finSend("POST", `/budgets/${pk}/pass`,
-                    { resolution_reference: f.reference.trim(), resolution_date: f.date }), "The budget is passed.");
+                const link = this.gmLinkPayload(f.link);
+                if (link.error) { f.error = link.error; return; }
+                return this._finBudgetStep(f, () => this._finSend("POST", `/budgets/${pk}/pass`, { meeting: link.meeting }),
+                    f.link.mode === "record" ? "The meeting, its decision and the budget's passing are recorded." : "The budget is passed.");
             },
             finBudgetDoBack() {
                 const f = this.finBudgetBack, pk = this.finBudget.finance_budget_pk;
@@ -270,21 +276,20 @@
                     "Sent back to draft. Refer it again once it is changed.");
             },
 
-            // A correction is offered once the Advisory Board's views are on file (its summary) and, once passed, for the resolution reference too.
+            // A correction of the Advisory Board's summary is offered once its views are on file.
             get finBudgetCanCorrect() { return !!this.finBudget && this.finBudget.has_steps !== false && this.canManageFinance && ["VIEWS_RECEIVED", "PASSED"].includes(this.finBudget.status); },
             // The Kendra's budget has the four steps; a Sakha's is a plain plan (no referral, no resolution, no reason for a change).
             get finBudgetHasSteps() { return !!this.finBudget && this.finBudget.has_steps !== false; },
             finBudgetFixOpen() {
                 const b = this.finBudget;
-                this.finBudgetFix = { ...newFix(), show: true, summary: b.advisory_views_summary || "", reference: b.resolution_reference || "" };
+                this.finBudgetFix = { ...newFix(), show: true, summary: b.advisory_views_summary || "" };
             },
             finBudgetDoFix() {
                 const f = this.finBudgetFix, b = this.finBudget;
                 if (!f.reason.trim()) { f.error = "Say why it is being corrected."; return; }
-                const body = { reason: f.reason.trim() };
-                if (f.summary.trim() !== (b.advisory_views_summary || "")) body.advisory_views_summary = f.summary.trim();
-                if (b.status === "PASSED" && f.reference.trim() !== (b.resolution_reference || "")) body.resolution_reference = f.reference.trim();
-                if (Object.keys(body).length === 1) { f.error = "Change the summary or the resolution reference first."; return; }
+                if (!f.summary.trim()) { f.error = "Enter what the Advisory Board said."; return; }
+                if (f.summary.trim() === (b.advisory_views_summary || "")) { f.error = "Change the summary first."; return; }
+                const body = { reason: f.reason.trim(), advisory_views_summary: f.summary.trim() };
                 return this._finBudgetStep(f, () => this._finSend("POST", `/budgets/${b.finance_budget_pk}/correct`, body),
                     "Corrected. The reason and the old text are kept in the record.");
             },
@@ -292,8 +297,9 @@
             // ── Live refresh (finance.js finLiveReload / finLiveBusy call these) ──
             finBudgetBusy() {
                 return this.finBudgetEditing || [this.finBudgetStart, this.finBudgetBack, this.finBudgetFix].some((f) => f.show || f.saving)
-                    || [this.finBudgetRefer, this.finBudgetViews, this.finBudgetPass].some((f) => f.saving
-                        || Object.entries(f).some(([k, v]) => ["date", "reference", "summary"].includes(k) && String(v).trim() !== ""));
+                    || this.finBudgetPass.saving || this.gmLinkBusy(this.finBudgetPass.link)
+                    || [this.finBudgetRefer, this.finBudgetViews].some((f) => f.saving
+                        || Object.entries(f).some(([k, v]) => ["date", "summary"].includes(k) && String(v).trim() !== ""));
             },
             async finBudgetReload() {
                 if (!this.finBudget) return this.finBudgetsLoad({ silent: true });

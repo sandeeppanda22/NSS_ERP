@@ -184,8 +184,14 @@ class TestProgrammeTypes:
 
     def test_every_seeded_type_s_organizers_can_be_changed(self, client, admin_h):
         pk = _type_pk(client, admin_h, "UPBS")
-        r = client.patch(f"{E}/programme-types/{pk}", json={"allowed_organizer_type_codes": ["KENDRA"]}, headers=admin_h)
-        assert r.status_code == 200 and r.json()["allowed_organizer_type_codes"] == ["KENDRA"] and "is_system" not in r.json()
+        before = next(t for t in _ok(client.get(f"{E}/programme-types", headers=admin_h)) if t["programme_type_pk"] == pk)
+        try:
+            r = client.patch(f"{E}/programme-types/{pk}", json={"allowed_organizer_type_codes": ["KENDRA"]}, headers=admin_h)
+            assert r.status_code == 200 and r.json()["allowed_organizer_type_codes"] == ["KENDRA"] and "is_system" not in r.json()
+        finally:
+            # Put UPBS back: every later test in this module creates UPBS events with a Sakha as organizer.
+            _ok(client.patch(f"{E}/programme-types/{pk}",
+                             json={"allowed_organizer_type_codes": before["allowed_organizer_type_codes"]}, headers=admin_h))
 
 
 class TestVenues:

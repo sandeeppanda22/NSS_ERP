@@ -5,7 +5,8 @@
  *   evtEvents - the events of the organizations inside the admin's scope (drafts included): create (the organizer is the
  *               admin's own organization by default, §18), edit, publish / reschedule / cancel / complete / correct / copy,
  *               days and sessions, registrations, attendance markers, the live attendance register (event-register.js),
- *               the Finance collection, history, and an Advisory Board meeting's minutes and decisions;
+ *               the Finance collection and history. A meeting is not an event (SOL-MOD21-006 §19): meetings live in
+ *               Governance > Meetings (governance-meetings.js);
  *   evtVenues - the reusable venue list;
  *   evtTypes  - programme types and the organizer levels each may be organized by (EVENT_CONFIGURE).
  *
@@ -24,7 +25,6 @@
         ZILLA_SANGHA: "Zilla Sangha", PATHA_CHAKRA: "Patha Chakra", MAHILA_SANGHA: "Mahila Sangha (central)",
     };
     const LEVELS = ["KENDRA", ...NSS.SAKHA_LIKE_ORG_TYPES, "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA"];
-    const MEETING = "ADVISORY_BOARD_MEETING";
 
     const picker = (typeCodes) => ({ query: "", results: [], selected: null, searching: false, _timer: null, typeCodes: typeCodes || [] });
     const newEventForm = () => ({
@@ -36,10 +36,8 @@
     const newSession = () => ({ show: false, pk: null, session_name: "", description: "", event_day_pk: "", start_time: "", end_time: "", event_location_pk: "", saving: false, error: "" });
     const newVenue = () => ({ show: false, pk: null, location_name: "", address_text: "", pin_code: "", map_link: "", notes: "", saving: false, error: "" });
     const newType = () => ({ show: false, pk: null, programme_type_code: "", programme_type_name: "", description: "", levels: [...LEVELS], is_annual: false,
-        default_festival_master_pk: "", is_system: false, saving: false, error: "" });
+        default_festival_master_pk: "", saving: false, error: "" });
     const newCollection = () => ({ show: false, accounts: [], collection_account_pk: "", fixed_amount: "", saving: false, error: "" });
-    const newDecision = () => ({ show: false, pk: null, decision_text: "", assignee: { query: "", results: [], selected: null, _timer: null },
-        target_date: "", reason: "", saving: false, error: "" });
     const newFestival = () => ({ show: false, festival_name: "", festival_master_pk: "", calendar_year: "", observed_date: "", saving: false, error: "" });
 
     async function call(path, opts) {
@@ -68,8 +66,6 @@
             evtRegistrations: [], evtRegistrationCounts: {}, evtRegCancel: { pk: null, reason: "", saving: false, error: "" },
             evtMarkers: [], evtMarkerPick: { query: "", results: [], _timer: null, error: "" },
             evtHistory: [],
-            evtMinutes: null, evtMinutesForm: { minutes_text: "", minutes_recorded_on: "", reason: "", saving: false, error: "" },
-            evtDecisions: [], evtDecisionForm: newDecision(),
             evtCollection: newCollection(),
             evtFestival: newFestival(),
             // venues
@@ -84,9 +80,6 @@
             get evtFestivalDates() { return (this.evtRef && this.evtRef.festival_dates) || []; },
             get evtFestivals() { return ((this.evtRef && this.evtRef.festivals) || []).filter((f) => !f.is_erp_reference_date); },
             get evtFormType() { return this.evtProgrammeTypes.find((t) => t.programme_type_pk === this.evtForm.programme_type_pk) || null; },
-            get evtFormIsMeeting() { return !!(this.evtFormType && this.evtFormType.programme_type_code === MEETING); },
-            get evtIsMeeting() { return !!(this.evtSelected && this.evtSelected.is_advisory_board_meeting); },
-            get evtCanSeeMinutes() { return !!(this.evtRef && this.evtRef.can_see_minutes); },
             evtDates(e) { return NSS.eventDateRange(e.start_date, e.end_date); },
             evtStatusLabel: (s) => NSS.eventStatusLabel(s),
             evtStatusBadge: (s) => NSS.eventStatusBadgeClass(s),
@@ -129,8 +122,8 @@
             },
             evtLiveBusy() {
                 return !!(this.evtForm.show || this.evtAction.kind || this.evtSession.show || this.evtDayEdit.pk || this.evtRegCancel.pk
-                    || this.evtVenueForm.show || this.evtTypeForm.show || this.evtCollection.show || this.evtDecisionForm.show
-                    || this.evtMinutesForm.saving || this.evtFestival.show || (this.evrDirtyCount || 0) > 0);
+                    || this.evtVenueForm.show || this.evtTypeForm.show || this.evtCollection.show
+                    || this.evtFestival.show || (this.evrKind === "event" && (this.evrDirtyCount || 0) > 0));
             },
 
             // ── Events list ──
@@ -169,16 +162,12 @@
                     } else if (section === "history") {
                         this.evtHistory = await call(`${API}/${pk}/history`);
                     } else if (section === "attendance") {
-                        if (!this.evrEvent || this.evrEvent.event_pk !== pk) await this.evrOpen(pk);
-                    } else if (section === "minutes" && this.evtIsMeeting && this.evtCanSeeMinutes) {
-                        this.evtMinutes = await call(`${API}/${pk}/minutes`);
-                        this.evtMinutesForm = { minutes_text: this.evtMinutes.minutes_text || "", minutes_recorded_on: this.evtMinutes.minutes_recorded_on || today(), reason: "", saving: false, error: "" };
-                        this.evtDecisions = await call(`${API}/${pk}/decisions`);
+                        if (!this.evrEvent || this.evrKind !== "event" || this.evrPk !== pk) await this.evrOpen(pk, "event");
                     }
                 } catch (e) { this.evtDetailError = e.message; }
             },
             // The register is on screen only on this tab's Attendance section (event-register.js host hook).
-            _evrShown() { return this.activeTab === "evtEvents" && this.evtSection === "attendance"; },
+            _evtRegisterShown() { return this.activeTab === "evtEvents" && this.evtSection === "attendance"; },
             _afterEventAttendanceSaved() { return null; },
 
             // ── Create / edit ──
@@ -235,7 +224,7 @@
                 };
                 if (f.mode === "create" || f.draft) {
                     Object.assign(body, { programme_type_pk: f.programme_type_pk, start_date: f.start_date, end_date: f.end_date || null });
-                    if (!this.evtFormIsMeeting && f.organizer.selected) body.organizer_organization_pk = f.organizer.selected.organization_pk;
+                    if (f.organizer.selected) body.organizer_organization_pk = f.organizer.selected.organization_pk;
                 }
                 try {
                     const e = f.mode === "create" ? await send("POST", API, body) : await send("PATCH", `${API}/${f.pk}`, body);
@@ -393,54 +382,6 @@
                 } catch (e) { f.error = e.message; } finally { f.saving = false; }
             },
 
-            // ── Advisory Board minutes and decisions (§11) ──
-            async evtSaveMinutes() {
-                const f = this.evtMinutesForm;
-                f.saving = true; f.error = "";
-                try {
-                    this.evtMinutes = await send("PUT", `${API}/${this.evtSelected.event_pk}/minutes`,
-                        { minutes_text: f.minutes_text, minutes_recorded_on: f.minutes_recorded_on, reason: f.reason || null });
-                    f.reason = "";
-                    this._evtNote("Minutes saved.");
-                } catch (e) { f.error = e.message; } finally { f.saving = false; }
-            },
-            evtOpenDecision(d) {
-                const f = newDecision();
-                f.show = true;
-                if (d) {
-                    Object.assign(f, { pk: d.advisory_board_decision_pk, decision_text: d.decision_text, target_date: d.target_date || "" });
-                    if (d.assigned_to_sangha_sevi_pk) { f.assignee.selected = { sangha_sevi_pk: d.assigned_to_sangha_sevi_pk, member_name: d.assigned_to_name, sangha_sevi_id: d.assigned_to_sangha_sevi_id }; f.assignee.query = d.assigned_to_name || ""; }
-                }
-                this.evtDecisionForm = f;
-            },
-            evtAssigneeInput() {
-                const a = this.evtDecisionForm.assignee;
-                clearTimeout(a._timer); a.selected = null;
-                const q = (a.query || "").trim();
-                if (q.length < 2) { a.results = []; return; }
-                a._timer = setTimeout(async () => {
-                    try { a.results = await call(`/api/v1/attendance/events/${this.evtSelected.event_pk}/member-lookup?q=${encodeURIComponent(q)}`); } catch (e) { a.results = []; }
-                }, 300);
-            },
-            async evtSaveDecision() {
-                const f = this.evtDecisionForm, pk = this.evtSelected.event_pk;
-                f.saving = true; f.error = "";
-                const body = { decision_text: f.decision_text, assigned_to_sangha_sevi_pk: f.assignee.selected ? f.assignee.selected.sangha_sevi_pk : null, target_date: f.target_date || null };
-                try {
-                    if (f.pk) await send("PATCH", `${API}/decisions/${f.pk}`, { ...body, reason: f.reason || null });
-                    else await send("POST", `${API}/${pk}/decisions`, body);
-                    this.evtDecisionForm = newDecision();
-                    this.evtDecisions = await call(`${API}/${pk}/decisions`);
-                } catch (e) { f.error = e.message; } finally { f.saving = false; }
-            },
-            async evtDecisionDone(d) {
-                if (!(await NSSDialog.confirm(`Mark decision ${d.decision_id} as done?`, { title: "Decision done", confirmText: "Done" }))) return;
-                try {
-                    await send("POST", `${API}/decisions/${d.advisory_board_decision_pk}/done`, {});
-                    this.evtDecisions = await call(`${API}/${this.evtSelected.event_pk}/decisions`);
-                } catch (e) { this.evtDetailError = e.message; }
-            },
-
             // ── Venues ──
             async evtLoadVenues() {
                 this.evtVenuesLoading = true; this.evtVenuesError = "";
@@ -483,7 +424,7 @@
                 f.show = true;
                 if (t) Object.assign(f, { pk: t.programme_type_pk, programme_type_code: t.programme_type_code, programme_type_name: t.programme_type_name,
                     description: t.description || "", levels: [...t.allowed_organizer_type_codes], is_annual: t.is_annual,
-                    default_festival_master_pk: t.default_festival_master_pk || "", is_system: t.is_system });
+                    default_festival_master_pk: t.default_festival_master_pk || "" });
                 this.evtTypeForm = f;
             },
             evtToggleLevel(code) {
@@ -494,8 +435,7 @@
                 const f = this.evtTypeForm;
                 f.saving = true; f.error = "";
                 const body = { programme_type_name: f.programme_type_name, description: f.description || null, is_annual: f.is_annual,
-                    default_festival_master_pk: f.default_festival_master_pk || null };
-                if (!f.is_system) body.allowed_organizer_type_codes = f.levels;
+                    default_festival_master_pk: f.default_festival_master_pk || null, allowed_organizer_type_codes: f.levels };
                 try {
                     if (f.pk) await send("PATCH", `${API}/programme-types/${f.pk}`, body);
                     else await send("POST", `${API}/programme-types`, { ...body, programme_type_code: f.programme_type_code.trim().toUpperCase() });

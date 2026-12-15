@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from api.schemas.events import (Collection, DecisionResponse, EventDetail, EventSummary, MyRegistration, Notice, ProgrammeTypeResponse,
+from api.schemas.events import (Collection, EventDetail, EventSummary, MyRegistration, Notice, ProgrammeTypeResponse,
                                 VenueResponse)
 from api.services import event_service as ES
 
@@ -71,12 +71,15 @@ class TestWiring:
             assert att < reg < mix                                   # the register's poller reads NSSAttendanceRegister.LIVE_POLL
             assert html.index('<script src="/assets/js/nss-config.js"></script>') < mix       # LEVELS reads NSS at load time
 
-    def test_the_mixins_are_installed_innermost_so_their_host_hooks_win(self):
-        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsAdmin.install({" in ADMIN_JS
-        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsMember.install({" in DASH_JS
+    def test_the_register_serves_events_and_meetings_through_one_hook_per_kind(self):
+        # One register (event-register.js), two kinds: each mixin brings its own "is it on screen" hook, the register dispatches.
+        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsAdmin.install({" in ADMIN_JS
+        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsMember.install({" in DASH_JS
         for js, name in ((EVT_ADMIN, "admin"), (EVT_MEMBER, "member")):
-            assert "_evrShown()" in js, name
-        assert "_evrShown() { return true; }" in EVT_REG                     # the register's default, overridden by both hosts
+            assert "_evtRegisterShown()" in js and "_evrShown()" not in js, name
+        shown = _between(EVT_REG, "_evrShown() {", "},")
+        assert "this._gmRegisterShown" in shown and "this._evtRegisterShown" in shown
+        assert 'this.evrOpen(pk, "event")' in EVT_MEMBER and 'this.evrOpen(pk, "event")' in EVT_ADMIN
 
     def test_admin_tabs_have_titles_loaders_and_an_area(self):
         for tab in ("evtEvents", "evtVenues", "evtTypes"):
@@ -101,7 +104,7 @@ class TestWiring:
 
 class TestLiveFeed:
     EVENT_TABLES = {"programme_type", "event_location", "event", "event_participant_type", "event_day", "event_session", "event_history",
-                    "event_registration", "advisory_board_meeting", "advisory_board_decision"}
+                    "event_registration"}
 
     def test_every_event_table_on_the_feed_reaches_an_admin_tab(self):
         from api.routers.live import LIVE_FEED_TABLES
@@ -115,6 +118,7 @@ class TestLiveFeed:
         from api.routers.live import LIVE_FEED_TABLES
 
         assert "event_attendance" not in LIVE_FEED_TABLES and "event_attendance_marker" not in LIVE_FEED_TABLES
+        assert "advisory_board_meeting" not in LIVE_FEED_TABLES and "advisory_board_decision" not in LIVE_FEED_TABLES   # §19: gone
 
     def test_the_member_page_follows_its_events_and_the_badge_in_the_background(self):
         block = _between(DASH_JS, "// LIVE_TABLE_TABS:begin", "// LIVE_TABLE_TABS:end")
@@ -154,8 +158,6 @@ class TestPanelsAgreeWithTheMixinsAndTheApi:
         lists = _between(member, "<!-- Upcoming / past events -->", "<!-- One event -->")
         assert set(re.findall(r"\be\.([a-z_]+)", lists)) <= set(EventSummary.model_fields)
         assert set(re.findall(r"\bn\.([a-z_]+)", member)) <= set(Notice.model_fields)
-        decisions = _between(member, "<!-- Decisions assigned to me", "<!-- ── Pranami") if "<!-- ── Pranami" in member else member[member.index("<!-- Decisions assigned to me"):]
-        assert set(re.findall(r"\bd\.([a-z_]+)", decisions)) <= set(DecisionResponse.model_fields)
         mine = _between(member, "<!-- My registrations -->", "<!-- Notices -->")
         assert set(re.findall(r"\br\.([a-z_]+)", mine)) <= set(MyRegistration.model_fields)
         assert set(re.findall(r"\bv\.([a-z_]+)", _admin_venues())) <= set(VenueResponse.model_fields)
@@ -175,16 +177,27 @@ class TestPanelsAgreeWithTheMixinsAndTheApi:
             for lit in set(re.findall(r"`\$\{API\}([^`?]*)", src)):
                 assert path_of(lit) in paths, lit
         att = {norm(r.path) for r in att_router.routes}
-        for src in (EVT_ADMIN, EVT_REG):
-            for lit in set(re.findall(r"`(/api/v1/attendance/events/[^`?]*)", src)):
-                assert path_of(lit) in att, lit
+        for lit in set(re.findall(r"`(/api/v1/attendance/events/[^`?]*)", EVT_ADMIN)):
+            assert path_of(lit) in att, lit
+
+    def test_the_register_calls_only_routes_both_kinds_have(self):
+        # event-register.js builds every URL as <the kind's base>/<suffix>: each suffix must exist under BOTH bases.
+        from api.routers.attendance import router as att_router
+        from api.routers.governance_meetings import router as gm_router
+
+        norm = lambda p: re.sub(r"\{[^}]+\}", "{x}", p)                     # noqa: E731
+        routes = {norm(r.path) for r in att_router.routes} | {norm(r.path) for r in gm_router.routes}
+        suffixes = set(re.findall(r"`\$\{(?:this\._evrBase|kindOf\(this\.evrKind\)\.base\(pk\))\}(/[a-z-]+)", EVT_REG))
+        assert suffixes == {"/register", "/marks", "/member-lookup", "/live"}
+        for base in ("/api/v1/attendance/events/{x}", "/api/v1/governance/meetings/{x}"):
+            for suffix in suffixes:
+                assert base + suffix in routes, base + suffix
 
 
 class TestTheRulesShownAreTheServers:
     def test_status_labels_and_badges_cover_every_server_value(self):
         for name, values in (("EVENT_STATUS_LABELS", ES.STATUSES), ("EVENT_STATUS_BADGE_MAP", ES.STATUSES),
                              ("EVENT_REGISTRATION_LABELS", ES.REGISTRATION_STATUSES), ("EVENT_REGISTRATION_BADGE_MAP", ES.REGISTRATION_STATUSES),
-                             ("EVENT_DECISION_LABELS", ES.DECISION_STATUSES), ("EVENT_DECISION_BADGE_MAP", ES.DECISION_STATUSES),
                              ("EVENT_HISTORY_LABELS", ES.HISTORY_ACTIONS), ("EVENT_NOTICE_LABELS", ES.NOTICE_ACTIONS)):
             block = _between(CONFIG, f"{name}:", "}")
             for v in values:
@@ -209,9 +222,16 @@ class TestTheRulesShownAreTheServers:
         assert "if (!e || !e.can_manage) return {};" in EVT_ADMIN
         assert 'x-show="evtSelected.can_manage"' in panel and "evtMoves.publish" in panel
         assert "evtCanSetUpCollection" in panel and "this.canConfigureFinance" in EVT_ADMIN
-        assert 'x-show="evtIsMeeting && evtCanSeeMinutes"' in panel
         member = _member()
         assert "evm.detail.registration_problem" in member and 'x-show="evm.detail.can_mark"' in member
+
+    def test_a_meeting_is_not_an_event_any_more(self):
+        # SOL-MOD21-006 §19 / SOL-GOV-006 §12: no minutes, decisions, meeting type or system type left on the events screens.
+        for text, name in ((_admin_all(), "admin.html"), (_member(), "dashboard.html"), (EVT_ADMIN, "events-admin.js"), (EVT_MEMBER, "events-member.js")):
+            for gone in ("evtMinutes", "evtDecision", "evtIsMeeting", "evtCanSeeMinutes", "evtFormIsMeeting", "ADVISORY_BOARD_MEETING",
+                         "is_system", "can_see_minutes", "my-decisions", "Decisions assigned to me", "advisory_board_decision_pk"):
+                assert gone not in text, (name, gone)
+        assert "EVENT_DECISION" not in CONFIG and "eventDecision" not in CONFIG
 
     def test_a_fee_is_paid_on_the_pranami_tab(self):
         assert 'evmPay() { this.switchTab("pranami"); }' in EVT_MEMBER

@@ -387,6 +387,12 @@ const LIVE_TABLE_TABS = {
     event_session: ["events"],
     event_location: ["events"],
     event_participant_type: ["events"],
+    // Governance meetings (SOL-GOV-006): the Governance / Advisory Board tabs' meetings block and the notice badge. (Meeting attendance
+    // and notices-seen are not on the feed: the register polls on its own.)
+    governance_meeting: ["governance", "advisoryBoard", "meetingsBadge"],
+    governance_meeting_body: ["governance", "advisoryBoard"],
+    governance_meeting_decision: ["governance", "advisoryBoard"],
+    governance_meeting_history: ["governance", "advisoryBoard", "meetingsBadge"],
 };
 // LIVE_TABLE_TABS:end
 
@@ -411,10 +417,14 @@ const LIVE_REFRESH_CONFIG = {
                 .some((m) => Object.values(m || {}).some((v) => String(v || "").trim() !== "")),
         },
         // Advisory Board dashboard (governance bodies / seats / people it lists): a read-only view.
+        // Advisory Board dashboard (governance bodies / seats / people it lists): a read-only view; plus the Board's meetings
+        // (governance-meetings.js), held back while a meeting form is open or unsaved marks are on screen.
         advisoryBoard: {
-            reload: (h) => h._loadAdvisoryBoardDashboard({ silent: true }),
-            busy: () => false,
+            reload: (h) => Promise.all([h._loadAdvisoryBoardDashboard({ silent: true }), h.gmLiveReload()]),
+            busy: (h) => h.gmLiveBusy(),
         },
+        // The meeting notices badge on the Governance item refreshes even when the tab is not open.
+        meetingsBadge: { background: true, reload: (h) => h.gmLoadMine({ silent: true }) },
         orgDashboard: {
             reload: (h) => { const t = NSSLiveRefresh.target("orgDashboard"); return t ? t.liveReload() : null; },
             busy: (h) => { const t = NSSLiveRefresh.target("orgDashboard"); return !!(t && t.liveBusy()); },
@@ -452,8 +462,8 @@ const LIVE_REFRESH_CONFIG = {
         governance: {
             reload: (h) => Promise.all([h._loadGovernanceBodies({ silent: true }), h._loadMySakhaBodies(),
                 h._loadOpenElectionsForVoting({ silent: true }), h._loadMyGovPositions(),
-                h._loadMyGovDelegations(), h._loadMyPendingActingApprovals()]),
-            busy: (h) => !!(h.delegateForm.stage !== "form" || Object.keys(h.delegateForm.selections || {}).length
+                h._loadMyGovDelegations(), h._loadMyPendingActingApprovals(), h.gmLiveReload()]),
+            busy: (h) => h.gmLiveBusy() || !!(h.delegateForm.stage !== "form" || Object.keys(h.delegateForm.selections || {}).length
                 || h.parichalakExceptionForm.show || Object.values(h.govVoteSubmitting || {}).some(Boolean)),
         },
         // Admin tab stat tiles (sidebar-independent; background = refresh even when the
@@ -475,10 +485,11 @@ function dashboardApp() {
     // property defined below, which is how `_afterAttendanceSaved` wins.
     // NSSLiveRefresh.install() adds the shared live-refresh poller (one
     // /live/changes poll per open page; LIVE_REFRESH_CONFIG above says what to re-run).
-    // NSSEventsMember.install() adds the Events tab (events-member.js, Programmes & Events) and NSSEventRegister.install() the
-    // shared live event-attendance register (event-register.js) for the events the member is named to mark; the Events mixin
-    // goes first so its `_evrShown` host hook wins.
-    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSEventsMember.install({
+    // NSSEventsMember.install() adds the Events tab (events-member.js, Programmes & Events), NSSGovMeetings.install() the governance
+    // meetings block of the Governance / Advisory Board tabs (governance-meetings.js, SOL-GOV-006) and NSSEventRegister.install() the
+    // ONE live attendance register (event-register.js) both of them open; each mixin brings its own host hook
+    // (`_evtRegisterShown` / `_gmRegisterShown`).
+    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsMember.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1607,7 +1618,11 @@ function dashboardApp() {
                     this.switchTab(this.adminTabs.length ? this.adminTabs[0].key : "personal");
                 }
                 // Same for the Advisory Board dashboard tab (not an admin_* key).
-                if (this.tab === "advisoryBoard" && !this.canViewAdvisoryBoardDashboard) {
+                // The governance meetings reference says which bodies the member sits on (an Advisory Board member reaches the
+                // Advisory Board tab for their Board's meetings, SOL-GOV-006 M-12) and feeds the Governance tab's notice badge.
+                await this.gmLoadRef({ silent: true });
+                this.gmLoadMine({ silent: true });
+                if (this.tab === "advisoryBoard" && !this.canViewAdvisoryBoardDashboard && !this.gmOnAdvisoryBoard) {
                     this.switchTab("personal");
                 }
 
@@ -1725,10 +1740,12 @@ function dashboardApp() {
             // Same direct-load coverage for the Advisory Board dashboard tab.
             if (this.tab === "advisoryBoard") {
                 this._loadAdvisoryBoardDashboard();
+                this.gmEnter();
             }
 
             // Same direct-load coverage for the Governance tab.
             if (this.tab === "governance") {
+                this.gmEnter();
                 this._loadGovernanceBodies();
                 this._loadMySakhaBodies();
                 this._loadOpenElectionsForVoting();
@@ -5859,7 +5876,9 @@ function dashboardApp() {
                     this._loadFinApprovals();
                 } else if (tab === "advisoryBoard") {
                     this._loadAdvisoryBoardDashboard();
+                    this.gmEnter();
                 } else if (tab === "governance") {
+                    this.gmEnter();
                     this._loadGovernanceBodies();
                     this._loadMySakhaBodies();
                     this._loadOpenElectionsForVoting();
@@ -6556,5 +6575,5 @@ function dashboardApp() {
 
             return data[field] ?? "—";
         },
-    }))), LIVE_REFRESH_CONFIG);
+    }), { host: "dashboard" }))), LIVE_REFRESH_CONFIG);
 }

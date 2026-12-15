@@ -26,6 +26,14 @@ def _panel() -> str:
     return HTML[start:HTML.index("<!-- ═════════ Transactions ═════════ -->", start)]
 
 
+
+def _install_chain_balances(js: str) -> bool:
+    """Every mixin in the admin page's install chain is closed: as many closing brackets after the object as mixins inside NSSLiveRefresh."""
+    chain = re.search(r"return (NSSLiveRefresh\.install\(.*?)\{\n", js).group(1)
+    tail = re.search(r"\n    \}(.*), LIVE_REFRESH_CONFIG\);", js).group(1)
+    return chain.count(".install(") - 1 == tail.count(")")
+
+
 class TestWiring:
     def test_the_tab_is_in_every_list_that_names_the_finance_tabs(self):
         assert '"finSinking"' in re.search(r"const FINANCE_TABS = \[.*?\];", ADMIN_JS).group(0)
@@ -48,7 +56,7 @@ class TestWiring:
     def test_the_mixin_is_loaded_and_installed(self):
         assert '<script src="/assets/js/finance-sinking.js"></script>' in HTML
         assert "NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(" in ADMIN_JS
-        assert "})))))))))), LIVE_REFRESH_CONFIG);" in ADMIN_JS
+        assert _install_chain_balances(ADMIN_JS)
 
     def test_the_new_statuses_have_labels_and_badges(self):
         for status in ("PARTLY_REIMBURSED", "REIMBURSED"):

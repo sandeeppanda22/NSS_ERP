@@ -24,10 +24,18 @@ def _card() -> str:
     return HTML[start:HTML.index("<!-- New scope form -->", start)]
 
 
+
+def _install_chain_balances(js: str) -> bool:
+    """Every mixin in the admin page's install chain is closed: as many closing brackets after the object as mixins inside NSSLiveRefresh."""
+    chain = re.search(r"return (NSSLiveRefresh\.install\(.*?)\{\n", js).group(1)
+    tail = re.search(r"\n    \}(.*), LIVE_REFRESH_CONFIG\);", js).group(1)
+    return chain.count(".install(") - 1 == tail.count(")")
+
+
 class TestWiring:
     def test_the_mixin_is_loaded_and_installed(self):
         assert '<script src="/assets/js/finance-closing.js"></script>' in HTML
-        assert "NSSFinanceClosing.install(NSSFinanceSinking.install(" in ADMIN_JS and "})))))))))), LIVE_REFRESH_CONFIG);" in ADMIN_JS
+        assert "NSSFinanceClosing.install(" in ADMIN_JS and "NSSFinanceSinking.install(" in ADMIN_JS and _install_chain_balances(ADMIN_JS)
 
     def test_the_years_tab_loads_and_reloads_it(self):
         assert "await this.finClosingsLoad();" in FIN_JS and "await this.finClosingsLoad({ silent: true });" in FIN_JS

@@ -1044,7 +1044,7 @@ Authority: `docs/03_Solution/modules/governance/06_governance_meetings_owner_dec
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/reference` | Kinds, statuses, the caller's bodies (`is_secretary`), what they may convene, `sits_on_body`, `is_admin_viewer` |
-| GET | `/` | The meetings the caller may see (filters `body_master_pk`, `status`, `meeting_kind`, `date_from`, `date_to`); `full_view` says which |
+| GET | `/` | The meetings the caller may see (filters `body_master_pk`, `status`, `meeting_kind`, `date_from`, `date_to`); `full_view` says which; each of `bodies` carries `organization_pk` (null = an NSS-wide body) |
 | POST | `/` | Schedule (`meeting_kind`, `body_master_pk` for a BODY meeting, date, times, venue or `place_text`, agenda, `event_pk` = the year's UPBS event for the Kendra's General Body only) |
 | GET | `/my-decisions` | The decisions assigned to the caller, with `can_mark_done` |
 | GET / POST | `/notices` / `/notices/seen` | In-app notices of scheduled / rescheduled / cancelled meetings of the caller's bodies and General Bodies |

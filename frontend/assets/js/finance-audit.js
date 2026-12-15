@@ -6,7 +6,9 @@
  * which the same will be placed before the General Body of the Kendra Sangha by the Secretary."
  * The screen walks the five steps the server enforces (api/services/finance_audit.py is the ONE home of the rules):
  *   Auditor appointed -> Report received -> Placed before the Governing Body -> Approved by the combined meeting -> Placed before the General Body.
- * Each step records a date and a reference and none can be skipped. Any financial year may be audited, whatever its status. Placing the report before
+ * The steps the Bye-Law places in a meeting (appointment, Governing Body, approval, General Body) name the HELD meeting and its decision
+ * (SOL-GOV-006 M-17) - or, the convening body's Secretary only, record that meeting in the same save (M-18) - through the shared
+ * meeting link of governance-meetings.js (gmLink*); the step's date is the meeting's. None can be skipped. Any financial year may be audited, whatever its status. Placing the report before
  * the Governing Body files a numbered letter to the Advisory Board in Correspondence by itself. The Parichalak's personal expenditure is not subject to
  * audit (Bye-Law clause 17) and is only shown, never counted.
  *
@@ -32,19 +34,25 @@
         { key: "PLACED_BEFORE_GENERAL_BODY", label: "Placed before the General Body" },
     ];
     const today = () => new Date().toISOString().slice(0, 10);
-    const newStart = () => ({ show: false, org: "", year: "", name: "", firm: "", date: "", reference: "", notes: "", saving: false, error: "" });
+    // Which meeting each step happens in (meeting_service.STEP_MEETINGS purposes; the same table as finance_audit.STEP_PURPOSE, parity-tested).
+    const PURPOSE = {
+        KENDRA: { APPOINTED: "KENDRA_GOVERNING_BODY", PLACED_BEFORE_GB: "KENDRA_GOVERNING_BODY", APPROVED: "COMBINED", PLACED_BEFORE_GENERAL_BODY: "GENERAL_BODY" },
+        MAHILA: { APPOINTED: "MAHILA_GOVERNING_BODY", APPROVED: "MAHILA_GOVERNING_BODY", PLACED_BEFORE_GENERAL_BODY: "MAHILA_GENERAL_BODY" },
+    };
+    const purposeOf = (basis, step) => (PURPOSE[basis] || PURPOSE.KENDRA)[step];
+    const link = (purpose) => NSSGovMeetings.newLink(purpose);
+    const newStart = (basis = "KENDRA") => ({ show: false, org: "", year: "", name: "", firm: "", notes: "", link: link(purposeOf(basis, "APPOINTED")), saving: false, error: "" });
     const newReport = () => ({ reference: "", date: "", link: "", saving: false, error: "" });
-    const newGb = () => ({ date: "", reference: "", saving: false, error: "" });
-    const newApproval = () => ({ date: "", reference: "", saving: false, error: "" });
-    const newGeneral = () => ({ date: "", reference: "", saving: false, error: "" });
-    const newFix = () => ({ show: false, name: "", firm: "", appointment: "", report: "", link: "", gb: "", approval: "", general: "", reason: "", saving: false, error: "" });
+    const newStep = (basis, step) => ({ link: link(purposeOf(basis, step)), saving: false, error: "" });
+    const newFix = () => ({ show: false, name: "", firm: "", report: "", link: "", reason: "", saving: false, error: "" });
 
     function financeAuditMixin() {
         return {
             finAudits: [], finAuditsLoading: false, finAuditsError: "",
             finAudit: null,                            // the open audit (GET /audits/{pk})
             finAuditError: "",
-            finAuditStart: newStart(), finAuditReport: newReport(), finAuditGb: newGb(), finAuditApproval: newApproval(), finAuditGeneral: newGeneral(),
+            finAuditStart: newStart(), finAuditReport: newReport(), finAuditGb: newStep("KENDRA", "PLACED_BEFORE_GB"),
+            finAuditApproval: newStep("KENDRA", "APPROVED"), finAuditGeneral: newStep("KENDRA", "PLACED_BEFORE_GENERAL_BODY"),
             finAuditFix: newFix(),
 
             finAuditLabel(state) { return NSS.financeStatusLabel(state); },
@@ -102,29 +110,46 @@
                 return this.finAuditsLoad({ silent: true });
             },
             // The open one changed: show the server's new picture and reset the forms that belonged to the old one.
+            // The step forms name the meeting of THIS audit's basis (Kendra / Mahila); the one the Bye-Law asks for now loads its held meetings.
             _finAuditSet(detail) {
                 this.finAudit = detail;
-                this.finAuditReport = newReport(); this.finAuditGb = newGb(); this.finAuditApproval = newApproval(); this.finAuditGeneral = newGeneral();
+                const basis = (detail && detail.audit_basis) || "KENDRA";
+                this.finAuditReport = newReport();
+                this.finAuditGb = newStep(basis, "PLACED_BEFORE_GB");
+                this.finAuditApproval = newStep(basis, "APPROVED");
+                this.finAuditGeneral = newStep(basis, "PLACED_BEFORE_GENERAL_BODY");
                 this.finAuditFix = newFix();
+                const next = detail && { REPORT_RECEIVED: basis === "MAHILA" ? this.finAuditApproval : this.finAuditGb,
+                    PLACED_BEFORE_GB: this.finAuditApproval, APPROVED: this.finAuditGeneral }[detail.status];
+                if (next) this.gmLinkLoad(next.link);
             },
 
             // ── Start: the Governing Body appoints the Auditor ─────
             finAuditStartOpen() {
                 // A caller who reaches only the Mahila Sangha starts ITS audit (the server's default would be the Kendra).
                 const only = !this.finKendraSide && this.finMahilaOrg ? this.finMahilaOrg.organization_pk : "";
-                this.finAuditStart = { ...newStart(), show: true, date: today(), org: only };
+                this.finAuditStart = { ...newStart(only ? "MAHILA" : "KENDRA"), show: true, org: only };
+                this.gmLinkLoad(this.finAuditStart.link);
             },
+            // Whose accounts decides which Governing Body appointed the Auditor: the link starts again for that body.
+            finAuditStartOrgChanged() {
+                const f = this.finAuditStart;
+                f.year = "";
+                f.link = link(purposeOf(f.org && this.finMahilaOrg && f.org === this.finMahilaOrg.organization_pk ? "MAHILA" : "KENDRA", "APPOINTED"));
+                this.gmLinkLoad(f.link);
+            },
+            finAuditStartCancel() { this.finAuditStart = newStart(); },
             async finAuditStartSubmit() {
                 const f = this.finAuditStart;
                 if (!f.year) { f.error = "Choose the financial year."; return; }
                 if (!f.name.trim()) { f.error = "Enter the Auditor's name."; return; }
-                if (!f.date) { f.error = "Enter the date of the appointment."; return; }
-                if (!f.reference.trim()) { f.error = "Enter the Governing Body's resolution reference."; return; }
+                const meeting = this.gmLinkPayload(f.link);
+                if (meeting.error) { f.error = meeting.error; return; }
                 f.saving = true; f.error = "";
                 try {
                     const detail = await this._finSend("POST", "/audits", {
-                        financial_year_pk: f.year, organization_pk: f.org || null, auditor_name: f.name.trim(), auditor_firm: f.firm.trim() || null, appointed_on: f.date,
-                        appointment_reference: f.reference.trim(), notes: f.notes.trim() || null,
+                        financial_year_pk: f.year, organization_pk: f.org || null, auditor_name: f.name.trim(), auditor_firm: f.firm.trim() || null,
+                        meeting: meeting.meeting, notes: f.notes.trim() || null,
                     });
                     this.finAuditStart = newStart();
                     this._finAuditSet(detail);
@@ -157,36 +182,35 @@
                     "The Audit Report is on record.", () => !f.reference.trim() ? "Enter the Audit Report's reference." : !f.date ? "Enter the date of the report."
                         : f.link.trim() && !/^https:\/\//i.test(f.link.trim()) ? "The link must start with https://." : "");
             },
+            // The three meeting steps send the meeting link (M-17 / M-18); the page checks only that one is named.
             finAuditGbSubmit() {
-                const f = this.finAuditGb;
-                return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/governing-body`, { gb_placed_on: f.date || null, gb_reference: f.reference.trim() }),
+                const f = this.finAuditGb, m = this.gmLinkPayload(f.link);
+                return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/governing-body`, { meeting: m.meeting }),
                     "Placed before the Governing Body. A numbered letter to the Advisory Board has been filed in Correspondence for the combined meeting.",
-                    () => !f.reference.trim() ? "Enter the Governing Body's resolution / minute reference." : "");
+                    () => m.error || "");
             },
             finAuditApprovalSubmit() {
-                const f = this.finAuditApproval;
-                const mahila = this.finAuditIsMahila;
-                const body = mahila ? "the Governing Body" : "the combined meeting";
-                return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/approval`, { approved_on: f.date, approval_reference: f.reference.trim() }),
-                    mahila ? "The Governing Body's approval is on record." : "The combined meeting's approval is on record.",
-                    () => !f.date ? `Enter the date of ${body}'s approval.` : !f.reference.trim() ? `Enter ${body}'s resolution / minute reference.` : "");
+                const f = this.finAuditApproval, m = this.gmLinkPayload(f.link);
+                return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/approval`, { meeting: m.meeting }),
+                    this.finAuditIsMahila ? "The Governing Body's approval is on record." : "The combined meeting's approval is on record.",
+                    () => m.error || "");
             },
             async finAuditGeneralSubmit() {
-                const f = this.finAuditGeneral;
-                const ok = f.date && f.reference.trim() && await NSSDialog.confirm(
+                const f = this.finAuditGeneral, m = this.gmLinkPayload(f.link);
+                if (m.error) { f.error = m.error; return; }
+                const ok = await NSSDialog.confirm(
                     "Record that the Secretary placed the approved Audit Report before the General Body? This is the last step.",
                     { title: "Place before the General Body", confirmText: "Record", confirmClass: "primary" });
-                if (f.date && f.reference.trim() && !ok) return;
-                return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/general-body`, { general_body_on: f.date, general_body_reference: f.reference.trim() }),
-                    "The audit is complete: the report has been placed before the General Body.",
-                    () => !f.date ? "Enter the date of the General Body meeting." : !f.reference.trim() ? "Enter the General Body's agenda / minute reference." : "");
+                if (!ok) return;
+                return this._finAuditStep(f, (pk) => this._finSend("POST", `/audits/${pk}/general-body`, { meeting: m.meeting }),
+                    "The audit is complete: the report has been placed before the General Body.", () => "");
             },
 
             // ── Correct recorded text (with a reason; the status does not move) ──
             finAuditFixOpen() {
                 const a = this.finAudit;
-                this.finAuditFix = { ...newFix(), show: true, name: a.auditor_name || "", firm: a.auditor_firm || "", appointment: a.appointment_reference || "",
-                    report: a.report_reference || "", link: a.report_link || "", gb: a.gb_reference || "", approval: a.approval_reference || "", general: a.general_body_reference || "" };
+                this.finAuditFix = { ...newFix(), show: true, name: a.auditor_name || "", firm: a.auditor_firm || "",
+                    report: a.report_reference || "", link: a.report_link || "" };
             },
             async finAuditFixSubmit() {
                 const f = this.finAuditFix, a = this.finAudit;
@@ -196,12 +220,8 @@
                 const same = (now, was) => (now || "").trim() === (was || "").trim();
                 if (!same(f.name, a.auditor_name)) body.auditor_name = f.name.trim();
                 if (!same(f.firm, a.auditor_firm)) body.auditor_firm = f.firm.trim();
-                if (!same(f.appointment, a.appointment_reference)) body.appointment_reference = f.appointment.trim();
                 if (a.report_reference && !same(f.report, a.report_reference)) body.report_reference = f.report.trim();
                 if (a.report_reference && !same(f.link, a.report_link)) body.report_link = f.link.trim();
-                if (a.gb_reference && !same(f.gb, a.gb_reference)) body.gb_reference = f.gb.trim();
-                if (a.approval_reference && !same(f.approval, a.approval_reference)) body.approval_reference = f.approval.trim();
-                if (a.general_body_reference && !same(f.general, a.general_body_reference)) body.general_body_reference = f.general.trim();
                 if (Object.keys(body).length === 0) { f.error = "Nothing has been changed."; return; }
                 f.saving = true; f.error = "";
                 try {
@@ -217,8 +237,8 @@
             // Live refresh (finance.js finLiveBusy / finLiveReload): never replace the page under a form that is being filled in.
             finAuditBusy() {
                 return [this.finAuditStart, this.finAuditFix].some((f) => f.show || f.saving)
-                    || [this.finAuditReport, this.finAuditGb, this.finAuditApproval, this.finAuditGeneral].some((f) => f.saving
-                        || ["date", "reference", "link"].some((k) => String(f[k] || "").trim() !== ""));
+                    || [this.finAuditGb, this.finAuditApproval, this.finAuditGeneral].some((f) => f.saving || this.gmLinkBusy(f.link))
+                    || this.finAuditReport.saving || ["date", "reference", "link"].some((k) => String(this.finAuditReport[k] || "").trim() !== "");
             },
             async finAuditReload() {
                 if (!this.finAudit) return this.finAuditsLoad({ silent: true });
