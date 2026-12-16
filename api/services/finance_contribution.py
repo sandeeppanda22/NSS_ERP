@@ -167,6 +167,22 @@ def scope_type_code(cur, scope_type: str) -> str:
     return type_code(cur, SCOPE_TYPE_CODE_CATEGORY, scope_type)
 
 
+def sub_scope_problem(parent: dict, year_pk, organization_pk) -> str | None:
+    """
+    FIN-BR-069 (owner 16-12-2026): a scope with a parent is a YEAR SUB-SCOPE - "Rasa 2026" under "Rasa" of Ekamra Sakha. Its parent is a GLOBAL
+    scope (no financial year) of the same Sangha, and the sub-scope itself has the financial year it is for. Pure: *parent* is the parent's row
+    (financial_year_pk, organization_pk, scope_code); returns why not, or None. One live sub-scope per global scope per year is the database's
+    (uq_financial_scope_sub_scope_year).
+    """
+    if parent.get("financial_year_pk") is not None:
+        return f"{parent.get('scope_code') or 'That scope'} belongs to one financial year; a sub-scope goes under a global scope (one with no financial year)."
+    if year_pk is None:
+        return "A sub-scope is for one financial year: choose its year."
+    if str(parent.get("organization_pk") or "") != str(organization_pk or ""):
+        return "A sub-scope belongs to the same Sangha as the global scope above it."
+    return None
+
+
 def first_free_scope_code(cur, base: str, tries: int) -> str | None:
     """*base*, else *base*-2 .. *base*-<tries>; None when every one is taken. scope_code is unique across the whole system."""
     for n in range(1, tries + 1):

@@ -91,10 +91,14 @@ class EventCreate(BaseModel):
     start_date: date
     end_date: date | None = Field(None, description="Empty = a one-day event")
     festival_calendar_date_pk: UUID | None = Field(None, description="Optional festival date the event takes its date from")
-    participant_type_codes: list[str] = Field(default_factory=list, description="EVENT_PARTICIPANT_TYPE codes the event takes")
+    participant_type_codes: list[str] = Field(default_factory=list, description="Kept for the record; every member is a participant (§20.1)")
     registration_open: bool = False
     registration_closes_on: date | None = None
     registration_needs_payment: bool = False
+    # §20.5: the plan (two totals) and, optionally, the year sub-scope the event's money is kept in (an existing one of the organizer).
+    planned_income: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
+    planned_spending: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
+    financial_scope_pk: UUID | None = Field(None, description="An existing year sub-scope of the organizer (FIN-BR-069)")
 
 
 class EventUpdate(BaseModel):
@@ -112,6 +116,28 @@ class EventUpdate(BaseModel):
     registration_open: bool | None = None
     registration_closes_on: date | None = None
     registration_needs_payment: bool | None = None
+    planned_income: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
+    planned_spending: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
+
+
+class FinanceLinkBody(BaseModel):
+    """§20.5.2-3: the year sub-scope the event's money is kept in. Set by the event admin while none is set; changed only by the
+    organizer's Treasurer (seat) or a finance administrator."""
+    financial_scope_pk: UUID
+
+
+class SubScopeOption(BaseModel):
+    """A year sub-scope the organizer may link (ACTIVE, of type EVENT, under a global scope, not linked to another live event)."""
+    financial_scope_pk: UUID
+    scope_code: str
+    scope_name: str
+    parent_scope_code: str
+    parent_scope_name: str
+    year_code: str
+
+
+class AnswerBody(BaseModel):
+    answer: str = Field(..., pattern="^(YES|NO|MAYBE)$", description="Will you attend? (§20.2)")
 
 
 class ReasonBody(BaseModel):
@@ -229,6 +255,67 @@ class EventListResponse(BaseModel):
     total: int
 
 
+class DayPresent(BaseModel):
+    event_day_pk: UUID
+    day_number: int
+    day_date: date
+    present: int
+
+
+class EventNumbers(BaseModel):
+    """§20.3: separate numbers, never interchangeable. expected = yes + maybe + registered_outside (no reply is not counted)."""
+    asked: int
+    yes: int
+    maybe: int
+    no: int
+    no_reply: int
+    registered_outside: int
+    expected: int
+    present: int
+    present_by_day: list[DayPresent] = []
+
+
+class EventScope(BaseModel):
+    financial_scope_pk: UUID
+    scope_code: str
+    scope_name: str
+    status: str
+    parent_scope_code: str | None
+    parent_scope_name: str | None
+    year_code: str | None
+
+
+class EventMoney(BaseModel):
+    """§20.5: the plan beside the money read from Finance (POSTED / SETTLED entries of the event's year sub-scope)."""
+    scope: EventScope | None
+    planned_income: Decimal | None
+    planned_spending: Decimal | None
+    money_in: Decimal
+    money_spent: Decimal
+
+
+class MoneyEntry(BaseModel):
+    financial_transaction_pk: UUID
+    transaction_reference: str
+    transaction_date: date
+    amount: Decimal
+    description: str | None
+    member_name: str | None
+    status: str
+
+
+class MoneyHead(BaseModel):
+    finance_head_pk: UUID
+    head_name: str
+    direction: str
+    total: Decimal
+    entries: list[MoneyEntry]
+
+
+class EventMoneyDetail(EventMoney):
+    heads: list[MoneyHead]
+
+
 class EventDetail(EventSummary):
     description: str | None
     organizer_type_code: str
@@ -250,6 +337,13 @@ class EventDetail(EventSummary):
     days: list[EventDay]
     sessions: list[EventSession]
     collection: Collection | None = None
+    planned_income: Decimal | None = None
+    planned_spending: Decimal | None = None
+    # §20: the numbers and the money (admin view), and whether the caller may change the Finance link (Treasurer / finance admin).
+    numbers: EventNumbers | None = None
+    money: EventMoney | None = None
+    can_change_finance_link: bool = False
+    can_set_finance_link: bool = False
     # What the caller may do (the page shows buttons only where these say so).
     can_manage: bool = False
     can_mark: bool = False
@@ -257,6 +351,9 @@ class EventDetail(EventSummary):
     # Member view only
     my_registration: "MyRegistration | None" = None
     registration_problem: str | None = None
+    asked: bool = False                           # §20.2: the caller is a member of the organizing body
+    my_answer: str | None = None                  # YES / NO / MAYBE
+    answer_problem: str | None = None             # why the answer cannot be given or changed now
 
 
 class HistoryEntry(BaseModel):
@@ -274,7 +371,8 @@ class HistoryEntry(BaseModel):
 # ── Registration ───────────────────────────────────────────────────────
 
 class RegisterBody(BaseModel):
-    participant_type_code: str = Field(..., min_length=1, max_length=50)
+    participant_type_code: str = Field("PARTICIPANT", min_length=1, max_length=50,
+                                       description="Every member is a participant (§20.1); kept for the record")
 
 
 class CancelRegistrationBody(BaseModel):
@@ -338,7 +436,8 @@ class MarkerRow(BaseModel):
 # ── Notices ────────────────────────────────────────────────────────────
 
 class Notice(BaseModel):
-    kind: str = Field(..., description="PUBLISHED / RESCHEDULED / CANCELLED (everyone) or REGISTRATION_CONFIRMED / REGISTRATION_CANCELLED (mine)")
+    kind: str = Field(..., description="PUBLISHED / RESCHEDULED / CANCELLED (everyone), REGISTRATION_CONFIRMED / REGISTRATION_CANCELLED (mine), "
+                                       "or ATTENDANCE_QUESTION (asked, not yet answered, §20.2)")
     event_pk: UUID
     event_id: str
     event_name: str

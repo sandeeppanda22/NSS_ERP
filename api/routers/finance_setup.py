@@ -686,25 +686,19 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_CONFIGURE), c
     UPI head collecting into that scope. Returns the head. Same authority as any configuration (FINANCE_CONFIGURE + admin scope on
     the Sangha); the scope is created ACTIVE because the approver is the one switching it on.
 
-    For a Programmes & Events event (``event_pk``, SOL-MOD21-006 §8): the event must not be cancelled or completed, the
-    Sangha must be its organizer, the event may have only one live collection, the scope names the event
-    (financial_scope.event_pk) and takes its name, and ``fixed_amount`` becomes the head's fixed amount (the registration fee).
+    For a Programmes & Events event (``event_pk``, SOL-MOD21-006 §20.4-5, owner 16-12-2026): the event already names its YEAR SUB-SCOPE
+    (FIN-BR-069, e.g. Ekamra -> Rasa -> Rasa 2026, linked from the event); this adds the event's Pranami head INTO that sub-scope - no new
+    scope. The Pranami is a fixed amount decided by the organizer (``fixed_amount`` required), paid once (ONE_TIME) by the event's start.
+    The event must not be cancelled or completed, the Sangha must be its organizer, and the event may have one live collection head.
     """
     with conn.cursor() as cur:
-        event = None
-        if body.event_pk is not None:
-            event = event_service.load_event(cur, body.event_pk)
-            if event["status"] in event_service.FINAL:
-                raise F._invalid(f"Event {event['event_id']} is {event['status'].lower()}: it takes no collection.")
-            if str(event["organizer_organization_pk"]) != str(body.organization_pk):
-                raise F._invalid(f"Event {event['event_id']} is organized by {event['organizer_name']}: its collection is set up for that Sangha.")
-            if event_service.collection_of(cur, body.event_pk) is not None:
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Event {event['event_id']} already has its collection set up.")
-        name = F._clean(body.event_name) or (event["event_name"][:150] if event else None)
-        if not name:
-            raise F._invalid("event_name cannot be blank.")
         F._require_org_access(cur, user, body.organization_pk, "set up an event for this organization")
         F._require_active_organization(cur, body.organization_pk, "Organization")
+        if body.event_pk is not None:
+            return _event_pranami_head(cur, user, body)
+        name = F._clean(body.event_name)
+        if not name:
+            raise F._invalid("event_name cannot be blank.")
         suffix = uuid4().hex[:8].upper()
         scope_code, head_code = FC.scope_code_for(cur, body.organization_pk, "EVENT"), f"EVENT_{suffix}"
         # All or nothing: a refused setup (wrong account, no gateway...) must not leave a half-built event scope behind.
@@ -712,38 +706,64 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_CONFIGURE), c
         try:
             cur.execute(
                 """
-                INSERT INTO nss.financial_scope (scope_code, scope_name, scope_type, organization_pk, event_pk, status, created_by_sangha_sevi_pk)
-                VALUES (%s, %s, 'EVENT', %s, %s, 'ACTIVE', %s) RETURNING financial_scope_pk
+                INSERT INTO nss.financial_scope (scope_code, scope_name, scope_type, organization_pk, status, created_by_sangha_sevi_pk)
+                VALUES (%s, %s, 'EVENT', %s, 'ACTIVE', %s) RETURNING financial_scope_pk
                 """,
-                (scope_code, name, str(body.organization_pk), str(body.event_pk) if body.event_pk else None, user.actor_pk),
+                (scope_code, name, str(body.organization_pk), user.actor_pk),
             )
             scope_pk = cur.fetchone()[0]
             F._audit(cur, user, "CREATE", "financial_scope", scope_pk, f"Created event scope {scope_code} ({name})",
-                     {"organization_pk": str(body.organization_pk), "scope_type": "EVENT",
-                      "event_id": event["event_id"] if event else None})
-            _validate_collection(cur, org_pk=body.organization_pk, direction="INCOME", is_restricted=False, required_fund_type=None,
-                                 allow_upi=True, scope_pk=scope_pk, fund_pk=None, account_pk=body.collection_account_pk)
-            # A registration fee is paid ONCE (an amount is always "per something", chk_finance_head_amount_period) and is due by
-            # the event's start; a head with no fixed amount stays a free-amount one, as before.
-            due_period = "ONE_TIME" if body.fixed_amount is not None else None
-            due_date = event["start_date"] if (event and body.fixed_amount is not None) else None
-            cur.execute(
-                """
-                INSERT INTO nss.finance_head
-                    (organization_pk, head_code, head_name, description, direction, is_restricted, is_pranami, skips_approval,
-                     allow_upi, collection_scope_pk, collection_account_pk, fixed_amount, due_period, due_date, created_by_sangha_sevi_pk)
-                VALUES (%s, %s, %s, %s, 'INCOME', FALSE, TRUE, TRUE, TRUE, %s, %s, %s, %s, %s, %s) RETURNING finance_head_pk
-                """,
-                (str(body.organization_pk), head_code, name, F._clean(body.description), str(scope_pk),
-                 str(body.collection_account_pk), body.fixed_amount, due_period, due_date, user.actor_pk),
-            )
-            pk = cur.fetchone()[0]
-            F._audit(cur, user, "CREATE", "finance_head", pk, f"Created event head {head_code} ({name})",
-                     {"organization_pk": str(body.organization_pk), "event_scope_code": scope_code})
+                     {"organization_pk": str(body.organization_pk), "scope_type": "EVENT"})
+            pk = _insert_event_head(cur, user, body, scope_pk=scope_pk, name=name, head_code=head_code, due_date=None)
         except HTTPException:
             cur.execute("ROLLBACK TO SAVEPOINT event_setup")
             raise
         return _head_response(cur, pk)
+
+
+def _insert_event_head(cur, user: UserContext, body, *, scope_pk, name: str, head_code: str, due_date) -> str:
+    """The member-payable UPI income head an event collects on (one implementation for both ways of POST /finance/events)."""
+    _validate_collection(cur, org_pk=body.organization_pk, direction="INCOME", is_restricted=False, required_fund_type=None,
+                         allow_upi=True, scope_pk=scope_pk, fund_pk=None, account_pk=body.collection_account_pk)
+    # A fixed Pranami is paid ONCE (an amount is always "per something", chk_finance_head_amount_period); a head with no fixed amount stays a
+    # free-amount one.
+    due_period = "ONE_TIME" if body.fixed_amount is not None else None
+    cur.execute(
+        """
+        INSERT INTO nss.finance_head
+            (organization_pk, head_code, head_name, description, direction, is_restricted, is_pranami, skips_approval,
+             allow_upi, collection_scope_pk, collection_account_pk, fixed_amount, due_period, due_date, created_by_sangha_sevi_pk)
+        VALUES (%s, %s, %s, %s, 'INCOME', FALSE, TRUE, TRUE, TRUE, %s, %s, %s, %s, %s, %s) RETURNING finance_head_pk
+        """,
+        (str(body.organization_pk), head_code, name, F._clean(body.description), str(scope_pk), str(body.collection_account_pk),
+         body.fixed_amount, due_period, due_date if body.fixed_amount is not None else None, user.actor_pk),
+    )
+    pk = cur.fetchone()[0]
+    F._audit(cur, user, "CREATE", "finance_head", pk, f"Created event head {head_code} ({name})",
+             {"organization_pk": str(body.organization_pk), "financial_scope_pk": str(scope_pk)})
+    return pk
+
+
+def _event_pranami_head(cur, user: UserContext, body):
+    """§20.4-5: the Programmes & Events event's fixed Pranami, as a head in the event's year sub-scope."""
+    event = event_service.load_event(cur, body.event_pk)
+    if event["status"] in event_service.FINAL:
+        raise F._invalid(f"Event {event['event_id']} is {event['status'].lower()}: it takes no collection.")
+    if str(event["organizer_organization_pk"]) != str(body.organization_pk):
+        raise F._invalid(f"Event {event['event_id']} is organized by {event['organizer_name']}: its collection is set up for that Sangha.")
+    if body.fixed_amount is None:
+        raise F._invalid("An event's Pranami is a fixed amount decided by the organizer: enter it.")
+    scope = event_service.event_scope(cur, body.event_pk)
+    if scope is None or scope["status"] == "CLOSED":
+        raise F._invalid(f"Event {event['event_id']} does not name the year sub-scope its money is kept in yet: link it first "
+                         "(e.g. Rasa -> Rasa 2026, made by the Sangha's finance administrator).")
+    collection = event_service.collection_of(cur, body.event_pk)
+    if collection is not None and collection["finance_head_pk"] is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Event {event['event_id']} already has its Pranami set up.")
+    name = F._clean(body.event_name) or event["event_name"][:150]
+    pk = _insert_event_head(cur, user, body, scope_pk=scope["financial_scope_pk"], name=name,
+                            head_code=f"EVENT_{uuid4().hex[:8].upper()}", due_date=event["start_date"])
+    return _head_response(cur, pk)
 
 
 @router.post("/heads/adopt-templates", response_model=S.AdoptTemplatesResult)

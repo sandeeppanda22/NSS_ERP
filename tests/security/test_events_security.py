@@ -49,6 +49,8 @@ READS = [
     ("GET", f"{E}/{U}/history", None),
     ("GET", f"{E}/{U}/registrations", None),
     ("GET", f"{E}/{U}/markers", None),
+    ("GET", f"{E}/sub-scopes", None),                    # §20.5: the year sub-scopes an event may name (EVENT_MANAGE)
+    ("GET", f"{E}/{U}/money", None),                     # §20.5.5: see the details
 ]
 WRITES = [
     ("POST", f"{E}/programme-types", {"programme_type_code": "T_X", "programme_type_name": "X"}),
@@ -84,6 +86,9 @@ LOGIN_ONLY = [
     ("GET", f"{E}/my-marking", None),
     ("GET", f"{E}/notices", None),
     ("POST", f"{E}/notices/seen", None),
+    ("PUT", f"{E}/published/{U}/answer", {"answer": "YES"}),           # §20.2: the organizing body's members answer (checked inside)
+    # §20.5.3: the event admin sets it, the Treasurer (seat) / a finance administrator changes it - decided inside, not by a permission
+    ("PUT", f"{E}/{U}/finance-link", {"financial_scope_pk": U}),
 ]
 # Meetings, their minutes and decisions are not events (owner 14-12-2026, SOL-MOD21-006 §19): their security is
 # tests/security/test_governance_meetings_security.py.

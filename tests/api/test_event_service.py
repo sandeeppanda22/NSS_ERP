@@ -240,7 +240,7 @@ class TestRouterShape:
         paths = [r.path for r in router.routes]
         first_dynamic = paths.index("/api/v1/events/{event_pk}")
         for static in ("/reference", "/programme-types", "/venues", "/published", "/my-registrations", "/my-marking",
-                       "/notices"):
+                       "/notices", "/sub-scopes"):
             assert paths.index("/api/v1/events" + static) < first_dynamic, static
 
     def test_every_write_catches_statuses_up_first(self):
@@ -251,3 +251,85 @@ class TestRouterShape:
         for fn in (R.create_event, R.update_event, R.reschedule_event, R.copy_event, R.correct_event, R.register):
             assert "start_due_events(cur)" in inspect.getsource(fn), fn.__name__
         assert "start_due_events(cur)" in inspect.getsource(R._move)            # publish / cancel / complete
+
+
+class TestWhoIsExpected:
+    """§20.2 / §20.3 (owner 15/16-12-2026, approved 16-12-2026)."""
+
+    def test_the_answers_are_the_ddls(self):
+        assert set(ES.ANSWERS) == _check_values("10_event_attendance_response.sql", "chk_event_attendance_response_answer")
+        assert ES.EXPECTED_ANSWERS == {"YES", "MAYBE"}
+
+    @pytest.mark.parametrize("org_type,parent,kind", [
+        ("KENDRA", None, "ALL"), ("MAHILA_SANGHA", "KENDRA", "WOMEN"), ("MAHILA_SANGHA", "SAKHA_SANGHA", "SUBTREE"),
+        ("SAKHA_SANGHA", "ZILLA_SANGHA", "SUBTREE"), ("SAKHA_ASANA", "KENDRA", "SUBTREE"), ("ANCHALIKA_SANGHA", "KENDRA", "SUBTREE"),
+        ("ZILLA_SANGHA", "ANCHALIKA_SANGHA", "SUBTREE"), ("PATHA_CHAKRA", "KENDRA", "SUBTREE"),
+    ])
+    def test_who_the_organizing_body_asks(self, org_type, parent, kind):
+        assert ES.asked_kind(org_type, parent) == kind
+
+    def test_the_subtree_question_reaches_home_and_darshak_affiliations_of_active_members(self):
+        sql = ES.asked_members_sql(ES.ASK_SUBTREE)
+        assert "nss.membership_sakha_affiliation" in sql and "a.effective_to IS NULL" in sql      # every open affiliation: home or Darshak
+        assert "WITH RECURSIVE evt_subtree" in sql and "tree_depth" in sql                         # the shared, guarded subtree walk
+        for kind in (ES.ASK_ALL, ES.ASK_WOMEN, ES.ASK_SUBTREE):
+            assert "ss.is_system_account = FALSE" in ES.asked_members_sql(kind)
+        assert "'FEMALE'" in ES.asked_members_sql(ES.ASK_WOMEN)
+
+    @pytest.mark.parametrize("stored,start,problem", [
+        ("DRAFT", TODAY + timedelta(days=5), "This event is not published yet."),
+        ("PUBLISHED", TODAY + timedelta(days=5), None),
+        ("PUBLISHED", TODAY + timedelta(days=1), None),
+        ("PUBLISHED", TODAY, "Answers closed when the event began."),                 # the first day: ACTIVE by itself
+        ("ACTIVE", TODAY - timedelta(days=1), "Answers closed when the event began."),
+        ("COMPLETED", TODAY - timedelta(days=3), "Answers closed when the event began."),
+        ("CANCELLED", TODAY + timedelta(days=5), "This event was cancelled."),
+    ])
+    def test_answers_change_until_the_first_day(self, stored, start, problem):
+        assert ES.answer_problem({"stored_status": stored, "start_date": start}, TODAY) == problem
+
+    def test_expected_is_yes_and_maybe_and_outside_registrations(self):
+        assert ES.expected_count(yes=3, maybe=2, registered_outside=4) == 9
+
+
+class TestTheEventsSubScope:
+    """§20.5 / FIN-BR-069: what an event may name as its money."""
+
+    ORG, EV = str(uuid4()), str(uuid4())
+
+    def _scope(self, **over):
+        s = {"scope_code": "EKM-EVT-2", "status": "ACTIVE", "scope_type": "EVENT", "parent_scope_pk": uuid4(), "financial_year_pk": uuid4(),
+             "organization_pk": self.ORG, "event_pk": None}
+        s.update(over)
+        return s
+
+    def _event(self):
+        return {"event_pk": self.EV, "organizer_organization_pk": self.ORG}
+
+    def test_a_year_sub_scope_of_the_organizer_is_accepted(self):
+        assert ES.link_problem(self._scope(), self._event()) is None
+        assert ES.link_problem(self._scope(event_pk=self.EV), self._event()) is None          # already this event's
+
+    @pytest.mark.parametrize("over,words", [
+        ({"status": "CLOSED"}, "closed"), ({"scope_type": "ORGANIZATION"}, "not an Event scope"),
+        ({"parent_scope_pk": None}, "not a year sub-scope"), ({"financial_year_pk": None}, "not a year sub-scope"),
+        ({"organization_pk": str(uuid4())}, "another Sangha"), ({"event_pk": str(uuid4())}, "another event"),
+    ])
+    def test_anything_else_is_refused_plainly(self, over, words):
+        assert words in ES.link_problem(self._scope(**over), self._event())
+        assert ES.link_problem(None, self._event()) == "That financial scope was not found."
+
+    def test_the_finance_rule_of_a_sub_scope(self):
+        from api.services.finance_contribution import sub_scope_problem
+        org = str(uuid4())
+        glob = {"scope_code": "EKM-EVT", "financial_year_pk": None, "organization_pk": org}
+        assert sub_scope_problem(glob, uuid4(), org) is None
+        assert "global scope" in sub_scope_problem({**glob, "financial_year_pk": uuid4()}, uuid4(), org)
+        assert "choose its year" in sub_scope_problem(glob, None, org)
+        assert "same Sangha" in sub_scope_problem(glob, uuid4(), str(uuid4()))
+
+    def test_a_sub_scope_never_carries_forward(self):
+        import inspect
+
+        from api.routers.finance import carry_scopes_forward
+        assert "fs.parent_scope_pk IS NULL" in inspect.getsource(carry_scopes_forward)

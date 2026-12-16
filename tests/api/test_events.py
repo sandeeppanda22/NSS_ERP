@@ -137,6 +137,33 @@ def _published(client, h, org_pk, start: date, **over) -> dict:
     return _ok(client.post(f"{E}/{e['event_pk']}/publish", headers=h))
 
 
+def _current_year_pk(write_conn) -> str:
+    ensure_open_year_covering_today(write_conn)
+    cur = write_conn.cursor()
+    cur.execute("SELECT financial_year_pk FROM nss.financial_year WHERE is_active = TRUE AND status = 'OPEN' "
+                "AND start_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND end_date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date "
+                "ORDER BY start_date DESC LIMIT 1")
+    return str(cur.fetchone()[0])
+
+
+def _sub_scope(client, h, write_conn, org_pk) -> dict:
+    """§20.5 / FIN-BR-069: the Sangha's global scope for a programme (no year) and this year's sub-scope under it, made by a finance
+    administrator through the Finance API."""
+    year = _current_year_pk(write_conn)
+    tag = uuid4().hex[:6]
+    glob = _ok(client.post(f"{FIN}/scopes", json={"scope_name": f"Rasa {tag}", "scope_type": "EVENT", "organization_pk": str(org_pk),
+                                                   "activate": True}, headers=h), 201)
+    return _ok(client.post(f"{FIN}/scopes", json={"scope_name": f"Rasa {tag} this year", "scope_type": "EVENT", "organization_pk": str(org_pk),
+                                                   "financial_year_pk": year, "parent_scope_pk": glob["financial_scope_pk"],
+                                                   "activate": True}, headers=h), 201)
+
+
+def _linked(client, h, write_conn, org_pk, event: dict) -> dict:
+    sub = _sub_scope(client, h, write_conn, org_pk)
+    _ok(client.put(f"{E}/{event['event_pk']}/finance-link", json={"financial_scope_pk": sub["financial_scope_pk"]}, headers=h))
+    return sub
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # Reference data and programme types
 # ═══════════════════════════════════════════════════════════════════════
@@ -386,7 +413,7 @@ class TestRegistration:
     def test_a_member_of_another_sakha_registers(self, client, admin_h, visitor_h, register_org_pk, today):
         e = _published(client, admin_h, register_org_pk, today + timedelta(days=8))
         reg = _ok(client.post(f"{E}/published/{e['event_pk']}/register", json={"participant_type_code": "GUEST"}, headers=visitor_h), 201)
-        assert reg["status"] == "REGISTERED" and reg["participant_type_code"] == "GUEST"
+        assert reg["status"] == "REGISTERED" and reg["participant_type_code"] == "PARTICIPANT"        # every member is a participant (§20.1)
         again = client.post(f"{E}/published/{e['event_pk']}/register", json={"participant_type_code": "GUEST"}, headers=visitor_h)
         assert again.status_code == 409
         detail = _ok(client.get(f"{E}/published/{e['event_pk']}", headers=visitor_h))
@@ -394,10 +421,10 @@ class TestRegistration:
         regs = _ok(client.get(f"{E}/{e['event_pk']}/registrations", headers=admin_h))
         assert regs["counts"]["REGISTERED"] == 1
 
-    def test_only_the_events_participant_types(self, client, admin_h, visitor_h, register_org_pk, today):
-        e = _published(client, admin_h, register_org_pk, today + timedelta(days=8))
-        r = client.post(f"{E}/published/{e['event_pk']}/register", json={"participant_type_code": "DELEGATE"}, headers=visitor_h)
-        assert r.status_code == 422 and "does not take" in r.text
+    def test_no_participant_type_is_asked(self, client, admin_h, visitor_h, register_org_pk, today):
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), participant_type_codes=[])
+        reg = _ok(client.post(f"{E}/published/{e['event_pk']}/register", json={}, headers=visitor_h), 201)
+        assert reg["participant_type_code"] == "PARTICIPANT"
 
     def test_not_when_registration_is_closed(self, client, admin_h, visitor_h, register_org_pk, today):
         e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), registration_open=False)
@@ -441,24 +468,31 @@ class TestPaidRegistration:
                         headers=sakha_admin_h)
         assert r.status_code == 403
 
-    def test_the_collection_belongs_to_the_organizer_and_is_set_up_once(self, client, admin_h, register_org_pk, other_org_pk, mock_gateway, today):
+    def test_the_collection_belongs_to_the_organizer_and_is_set_up_once(self, client, admin_h, register_org_pk, other_org_pk, mock_gateway,
+                                                                        write_conn, today):
         e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), registration_needs_payment=True)
         wrong = make_account(client, admin_h, other_org_pk, mock_gateway)
-        r = client.post(f"{FIN}/events", json={"organization_pk": other_org_pk, "event_pk": e["event_pk"],
+        r = client.post(f"{FIN}/events", json={"organization_pk": other_org_pk, "event_pk": e["event_pk"], "fixed_amount": "250.00",
                                                "collection_account_pk": wrong["financial_account_pk"]}, headers=admin_h)
         assert r.status_code == 422 and "organized by" in r.text
         acct = make_account(client, admin_h, register_org_pk, mock_gateway)
         body = {"organization_pk": register_org_pk, "event_pk": e["event_pk"], "collection_account_pk": acct["financial_account_pk"],
                 "fixed_amount": "250.00"}
+        r = client.post(f"{FIN}/events", json=body, headers=admin_h)
+        assert r.status_code == 422 and "year sub-scope" in r.text                    # §20.5: link the event's sub-scope first
+        assert client.post(f"{FIN}/events", json={**body, "fixed_amount": None}, headers=admin_h).status_code == 422   # a fixed Pranami (§20.4)
+        sub = _linked(client, admin_h, write_conn, register_org_pk, e)
         head = _ok(client.post(f"{FIN}/events", json=body, headers=admin_h), 201)
         assert head["head_name"] == e["event_name"]
         assert client.post(f"{FIN}/events", json=body, headers=admin_h).status_code == 409
         detail = _ok(client.get(f"{E}/{e['event_pk']}", headers=admin_h))
         assert detail["collection"]["fixed_amount"] == "250.00"
+        assert detail["collection"]["financial_scope_pk"] == sub["financial_scope_pk"]       # the head collects INTO the year sub-scope
 
     def test_register_pay_and_be_confirmed(self, client, admin_h, visitor_h, register_org_pk, mock_gateway, write_conn, today):
         ensure_open_year_covering_today(write_conn)
-        e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), registration_needs_payment=True)
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), registration_needs_payment=True, planned_income="1000.00")
+        _linked(client, admin_h, write_conn, register_org_pk, e)
         acct = make_account(client, admin_h, register_org_pk, mock_gateway)
         head = _ok(client.post(f"{FIN}/events", json={"organization_pk": register_org_pk, "event_pk": e["event_pk"],
                                                        "collection_account_pk": acct["financial_account_pk"], "fixed_amount": "250.00"},
@@ -474,15 +508,138 @@ class TestPaidRegistration:
         detail = _ok(client.get(f"{E}/published/{e['event_pk']}", headers=visitor_h))
         assert detail["my_registration"]["status"] == "CONFIRMED" and detail["my_registration"]["confirmed_at"]
         assert any(n["kind"] == "REGISTRATION_CONFIRMED" and n["event_pk"] == e["event_pk"] for n in _ok(client.get(f"{E}/notices", headers=visitor_h))["items"])
+        # §20.5: the money in is read from Finance, beside the plan; "see the details" lists it under its head
+        money = _ok(client.get(f"{E}/{e['event_pk']}", headers=admin_h))["money"]
+        assert money["money_in"] == "250.00" and float(money["money_spent"]) == 0
+        assert money["planned_income"] == "1000.00"
+        detail_money = _ok(client.get(f"{E}/{e['event_pk']}/money", headers=admin_h))
+        assert [(h["head_name"], h["total"], len(h["entries"])) for h in detail_money["heads"]] == [(e["event_name"], "250.00", 1)]
 
     def test_an_unregistered_member_of_another_sakha_gets_no_card(self, client, admin_h, register_org_pk, other_org_pk, mock_gateway, write_conn, today):
         stranger = new_member(write_conn, other_org_pk, "EvtStranger")
         h = _login_headers(client, stranger["sangha_sevi_id"], stranger["password"])
         e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), registration_needs_payment=True)
+        _linked(client, admin_h, write_conn, register_org_pk, e)
         acct = make_account(client, admin_h, register_org_pk, mock_gateway)
-        head = _ok(client.post(f"{FIN}/events", json={"organization_pk": register_org_pk, "event_pk": e["event_pk"],
+        head = _ok(client.post(f"{FIN}/events", json={"organization_pk": register_org_pk, "event_pk": e["event_pk"], "fixed_amount": "100.00",
                                                        "collection_account_pk": acct["financial_account_pk"]}, headers=admin_h), 201)
         assert head["finance_head_pk"] not in {c["finance_head_pk"] for c in _ok(client.get(f"{FIN}/my-pranami/heads", headers=h))}
+
+    def test_a_maybe_may_pay_in_advance_and_a_later_yes_is_confirmed_at_once(self, client, admin_h, plain_member_h, register_org_pk,
+                                                                             mock_gateway, write_conn, today):
+        """§20.2.4: a member of the organizing body who answers Maybe may pay the fixed Pranami in advance; answering Yes later registers
+        them already CONFIRMED."""
+        ensure_open_year_covering_today(write_conn)
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=8), registration_needs_payment=True)
+        _linked(client, admin_h, write_conn, register_org_pk, e)
+        acct = make_account(client, admin_h, register_org_pk, mock_gateway)
+        head = _ok(client.post(f"{FIN}/events", json={"organization_pk": register_org_pk, "event_pk": e["event_pk"], "fixed_amount": "150.00",
+                                                       "collection_account_pk": acct["financial_account_pk"]}, headers=admin_h), 201)
+        _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "MAYBE"}, headers=plain_member_h))
+        cards = {c["finance_head_pk"]: c for c in _ok(client.get(f"{FIN}/my-pranami/heads", headers=plain_member_h))}
+        assert cards[head["finance_head_pk"]]["payable"] is True
+        mine = _ok(client.post(f"{FIN}/my-pranami/pay", json={"finance_head_pk": head["finance_head_pk"], "amount": "150.00"},
+                               headers=plain_member_h), 201)
+        full = _ok(client.get(f"{FIN}/payment-requests/{mine['upi_payment_request_pk']}", headers=admin_h))
+        assert pay_request(client, mock_gateway, full).json() == {"outcome": "POSTED"}
+        assert _ok(client.get(f"{E}/published/{e['event_pk']}", headers=plain_member_h))["my_registration"] is None      # Maybe is not registered
+        detail = _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "YES"}, headers=plain_member_h))
+        assert detail["my_answer"] == "YES" and detail["my_registration"]["status"] == "CONFIRMED"
+
+
+class TestWillYouAttend:
+    """§20.2 / §20.3 (owner 15/16-12-2026): the organizing body's members are asked Yes / No / Maybe until the first day; Yes registers;
+    expected = Yes + Maybe + registered from outside; no reply is not counted."""
+
+    def test_a_member_of_the_organizing_sakha_is_asked_and_answers(self, client, admin_h, plain_member_h, register_org_pk, today):
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=9))
+        seen = _ok(client.get(f"{E}/published/{e['event_pk']}", headers=plain_member_h))
+        assert seen["asked"] is True and seen["my_answer"] is None and seen["answer_problem"] is None
+        notes = _ok(client.get(f"{E}/notices", headers=plain_member_h))
+        assert any(n["kind"] == "ATTENDANCE_QUESTION" and n["event_pk"] == e["event_pk"] for n in notes["items"])
+        maybe = _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "MAYBE"}, headers=plain_member_h))
+        assert maybe["my_answer"] == "MAYBE" and maybe["my_registration"] is None
+        notes = _ok(client.get(f"{E}/notices", headers=plain_member_h))
+        assert not any(n["kind"] == "ATTENDANCE_QUESTION" and n["event_pk"] == e["event_pk"] for n in notes["items"])
+        yes = _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "YES"}, headers=plain_member_h))
+        assert yes["my_registration"]["status"] == "REGISTERED"
+        no = _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "NO"}, headers=plain_member_h))
+        assert no["my_answer"] == "NO" and no["my_registration"]["status"] == "CANCELLED"
+        assert client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "PERHAPS"}, headers=plain_member_h).status_code == 422
+
+    def test_a_member_from_outside_is_not_asked_and_registers_instead(self, client, admin_h, visitor_h, register_org_pk, today):
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=9))
+        seen = _ok(client.get(f"{E}/published/{e['event_pk']}", headers=visitor_h))
+        assert seen["asked"] is False and seen["answer_problem"] is None
+        assert client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "YES"}, headers=visitor_h).status_code == 403
+
+    def test_the_numbers(self, client, admin_h, plain_member_h, visitor_h, register_org_pk, today):
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=9))
+        before = _ok(client.get(f"{E}/{e['event_pk']}", headers=admin_h))["numbers"]
+        assert before["asked"] >= 1 and before["expected"] == 0 and before["no_reply"] == before["asked"]
+        _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "MAYBE"}, headers=plain_member_h))
+        _ok(client.post(f"{E}/published/{e['event_pk']}/register", json={}, headers=visitor_h), 201)
+        n = _ok(client.get(f"{E}/{e['event_pk']}", headers=admin_h))["numbers"]
+        assert (n["maybe"], n["yes"], n["registered_outside"]) == (1, 0, 1)
+        assert n["expected"] == 2 and n["no_reply"] == n["asked"] - 1 and n["present"] == 0
+
+    def test_registering_as_a_member_of_the_organizing_body_is_a_yes(self, client, admin_h, plain_member_h, register_org_pk, today):
+        e = _published(client, admin_h, register_org_pk, today + timedelta(days=9))
+        _ok(client.post(f"{E}/published/{e['event_pk']}/register", json={}, headers=plain_member_h), 201)
+        assert _ok(client.get(f"{E}/published/{e['event_pk']}", headers=plain_member_h))["my_answer"] == "YES"
+
+    def test_answers_close_on_the_first_day(self, client, admin_h, plain_member_h, register_org_pk, today):
+        e = _published(client, admin_h, register_org_pk, today)                # starts today: ACTIVE at once
+        seen = _ok(client.get(f"{E}/published/{e['event_pk']}", headers=plain_member_h))
+        assert seen["answer_problem"] == "Answers closed when the event began."
+        assert client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "YES"}, headers=plain_member_h).status_code == 422
+
+
+class TestTheEventsMoney:
+    """§20.5 / FIN-BR-069: the event names a year sub-scope of its organizer; the event's admin sets it while none is set, afterwards
+    only the Treasurer (seat) or a finance administrator changes it; the plan is two totals beside the money read from Finance."""
+
+    def test_the_picker_offers_only_unlinked_year_sub_scopes_of_the_organizer(self, client, admin_h, register_org_pk, write_conn, today):
+        sub = _sub_scope(client, admin_h, write_conn, register_org_pk)
+        offered = {o["financial_scope_pk"] for o in _ok(client.get(f"{E}/sub-scopes", params={"organization_pk": register_org_pk}, headers=admin_h))}
+        assert sub["financial_scope_pk"] in offered and sub["parent_scope_pk"] not in offered
+        e = _event(client, admin_h, register_org_pk, today + timedelta(days=9), financial_scope_pk=sub["financial_scope_pk"],
+                   planned_income="5000.00", planned_spending="3000.00")
+        assert e["money"]["scope"]["financial_scope_pk"] == sub["financial_scope_pk"]
+        assert (e["money"]["planned_income"], e["money"]["planned_spending"]) == ("5000.00", "3000.00")
+        offered = {o["financial_scope_pk"] for o in _ok(client.get(f"{E}/sub-scopes", params={"organization_pk": register_org_pk}, headers=admin_h))}
+        assert sub["financial_scope_pk"] not in offered                              # it now keeps this event's money
+
+    def test_only_a_year_sub_scope_of_the_organizer(self, client, admin_h, register_org_pk, other_org_pk, write_conn, today):
+        e = _event(client, admin_h, register_org_pk, today + timedelta(days=9))
+        sub = _sub_scope(client, admin_h, write_conn, register_org_pk)
+        glob = sub["parent_scope_pk"]
+        r = client.put(f"{E}/{e['event_pk']}/finance-link", json={"financial_scope_pk": glob}, headers=admin_h)
+        assert r.status_code == 422 and "not a year sub-scope" in r.text
+        foreign = _sub_scope(client, admin_h, write_conn, other_org_pk)
+        r = client.put(f"{E}/{e['event_pk']}/finance-link", json={"financial_scope_pk": foreign["financial_scope_pk"]}, headers=admin_h)
+        assert r.status_code == 422 and "another Sangha" in r.text
+
+    def test_the_event_admin_sets_it_once_and_cannot_change_it(self, client, admin_h, sakha_admin_h, register_org_pk, write_conn, today):
+        e = _event(client, sakha_admin_h, register_org_pk, today + timedelta(days=9))
+        first, second = _sub_scope(client, admin_h, write_conn, register_org_pk), _sub_scope(client, admin_h, write_conn, register_org_pk)
+        _ok(client.put(f"{E}/{e['event_pk']}/finance-link", json={"financial_scope_pk": first["financial_scope_pk"]}, headers=sakha_admin_h))
+        r = client.put(f"{E}/{e['event_pk']}/finance-link", json={"financial_scope_pk": second["financial_scope_pk"]}, headers=sakha_admin_h)
+        assert r.status_code == 403 and "Treasurer" in r.text
+        moved = _ok(client.put(f"{E}/{e['event_pk']}/finance-link", json={"financial_scope_pk": second["financial_scope_pk"]}, headers=admin_h))
+        assert moved["money"]["scope"]["financial_scope_pk"] == second["financial_scope_pk"]       # the finance administrator may
+
+    def test_a_sub_scope_sits_under_a_global_scope_and_never_carries_forward(self, client, admin_h, register_org_pk, write_conn):
+        sub = _sub_scope(client, admin_h, write_conn, register_org_pk)
+        r = client.post(f"{FIN}/scopes", json={"scope_name": "Nested", "scope_type": "EVENT", "organization_pk": register_org_pk,
+                                               "financial_year_pk": _current_year_pk(write_conn), "parent_scope_pk": sub["financial_scope_pk"],
+                                               "activate": True}, headers=admin_h)
+        assert r.status_code == 422 and "global scope" in r.text                      # its parent has a year
+        r = client.post(f"{FIN}/scopes", json={"scope_name": "No year", "scope_type": "EVENT", "organization_pk": register_org_pk,
+                                               "parent_scope_pk": sub["parent_scope_pk"], "activate": True}, headers=admin_h)
+        assert r.status_code == 422 and "financial year" in r.text
+        r = client.patch(f"{FIN}/scopes/{sub['parent_scope_pk']}", json={"financial_year_pk": _current_year_pk(write_conn)}, headers=admin_h)
+        assert r.status_code == 422 and "spans years" in r.text
 
 
 # ═══════════════════════════════════════════════════════════════════════

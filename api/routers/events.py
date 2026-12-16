@@ -167,7 +167,17 @@ def _detail(cur, user: UserContext, event_pk, *, member_view: bool = False) -> S
     problem = ES.marking_problem(e, today)
     data["can_mark"] = may_mark and problem is None
     data["marking_problem"] = problem if may_mark else None
+    if not member_view and ES.can_view_event_admin(cur, user, e):
+        # §20.3 / §20.5: the numbers and the money, live, for the organizer's admins.
+        data["numbers"] = ES.event_numbers(cur, e)
+        data["money"] = ES.event_money(cur, e)
+        linked = data["money"]["scope"] is not None
+        data["can_change_finance_link"] = ES.can_change_finance_link(cur, user, e)
+        data["can_set_finance_link"] = data["can_change_finance_link"] or (can_manage and not linked)
     if member_view and user.sangha_sevi_pk is not None:
+        data["asked"] = ES.is_asked(cur, e, user.sangha_sevi_pk)
+        data["my_answer"] = ES.my_answer(cur, event_pk, user.sangha_sevi_pk)
+        data["answer_problem"] = ES.answer_problem(e, today) if data["asked"] else None
         cur.execute(_MY_REGISTRATION_SELECT + " AND r.event_pk = %(pk)s AND r.sangha_sevi_pk = %(me)s ORDER BY r.registered_at DESC LIMIT 1",
                     {"today": today, "pk": str(event_pk), "me": str(user.sangha_sevi_pk)})
         mine = ES.one(cur)
@@ -464,8 +474,9 @@ def published_event(event_pk: UUID, user: UserContext = Depends(get_current_user
 
 @router.post("/published/{event_pk}/register", response_model=S.MyRegistration, status_code=status.HTTP_201_CREATED)
 def register(event_pk: UUID, body: S.RegisterBody, user: UserContext = Depends(get_current_user), conn=Depends(get_write_connection)):
-    """Any active member registers for any published event (answer B), as one of the event's participant types. A paid
-    event waits for the payment (PENDING_PAYMENT); Finance confirms it when the payment is booked."""
+    """Any active member registers for any published event (answer B); every member is a participant (§20.1). A paid event waits
+    for its Pranami (PENDING_PAYMENT); Finance confirms it when the payment is booked. A member of the organizing body who registers
+    while the question is open is answering Yes (§20.2.4)."""
     me = _member(user)
     with conn.cursor() as cur:
         ES.start_due_events(cur)
@@ -473,36 +484,45 @@ def register(event_pk: UUID, body: S.RegisterBody, user: UserContext = Depends(g
         event = ES.load_event(cur, event_pk, today=today, lock=True)
         if event["published_at"] is None:
             raise ES.not_found()
-        problem = ES.registration_problem(event, today)
-        if problem:
-            raise ES.invalid(problem)
-        code = body.participant_type_code.strip().upper()
-        allowed = {p["code"]: p for p in ES.event_participant_types(cur, event_pk)}
-        if code not in allowed:
-            raise ES.invalid("This event does not take that type of participant. It takes: "
-                             + (", ".join(p["name"] for p in allowed.values()) or "none") + ".")
         cur.execute("SELECT 1 FROM nss.sangha_sevi WHERE sangha_sevi_pk = %s AND is_active = TRUE", (me,))
         if cur.fetchone() is None:
             raise ES.forbidden("Only members with an active Sangha Sevi ID can register.")
-        reg_status = "REGISTERED"
-        if event["registration_needs_payment"]:
-            collection = ES.collection_of(cur, event_pk)
-            if collection is None or collection["finance_head_pk"] is None or collection["head_status"] != "ACTIVE":
-                raise ES.invalid("Registration opens when the organizer has set up payment for this event.")
-            reg_status = "PENDING_PAYMENT"
         cur.execute("SELECT 1 FROM nss.event_registration WHERE event_pk = %s AND sangha_sevi_pk = %s AND is_active = TRUE "
                     "AND status <> 'CANCELLED'", (str(event_pk), me))
         if cur.fetchone():
             raise ES.conflict("You are already registered for this event.")
-        md_pk = ES.participant_type_pks(cur, [code])[code]
-        cur.execute(
-            "INSERT INTO nss.event_registration (event_pk, sangha_sevi_pk, participant_type_master_data_pk, status, created_by_sangha_sevi_pk) "
-            "VALUES (%s, %s, %s, %s, %s) RETURNING event_registration_pk",
-            (str(event_pk), me, md_pk, reg_status, user.actor_pk),
-        )
-        pk = cur.fetchone()[0]
-        _audit(cur, user, "CREATE", "event_registration", pk, f"Registered for {event['event_id']} as {code}", {"status": reg_status})
+        if ES.answer_problem(event, today) is None and ES.is_asked(cur, event, me):
+            ES.set_answer(cur, event=event, sangha_sevi_pk=me, answer="YES", actor_pk=user.actor_pk, today=today)
+            _audit(cur, user, "CREATE", "event_registration", event_pk, f"Answered Yes (registered) for {event['event_id']}")
+            return _my_registration(cur, ES._live_registration(cur, event_pk, me)["event_registration_pk"], today)
+        problem = ES.registration_problem(event, today)
+        if problem:
+            raise ES.invalid(problem)
+        if event["registration_needs_payment"]:
+            collection = ES.collection_of(cur, event_pk)
+            if collection is None or collection["finance_head_pk"] is None or collection["head_status"] != "ACTIVE":
+                raise ES.invalid("Registration opens when the organizer has set up payment for this event.")
+        pk, reg_status = ES.create_registration(cur, event=event, sangha_sevi_pk=me, actor_pk=user.actor_pk)
+        _audit(cur, user, "CREATE", "event_registration", pk, f"Registered for {event['event_id']}", {"status": reg_status})
         return _my_registration(cur, pk, today)
+
+
+@router.put("/published/{event_pk}/answer", response_model=S.EventDetail)
+def answer_question(event_pk: UUID, body: S.AnswerBody, user: UserContext = Depends(get_current_user), conn=Depends(get_write_connection)):
+    """"Will you attend?" (§20.2): a member of the organizing body answers Yes / No / Maybe, and may change it until the first day.
+    Yes registers them; No / Maybe cancels a registration made by an earlier Yes. Login only."""
+    me = _member(user)
+    with conn.cursor() as cur:
+        ES.start_due_events(cur)
+        today = ES.today_ist(cur)
+        event = ES.load_event(cur, event_pk, today=today, lock=True)
+        if event["published_at"] is None:
+            raise ES.not_found()
+        before = ES.my_answer(cur, event_pk, me)
+        result = ES.set_answer(cur, event=event, sangha_sevi_pk=me, answer=body.answer, actor_pk=user.actor_pk, today=today)
+        _audit(cur, user, "UPDATE" if before else "CREATE", "event_attendance_response", event_pk,
+               f"Answered {body.answer.title()} for {event['event_id']}", {"from": before, **result})
+        return _detail(cur, user, event_pk, member_view=True)
 
 
 def _my_registration(cur, pk, today) -> S.MyRegistration:
@@ -605,8 +625,13 @@ def notices(user: UserContext = Depends(get_current_user), conn=Depends(get_conn
     with conn.cursor() as cur:
         cur.execute(_NOTICES_SQL, {"me": me})
         items = ES.rows(cur)
-    unseen = items[0]["unseen_count"] if items else 0
-    return S.NoticeListResponse(items=[S.Notice(**{k: i[k] for k in S.Notice.model_fields}) for i in items], unseen_count=unseen)
+        # §20.2: an open "Will you attend?" stays a notice (and counts on the badge) until it is answered.
+        questions = [{"kind": "ATTENDANCE_QUESTION", "event_pk": q["event_pk"], "event_id": q["event_id"], "event_name": q["event_name"],
+                      "organizer_name": q["organizer_name"], "start_date": q["start_date"], "end_date": q["end_date"], "reason": None,
+                      "at": q["published_at"], "unseen": True} for q in ES.questions_for(cur, me, ES.today_ist(cur))]
+    unseen = (items[0]["unseen_count"] if items else 0) + len(questions)
+    merged = sorted(questions + items, key=lambda i: i["at"], reverse=True)[:ES.MAX_NOTICES]
+    return S.NoticeListResponse(items=[S.Notice(**{k: i[k] for k in S.Notice.model_fields}) for i in merged], unseen_count=unseen)
 
 
 @router.post("/notices/seen", status_code=status.HTTP_204_NO_CONTENT)
@@ -738,21 +763,36 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_MANAGE), conn
             """
             INSERT INTO nss.event (event_id, programme_type_pk, event_name, description, organizer_organization_pk, event_location_pk,
                                    start_date, end_date, festival_calendar_date_pk, registration_open, registration_closes_on,
-                                   registration_needs_payment, created_by_sangha_sevi_pk)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING event_pk
+                                   registration_needs_payment, planned_income, planned_spending, created_by_sangha_sevi_pk)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING event_pk
             """,
             (event_id, str(pt["programme_type_pk"]), body.event_name.strip(), (body.description or "").strip() or None,
              str(organizer), str(body.event_location_pk) if body.event_location_pk else None,
              body.start_date, end, str(body.festival_calendar_date_pk) if body.festival_calendar_date_pk else None,
-             body.registration_open, body.registration_closes_on, body.registration_needs_payment, user.actor_pk),
+             body.registration_open, body.registration_closes_on, body.registration_needs_payment,
+             body.planned_income, body.planned_spending, user.actor_pk),
         )
         pk = cur.fetchone()[0]
+        if body.financial_scope_pk is not None:
+            # §20.5.2: the event admin picks an existing year sub-scope of the organizer when creating the event.
+            ES.link_scope(cur, event=ES.load_event(cur, pk), scope_pk=body.financial_scope_pk, actor_pk=user.actor_pk)
         ES.sync_days(cur, pk, body.start_date, end, actor_pk=user.actor_pk)
         ES.set_participant_types(cur, pk, codes, actor_pk=user.actor_pk)
         ES.add_history(cur, pk, "CREATED", actor_pk=user.actor_pk, to_status="DRAFT",
                        new={"start_date": body.start_date, "end_date": end})
         _audit(cur, user, "CREATE", "event", pk, f"Created event {event_id} ({body.event_name.strip()})")
         return _detail(cur, user, pk)
+
+
+@router.get("/sub-scopes", response_model=list[S.SubScopeOption])
+def sub_scopes(organization_pk: UUID | None = Query(None, description="The organizer (required)"), user: UserContext = Depends(_MANAGE),
+               conn=Depends(get_connection)):
+    """The year sub-scopes an event of this organizer may keep its money in (§20.5.2): made by its finance administrator, picked here."""
+    if organization_pk is None:
+        raise ES.invalid("Name the organizer (organization_pk).")
+    with conn.cursor() as cur:
+        require_org_in_scope(cur, user, organization_pk, "organize events for this organization")
+        return [S.SubScopeOption(**r) for r in ES.sub_scope_options(cur, organization_pk)]
 
 
 @router.get("/{event_pk}", response_model=S.EventDetail)
@@ -814,14 +854,15 @@ def update_event(event_pk: UUID, body: S.EventUpdate, user: UserContext = Depend
                 sets[field] = getattr(body, field)
         if "registration_closes_on" in given:
             sets["registration_closes_on"] = body.registration_closes_on
+        for field in ("planned_income", "planned_spending"):            # §20.5.5: the plan, changeable in any open status
+            if field in given:
+                sets[field] = getattr(body, field)
         closes = sets.get("registration_closes_on", e["registration_closes_on"])
         if closes and closes > sets.get("end_date", e["end_date"]):
             raise ES.invalid("Registration cannot close after the event ends.")
         if "participant_type_codes" in given and body.participant_type_codes is not None:
             codes = sorted({c.strip().upper() for c in body.participant_type_codes if c.strip()})
             ES.set_participant_types(cur, event_pk, codes, actor_pk=user.actor_pk)
-        if not draft and sets.get("registration_open", e["registration_open"]) and not ES.event_participant_types(cur, event_pk):
-            raise ES.invalid("Choose at least one participant type before opening registration.")
         if sets:
             cols = ", ".join(f"{c} = %s" for c in sets)
             cur.execute(f"UPDATE nss.event SET {cols}, updated_at = NOW(), updated_by_sangha_sevi_pk = %s WHERE event_pk = %s",
@@ -846,8 +887,8 @@ def _move(cur, user: UserContext, event_pk, target: str) -> dict:
 
 @router.post("/{event_pk}/publish", response_model=S.EventDetail)
 def publish_event(event_pk: UUID, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
-    """DRAFT -> PUBLISHED: every member sees it (and is notified). Needs a venue, dates not past, and a participant type when
-    registration is open. It becomes ACTIVE by itself on its start date (straight away when that is today or earlier)."""
+    """DRAFT -> PUBLISHED: every member sees it (and is notified), and the organizing body's members are asked "Will you attend?"
+    (§20.2). Needs a venue and dates not past. It becomes ACTIVE by itself on its start date (straight away when that is today or earlier)."""
     with conn.cursor() as cur:
         e = _move(cur, user, event_pk, "PUBLISHED")
         today = ES.today_ist(cur)
@@ -855,8 +896,6 @@ def publish_event(event_pk: UUID, user: UserContext = Depends(_MANAGE), conn=Dep
             raise ES.invalid("Choose a venue before publishing.")
         if e["end_date"] < today:
             raise ES.invalid("The event's dates are in the past.")
-        if e["registration_open"] and not ES.event_participant_types(cur, event_pk):
-            raise ES.invalid("Choose at least one participant type before publishing with registration open.")
         cur.execute("UPDATE nss.event SET status = 'PUBLISHED', published_at = NOW(), published_by_sangha_sevi_pk = %s, updated_at = NOW(), "
                     "updated_by_sangha_sevi_pk = %s WHERE event_pk = %s", (user.actor_pk, user.actor_pk, str(event_pk)))
         ES.add_history(cur, event_pk, "PUBLISHED", actor_pk=user.actor_pk, from_status="DRAFT", to_status="PUBLISHED")
@@ -1013,6 +1052,62 @@ def event_history(event_pk: UUID, user: UserContext = Depends(_VIEW), conn=Depen
 
 
 # ── Days and sessions ──────────────────────────────────────────────────
+
+# ── The event's money (§20.5): its year sub-scope in Finance ───────────
+
+@router.put("/{event_pk}/finance-link", response_model=S.EventDetail)
+def set_finance_link(event_pk: UUID, body: S.FinanceLinkBody, user: UserContext = Depends(get_current_user),
+                     conn=Depends(get_write_connection)):
+    """Name the year sub-scope the event's money is kept in (§20.5.2-3). While none is set, the event's admin (EVENT_MANAGE + scope on the
+    organizer) may set it; once set, only the organizer's Treasurer (by seat) or a finance administrator changes it."""
+    with conn.cursor() as cur:
+        e = ES.load_event(cur, event_pk, lock=True)
+        _require_not_final(e)
+        current = ES.event_scope(cur, event_pk)
+        if not ES.can_change_finance_link(cur, user, e):
+            if current is not None:
+                raise ES.forbidden("Only the organizer's Treasurer or a finance administrator can change where this event's money is kept.")
+            if not ES.can_manage_event(cur, user, e):
+                raise ES.forbidden("Only the event's admin, the organizer's Treasurer or a finance administrator can set where its money is kept.")
+        before = ES.link_scope(cur, event=e, scope_pk=body.financial_scope_pk, actor_pk=user.actor_pk)
+        _audit(cur, user, "UPDATE", "event", event_pk, f"Event {e['event_id']} keeps its money in another scope" if before else
+               f"Event {e['event_id']} keeps its money in a year sub-scope",
+               {"from": str(before["financial_scope_pk"]) if before else None, "to": str(body.financial_scope_pk)})
+        return _detail(cur, user, event_pk)
+
+
+_MONEY_ENTRIES_SQL = f"""
+    SELECT t.financial_transaction_pk, t.transaction_reference, t.transaction_date, t.amount, t.description, t.status,
+           t.transaction_type, h.finance_head_pk, h.head_name, NULLIF({_MEMBER_NAME}, '') AS member_name
+      FROM nss.financial_transaction t
+      JOIN nss.finance_head h ON h.finance_head_pk = t.finance_head_pk
+      LEFT JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = t.sangha_sevi_pk
+      LEFT JOIN nss.person mp ON mp.person_pk = ss.person_pk
+     WHERE t.financial_scope_pk = %s AND t.is_active = TRUE AND t.status IN ('POSTED', 'SETTLED')
+       AND t.transaction_type IN ('INCOME', 'EXPENSE')
+     ORDER BY LOWER(h.head_name), t.transaction_date DESC, t.transaction_reference
+     LIMIT 2000
+"""
+
+
+@router.get("/{event_pk}/money", response_model=S.EventMoneyDetail)
+def event_money_detail(event_pk: UUID, user: UserContext = Depends(_VIEW), conn=Depends(get_connection)):
+    """"See the details" (§20.5.5): the plan, the money in and spent, and the actual money head by head with the entries behind each -
+    read from Finance (POSTED / SETTLED entries of the event's year sub-scope)."""
+    with conn.cursor() as cur:
+        e = ES.load_event(cur, event_pk)
+        require_org_in_scope(cur, user, e["organizer_organization_pk"], "view this organization's events")
+        money = ES.event_money(cur, e)
+        heads: dict[str, dict] = {}
+        if money["scope"] is not None:
+            cur.execute(_MONEY_ENTRIES_SQL, (str(money["scope"]["financial_scope_pk"]),))
+            for r in ES.rows(cur):
+                head = heads.setdefault(str(r["finance_head_pk"]), {"finance_head_pk": r["finance_head_pk"], "head_name": r["head_name"],
+                                                                     "direction": r["transaction_type"], "total": 0, "entries": []})
+                head["total"] += r["amount"]
+                head["entries"].append(r)
+        return S.EventMoneyDetail(**money, heads=list(heads.values()))
+
 
 def _managed_open_event(cur, user: UserContext, event_pk) -> dict:
     ES.start_due_events(cur)

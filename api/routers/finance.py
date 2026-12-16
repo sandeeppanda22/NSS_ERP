@@ -866,7 +866,7 @@ def carry_scopes_forward(cur, user: UserContext) -> dict | None:
     Scopes and funds move to the next financial year on their own (owner 2026-11-23). A scope limited to a year (``financial_year_pk``) can take entries
     only in that year, so when the year ends the scopes that are still in use move to the year now OPEN - the latest OPEN one: every DRAFT or ACTIVE scope
     whose year is CLOSED and earlier. A scope that spans years (no year), a CLOSING / CLOSED scope, and a scope of a year that is not closed stay where they
-    are. Funds have no year: a fund follows its scope, and its balance is cumulative (every POSTED / SETTLED entry, whatever the year), so it carries over
+    are, and so does a YEAR SUB-SCOPE (one with a parent, FIN-BR-069): it belongs to its year - next year gets its own sub-scope. Funds have no year: a fund follows its scope, and its balance is cumulative (every POSTED / SETTLED entry, whatever the year), so it carries over
     by itself. Run when a year OPENS (the new year takes over) and when a year is CLOSED (a year that was still open when the next opened hands over). One
     UPDATE per scope - the audit trigger records each - and the caller audits the move as a whole. Returns None when nothing moved.
     """
@@ -881,6 +881,7 @@ def carry_scopes_forward(cur, user: UserContext) -> dict | None:
           FROM nss.financial_year old
          WHERE old.financial_year_pk = fs.financial_year_pk AND old.status = 'CLOSED' AND old.start_date < %s
            AND fs.is_active = TRUE AND fs.status IN ('DRAFT', 'ACTIVE')
+           AND fs.parent_scope_pk IS NULL          -- a year sub-scope belongs to its year and never moves (FIN-BR-069)
         RETURNING fs.financial_scope_pk, fs.scope_code
         """,
         (str(target[0]), user.actor_pk, target[2]),
@@ -981,9 +982,13 @@ def _require_active_organization(cur, organization_pk, label: str) -> None:
         raise _invalid(f"{label} not found or inactive.")
 
 
-def _check_parent_scope(cur, user: UserContext, parent_pk, own_pk=None) -> None:
+def _check_parent_scope(cur, user: UserContext, parent_pk, own_pk=None, *, year_pk, organization_pk) -> None:
+    """A scope with a parent is a YEAR SUB-SCOPE (FIN-BR-069, owner 16-12-2026): under a global scope (no year) of the same Sangha, with its own year."""
     parent = _scope_row(cur, parent_pk)
     _require_org_access(cur, user, parent["organization_pk"], "attach to this parent financial scope")
+    problem = contribution_service.sub_scope_problem(parent, year_pk, organization_pk)
+    if problem:
+        raise _invalid(problem)
     if own_pk is not None:
         node, hops = parent, 0
         while node is not None and hops <= _MAX_PARENT_WALK:
@@ -1048,7 +1053,7 @@ def create_scope(body: S.ScopeCreate, user: UserContext = Depends(_MANAGE), conn
             _year_row(cur, body.financial_year_pk)
             require_current_year(cur, body.financial_year_pk, "financial scope")
         if body.parent_scope_pk is not None:
-            _check_parent_scope(cur, user, body.parent_scope_pk)
+            _check_parent_scope(cur, user, body.parent_scope_pk, year_pk=body.financial_year_pk, organization_pk=body.organization_pk)
         generated = not code
         if generated:
             code = contribution_service.scope_code_for(cur, body.organization_pk, body.scope_type)
@@ -1100,10 +1105,17 @@ def update_scope(scope_pk: UUID, body: S.ScopeUpdate, user: UserContext = Depend
                 if str(body.financial_year_pk) != str(scope["financial_year_pk"]):
                     require_current_year(cur, body.financial_year_pk, "financial scope")          # moving it to another year is making it there
             values["financial_year_pk"] = str(body.financial_year_pk) if body.financial_year_pk else None
+        parent_pk = body.parent_scope_pk if "parent_scope_pk" in sent else scope["parent_scope_pk"]
+        year_pk = values.get("financial_year_pk", scope["financial_year_pk"])
+        if parent_pk is not None and ("parent_scope_pk" in sent or "financial_year_pk" in sent):
+            _check_parent_scope(cur, user, parent_pk, own_pk=scope_pk, year_pk=year_pk, organization_pk=scope["organization_pk"])
         if "parent_scope_pk" in sent:
-            if body.parent_scope_pk is not None:
-                _check_parent_scope(cur, user, body.parent_scope_pk, own_pk=scope_pk)
             values["parent_scope_pk"] = str(body.parent_scope_pk) if body.parent_scope_pk else None
+        if values.get("financial_year_pk") and str(values["financial_year_pk"]) != str(scope["financial_year_pk"] or ""):
+            # A global scope keeps no year while sub-scopes sit under it (FIN-BR-069).
+            cur.execute("SELECT 1 FROM nss.financial_scope WHERE parent_scope_pk = %s AND is_active = TRUE LIMIT 1", (str(scope_pk),))
+            if cur.fetchone():
+                raise _invalid(f"{scope['scope_code']} has year sub-scopes under it, so it spans years: it cannot be given a financial year.")
         if values:
             _update_row(cur, user, "financial_scope", "financial_scope_pk", scope_pk, values)
             _audit(cur, user, "UPDATE", "financial_scope", scope_pk, f"Updated financial scope {scope['scope_code']}", {"fields": sorted(values)})

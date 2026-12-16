@@ -25,7 +25,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 
-from api.helpers import SAKHA_LIKE_ORG_TYPES
+from api.helpers import SAKHA_LIKE_ORG_TYPES, org_subtree_cte_sql
 from api.services.rbac_service import UserContext, org_in_scope
 
 # ── Frozen vocabularies (parity-tested against the DDL CHECKs) ─────────────
@@ -228,11 +228,14 @@ EVENT_SELECT = """
            e.organizer_organization_pk, o.organization_name AS organizer_name, omd.value_code AS organizer_type_code,
            e.event_location_pk, l.location_id, l.location_name, l.address_text AS location_address, l.map_link AS location_map_link,
            e.festival_calendar_date_pk, fm.festival_name, fcd.observed_date AS festival_date,
+           e.planned_income, e.planned_spending, pomd.value_code AS organizer_parent_type_code,
            e.created_at, e.updated_at
       FROM nss.event e
       JOIN nss.programme_type pt ON pt.programme_type_pk = e.programme_type_pk
       JOIN nss.organization o ON o.organization_pk = e.organizer_organization_pk
       JOIN nss.master_data omd ON omd.master_data_pk = o.organization_type_master_data_pk
+      LEFT JOIN nss.organization po ON po.organization_pk = o.parent_organization_pk
+      LEFT JOIN nss.master_data pomd ON pomd.master_data_pk = po.organization_type_master_data_pk
       LEFT JOIN nss.event_location l ON l.event_location_pk = e.event_location_pk
       LEFT JOIN nss.festival_calendar_date fcd ON fcd.festival_calendar_date_pk = e.festival_calendar_date_pk
       LEFT JOIN nss.festival_master fm ON fm.festival_master_pk = fcd.festival_master_pk
@@ -467,7 +470,8 @@ def collection_of(cur, event_pk) -> dict | None:
 def payable_event_head_pks(cur, sangha_sevi_pk) -> list[str]:
     """Owner 13-12-2026 (decision 1): a member who has a live registration for a PAID event may pay that event's
     collection head, whoever organizes it - an exception to "own Sakha, the Kendra (and the central Mahila Sangha)"
-    for those heads only. Used by Finance's Pranami cards."""
+    for those heads only. Owner 16-12-2026 (§20.2.4): a member who answered MAYBE may pay it in advance too, while the
+    event has not finished. Used by Finance's Pranami cards."""
     if sangha_sevi_pk is None:
         return []
     cur.execute(
@@ -478,8 +482,16 @@ def payable_event_head_pks(cur, sangha_sevi_pk) -> list[str]:
           JOIN nss.financial_scope s ON s.event_pk = e.event_pk AND s.is_active = TRUE AND s.status <> 'CLOSED'
           JOIN nss.finance_head h ON h.collection_scope_pk = s.financial_scope_pk AND h.is_active = TRUE AND h.direction = 'INCOME'
          WHERE r.sangha_sevi_pk = %s AND r.is_active = TRUE AND r.status IN ('PENDING_PAYMENT', 'CONFIRMED')
+        UNION
+        SELECT h.finance_head_pk
+          FROM nss.event_attendance_response a
+          JOIN nss.event e ON e.event_pk = a.event_pk AND e.is_active = TRUE AND e.registration_needs_payment = TRUE
+                          AND e.status IN ('PUBLISHED', 'ACTIVE')
+          JOIN nss.financial_scope s ON s.event_pk = e.event_pk AND s.is_active = TRUE AND s.status <> 'CLOSED'
+          JOIN nss.finance_head h ON h.collection_scope_pk = s.financial_scope_pk AND h.is_active = TRUE AND h.direction = 'INCOME'
+         WHERE a.sangha_sevi_pk = %s AND a.is_active = TRUE AND a.answer = 'MAYBE'
         """,
-        (str(sangha_sevi_pk),),
+        (str(sangha_sevi_pk), str(sangha_sevi_pk)),
     )
     return [str(r[0]) for r in cur.fetchall()]
 
@@ -516,3 +528,299 @@ def confirm_paid_registration(cur, *, scope_pk, head_pk, sangha_sevi_pk, txn_pk)
         (str(txn_pk), str(row["event_registration_pk"])),
     )
     return True
+
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# §20 (owner 15/16-12-2026, approved 16-12-2026): who is expected, and the event's money
+# ═══════════════════════════════════════════════════════════════════════
+
+ANSWERS = ("YES", "NO", "MAYBE")                       # parity-tested against chk_event_attendance_response_answer
+EXPECTED_ANSWERS = frozenset({"YES", "MAYBE"})         # §20.3: Maybe counts as expected, no reply does not
+ASK_ALL, ASK_WOMEN, ASK_SUBTREE = "ALL", "WOMEN", "SUBTREE"
+
+
+def asked_kind(organizer_type_code: str | None, organizer_parent_type_code: str | None) -> str:
+    """Who the organizing body's members are (§20.2.2): the Kendra asks every member; the central Mahila Sangha (its parent is the
+    Kendra) every female member; any other organizer the members whose open Sakha affiliation - home or Darshak attendance - lies
+    in its subtree (a Sakha: its own members; an Anchalika / Zilla / Patha Chakra: the members of the Sakhas under it). Pure."""
+    if organizer_type_code == "KENDRA":
+        return ASK_ALL
+    if organizer_type_code == "MAHILA_SANGHA" and organizer_parent_type_code == "KENDRA":
+        return ASK_WOMEN
+    return ASK_SUBTREE
+
+
+def answer_problem(event: dict, today: date) -> str | None:
+    """Why "Will you attend?" cannot be answered or changed now (§20.2.5): only while the event is PUBLISHED and before its first day. Pure."""
+    eff = effective_status(event["stored_status"], event["start_date"], today)
+    if eff == "DRAFT":
+        return "This event is not published yet."
+    if eff == "CANCELLED":
+        return "This event was cancelled."
+    if eff != "PUBLISHED" or today >= event["start_date"]:
+        return "Answers closed when the event began."
+    return None
+
+
+def expected_count(yes: int, maybe: int, registered_outside: int) -> int:
+    """§20.3: expected (probable) = Yes + Maybe + members from outside the organizing body who registered. Pure."""
+    return yes + maybe + registered_outside
+
+
+_ACTIVE_MEMBER = "ss.is_active = TRUE AND ss.is_system_account = FALSE"
+
+
+def asked_members_sql(kind: str) -> str:
+    """A query returning the sangha_sevi_pk of every member the event asks (one column). %(org)s = the organizer (SUBTREE only)."""
+    if kind == ASK_ALL:
+        return f"SELECT ss.sangha_sevi_pk FROM nss.sangha_sevi ss WHERE {_ACTIVE_MEMBER}"
+    if kind == ASK_WOMEN:
+        return ("SELECT ss.sangha_sevi_pk FROM nss.sangha_sevi ss JOIN nss.person p ON p.person_pk = ss.person_pk "
+                "JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk AND g.value_code = 'FEMALE' "
+                f"WHERE {_ACTIVE_MEMBER}")
+    return (org_subtree_cte_sql("SELECT %(org)s::uuid", "evt_subtree")
+            + " SELECT DISTINCT a.sangha_sevi_pk FROM nss.membership_sakha_affiliation a"
+              " JOIN evt_subtree t ON t.organization_pk = a.organization_pk"
+              " JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = a.sangha_sevi_pk"
+              f" WHERE a.effective_to IS NULL AND {_ACTIVE_MEMBER}")
+
+
+def _asked(event: dict) -> tuple[str, dict]:
+    kind = asked_kind(event.get("organizer_type_code"), event.get("organizer_parent_type_code"))
+    return asked_members_sql(kind), {"org": str(event["organizer_organization_pk"])}
+
+
+def is_asked(cur, event: dict, sangha_sevi_pk) -> bool:
+    if sangha_sevi_pk is None:
+        return False
+    sql, params = _asked(event)
+    cur.execute(f"SELECT 1 FROM ({sql}) asked WHERE asked.sangha_sevi_pk = %(me)s LIMIT 1", {**params, "me": str(sangha_sevi_pk)})
+    return cur.fetchone() is not None
+
+
+def my_answer(cur, event_pk, sangha_sevi_pk) -> str | None:
+    if sangha_sevi_pk is None:
+        return None
+    cur.execute("SELECT answer FROM nss.event_attendance_response WHERE event_pk = %s AND sangha_sevi_pk = %s AND is_active = TRUE",
+                (str(event_pk), str(sangha_sevi_pk)))
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
+def event_numbers(cur, event: dict) -> dict:
+    """§20.3, live: asked, each answer, no reply, registered from outside, expected and present (per day too)."""
+    sql, params = _asked(event)
+    cur.execute(
+        f"""
+        WITH asked AS ({sql}),
+        ans AS (SELECT r.answer FROM nss.event_attendance_response r JOIN asked ON asked.sangha_sevi_pk = r.sangha_sevi_pk
+                 WHERE r.event_pk = %(ev)s AND r.is_active = TRUE)
+        SELECT (SELECT COUNT(*) FROM asked) AS asked,
+               (SELECT COUNT(*) FROM ans WHERE answer = 'YES') AS yes,
+               (SELECT COUNT(*) FROM ans WHERE answer = 'MAYBE') AS maybe,
+               (SELECT COUNT(*) FROM ans WHERE answer = 'NO') AS no,
+               (SELECT COUNT(*) FROM nss.event_registration g
+                 WHERE g.event_pk = %(ev)s AND g.is_active = TRUE AND g.status <> 'CANCELLED'
+                   AND NOT EXISTS (SELECT 1 FROM asked WHERE asked.sangha_sevi_pk = g.sangha_sevi_pk)) AS registered_outside,
+               (SELECT COUNT(DISTINCT a.sangha_sevi_pk) FROM nss.event_attendance a WHERE a.event_pk = %(ev)s AND a.is_active = TRUE) AS present
+        """,
+        {**params, "ev": str(event["event_pk"])},
+    )
+    n = one(cur)
+    n["no_reply"] = max(n["asked"] - n["yes"] - n["maybe"] - n["no"], 0)
+    n["expected"] = expected_count(n["yes"], n["maybe"], n["registered_outside"])
+    cur.execute(
+        """
+        SELECT d.event_day_pk, d.day_number, d.day_date, COUNT(a.event_attendance_pk) AS present
+          FROM nss.event_day d
+          LEFT JOIN nss.event_attendance a ON a.event_day_pk = d.event_day_pk AND a.is_active = TRUE
+         WHERE d.event_pk = %s AND d.is_active = TRUE GROUP BY d.event_day_pk, d.day_number, d.day_date ORDER BY d.day_date
+        """,
+        (str(event["event_pk"]),),
+    )
+    n["present_by_day"] = rows(cur)
+    return n
+
+
+def _live_registration(cur, event_pk, sangha_sevi_pk) -> dict | None:
+    cur.execute("SELECT event_registration_pk, status FROM nss.event_registration WHERE event_pk = %s AND sangha_sevi_pk = %s "
+                "AND is_active = TRUE AND status <> 'CANCELLED' FOR UPDATE", (str(event_pk), str(sangha_sevi_pk)))
+    return one(cur)
+
+
+def create_registration(cur, *, event: dict, sangha_sevi_pk, actor_pk) -> tuple[str, str]:
+    """The one way a registration is made (§6 / §20.2.4): every member is a PARTICIPANT; a paid event waits for its Pranami
+    (PENDING_PAYMENT) - unless the member already paid it in advance (a Maybe, §20.2.4), then it is CONFIRMED at once."""
+    reg_status = "PENDING_PAYMENT" if event["registration_needs_payment"] else "REGISTERED"
+    md_pk = participant_type_pks(cur, ["PARTICIPANT"])["PARTICIPANT"]
+    cur.execute(
+        "INSERT INTO nss.event_registration (event_pk, sangha_sevi_pk, participant_type_master_data_pk, status, created_by_sangha_sevi_pk) "
+        "VALUES (%s, %s, %s, %s, %s) RETURNING event_registration_pk",
+        (str(event["event_pk"]), str(sangha_sevi_pk), md_pk, reg_status, actor_pk),
+    )
+    pk = cur.fetchone()[0]
+    if reg_status == "PENDING_PAYMENT" and confirm_if_already_paid(cur, event_pk=event["event_pk"], sangha_sevi_pk=sangha_sevi_pk, registration_pk=pk):
+        reg_status = "CONFIRMED"
+    return str(pk), reg_status
+
+
+def confirm_if_already_paid(cur, *, event_pk, sangha_sevi_pk, registration_pk) -> bool:
+    """A member who paid the event's fixed Pranami before registering (a Maybe paying in advance): the new registration is CONFIRMED,
+    recording the latest booked payment. Same total rule as confirm_paid_registration."""
+    collection = collection_of(cur, event_pk)
+    if collection is None or collection["finance_head_pk"] is None:
+        return False
+    cur.execute(
+        """
+        SELECT COALESCE(SUM(t.amount), 0), (ARRAY_AGG(t.financial_transaction_pk ORDER BY t.created_at DESC))[1]
+          FROM nss.financial_transaction t
+         WHERE t.finance_head_pk = %s AND t.sangha_sevi_pk = %s AND t.is_active = TRUE
+           AND t.transaction_type = 'INCOME' AND t.status IN ('POSTED', 'SETTLED')
+        """,
+        (str(collection["finance_head_pk"]), str(sangha_sevi_pk)),
+    )
+    paid, last_txn = cur.fetchone()
+    fixed = collection["fixed_amount"]
+    if last_txn is None or (fixed is not None and paid < fixed):
+        return False
+    cur.execute("UPDATE nss.event_registration SET status = 'CONFIRMED', confirmed_at = NOW(), financial_transaction_pk = %s, updated_at = NOW() "
+                "WHERE event_registration_pk = %s", (str(last_txn), str(registration_pk)))
+    return True
+
+
+def set_answer(cur, *, event: dict, sangha_sevi_pk, answer: str, actor_pk, today: date) -> dict:
+    """§20.2: record the member's Yes / No / Maybe (one row per member per event; a change UPDATEs it, the audit trail keeps the old one).
+    Yes registers the member; changing Yes to No or Maybe cancels that registration (money already paid stays in Finance).
+    Returns {answer, registration_status}."""
+    if answer not in ANSWERS:
+        raise invalid("Answer Yes, No or Maybe.")
+    problem = answer_problem(event, today)
+    if problem:
+        raise invalid(problem)
+    if not is_asked(cur, event, sangha_sevi_pk):
+        raise forbidden("This question is for the members of the organizing body. You can register for the event instead.")
+    cur.execute(
+        """
+        INSERT INTO nss.event_attendance_response (event_pk, sangha_sevi_pk, answer, answered_at, created_by_sangha_sevi_pk)
+        VALUES (%s, %s, %s, clock_timestamp(), %s)
+        ON CONFLICT (event_pk, sangha_sevi_pk) DO UPDATE
+           SET answer = EXCLUDED.answer, answered_at = clock_timestamp(), updated_at = NOW(),
+               updated_by_sangha_sevi_pk = EXCLUDED.created_by_sangha_sevi_pk
+        """,
+        (str(event["event_pk"]), str(sangha_sevi_pk), answer, actor_pk),
+    )
+    live = _live_registration(cur, event["event_pk"], sangha_sevi_pk)
+    reg_status = live["status"] if live else None
+    if answer == "YES" and live is None:
+        _, reg_status = create_registration(cur, event=event, sangha_sevi_pk=sangha_sevi_pk, actor_pk=actor_pk)
+    elif answer != "YES" and live is not None:
+        cur.execute(
+            "UPDATE nss.event_registration SET status = 'CANCELLED', cancelled_at = NOW(), cancelled_by_sangha_sevi_pk = %s, "
+            "cancellation_reason = %s, updated_at = NOW(), updated_by_sangha_sevi_pk = %s WHERE event_registration_pk = %s",
+            (str(sangha_sevi_pk), f"Answered {answer.title()}", str(sangha_sevi_pk), str(live["event_registration_pk"])),
+        )
+        reg_status = None
+    return {"answer": answer, "registration_status": reg_status}
+
+
+def questions_for(cur, sangha_sevi_pk, today: date) -> list[dict]:
+    """The events now asking this member "Will you attend?" that they have not answered (§20.2, the notice). Read live."""
+    if sangha_sevi_pk is None:
+        return []
+    cur.execute(
+        EVENT_SELECT + """ AND e.status = 'PUBLISHED' AND e.start_date > %(today)s
+            AND NOT EXISTS (SELECT 1 FROM nss.event_attendance_response r
+                             WHERE r.event_pk = e.event_pk AND r.sangha_sevi_pk = %(me)s AND r.is_active = TRUE)
+          ORDER BY e.start_date LIMIT 50""",
+        {"today": today, "me": str(sangha_sevi_pk)},
+    )
+    return [e for e in rows(cur) if is_asked(cur, e, sangha_sevi_pk)]
+
+
+# ── The event's money: its year sub-scope in Finance (§20.5, FIN-BR-069) ──
+
+_SCOPE_SELECT = """
+    SELECT s.financial_scope_pk, s.scope_code, s.scope_name, s.status, s.scope_type, s.organization_pk, s.financial_year_pk,
+           s.parent_scope_pk, s.event_pk, ps.scope_code AS parent_scope_code, ps.scope_name AS parent_scope_name,
+           ps.financial_year_pk AS parent_year_pk, y.year_code
+      FROM nss.financial_scope s
+      LEFT JOIN nss.financial_scope ps ON ps.financial_scope_pk = s.parent_scope_pk
+      LEFT JOIN nss.financial_year y ON y.financial_year_pk = s.financial_year_pk
+     WHERE s.is_active = TRUE
+"""
+
+
+def event_scope(cur, event_pk) -> dict | None:
+    """The year sub-scope the event names (financial_scope.event_pk), the live one first."""
+    cur.execute(_SCOPE_SELECT + " AND s.event_pk = %s ORDER BY (s.status <> 'CLOSED') DESC, s.created_at DESC LIMIT 1", (str(event_pk),))
+    return one(cur)
+
+
+def sub_scope_options(cur, organization_pk) -> list[dict]:
+    """The year sub-scopes an event of *organization_pk* may name: ACTIVE, type EVENT, with a year, under a global scope, and not
+    already naming another event."""
+    cur.execute(_SCOPE_SELECT + """ AND s.organization_pk = %s AND s.status = 'ACTIVE' AND s.scope_type = 'EVENT'
+            AND s.parent_scope_pk IS NOT NULL AND s.financial_year_pk IS NOT NULL AND s.event_pk IS NULL
+          ORDER BY y.start_date DESC NULLS LAST, LOWER(s.scope_name)""", (str(organization_pk),))
+    return rows(cur)
+
+
+def link_problem(scope: dict | None, event: dict) -> str | None:
+    """Why *scope* cannot be the event's money (§20.5, FIN-BR-069), or None. Pure."""
+    if scope is None:
+        return "That financial scope was not found."
+    if scope["status"] == "CLOSED":
+        return f"{scope['scope_code']} is closed."
+    if scope["scope_type"] != "EVENT":
+        return f"{scope['scope_code']} is not an Event scope."
+    if scope["parent_scope_pk"] is None or scope["financial_year_pk"] is None:
+        return f"{scope['scope_code']} is not a year sub-scope: choose the year's scope under the programme's global scope (e.g. Rasa -> Rasa 2026)."
+    if str(scope["organization_pk"] or "") != str(event["organizer_organization_pk"]):
+        return f"{scope['scope_code']} belongs to another Sangha; the event's money is kept by its organizer."
+    if scope["event_pk"] is not None and str(scope["event_pk"]) != str(event["event_pk"]):
+        return f"{scope['scope_code']} already keeps another event's money."
+    return None
+
+
+def link_scope(cur, *, event: dict, scope_pk, actor_pk) -> dict | None:
+    """Name *scope_pk* as the event's year sub-scope; the earlier one (if any) stops naming the event. Returns the earlier scope."""
+    cur.execute(_SCOPE_SELECT + " AND s.financial_scope_pk = %s FOR UPDATE OF s", (str(scope_pk),))
+    scope = one(cur)
+    problem = link_problem(scope, event)
+    if problem:
+        raise invalid(problem)
+    before = event_scope(cur, event["event_pk"])
+    if before is not None and str(before["financial_scope_pk"]) == str(scope_pk):
+        return before
+    cur.execute("UPDATE nss.financial_scope SET event_pk = NULL, updated_at = NOW(), updated_by_sangha_sevi_pk = %s "
+                "WHERE event_pk = %s AND financial_scope_pk <> %s", (actor_pk, str(event["event_pk"]), str(scope_pk)))
+    cur.execute("UPDATE nss.financial_scope SET event_pk = %s, updated_at = NOW(), updated_by_sangha_sevi_pk = %s WHERE financial_scope_pk = %s",
+                (str(event["event_pk"]), actor_pk, str(scope_pk)))
+    return before
+
+
+def can_change_finance_link(cur, user: UserContext, event: dict) -> bool:
+    """§20.5.3: once set, only the organizer's Treasurer (by seat) or a finance administrator changes the link - Finance's own definition
+    of a finance administrator (seat or Finance role, finance.py::_is_finance_admin), asked about the organizer."""
+    from api.routers.finance import _is_finance_admin        # local: Finance imports this module
+    return _is_finance_admin(cur, user, event["organizer_organization_pk"])
+
+
+def event_money(cur, event: dict) -> dict:
+    """§20.5.4-6, live: the plan beside the money in and spent of the year sub-scope (POSTED / SETTLED only, read from Finance)."""
+    scope = event_scope(cur, event["event_pk"])
+    money_in = money_spent = 0
+    if scope is not None:
+        cur.execute(
+            """
+            SELECT COALESCE(SUM(amount) FILTER (WHERE transaction_type = 'INCOME'), 0),
+                   COALESCE(SUM(amount) FILTER (WHERE transaction_type = 'EXPENSE'), 0)
+              FROM nss.financial_transaction
+             WHERE financial_scope_pk = %s AND is_active = TRUE AND status IN ('POSTED', 'SETTLED')
+            """,
+            (str(scope["financial_scope_pk"]),),
+        )
+        money_in, money_spent = cur.fetchone()
+    return {"scope": scope, "planned_income": event.get("planned_income"), "planned_spending": event.get("planned_spending"),
+            "money_in": money_in, "money_spent": money_spent}
