@@ -19,6 +19,7 @@ from tests.finance_support import (  # noqa: F401  (fixtures)
     single_approval_levels,
     BASE,
     adopt_templates,
+    current_year_pk,
     head_pk,
     txn_body,
     _login_headers,
@@ -154,9 +155,12 @@ class TestScopes:
         listed = client.get(f"{BASE}/scopes", params={"q": scope["scope_code"]}, headers=other_admin_h).json()
         assert listed["total"] == 0
 
-    def test_parent_cannot_be_own_descendant(self, client, admin_h):
+    def test_parent_cannot_be_own_descendant(self, client, admin_h, write_conn):
+        # FIN-BR-069 (16-12-2026): a scope with a parent is a YEAR sub-scope under a GLOBAL scope (no year), so the child needs its year
+        # (the current one - a new scope is made only there), and putting the parent under its own child is refused (the child belongs
+        # to a year, so it can never be anyone's parent).
         parent = make_scope(client, admin_h)
-        child = make_scope(client, admin_h, parent_scope_pk=parent["financial_scope_pk"])
+        child = make_scope(client, admin_h, parent_scope_pk=parent["financial_scope_pk"], financial_year_pk=current_year_pk(write_conn))
         r = client.patch(f"{BASE}/scopes/{parent['financial_scope_pk']}",
                          json={"parent_scope_pk": child["financial_scope_pk"]}, headers=admin_h)
         assert r.status_code == 422

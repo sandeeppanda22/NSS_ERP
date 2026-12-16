@@ -579,8 +579,14 @@ def asked_members_sql(kind: str) -> str:
         return ("SELECT ss.sangha_sevi_pk FROM nss.sangha_sevi ss JOIN nss.person p ON p.person_pk = ss.person_pk "
                 "JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk AND g.value_code = 'FEMALE' "
                 f"WHERE {_ACTIVE_MEMBER}")
+    # Home Sakha = sangha_sevi.organization_pk (the authoritative home, as the membership scope filter reads it); a Darshak
+    # attendee is found through an OPEN affiliation at a Sakha in the subtree. Both count (§20.2.2).
     return (org_subtree_cte_sql("SELECT %(org)s::uuid", "evt_subtree")
-            + " SELECT DISTINCT a.sangha_sevi_pk FROM nss.membership_sakha_affiliation a"
+            + " SELECT ss.sangha_sevi_pk FROM nss.sangha_sevi ss"
+              " JOIN evt_subtree t ON t.organization_pk = ss.organization_pk"
+              f" WHERE {_ACTIVE_MEMBER}"
+              " UNION"
+              " SELECT a.sangha_sevi_pk FROM nss.membership_sakha_affiliation a"
               " JOIN evt_subtree t ON t.organization_pk = a.organization_pk"
               " JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = a.sangha_sevi_pk"
               f" WHERE a.effective_to IS NULL AND {_ACTIVE_MEMBER}")

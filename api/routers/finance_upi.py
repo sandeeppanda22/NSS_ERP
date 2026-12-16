@@ -749,7 +749,9 @@ def _member_destinations(cur, user: UserContext) -> list[str]:
 _CARDS_SQL = """
     SELECT h.finance_head_pk, h.head_name, h.description, h.organization_pk, o.organization_name,
            (mdo.value_code = 'KENDRA') AS is_kendra,
-           CASE WHEN cs.scope_type = 'EVENT' THEN cs.scope_name END AS event_name,
+           -- the linked Programmes & Events event's own name (§20: its head collects into the year sub-scope, e.g. "Rasa 2026",
+           -- which names the event through event_pk); an event collection made without an event keeps its scope's name
+           COALESCE(ev.event_name, CASE WHEN cs.scope_type = 'EVENT' THEN cs.scope_name END) AS event_name,
            h.fixed_amount, h.due_period, h.due_date, h.allow_part_payment, h.allow_upi,
            (cs.financial_scope_pk IS NOT NULL) AS scope_active,
            a.financial_account_pk, a.upi_vpa, a.gateway_provider, a.gateway_credential_ref
@@ -760,6 +762,7 @@ _CARDS_SQL = """
                                        AND a.is_active = TRUE AND a.status = 'ACTIVE'
       LEFT JOIN nss.financial_scope cs ON cs.financial_scope_pk = h.collection_scope_pk
                                       AND cs.is_active = TRUE AND cs.status = 'ACTIVE'
+      LEFT JOIN nss.event ev ON ev.event_pk = cs.event_pk
      WHERE h.is_active = TRUE AND h.status = 'ACTIVE' AND h.is_pranami = TRUE AND h.direction = 'INCOME' AND h.allow_upi = TRUE
        AND h.applies_to_all_sakhas = FALSE
        -- the member's own Sangha / the Kendra (/ the central Mahila Sangha), OR the collection of a paid event they registered

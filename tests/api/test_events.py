@@ -31,7 +31,7 @@ from tests.attendance_support import (  # noqa: F401  (fixtures)
     sakha_admin_h,
     sakha_pks,
 )
-from tests.finance_support import ensure_open_year_covering_today, make_account, mock_gateway, pay_request  # noqa: F401
+from tests.finance_support import current_year_pk, ensure_open_year_covering_today, make_account, mock_gateway, pay_request  # noqa: F401
 
 pytestmark = pytest.mark.integration
 
@@ -137,19 +137,10 @@ def _published(client, h, org_pk, start: date, **over) -> dict:
     return _ok(client.post(f"{E}/{e['event_pk']}/publish", headers=h))
 
 
-def _current_year_pk(write_conn) -> str:
-    ensure_open_year_covering_today(write_conn)
-    cur = write_conn.cursor()
-    cur.execute("SELECT financial_year_pk FROM nss.financial_year WHERE is_active = TRUE AND status = 'OPEN' "
-                "AND start_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND end_date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date "
-                "ORDER BY start_date DESC LIMIT 1")
-    return str(cur.fetchone()[0])
-
-
 def _sub_scope(client, h, write_conn, org_pk) -> dict:
     """§20.5 / FIN-BR-069: the Sangha's global scope for a programme (no year) and this year's sub-scope under it, made by a finance
     administrator through the Finance API."""
-    year = _current_year_pk(write_conn)
+    year = current_year_pk(write_conn)
     tag = uuid4().hex[:6]
     glob = _ok(client.post(f"{FIN}/scopes", json={"scope_name": f"Rasa {tag}", "scope_type": "EVENT", "organization_pk": str(org_pk),
                                                    "activate": True}, headers=h), 201)
@@ -632,13 +623,13 @@ class TestTheEventsMoney:
     def test_a_sub_scope_sits_under_a_global_scope_and_never_carries_forward(self, client, admin_h, register_org_pk, write_conn):
         sub = _sub_scope(client, admin_h, write_conn, register_org_pk)
         r = client.post(f"{FIN}/scopes", json={"scope_name": "Nested", "scope_type": "EVENT", "organization_pk": register_org_pk,
-                                               "financial_year_pk": _current_year_pk(write_conn), "parent_scope_pk": sub["financial_scope_pk"],
+                                               "financial_year_pk": current_year_pk(write_conn), "parent_scope_pk": sub["financial_scope_pk"],
                                                "activate": True}, headers=admin_h)
         assert r.status_code == 422 and "global scope" in r.text                      # its parent has a year
         r = client.post(f"{FIN}/scopes", json={"scope_name": "No year", "scope_type": "EVENT", "organization_pk": register_org_pk,
                                                "parent_scope_pk": sub["parent_scope_pk"], "activate": True}, headers=admin_h)
         assert r.status_code == 422 and "financial year" in r.text
-        r = client.patch(f"{FIN}/scopes/{sub['parent_scope_pk']}", json={"financial_year_pk": _current_year_pk(write_conn)}, headers=admin_h)
+        r = client.patch(f"{FIN}/scopes/{sub['parent_scope_pk']}", json={"financial_year_pk": current_year_pk(write_conn)}, headers=admin_h)
         assert r.status_code == 422 and "spans years" in r.text
 
 

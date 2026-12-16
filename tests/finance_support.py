@@ -375,6 +375,16 @@ def ensure_open_year_covering_today(write_conn) -> None:
                     (code, _dt.date(start_year, 4, 1), _dt.date(start_year + 1, 3, 31)))
 
 
+def current_year_pk(write_conn) -> str:
+    """THE current financial year (the OPEN one covering today, IST), made OPEN if needed: the only year a new scope may be made in."""
+    ensure_open_year_covering_today(write_conn)
+    cur = write_conn.cursor()
+    cur.execute("SELECT financial_year_pk FROM nss.financial_year WHERE is_active = TRUE AND status = 'OPEN' "
+                "AND start_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND end_date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date "
+                "ORDER BY start_date DESC LIMIT 1")
+    return str(cur.fetchone()[0])
+
+
 def create_request(client, headers, head, amount="500.00", **over):
     body = {"finance_head_pk": head["finance_head_pk"], "amount": amount}
     body.update(over)
