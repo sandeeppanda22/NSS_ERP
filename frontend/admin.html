@@ -8781,8 +8781,12 @@
                                         </div>
                                         <div>
                                             <label class="form-label">Financial year</label>
-                                            <input type="text" class="form-input" disabled :value="finYearLabelFor(finScopeForm.financial_year_pk) === '-' ? 'None: there is no current financial year' : finYearLabelFor(finScopeForm.financial_year_pk)">
-                                            <p class="form-hint">The current financial year, set for you.</p>
+                                            <input type="text" class="form-input" disabled :value="finScopeForm.spans_years ? 'None: it spans years' : (finYearLabelFor(finScopeForm.financial_year_pk) === '-' ? 'None: there is no current financial year' : finYearLabelFor(finScopeForm.financial_year_pk))">
+                                            <p class="form-hint" x-show="!finScopeForm.spans_years">The current financial year, set for you.</p>
+                                            <label class="flex" style="gap:0.4rem; align-items:center; font-size:0.85rem; margin-top:0.35rem;">
+                                                <input type="checkbox" x-model="finScopeForm.spans_years" @change="finScopeForm.parent_scope_pk = ''"> A global scope that spans years (e.g. Rasa)
+                                            </label>
+                                            <p class="form-hint" x-show="finScopeForm.spans_years">Each year then gets its own sub-scope under it (e.g. Rasa 2026). An event keeps its money in a year's sub-scope.</p>
                                         </div>
                                         <div class="typeahead-wrap">
                                             <label class="form-label">Organization <span class="optional" x-show="finScopeForm.scope_type !== 'ORGANIZATION'">(optional)</span></label>
@@ -8802,12 +8806,13 @@
                                             <p class="form-hint" x-show="finSetupOrgLocked">Your administration is limited to this Sangha, so its scopes belong to it.</p>
                                             <p class="form-hint" x-show="!finSetupOrgLocked">Who may see and manage this scope's money follows this organization. Without one, only NSS-wide administrators can.</p>
                                         </div>
-                                        <div>
-                                            <label class="form-label">Parent scope <span class="optional">(optional)</span></label>
+                                        <div x-show="!finScopeForm.spans_years">
+                                            <label class="form-label">Sub-scope of <span class="optional">(optional)</span></label>
                                             <select class="nss-select" x-model="finScopeForm.parent_scope_pk">
                                                 <option value="">None</option>
-                                                <template x-for="s in finScopeOptions" :key="s.financial_scope_pk"><option :value="s.financial_scope_pk" x-text="s.scope_code + ' — ' + s.scope_name"></option></template>
+                                                <template x-for="s in finScopeParentOptions" :key="s.financial_scope_pk"><option :value="s.financial_scope_pk" x-text="s.scope_code + ' — ' + s.scope_name"></option></template>
                                             </select>
+                                            <p class="form-hint">Choose a global scope of the same Sangha to make this its year's sub-scope (e.g. Rasa 2026 under Rasa).</p>
                                         </div>
                                     </div>
                                     <div class="alert-msg alert-error" style="margin-top:0.75rem;" x-show="finScopeForm.error" x-text="finScopeForm.error"></div>
@@ -11911,16 +11916,27 @@
                                         <label class="form-label">Description</label>
                                         <textarea class="form-input" rows="3" x-model="evtForm.description" maxlength="5000"></textarea>
                                     </div>
-                                    <div class="form-group">
-                                        <label class="form-label">Who may register</label>
-                                        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-                                            <template x-for="p in evtParticipantTypes" :key="p.code">
-                                                <label style="display:flex; gap:0.3rem; align-items:center; font-size:0.85rem;">
-                                                    <input type="checkbox" :checked="evtForm.participant_type_codes.includes(p.code)" @change="evtToggleParticipantType(p.code)">
-                                                    <span x-text="p.name"></span>
-                                                </label>
-                                            </template>
+                                    <p class="form-hint">Every member is a participant. When the event is published, the organizing body's members are asked "Will you attend?" (Yes / No / Maybe); members from elsewhere may register.</p>
+                                    <!-- §20.5: the plan (two totals) and, when creating, the year sub-scope the event's money is kept in -->
+                                    <div class="form-grid-2">
+                                        <div class="form-group">
+                                            <label class="form-label">Planned income (Rs., optional)</label>
+                                            <input type="number" class="form-input" min="0" step="0.01" x-model="evtForm.planned_income">
                                         </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Planned spending (Rs., optional)</label>
+                                            <input type="number" class="form-input" min="0" step="0.01" x-model="evtForm.planned_spending">
+                                        </div>
+                                    </div>
+                                    <div class="form-group" x-show="evtForm.mode === 'create'">
+                                        <label class="form-label">Where its money is kept (optional now)</label>
+                                        <select class="nss-select" x-model="evtForm.financial_scope_pk" @focus="evtFormSubScopesNeeded()">
+                                            <option value="">Not yet</option>
+                                            <template x-for="o in evtSubScopes" :key="o.financial_scope_pk">
+                                                <option :value="o.financial_scope_pk" x-text="o.parent_scope_name + ' → ' + o.scope_name + ' (' + o.year_code + ')'"></option>
+                                            </template>
+                                        </select>
+                                        <p class="form-hint">The year's sub-scope under the programme's global scope (e.g. Rasa → Rasa 2026), made by the organizer's finance administrator. Once set, only the Treasurer or a finance administrator can change it.</p>
                                     </div>
                                     <div class="form-grid-2">
                                         <label style="display:flex; gap:0.4rem; align-items:center; font-size:0.85rem;">
@@ -11931,7 +11947,7 @@
                                             <input type="date" class="form-input" x-model="evtForm.registration_closes_on">
                                         </div>
                                         <label class="flex" style="gap:0.4rem; align-items:center; font-size:0.85rem;" x-show="evtForm.registration_open">
-                                            <input type="checkbox" x-model="evtForm.registration_needs_payment"> Registration needs a fee (set up the collection afterwards)
+                                            <input type="checkbox" x-model="evtForm.registration_needs_payment"> Registration needs a fixed Pranami (set up the collection afterwards)
                                         </label>
                                     </div>
                                     <div class="alert-msg alert-error" x-show="evtForm.error" x-text="evtForm.error" style="margin-top:0.5rem;"></div>
@@ -12078,10 +12094,103 @@
                                             <div x-show="evtSelected.festival_name"><span class="form-label">Festival</span> <span x-text="evtSelected.festival_name"></span></div>
                                             <div><span class="form-label">Registration</span>
                                                 <span x-text="evtSelected.registration_open ? ('Open' + (evtSelected.registration_closes_on ? ' until ' + NSS.formatDate(evtSelected.registration_closes_on) : '') + (evtSelected.registration_needs_payment ? ', with a fee' : '')) : 'Not open'"></span></div>
-                                            <div><span class="form-label">Who may register</span> <span x-text="evtSelected.participant_types.map(p => p.name).join(', ')"></span></div>
                                             <div x-show="evtSelected.copied_from_event_id"><span class="form-label">Copied from</span> <span class="mono" x-text="evtSelected.copied_from_event_id"></span></div>
                                         </div>
                                         <p x-show="evtSelected.description" x-text="evtSelected.description" style="white-space:pre-line; margin-top:0.5rem;"></p>
+
+                                        <!-- Who is expected (§20.3): separate numbers, live -->
+                                        <div class="form-section" style="margin-top:1rem;" x-show="evtNumbers">
+                                            <h3 class="form-section-title">Who is expected</h3>
+                                            <template x-if="evtNumbers">
+                                                <div>
+                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap;">
+                                                        <span class="count-chip">Asked: <strong x-text="evtNumbers.asked"></strong></span>
+                                                        <span class="count-chip">Yes: <strong x-text="evtNumbers.yes"></strong></span>
+                                                        <span class="count-chip">Maybe: <strong x-text="evtNumbers.maybe"></strong></span>
+                                                        <span class="count-chip">No: <strong x-text="evtNumbers.no"></strong></span>
+                                                        <span class="count-chip">No reply: <strong x-text="evtNumbers.no_reply"></strong></span>
+                                                        <span class="count-chip">Registered from outside: <strong x-text="evtNumbers.registered_outside"></strong></span>
+                                                    </div>
+                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
+                                                        <span class="count-chip">Expected: <strong x-text="evtNumbers.expected"></strong></span>
+                                                        <span class="count-chip">Present: <strong x-text="evtNumbers.present"></strong></span>
+                                                        <template x-for="d in evtNumbers.present_by_day" :key="d.event_day_pk">
+                                                            <span class="count-chip" x-show="evtNumbers.present_by_day.length > 1" x-text="'Day ' + d.day_number + ': ' + d.present"></span>
+                                                        </template>
+                                                    </div>
+                                                    <p class="form-hint">Expected = Yes + Maybe + members from outside who registered. No reply is not counted. Present is counted from the attendance marks.</p>
+                                                </div>
+                                            </template>
+                                        </div>
+
+                                        <!-- The event's money (§20.5): plan beside actual, read from Finance -->
+                                        <div class="form-section" style="margin-top:1rem;" x-show="evtMoney">
+                                            <h3 class="form-section-title">Money</h3>
+                                            <template x-if="evtMoney">
+                                                <div>
+                                                    <p x-show="evtMoney.scope" style="font-size:0.88rem;">Kept in <strong x-text="evtMoney.scope ? (evtMoney.scope.parent_scope_name + ' → ' + evtMoney.scope.scope_name) : ''"></strong>
+                                                        <span class="mono" style="color:#6b7280;" x-text="evtMoney.scope ? '(' + evtMoney.scope.scope_code + ', ' + (evtMoney.scope.year_code || '') + ')' : ''"></span></p>
+                                                    <p x-show="!evtMoney.scope" class="form-hint">Not linked to Finance yet: choose the year's sub-scope its money is kept in.</p>
+                                                    <table class="table table-sm" style="max-width:32rem;">
+                                                        <thead><tr><th></th><th>Planned</th><th>Actual</th><th>Difference</th></tr></thead>
+                                                        <tbody>
+                                                            <tr><td>Income</td><td x-text="evtMoney.planned_income !== null ? NSS.formatMoney(evtMoney.planned_income) : '—'"></td>
+                                                                <td x-text="NSS.formatMoney(evtMoney.money_in)"></td>
+                                                                <td x-text="evtLeft(evtMoney.planned_income, evtMoney.money_in) === null ? '—' : NSS.formatMoney(evtLeft(evtMoney.planned_income, evtMoney.money_in))"></td></tr>
+                                                            <tr><td>Spending</td><td x-text="evtMoney.planned_spending !== null ? NSS.formatMoney(evtMoney.planned_spending) : '—'"></td>
+                                                                <td x-text="NSS.formatMoney(evtMoney.money_spent)"></td>
+                                                                <td x-text="evtLeft(evtMoney.planned_spending, evtMoney.money_spent) === null ? '—' : NSS.formatMoney(evtLeft(evtMoney.planned_spending, evtMoney.money_spent))"></td></tr>
+                                                        </tbody>
+                                                    </table>
+                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
+                                                        <button class="btn-action" x-show="evtMoney.scope" @click="evtToggleMoneyDetail()" x-text="evtMoneyDetail ? 'Hide the details' : 'See the details'"></button>
+                                                        <button class="btn-action" x-show="evtSelected.can_set_finance_link && !evtLink.show" @click="evtOpenLink()" x-text="evtMoney.scope ? 'Change where it is kept' : 'Choose where it is kept'"></button>
+                                                    </div>
+                                                    <template x-if="evtLink.show">
+                                                        <div class="form-group" style="margin-top:0.5rem; max-width:32rem;">
+                                                            <label class="form-label">The year's sub-scope</label>
+                                                            <select class="nss-select" x-model="evtLink.financial_scope_pk">
+                                                                <option value="">Choose…</option>
+                                                                <option x-show="evtMoney.scope" :value="evtMoney.scope ? evtMoney.scope.financial_scope_pk : ''" x-text="evtMoney.scope ? evtMoney.scope.scope_name + ' (now)' : ''"></option>
+                                                                <template x-for="o in evtSubScopes" :key="o.financial_scope_pk">
+                                                                    <option :value="o.financial_scope_pk" x-text="o.parent_scope_name + ' → ' + o.scope_name + ' (' + o.year_code + ')'"></option>
+                                                                </template>
+                                                            </select>
+                                                            <p class="form-hint" x-show="!evtSubScopes.length">No free sub-scope: the organizer's finance administrator makes one in Finance → Years &amp; Scopes (a global scope, then this year's sub-scope under it).</p>
+                                                            <div class="alert-msg alert-error" x-show="evtLink.error" x-text="evtLink.error"></div>
+                                                            <div class="flex" style="gap:0.6rem; margin-top:0.4rem;">
+                                                                <button class="btn-action primary" :disabled="evtLink.saving" @click="evtSaveLink()" x-text="evtLink.saving ? 'Saving…' : 'Save'"></button>
+                                                                <button class="btn-action" @click="evtLink.show = false">Cancel</button>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                    <div class="flex" style="justify-content:center; padding:0.75rem;" x-show="evtMoneyLoading"><div class="spinner"></div></div>
+                                                    <template x-if="evtMoneyDetail">
+                                                        <div style="margin-top:0.75rem;">
+                                                            <p x-show="evtMoneyDetail.heads.length === 0" style="color:#6b7280;">Nothing has been posted in this sub-scope yet.</p>
+                                                            <template x-for="h in evtMoneyDetail.heads" :key="h.finance_head_pk">
+                                                                <div style="margin-bottom:0.75rem;">
+                                                                    <div style="font-weight:600;"><span x-text="h.head_name"></span> <span class="form-hint" x-text="(h.direction === 'INCOME' ? 'income' : 'spending') + ' · ' + NSS.formatMoney(h.total)"></span></div>
+                                                                    <table class="table table-sm">
+                                                                        <thead><tr><th>Date</th><th>Entry</th><th>Member</th><th>Amount</th></tr></thead>
+                                                                        <tbody>
+                                                                            <template x-for="t in h.entries" :key="t.financial_transaction_pk">
+                                                                                <tr>
+                                                                                    <td x-text="NSS.formatDate(t.transaction_date)"></td>
+                                                                                    <td><span class="mono" x-text="t.transaction_reference"></span> <span class="form-hint" x-text="t.description || ''"></span></td>
+                                                                                    <td x-text="t.member_name || '—'"></td>
+                                                                                    <td x-text="NSS.formatMoney(t.amount)"></td>
+                                                                                </tr>
+                                                                            </template>
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </div>
 
                                         <!-- What may be done now -->
                                         <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;" x-show="evtSelected.can_manage">
@@ -12206,19 +12315,19 @@
                                             </template>
                                         </div>
 
-                                        <!-- Finance collection (§8) -->
-                                        <div class="form-section" style="margin-top:1rem;" x-show="evtSelected.registration_needs_payment || evtSelected.collection">
-                                            <h3 class="form-section-title">Fee collection</h3>
-                                            <template x-if="evtSelected.collection">
+                                        <!-- The event's fixed Pranami (§20.4), a head in the event's year sub-scope -->
+                                        <div class="form-section" style="margin-top:1rem;" x-show="evtSelected.registration_needs_payment || (evtSelected.collection && evtSelected.collection.finance_head_pk)">
+                                            <h3 class="form-section-title">Pranami collection</h3>
+                                            <template x-if="evtSelected.collection && evtSelected.collection.finance_head_pk">
                                                 <p>
                                                     Collected under <strong x-text="evtSelected.collection.head_name || evtSelected.collection.scope_code"></strong>
-                                                    <span x-show="evtSelected.collection.fixed_amount" x-text="' - fee ' + NSS.formatMoney(evtSelected.collection.fixed_amount)"></span>
+                                                    <span x-show="evtSelected.collection.fixed_amount" x-text="' - Pranami ' + NSS.formatMoney(evtSelected.collection.fixed_amount)"></span>
                                                     <span class="badge badge-xs" :class="evtSelected.collection.head_status === 'ACTIVE' ? 'badge-status-active' : 'badge-muted'" x-text="evtSelected.collection.head_status === 'ACTIVE' ? 'On' : 'Off'"></span>
                                                 </p>
                                             </template>
-                                            <template x-if="!evtSelected.collection">
+                                            <template x-if="!(evtSelected.collection && evtSelected.collection.finance_head_pk)">
                                                 <div>
-                                                    <p class="form-hint">Registration needs a fee, but no collection is set up yet: members cannot pay until it is. It is set up by the organizer's Treasurer or Finance administrator.</p>
+                                                    <p class="form-hint">Everyone who registers pays the event's fixed Pranami, but it is not set up yet: members cannot pay until it is. The organizer's Treasurer or Finance administrator sets it up, after the event names the year's sub-scope its money is kept in (see Money above).</p>
                                                     <button class="btn-action primary" x-show="evtCanSetUpCollection && !evtCollection.show" @click="evtOpenCollection()">Set up the collection</button>
                                                 </div>
                                             </template>
@@ -12233,7 +12342,7 @@
                                                         <p class="form-hint" x-show="!evtCollection.accounts.length">The organizer has no active receiving account; add one under Finance → Heads &amp; Accounts.</p>
                                                     </div>
                                                     <div class="form-group">
-                                                        <label class="form-label">Fee (Rs.)</label>
+                                                        <label class="form-label">Pranami (Rs., fixed)</label>
                                                         <input type="number" class="form-input" min="1" step="0.01" x-model="evtCollection.fixed_amount">
                                                     </div>
                                                     <div class="alert-msg alert-error" x-show="evtCollection.error" x-text="evtCollection.error"></div>

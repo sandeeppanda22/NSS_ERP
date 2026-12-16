@@ -56,6 +56,7 @@
     const newScopeForm = () => ({
         show: false, saving: false, error: "", scope_name: "", scope_type: "ORGANIZATION",
         organization: emptyPicker(), financial_year_pk: "", parent_scope_pk: "",
+        spans_years: false,          // FIN-BR-069: a GLOBAL scope (e.g. Rasa) has no year; its year sub-scopes go under it
     });
     const newScopeEdit = () => ({ show: false, saving: false, error: "", name: "" });
     const newFundForm = () => ({
@@ -423,6 +424,12 @@
             // year while it is not CLOSED. The lists and the summary keep their year filters: looking back at closed years is how audit works.
             get finEntryYear() { const y = this.finCurrentYear; return y && y.status === "OPEN" ? y : null; },
             get finScopeYear() { const y = this.finCurrentYear; return y && y.status !== "CLOSED" ? y : null; },
+            // FIN-BR-069: a year sub-scope goes under a GLOBAL scope (no year) of the same Sangha.
+            get finScopeParentOptions() {
+                const f = this.finScopeForm;
+                const org = this.finSetupScopeOrg ? this.finSetupScopeOrg.organization_pk : (f.organization.selected ? f.organization.selected.organization_pk : null);
+                return this.finScopeOptions.filter((s) => !s.financial_year_pk && (s.organization_pk || null) === (org || null));
+            },
             finYearLabel(year, none) { return year ? `${year.year_code} (${NSS.financeStatusLabel(year.status)})` : (none || "No financial year"); },
             finYearLabelFor(pk) { return this.finYearLabel(this.finYears.find((y) => y.financial_year_pk === pk), "-"); },
             finYearMeaning(status) { return NSS.FINANCE_YEAR_STATUS_MEANING[status] || ""; },
@@ -552,6 +559,7 @@
                 this.finScope = null;
                 this.finScopeForm = { ...newScopeForm(), show: true, organization: this._finOwnOrgPicker(),
                                       financial_year_pk: this.finScopeYear ? this.finScopeYear.financial_year_pk : "" };       // the current year, locked
+                this.finLoadScopeOptions();          // the global scopes a year sub-scope may go under (FIN-BR-069)
             },
             async finSubmitScope() {
                 const f = this.finScopeForm;
@@ -563,7 +571,10 @@
                         // No code is sent: the server makes it from the Sangha's code and the name. Created ACTIVE (the same permission does both).
                         scope_name: f.scope_name.trim(), scope_type: f.scope_type, activate: true,
                         organization_pk: this.finSetupScopeOrg ? this.finSetupScopeOrg.organization_pk : (f.organization.selected ? f.organization.selected.organization_pk : null),
-                        financial_year_pk: f.financial_year_pk || null, parent_scope_pk: f.parent_scope_pk || null,
+                        // FIN-BR-069: a global scope spans years (no year, no parent); any other scope is the current year's, and with a
+                        // parent it is that global scope's year sub-scope (e.g. Rasa 2026 under Rasa).
+                        financial_year_pk: f.spans_years ? null : (f.financial_year_pk || null),
+                        parent_scope_pk: f.spans_years ? null : (f.parent_scope_pk || null),
                     };
                     const created = await this._finSend("POST", "/scopes", body);
                     this.finScopeForm = newScopeForm();

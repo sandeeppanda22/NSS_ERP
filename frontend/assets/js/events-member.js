@@ -8,6 +8,8 @@
  *     confirmed when Finance books the payment;
  *   - Notices (answer A, in-app only): new / rescheduled / cancelled events and changes to my registrations, with a count
  *     badge on the sidebar; opening them marks them seen;
+ *   - "Will you attend?" (§20.2): the organizing body's members answer Yes / No / Maybe on the event; Yes registers them, a
+ *     Maybe may pay the Pranami in advance; an open question is a notice until it is answered;
  *   - Events I mark: the events I am NAMED to mark (being named is the authority), opening the shared live attendance
  *     register (event-register.js).
  * A meeting is not an event (SOL-MOD21-006 §19): meetings, minutes and decisions are on the Governance / Advisory Board
@@ -33,7 +35,7 @@
                 view: "upcoming",           // upcoming | past | mine | notices | marking | detail | register
                 back: "upcoming",           // where "Back" returns from a detail / the register
                 items: [], total: 0, q: "", loading: false, error: "", note: "",
-                detail: null, participantType: "", acting: false,
+                detail: null, acting: false,
                 mine: [], notices: [], unseen: 0, marking: [],
             },
 
@@ -89,9 +91,6 @@
                 try {
                     const d = await call(`${API}/published/${pk}`);
                     this.evm.detail = d;
-                    if (!this.evm.participantType || !d.participant_types.some((p) => p.code === this.evm.participantType)) {
-                        this.evm.participantType = d.participant_types.length ? d.participant_types[0].code : "";
-                    }
                     this.evm.view = "detail";
                 } catch (e) { this.evm.error = e.message; } finally { this.evm.loading = false; }
             },
@@ -101,7 +100,8 @@
                 const d = this.evm.detail;
                 this.evm.acting = true; this.evm.error = ""; this.evm.note = "";
                 try {
-                    const reg = await call(`${API}/published/${d.event_pk}/register`, { method: "POST", body: JSON.stringify({ participant_type_code: this.evm.participantType }) });
+                    // every member is a participant (§20.1): nothing to choose
+                    const reg = await call(`${API}/published/${d.event_pk}/register`, { method: "POST", body: JSON.stringify({}) });
                     this.evm.note = reg.status === "PENDING_PAYMENT"
                         ? "Registered. Pay the fee on your Pranami tab to confirm your place."
                         : "You are registered.";
@@ -117,7 +117,21 @@
                     if (this.evm.view === "detail") await this.evmOpen(reg.event_pk, { silent: true }); else await this._loadEvents();
                 } catch (e) { this.evm.error = e.message; } finally { this.evm.acting = false; }
             },
-            // A paid event's fee is paid like any contribution, on the Pranami tab (money stays in Finance, P&E-ARCH-001).
+            // "Will you attend?" (§20.2): the organizing body's members answer Yes / No / Maybe until the first day; Yes registers them.
+            evmAnswerLabel: (a) => NSS.eventAnswerLabel(a),
+            async evmAnswer(answer) {
+                const d = this.evm.detail;
+                this.evm.acting = true; this.evm.error = ""; this.evm.note = "";
+                try {
+                    this.evm.detail = await call(`${API}/published/${d.event_pk}/answer`, { method: "PUT", body: JSON.stringify({ answer }) });
+                    const r = this.evm.detail.my_registration;
+                    this.evm.note = answer === "YES"
+                        ? (r && r.status === "PENDING_PAYMENT" ? "Thank you. You are registered: pay the Pranami on your Pranami tab to confirm your place." : "Thank you. You are registered.")
+                        : `Thank you. You answered ${this.evmAnswerLabel(answer)}.`;
+                    this._loadEventNoticeCount();
+                } catch (e) { this.evm.error = e.message; } finally { this.evm.acting = false; }
+            },
+            // A paid event's Pranami is paid like any contribution, on the Pranami tab (money stays in Finance, P&E-ARCH-001).
             evmPay() { this.switchTab("pranami"); },
 
             async evmOpenRegister(pk) {

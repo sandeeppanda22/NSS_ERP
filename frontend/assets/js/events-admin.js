@@ -31,7 +31,11 @@
         show: false, mode: "create", pk: null, programme_type_pk: "", event_name: "", description: "", organizer: picker(),
         event_location_pk: "", start_date: "", end_date: "", festival_calendar_date_pk: "", participant_type_codes: ["PARTICIPANT"],
         registration_open: false, registration_closes_on: "", registration_needs_payment: false, saving: false, error: "", draft: true,
+        // §20.5: the plan (two totals) and - when creating - the year sub-scope the event's money is kept in
+        planned_income: "", planned_spending: "", financial_scope_pk: "",
     });
+    const newLink = () => ({ show: false, financial_scope_pk: "", saving: false, error: "" });
+    const amountOrNull = (v) => (v === "" || v === null || v === undefined ? null : String(v).trim() || null);
     const newAction = () => ({ kind: "", start_date: "", end_date: "", reason: "", event_name: "", description: "", saving: false, error: "" });
     const newSession = () => ({ show: false, pk: null, session_name: "", description: "", event_day_pk: "", start_time: "", end_time: "", event_location_pk: "", saving: false, error: "" });
     const newVenue = () => ({ show: false, pk: null, location_name: "", address_text: "", pin_code: "", map_link: "", notes: "", saving: false, error: "" });
@@ -68,6 +72,8 @@
             evtHistory: [],
             evtCollection: newCollection(),
             evtFestival: newFestival(),
+            // §20.5: the year sub-scopes the organizer may name, the link form and "see the details"
+            evtSubScopes: [], evtLink: newLink(), evtMoneyDetail: null, evtMoneyLoading: false,
             // venues
             evtVenues: [], evtVenuesLoading: false, evtVenuesError: "", evtVenueQ: "", evtVenueForm: newVenue(),
             // programme types
@@ -122,7 +128,7 @@
             },
             evtLiveBusy() {
                 return !!(this.evtForm.show || this.evtAction.kind || this.evtSession.show || this.evtDayEdit.pk || this.evtRegCancel.pk
-                    || this.evtVenueForm.show || this.evtTypeForm.show || this.evtCollection.show
+                    || this.evtVenueForm.show || this.evtTypeForm.show || this.evtCollection.show || this.evtLink.show
                     || this.evtFestival.show || (this.evrKind === "event" && (this.evrDirtyCount || 0) > 0));
             },
 
@@ -142,13 +148,13 @@
             // ── One event ──
             async evtOpen(pk, opts = {}) {
                 this.evtDetailLoading = !opts.keepSection; this.evtDetailError = "";
-                if (!opts.keepSection) this.evtSection = "overview";
+                if (!opts.keepSection) { this.evtSection = "overview"; this.evtMoneyDetail = null; this.evtLink = newLink(); }
                 try {
                     this.evtSelected = await call(`${API}/${pk}`);
                     await this.evtLoadSection(this.evtSection);
                 } catch (e) { this.evtDetailError = e.message; } finally { this.evtDetailLoading = false; }
             },
-            evtBack() { this.evrClose(); this.evtSelected = null; this.evtAction = newAction(); return this.evtLoad(); },
+            evtBack() { this.evrClose(); this.evtSelected = null; this.evtAction = newAction(); this.evtLink = newLink(); this.evtMoneyDetail = null; return this.evtLoad(); },
             async evtShowSection(section) { this.evtSection = section; await this.evtLoadSection(section); },
             async evtLoadSection(section) {
                 const pk = this.evtSelected && this.evtSelected.event_pk;
@@ -179,7 +185,15 @@
                 f.show = true;
                 this.evtForm = f;
                 this.evtEnsureVenues();
+                if (def) this.evtLoadSubScopes(def.organization_pk);
             },
+            // §20.5.2: the year sub-scopes (e.g. Rasa 2026) the organizer's finance administrator has made, not naming another event.
+            async evtLoadSubScopes(orgPk) {
+                this.evtSubScopes = [];
+                if (!orgPk || !this.canManageEvents) return;
+                try { this.evtSubScopes = await call(`${API}/sub-scopes?organization_pk=${encodeURIComponent(orgPk)}`); } catch (e) { this.evtSubScopes = []; }
+            },
+            evtFormSubScopesNeeded() { const o = this.evtForm.organizer.selected; if (o) this.evtLoadSubScopes(o.organization_pk); },
             evtOpenEdit() {
                 const e = this.evtSelected;
                 const f = newEventForm();
@@ -189,6 +203,7 @@
                     festival_calendar_date_pk: e.festival_calendar_date_pk || "", participant_type_codes: e.participant_types.map((p) => p.code),
                     registration_open: e.registration_open, registration_closes_on: e.registration_closes_on || "",
                     registration_needs_payment: e.registration_needs_payment,
+                    planned_income: e.planned_income || "", planned_spending: e.planned_spending || "",
                 });
                 f.organizer.selected = { organization_pk: e.organizer_organization_pk, organization_name: e.organizer_name };
                 f.organizer.query = e.organizer_name;
@@ -221,7 +236,9 @@
                     festival_calendar_date_pk: f.festival_calendar_date_pk || null, participant_type_codes: f.participant_type_codes,
                     registration_open: f.registration_open, registration_closes_on: f.registration_closes_on || null,
                     registration_needs_payment: f.registration_needs_payment,
+                    planned_income: amountOrNull(f.planned_income), planned_spending: amountOrNull(f.planned_spending),
                 };
+                if (f.mode === "create" && f.financial_scope_pk) body.financial_scope_pk = f.financial_scope_pk;
                 if (f.mode === "create" || f.draft) {
                     Object.assign(body, { programme_type_pk: f.programme_type_pk, start_date: f.start_date, end_date: f.end_date || null });
                     if (f.organizer.selected) body.organizer_organization_pk = f.organizer.selected.organization_pk;
@@ -339,7 +356,39 @@
             },
 
             // ── Finance collection (POST /finance/events, §8): the organizer's Treasurer or Finance admin ──
-            get evtCanSetUpCollection() { return !!(this.evtSelected && this.evtSelected.can_manage && this.canConfigureFinance && !this.evtSelected.collection); },
+            // The Pranami head goes INTO the event's year sub-scope (§20.5), so the event must name one first.
+            get evtCanSetUpCollection() {
+                const e = this.evtSelected;
+                return !!(e && e.can_manage && this.canConfigureFinance && !(e.collection && e.collection.finance_head_pk) && e.money && e.money.scope);
+            },
+            get evtNumbers() { return (this.evtSelected && this.evtSelected.numbers) || null; },
+            get evtMoney() { return (this.evtSelected && this.evtSelected.money) || null; },
+            // planned minus actual, shown only when a plan is set
+            evtLeft(planned, actual) { return planned === null || planned === undefined || planned === "" ? null : Number(planned) - Number(actual || 0); },
+
+            // ── Where the event's money is kept (§20.5.2-3) ──
+            async evtOpenLink() {
+                const e = this.evtSelected;
+                this.evtLink = { ...newLink(), show: true, financial_scope_pk: e.money && e.money.scope ? e.money.scope.financial_scope_pk : "" };
+                await this.evtLoadSubScopes(e.organizer_organization_pk);
+            },
+            async evtSaveLink() {
+                const f = this.evtLink;
+                if (!f.financial_scope_pk) { f.error = "Choose the year's sub-scope."; return; }
+                f.saving = true; f.error = "";
+                try {
+                    this.evtSelected = await send("PUT", `${API}/${this.evtSelected.event_pk}/finance-link`, { financial_scope_pk: f.financial_scope_pk });
+                    this.evtLink = newLink(); this.evtMoneyDetail = null;
+                    this._evtNote("The event's money is kept in the chosen sub-scope.");
+                } catch (e) { f.error = e.message; } finally { f.saving = false; }
+            },
+            // "See the details" (§20.5.5): the money head by head, with the entries behind each.
+            async evtToggleMoneyDetail() {
+                if (this.evtMoneyDetail) { this.evtMoneyDetail = null; return; }
+                this.evtMoneyLoading = true;
+                try { this.evtMoneyDetail = await call(`${API}/${this.evtSelected.event_pk}/money`); }
+                catch (e) { this.evtDetailError = e.message; } finally { this.evtMoneyLoading = false; }
+            },
             async evtOpenCollection() {
                 const c = newCollection();
                 c.show = true;

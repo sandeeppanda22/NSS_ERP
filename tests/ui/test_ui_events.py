@@ -258,6 +258,56 @@ class TestTheSharedLiveRegister:
         assert 'const WHOLE = "WHOLE";' in EVT_REG and "get evrDayOptions()" in EVT_REG
 
 
+class TestWhoIsExpectedAndTheMoney:
+    """SOL-MOD21-006 §20 (approved 16-12-2026): the question on the member's page, the numbers and the money on the admin's."""
+
+    @pytest.mark.parametrize("pattern,model", [
+        (r"\bevtNumbers\.([a-z_]+)", "EventNumbers"),
+        (r"\bevtMoney\.([a-z_]+)", "EventMoney"),
+        (r"\bevtMoney\.scope\.([a-z_]+)", "EventScope"),
+        (r"\bevtMoneyDetail\.([a-z_]+)", "EventMoneyDetail"),
+        (r"\bh\.([a-z_]+)", "MoneyHead"),
+        (r"\bt\.(transaction_[a-z_]+|member_name|amount|financial_transaction_pk|description)\b", "MoneyEntry"),
+        (r"\bo\.([a-z_]+)", "SubScopeOption"),
+    ])
+    def test_the_admin_reads_only_what_the_api_returns(self, pattern, model):
+        from api.schemas import events as SE
+        block = _between(_admin_events(), "<!-- Who is expected", "<!-- Registrations -->") + _between(_admin_events(), "Where its money is kept", "</select>")
+        fields = set(re.findall(pattern, block)) - {"scope", "length"}
+        allowed = set(getattr(SE, model).model_fields) | {"heads"}
+        assert fields and fields <= allowed, fields - allowed
+
+    def test_the_member_reads_the_question_fields(self):
+        from api.schemas.events import EventDetail
+        for f in ("asked", "my_answer", "answer_problem"):
+            assert f"evm.detail.{f}" in _member() and f in EventDetail.model_fields
+        assert "evmAnswer(a)" in _member() and "/answer`" in EVT_MEMBER and 'method: "PUT"' in EVT_MEMBER
+
+    def test_no_participant_type_is_chosen_any_more(self):
+        assert "evm.participantType" not in _member() + EVT_MEMBER                     # every member is a participant (§20.1)
+        assert "evtToggleParticipantType(" not in _admin_events()
+        assert "JSON.stringify({})" in EVT_MEMBER
+
+    def test_the_answer_and_notice_labels_cover_the_server(self):
+        block = _between(CONFIG, "EVENT_ANSWER_LABELS:", "}")
+        for a in ES.ANSWERS:
+            assert re.search(rf"\b{a}:", block), a
+        assert "ATTENDANCE_QUESTION:" in _between(CONFIG, "EVENT_NOTICE_LABELS:", "}")
+
+    def test_the_link_and_the_collection_follow_the_servers_flags(self):
+        panel = _admin_events()
+        assert 'x-show="evtSelected.can_set_finance_link && !evtLink.show"' in panel
+        assert "e.money && e.money.scope" in EVT_ADMIN                     # the Pranami head goes INTO the linked sub-scope
+        assert "`${API}/${this.evtSelected.event_pk}/finance-link`" in EVT_ADMIN and "`${API}/${this.evtSelected.event_pk}/money`" in EVT_ADMIN
+        assert "body.financial_scope_pk = f.financial_scope_pk" in EVT_ADMIN and 'f.mode === "create"' in EVT_ADMIN
+
+    def test_the_finance_scope_form_makes_global_scopes_and_year_sub_scopes(self):
+        fin = (JS / "finance.js").read_text(encoding="utf-8")
+        assert "financial_year_pk: f.spans_years ? null" in fin and "parent_scope_pk: f.spans_years ? null" in fin
+        assert "!s.financial_year_pk && (s.organization_pk || null) === (org || null)" in fin       # FIN-BR-069: a global scope of the same Sangha
+        assert "finScopeParentOptions" in ADMIN_HTML and 'x-model="finScopeForm.spans_years"' in ADMIN_HTML
+
+
 @pytest.mark.skipif(NODE is None, reason="node not available")
 class TestUnderNode:
     def _run(self, src: str, body: str):

@@ -519,6 +519,7 @@ const NSS = {
     EVENT_NOTICE_LABELS: {
         PUBLISHED: "New event", RESCHEDULED: "Dates changed", CANCELLED: "Cancelled",
         REGISTRATION_CONFIRMED: "Your registration is confirmed", REGISTRATION_CANCELLED: "Your registration was cancelled",
+        ATTENDANCE_QUESTION: "Will you attend? (please answer)",
     },
 
     eventStatusLabel(status) { return this.EVENT_STATUS_LABELS[status] || this.codeLabel(status); },
@@ -533,6 +534,9 @@ const NSS = {
     meetingHistoryLabel(action) { return this.MEETING_HISTORY_LABELS[action] || this.codeLabel(action); },
     meetingNoticeLabel(kind) { return this.MEETING_NOTICE_LABELS[kind] || this.codeLabel(kind); },
     eventHistoryLabel(action) { return this.EVENT_HISTORY_LABELS[action] || this.codeLabel(action); },
+    // "Will you attend?" (SOL-MOD21-006 §20.2; parity-tested against event_service.ANSWERS)
+    EVENT_ANSWER_LABELS: { YES: "Yes", MAYBE: "Maybe", NO: "No" },
+    eventAnswerLabel(answer) { return this.EVENT_ANSWER_LABELS[answer] || this.codeLabel(answer); },
     eventNoticeLabel(kind) { return this.EVENT_NOTICE_LABELS[kind] || this.codeLabel(kind); },
     // "10 Jan 2027" or "10 Jan 2027 – 12 Jan 2027" (a calendar date never goes through a time format).
     eventDateRange(start, end) {
