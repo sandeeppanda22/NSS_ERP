@@ -5,7 +5,7 @@
 -- Table: nss.event
 -- Depth: 2 (depends on programme_type, organization, event_location,
 --           festival_calendar_date)
--- Version: 1.0 (2026-12-12)
+-- Version: 1.1 (2026-12-16) - planned income / spending (SOL-MOD21-006 §20.5.5)
 -- Authority: SOL-MOD21-006 §5 (FROZEN 12-12-2026); P&E-ARCH-001/002
 --            (SOL-EVT-007); BR-002, BR-005, BR-081, BR-112/113.
 -- Owner: NSS_ERP_ADMIN
@@ -23,6 +23,12 @@
 --       the organizer to the creating admin's own organization.
 --       Money is never stored here (P&E-ARCH-001): a paid registration is paid
 --       through the event's Finance collection (financial_scope.event_pk).
+--       v1.1 (§20.5): the event's money is its year SUB-SCOPE in Finance (a scope
+--       with a financial year whose parent is the Sangha's global scope for the
+--       programme, e.g. Ekamra -> Rasa -> Rasa 2026). The link is
+--       financial_scope.event_pk (Finance builds after this table, so the event
+--       cannot point at the scope). The two planned amounts below are PLANS
+--       only; money in and spent are read from Finance, never stored here.
 --       An event lasts at most 60 days, so its days (event_day) stay a short list.
 -- =====================================================
 
@@ -66,6 +72,12 @@ CREATE TABLE IF NOT EXISTS nss.event
     -- Paid registration: confirmed when Finance books the member's payment.
     registration_needs_payment BOOLEAN NOT NULL
         DEFAULT FALSE,
+
+    -- ── Plan (§20.5.5): two totals, shown beside the actual money from Finance ──
+
+    planned_income NUMERIC(14,2) NULL,
+
+    planned_spending NUMERIC(14,2) NULL,
 
     -- ── Lifecycle ───────────────────────────────────────
 
@@ -122,6 +134,10 @@ CREATE TABLE IF NOT EXISTS nss.event
 
     CONSTRAINT chk_event_registration_closes
         CHECK (registration_closes_on IS NULL OR registration_closes_on <= end_date),
+
+    CONSTRAINT chk_event_planned_amounts
+        CHECK ((planned_income IS NULL OR planned_income >= 0)
+               AND (planned_spending IS NULL OR planned_spending >= 0)),
 
     CONSTRAINT chk_event_status
         CHECK (status IN ('DRAFT', 'PUBLISHED', 'ACTIVE', 'COMPLETED', 'CANCELLED')),

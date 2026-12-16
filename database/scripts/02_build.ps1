@@ -89,10 +89,10 @@
 #              triggers + reference-data patch (GDR-010)
 #   Phase 11h- Live refresh DDL (1 table: live_change_marker + sequence live_change_seq;
 #              idempotent statement-level triggers on the watched tables)
-#   Phase 11h2- Programmes & Events DDL (Tier 8; 9 tables: programme_type, event_location, event,
+#   Phase 11h2- Programmes & Events DDL (Tier 8; 10 tables: programme_type, event_location, event,
 #              event_participant_type, event_day, event_session, event_history, event_attendance_marker,
-#              event_notice_seen) + Attendance's
-#              event_attendance + guard triggers + reference data; event_registration (the 10th P&E
+#              event_notice_seen, event_attendance_response) + Attendance's
+#              event_attendance + guard triggers + reference data; event_registration (the 11th P&E
 #              table) runs at the end of Phase 11i, after the Finance tables it points at
 #   Phase 11h3- Governance meetings DDL (6 tables: governance_meeting, governance_meeting_body,
 #              governance_meeting_attendance, governance_meeting_decision, governance_meeting_history,
@@ -713,6 +713,7 @@ Invoke-Ddl "event_session" "event_session" "$DdlBase\16_programmes_events\06_eve
 Invoke-Ddl "event_history" "event_history" "$DdlBase\16_programmes_events\07_event_history.sql"
 Invoke-Ddl "event_attendance_marker" "event_attendance_marker" "$DdlBase\16_programmes_events\08_event_attendance_marker.sql"
 Invoke-Ddl "event_notice_seen" "event_notice_seen" "$DdlBase\16_programmes_events\09_event_notice_seen.sql"
+Invoke-Ddl "event_attendance_response" "event_attendance_response" "$DdlBase\16_programmes_events\10_event_attendance_response.sql"
 Invoke-Ddl "event_attendance" "event_attendance" "$DdlBase\10_attendance\06_event_attendance.sql"
 Invoke-Sql "programmes_events_guards" "$DdlBase\16_programmes_events\13_programmes_events_guards.sql"
 # After the P&E guards: it reuses their nss.fn_event_day_matches_event().

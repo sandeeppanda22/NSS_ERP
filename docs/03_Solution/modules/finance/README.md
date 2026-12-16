@@ -11,7 +11,7 @@ as every other module).
 |--:|------|--------------|--------|
 | 1 | `01_finance_design.md` | `SOL-FIN-001` | Purpose, source authority, module scope, the Financial Scope Independence principle (`FIN-ARCH-001`) |
 | 2 | `02_finance_erd.md` | `SOL-FIN-002` | Entity-relationship design (logical) |
-| 3 | `03_finance_business_rules.md` | `SOL-FIN-003` | Business rules `FIN-BR-001`–`FIN-BR-068` |
+| 3 | `03_finance_business_rules.md` | `SOL-FIN-003` | Business rules `FIN-BR-001`–`FIN-BR-069` (069 = global scope / year sub-scope, owner 16-12-2026) |
 | 4 | `04_finance_table_design.md` | `SOL-FIN-004` | Table design — 7 original tables, plus section 22A for the 18 added as built (25 total) |
 | 5 | `05_finance_lifecycle.md` | `SOL-FIN-005` | Lifecycle rules |
 | 6 | `06_finance_approval_rules.md` | `SOL-FIN-006` | Approval rules: who approves an entry or a transfer at every level, as data; changing them (approved 2026-12-01, not yet frozen) |

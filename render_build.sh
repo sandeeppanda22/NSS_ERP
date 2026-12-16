@@ -620,6 +620,7 @@ run_ddl "event_session" "event_session" "${DDL_BASE}/16_programmes_events/06_eve
 run_ddl "event_history" "event_history" "${DDL_BASE}/16_programmes_events/07_event_history.sql"
 run_ddl "event_attendance_marker" "event_attendance_marker" "${DDL_BASE}/16_programmes_events/08_event_attendance_marker.sql"
 run_ddl "event_notice_seen" "event_notice_seen" "${DDL_BASE}/16_programmes_events/09_event_notice_seen.sql"
+run_ddl "event_attendance_response" "event_attendance_response" "${DDL_BASE}/16_programmes_events/10_event_attendance_response.sql"
 run_ddl "event_attendance" "event_attendance" "${DDL_BASE}/10_attendance/06_event_attendance.sql"
 run_sql "programmes_events_guards" "${DDL_BASE}/16_programmes_events/13_programmes_events_guards.sql"
 # After the P&E guards: it reuses their nss.fn_event_day_matches_event().

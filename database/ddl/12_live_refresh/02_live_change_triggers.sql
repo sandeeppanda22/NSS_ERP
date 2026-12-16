@@ -93,6 +93,7 @@ DECLARE
         -- attendance table, event_attendance / event_attendance_marker (high-churn marking).
         'programme_type', 'event_location', 'event', 'event_participant_type', 'event_day', 'event_session',
         'event_history', 'event_registration',
+        'event_attendance_response',
         -- Governance meetings (SOL-GOV-006). Withheld: governance_meeting_notice_seen (a member's own read marker)
         -- and governance_meeting_attendance (attendance, marked through its own live register).
         'governance_meeting', 'governance_meeting_body', 'governance_meeting_decision', 'governance_meeting_history',

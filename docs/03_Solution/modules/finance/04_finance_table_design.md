@@ -256,7 +256,7 @@ financial_scope_pk
 | scope_type | Type classifier | Frozen concept |
 | organization_pk | FK to Organization (nullable) | Frozen |
 | financial_year_pk | FK to Financial Year (nullable — scope may span years) | Design candidate |
-| parent_scope_pk | Self-referencing FK (nullable — for hierarchical scopes) | Design candidate |
+| parent_scope_pk | Self-referencing FK (nullable). Set on a YEAR SUB-SCOPE: its parent is the Sangha's global scope (no year); one live sub-scope per global scope per year (FIN-BR-069) | In use (16-12-2026) |
 | status | Lifecycle status | Frozen concept |
 | is_active | Soft-delete flag | Frozen |
 | Audit metadata | Standard audit fields | Frozen |

@@ -4,6 +4,7 @@
 -- File: 13_programmes_events_guards.sql (idempotent: CREATE OR REPLACE + DROP/CREATE TRIGGER)
 -- Not a table - run with run_sql / Invoke-Sql on every build, after 01..09 and 12.
 -- Version: 1.1 (2026-12-14: the Advisory Board meeting guard is gone with its table, SOL-MOD21-006 §19)
+--          1.2 (2026-12-16: answers to "Will you attend?" change only while the event is PUBLISHED, §20.2.5)
 -- Authority: SOL-MOD21-006 §5 (FROZEN 12-12-2026); BR-040/041, BR-080.
 --
 -- DB-level backstop for the rules the API enforces first:
@@ -26,6 +27,11 @@
 --     - a row's event_day_pk (when set) belongs to the row's own event_pk.
 --       The same function guards the Attendance-owned nss.event_attendance
 --       (ddl/10_attendance/07_event_attendance_guard.sql, run after this file).
+--
+--   nss.fn_event_attendance_response_guard()  BEFORE INSERT OR UPDATE on nss.event_attendance_response
+--     - an answer is given or changed only while its event is PUBLISHED (from the first day the
+--       answers are locked, SOL-MOD21-006 §20.2.5; the API also checks the date), and a row never
+--       moves to another event or member
 --
 -- All violations raise ERRCODE check_violation so the global
 -- psycopg2.IntegrityError handler maps them to 422 rather than 500.
@@ -112,3 +118,29 @@ DROP TRIGGER IF EXISTS trg_event_session_day_guard ON nss.event_session;
 CREATE TRIGGER trg_event_session_day_guard
     BEFORE INSERT OR UPDATE OF event_pk, event_day_pk ON nss.event_session
     FOR EACH ROW EXECUTE FUNCTION nss.fn_event_day_matches_event();
+
+
+CREATE OR REPLACE FUNCTION nss.fn_event_attendance_response_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' AND (NEW.event_pk <> OLD.event_pk OR NEW.sangha_sevi_pk <> OLD.sangha_sevi_pk) THEN
+        RAISE EXCEPTION 'An answer belongs to one member and one event; it cannot be moved.'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM nss.event e
+        WHERE e.event_pk = NEW.event_pk AND e.status = 'PUBLISHED' AND e.is_active = TRUE
+    ) THEN
+        RAISE EXCEPTION 'Answers can be given or changed only before the event begins.'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_event_attendance_response_guard ON nss.event_attendance_response;
+CREATE TRIGGER trg_event_attendance_response_guard
+    BEFORE INSERT OR UPDATE ON nss.event_attendance_response
+    FOR EACH ROW EXECUTE FUNCTION nss.fn_event_attendance_response_guard();

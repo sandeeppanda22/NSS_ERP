@@ -387,6 +387,8 @@ const LIVE_TABLE_TABS = {
     event_session: ["events"],
     event_location: ["events"],
     event_participant_type: ["events"],
+    // my answer to "Will you attend?" (SOL-MOD21-006 §20.2): not an attendance mark, so on the feed
+    event_attendance_response: ["events", "eventsBadge"],
     // Governance meetings (SOL-GOV-006): the Governance / Advisory Board tabs' meetings block and the notice badge. (Meeting attendance
     // and notices-seen are not on the feed: the register polls on its own.)
     governance_meeting: ["governance", "advisoryBoard", "meetingsBadge"],

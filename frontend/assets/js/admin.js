@@ -196,6 +196,8 @@ const LIVE_TABLE_TABS = {
     // Governance meetings (SOL-GOV-006, governance-meetings.js). Meeting attendance and notices-seen are not on the feed (the register
     // polls on its own, like the event and weekly registers).
     governance_meeting: ["govMeetings"],
+    // answers to "Will you attend?" (SOL-MOD21-006 §20.2): not attendance marks, so on the feed
+    event_attendance_response: ["evtEvents"],
     governance_meeting_body: ["govMeetings"],
     governance_meeting_decision: ["govMeetings"],
     governance_meeting_history: ["govMeetings"],

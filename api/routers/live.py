@@ -71,6 +71,7 @@ LIVE_FEED_TABLES = frozenset({
     # event_attendance_marker (high-churn marking; the event screen reloads its own list).
     "programme_type", "event_location", "event", "event_participant_type", "event_day", "event_session",
     "event_history", "event_registration",
+    "event_attendance_response",   # answers to "Will you attend?" (SOL-MOD21-006 §20.2): the event page's counts
     # Governance meetings (SOL-GOV-006). Withheld on purpose: governance_meeting_notice_seen (a
     # member's own read marker) and governance_meeting_attendance (marked through its own live register).
     "governance_meeting", "governance_meeting_body", "governance_meeting_decision", "governance_meeting_history",

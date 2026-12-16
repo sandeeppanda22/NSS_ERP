@@ -242,7 +242,8 @@ def test_sequence_and_ballot_and_attendance_tables_stay_off_the_maps():
     for script in ("admin.js", "dashboard.js"):
         for table in _map(script):
             assert table not in {"id_sequence_master", "user_session", "credential_sequence_counter"}
-            assert "attendance" not in table.replace("darshak_attendance_registration", "")
+            # event_attendance_response = answers to "Will you attend?" (SOL-MOD21-006 §20.2), not marks
+            assert "attendance" not in table.replace("darshak_attendance_registration", "").replace("event_attendance_response", "")
             assert not table.startswith("election_vote")
 
 

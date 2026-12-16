@@ -80,7 +80,8 @@ class TestWhitelist:
         assert table not in LIVE_FEED_TABLES
 
     def test_attendance_tables_are_excluded_from_the_feed(self):
-        assert not [t for t in LIVE_FEED_TABLES if "attendance" in t and t != "darshak_attendance_registration"]
+        # event_attendance_response holds the answers to "Will you attend?" (SOL-MOD21-006 §20.2), not marks: it is on the feed.
+        assert not [t for t in LIVE_FEED_TABLES if "attendance" in t and t not in ("darshak_attendance_registration", "event_attendance_response")]
 
     def test_first_batch_modules_are_covered(self):
         for table in ("registration_claim", "correspondence", "body_member_assignment", "election", "organization",
@@ -203,7 +204,8 @@ class TestJsMapParity:
     def test_no_attendance_or_ballot_table_is_mapped(self):
         for script in ("admin.js", "dashboard.js"):
             for table in _js_table_map(script):
-                assert "attendance" not in table.replace("darshak_attendance_registration", "")
+                # event_attendance_response = answers to "Will you attend?" (SOL-MOD21-006 §20.2), not marks
+                assert "attendance" not in table.replace("darshak_attendance_registration", "").replace("event_attendance_response", "")
                 assert not table.startswith("election_vote")
 
 

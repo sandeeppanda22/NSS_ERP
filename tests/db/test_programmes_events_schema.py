@@ -55,6 +55,7 @@ TABLE_FILES = [
     ("07_event_history.sql", "event_history"),
     ("08_event_attendance_marker.sql", "event_attendance_marker"),
     ("09_event_notice_seen.sql", "event_notice_seen"),
+    ("10_event_attendance_response.sql", "event_attendance_response"),       # "Will you attend?" (§20.2)
     ("12_event_registration.sql", "event_registration"),
 ]
 GUARDS = "13_programmes_events_guards.sql"
@@ -87,7 +88,8 @@ GRANTS = {
     "NSS_ERP_REPORT_VIEWER": {"EVENT_VIEW"},
 }
 # On the live feed: every P&E table except the member's own read marker; no attendance table (house rule).
-FEED_TABLES = {t for t in TABLES if t != "event_notice_seen" and "attendance" not in t}
+# On the feed: everything but the member's own read marker and the marking tables; the answers to "Will you attend?" ARE on it (§20.3).
+FEED_TABLES = {t for t in TABLES if t not in {"event_notice_seen", "event_attendance", "event_attendance_marker"}}
 
 
 def _text(path: Path) -> str:
@@ -236,6 +238,24 @@ def test_financial_scope_links_its_event_in_the_create_table():
     assert "REFERENCES nss.event (event_pk)" in code
     assert "CHECK (event_pk IS NULL OR scope_type = 'EVENT')" in code
     assert "uq_financial_scope_live_event" in code
+    # §20.5 / FIN-BR-069: an event's scope is a year sub-scope, one per global scope per year
+    assert "CHECK (event_pk IS NULL OR (financial_year_pk IS NOT NULL AND parent_scope_pk IS NOT NULL))" in code
+    assert re.search(r"uq_financial_scope_sub_scope_year\s+ON nss\.financial_scope \(parent_scope_pk, financial_year_pk\)", code)
+
+
+def test_the_event_carries_two_planned_totals_and_no_money():
+    code = _code_only(_text(DDL / "03_event.sql"))
+    assert re.search(r"\bplanned_income NUMERIC\(14,2\) NULL", code) and re.search(r"\bplanned_spending NUMERIC\(14,2\) NULL", code)
+    assert "chk_event_planned_amounts" in code
+    assert "financial_scope_pk" not in code                       # the link is financial_scope.event_pk (Finance builds after P&E)
+
+
+def test_the_answer_table_and_its_guard():
+    code = _code_only(_text(DDL / "10_event_attendance_response.sql"))
+    assert "CHECK (answer IN ('YES', 'NO', 'MAYBE'))" in code
+    assert "UNIQUE (event_pk, sangha_sevi_pk)" in code
+    guard = _code_only(_text(DDL / GUARDS))
+    assert "trg_event_attendance_response_guard" in guard and "e.status = 'PUBLISHED'" in guard
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -385,8 +405,8 @@ def test_guard_triggers_exist(write_conn):
     with write_conn.cursor() as cur:
         cur.execute("""SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname IN
                        ('trg_event_guard','trg_event_history_append_only','trg_event_session_day_guard',
-                        'trg_event_attendance_day_guard')""")
-        assert len(cur.fetchall()) == 4
+                        'trg_event_attendance_day_guard','trg_event_attendance_response_guard')""")
+        assert len(cur.fetchall()) == 5
 
 
 @db
@@ -515,12 +535,54 @@ def test_the_advisory_board_organizes_no_event(write_conn):
                 "VALUES ('TEST_TYPE_Y', 'Y', ARRAY['ADVISORY_BOARD'])")
 
 
+def _year(cur):
+    return _one(cur, "SELECT financial_year_pk FROM nss.financial_year ORDER BY start_date LIMIT 1")
+
+
 @db
 @pytest.mark.integration
-def test_an_event_has_at_most_one_live_event_scope(write_conn):
+def test_an_event_names_one_live_year_sub_scope(write_conn):
+    """§20.5 / FIN-BR-069: Ekamra -> Rasa (global, no year) -> Rasa 2026 (the year's sub-scope) is what an event names."""
     with _savepoint(write_conn) as cur:
         f = _fixture(cur)
-        sql = "INSERT INTO nss.financial_scope (scope_code, scope_name, scope_type, event_pk) VALUES (%s, 'x', %s, %s)"
-        _expect(cur, psycopg2.errors.CheckViolation, sql, (f"TSO{f['tag']}", "ORGANIZATION", f["event"]))
-        cur.execute(sql, (f"TSE{f['tag']}", "EVENT", f["event"]))
-        _expect(cur, psycopg2.errors.UniqueViolation, sql, (f"TSF{f['tag']}", "EVENT", f["event"]))
+        year = _year(cur)
+        cur.execute("INSERT INTO nss.financial_scope (scope_code, scope_name, scope_type, organization_pk) VALUES (%s, 'Rasa', 'EVENT', %s) "
+                    "RETURNING financial_scope_pk", (f"TSG{f['tag']}", f["org"]))
+        glob = cur.fetchone()[0]
+        sql = ("INSERT INTO nss.financial_scope (scope_code, scope_name, scope_type, organization_pk, financial_year_pk, parent_scope_pk, event_pk) "
+               "VALUES (%s, 'Rasa 2026', %s, %s, %s, %s, %s)")
+        _expect(cur, psycopg2.errors.CheckViolation, sql, (f"TSO{f['tag']}", "ORGANIZATION", f["org"], year, glob, f["event"]))   # not an EVENT scope
+        _expect(cur, psycopg2.errors.CheckViolation, sql, (f"TSN{f['tag']}", "EVENT", f["org"], year, None, f["event"]))          # no parent
+        _expect(cur, psycopg2.errors.CheckViolation, sql, (f"TSY{f['tag']}", "EVENT", f["org"], None, glob, f["event"]))          # no year
+        cur.execute(sql, (f"TSE{f['tag']}", "EVENT", f["org"], year, glob, f["event"]))
+        _expect(cur, psycopg2.errors.UniqueViolation, sql, (f"TSF{f['tag']}", "EVENT", f["org"], year, glob, None))             # one per year
+        other = _fixture(cur)["event"]
+        _expect(cur, psycopg2.errors.UniqueViolation, sql, (f"TSH{f['tag']}", "EVENT", f["org"], year, glob, other))
+
+
+@db
+@pytest.mark.integration
+def test_planned_amounts_are_never_negative(write_conn):
+    with _savepoint(write_conn) as cur:
+        ev = _fixture(cur)["event"]
+        cur.execute("UPDATE nss.event SET planned_income = 50000, planned_spending = 0 WHERE event_pk = %s", (ev,))
+        _expect(cur, psycopg2.errors.CheckViolation, "UPDATE nss.event SET planned_spending = -1 WHERE event_pk = %s", (ev,))
+
+
+@db
+@pytest.mark.integration
+def test_answers_only_while_published_one_per_member(write_conn):
+    """§20.2: Yes / No / Maybe, one per member per event, changeable only before the event begins."""
+    with _savepoint(write_conn) as cur:
+        f = _fixture(cur)
+        ev, member = f["event"], f["member"]
+        sql = "INSERT INTO nss.event_attendance_response (event_pk, sangha_sevi_pk, answer) VALUES (%s, %s, %s)"
+        _expect(cur, psycopg2.errors.CheckViolation, sql, (ev, member, "YES"))                    # a DRAFT asks nobody
+        cur.execute("UPDATE nss.event SET status='PUBLISHED', published_at=now(), event_location_pk=%s WHERE event_pk=%s", (f["venue"], ev))
+        _expect(cur, psycopg2.errors.CheckViolation, sql, (ev, member, "PERHAPS"))
+        cur.execute(sql, (ev, member, "MAYBE"))
+        _expect(cur, psycopg2.errors.UniqueViolation, sql, (ev, member, "YES"))                   # one row; changing is an UPDATE
+        cur.execute("UPDATE nss.event_attendance_response SET answer='YES', answered_at=now() WHERE event_pk=%s", (ev,))
+        cur.execute("UPDATE nss.event SET status='ACTIVE' WHERE event_pk=%s", (ev,))
+        _expect(cur, psycopg2.errors.CheckViolation,
+                "UPDATE nss.event_attendance_response SET answer='NO' WHERE event_pk=%s", (ev,))   # locked from the first day

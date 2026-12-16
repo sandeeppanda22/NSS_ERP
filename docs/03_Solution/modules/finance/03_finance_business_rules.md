@@ -986,6 +986,29 @@ All event transactions remain Financial-Year based.
 
 ---
 
+## FIN-BR-069 — Global Scope and Year Sub-Scope
+
+**Classification:** OWNER RULE (owner 16-12-2026, with SOL-MOD21-006 §20.5; not Bye-Law)
+
+A Sangha may hold a **global scope** that spans years (no financial year), for example "Rasa" of Ekamra Sakha. Under
+it sits one **year sub-scope** per financial year, for example "Rasa 2026": it has a financial year, its parent is the
+global scope, and it belongs to the same Sangha. The heads that collect for that year collect into the sub-scope.
+
+1. A sub-scope's parent is a global scope (no year) of the same Sangha; a global scope has at most one live
+   sub-scope per financial year.
+2. An event names one year sub-scope (`financial_scope.event_pk`). Its money in is the POSTED / SETTLED income on the
+   sub-scope's heads; its money spent is the POSTED / SETTLED expense entries recorded in the sub-scope (FIN-BR-063).
+3. Scopes and sub-scopes are made by a finance administrator, as every scope is. An events admin picks an existing
+   sub-scope when creating the event; after that only the organizer's Treasurer (by seat) or a finance administrator
+   changes the link.
+4. A year sub-scope belongs to its year: it does NOT carry forward to the next year when its year closes (the scope
+   carry-forward moves only scopes without a parent). Next year's activity gets next year's sub-scope under the same
+   global scope.
+5. Every other rule is unchanged: the active year (FIN-BR-064, the current-year rules), approvals, receipts and the
+   Sangha-by-Sangha year closing.
+
+---
+
 # 19. Transaction Integrity
 
 ## FIN-BR-065 — Financial Transaction Identity

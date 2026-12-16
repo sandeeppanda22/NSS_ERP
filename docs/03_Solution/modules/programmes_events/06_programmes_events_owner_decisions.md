@@ -476,3 +476,115 @@ Recorded on the owner's instruction ("an Advisory Board meeting is a meeting, no
 5. **UPBS and the General Body.** The Bye-Law holds the General Body "at the time of Utkal Pradeshik Bhakta Sammilani"
    (REF-003-E[b]), so a General Body meeting is linked to that year's UPBS event (SOL-GOV-006 rule M-15). The event
    itself is unchanged.
+
+
+# 20. Addendum — who is expected, and the event's money (owner 15-12-2026 and 16-12-2026) — APPROVED 16-12-2026
+
+**Status: APPROVED by the owner on 16-12-2026.** Recorded from the owner's answers of 15-12-2026 and 16-12-2026. It overrides §6 (participant types, paid registration),
+§8 (finance link) and §9 where they differ. It carries the idea of the Sevak participation rules over to every event:
+the three separate numbers of `docs/03_Solution/modules/sevak/04_sevak_participation_rules.md` §32-40 (eligible,
+probable, actual).
+
+## 20.1 Every event, every member
+
+1. These rules apply to **every event**, not only Sevak events.
+2. **Every member is a participant.** Any active Sangha Sevi, of any membership type, may take part. Participant
+   types no longer limit who may register. A registration is simply "participant"; the participant-type master data
+   stays for the record but is no longer asked.
+
+## 20.2 The question: "Will you attend?"
+
+1. When an event is PUBLISHED, every member of the **organizing body** is asked "Will you attend?" with three answers:
+   **Yes / No / Maybe**. The question arrives as an in-app notice and on the member's Events tab.
+2. **The organizing body's members** (owner 16-12-2026, 20.9 Q1):
+   - an event of a Sakha (Sangha or Asana): the members whose home Sakha is that Sakha;
+   - of an Anchalika / Zilla Sangha or a Patha Chakra: the members whose home Sakha lies under it;
+   - of the Kendra: every member;
+   - of the central Mahila Sangha: every female member (the derived Mahila rule Finance already uses);
+   - and, for a Sakha and everything above it, the **Darshak attendees** of those Sakhas too (owner: "yes, everyone").
+   A member is asked once per event, however many of these reasons apply.
+3. **Members from outside the organizing body** are not asked; they may register for the event (§6), and a
+   registration counts as their Yes.
+4. **Yes registers the member** (the same `event_registration` row as §6). A No or Maybe does not register. Changing
+   Yes to No or Maybe cancels the registration.
+   A **Maybe** member may still pay the event's Pranami in advance (owner 16-12-2026, Q4); the payment stays theirs
+   whatever they answer later, and paying does not by itself turn the answer into Yes.
+5. **Answers can change until the first day.** From the first day they are locked; attendance is still marked for
+   anyone who comes (§7 unchanged, walk-ins included).
+
+## 20.3 The numbers (always live)
+
+The event page shows, and keeps current:
+
+| Number | What it counts |
+|---|---|
+| Asked | Members of the organizing body who were asked |
+| Yes / Maybe / No / No reply | Their answers, each shown separately |
+| Registered from outside | Members from outside the organizing body who registered |
+| **Expected (probable)** | **Yes + Maybe + registered from outside**. "No reply" is NOT counted |
+| Present | Who was marked present (§7), per day and for the whole event |
+
+These are separate numbers and are never treated as interchangeable (Sevak rules §35). Present is not limited to the
+expected list (Sevak rules §39).
+
+## 20.4 Pranami for the event
+
+1. **Everyone who registers pays the event's Pranami, including the organizing Sakha's own members.** The member
+   pays it on the Pranami tab (§6, unchanged path); the registration is confirmed when Finance books it.
+2. **A fixed amount, decided by the organizer** (owner 16-12-2026, Q2): the organizer sets it on the event's fee head;
+   a member pays exactly that amount.
+
+## 20.5 The event's money: global scope, year sub-scope, heads
+
+1. **Shape** (owner 16-12-2026):
+   `Ekamra Sakha` → `Rasa` (the event's **global scope**: no financial year, spans years) → `Rasa 2026` (the
+   **sub-scope** for the current financial year, its parent = the global scope) → all the heads that collect into
+   the sub-scope.
+2. **Choosing it:** when an admin creates an event, they pick an **existing** global scope and year sub-scope of the
+   organizer. The scope and sub-scope are made by a finance administrator, as every scope is (Finance rule: only a
+   finance administrator creates scopes and funds). An event may be created before they exist and linked later.
+3. **Changing it:** once set, only the organizer's **Treasurer (by seat) or a Finance administrator** may change the
+   link. An ordinary admin, the event admin included, may not.
+4. **Money in** = every POSTED / SETTLED income entry on the heads of the event's sub-scope.
+   **Money spent** = every POSTED / SETTLED expense entry recorded in the event's sub-scope.
+   Both are read from Finance, never stored on the event (P&E-ARCH-001: money stays in Finance).
+5. **Planned figures** (owner 16-12-2026, Q3): the event carries **two totals**, a planned income and a planned spending,
+   shown beside the actual money in and spent. A **"See the details"** view breaks the actual figures down head by
+   head, and lists the entries behind each, read from Finance (no planned figure per head).
+6. The money summary is live, before, during and after the event.
+
+## 20.6 What this changes elsewhere
+
+- **§6 Registration:** no participant-type choice; Yes is a registration; the organizing Sakha's members pay too.
+- **§8 Finance link:** `POST /finance/events`, which made a new EVENT scope and head in one call, gives way to
+  picking an existing global scope + year sub-scope. Its fee head becomes one of the sub-scope's heads.
+- **§9 Notices:** a new notice kind, the attendance question.
+- **Finance module:** sub-scopes are already in the database (`financial_scope.parent_scope_pk`) and accepted by
+  `POST /finance/scopes`. New Finance rules, to be recorded in the Finance docs on approval: a year sub-scope has a
+  financial year and a parent global scope of the same Sangha with no year; the Finance screens let a finance
+  administrator make and see them. Every other Finance rule is unchanged (active year, approvals, receipts, closing).
+
+## 20.7 Data (sketch, final at DDL)
+
+- New table `event_attendance_response`: event, Sangha Sevi, answer (YES / NO / MAYBE), answered at, version; one live
+  row per member per event; history kept by the audit trail.
+- `event` gains the two planned amounts (`planned_income`, `planned_spending`). The link to the year sub-scope is kept
+  on the Finance side, `financial_scope.event_pk` (already there, one live scope per event): Finance's tables are
+  built after the events tables, so the event cannot point at the scope. An event's scope must be a year sub-scope
+  (CHECK `chk_financial_scope_event_sub_scope`), and a global scope has at most one live sub-scope per financial
+  year (`uq_financial_scope_sub_scope_year`); the Finance rule is FIN-BR-069.
+- Changes an existing table: **full rebuild**.
+
+## 20.8 Authority (unchanged except 20.5.3)
+
+Creating, publishing and running the event: `EVENT_MANAGE` + scope on the organizer (§3). Answering the question and
+registering: the member, login only. Changing the event's Finance link: the Treasurer seat or a Finance administrator.
+
+## 20.9 Answered (owner 16-12-2026)
+
+1. **Q1 Who is asked:** the list in 20.2.2 is right, and Darshak attendees are asked too ("yes, everyone").
+2. **Q2 Pranami amount:** fixed, decided by the organizer (20.4.2).
+3. **Q3 Planned figures:** two totals, with an option to see the details (20.5.5).
+4. **Q4 Maybe:** a Maybe member may pay the Pranami in advance (20.2.4).
+
+Nothing in §20 is left open. Approved by the owner on 16-12-2026.
