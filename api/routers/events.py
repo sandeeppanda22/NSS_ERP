@@ -22,14 +22,17 @@ Static paths are declared before /{event_pk} (a UUID path parameter would otherw
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.database import get_connection
 from api.dependencies.auth import get_current_user, get_write_connection
 from api.dependencies.rbac import require_any_permission, require_permission
 from api.helpers import log_audit, next_id
+from api.routers import finance as FIN
+from api.routers import finance_setup as FIN_SETUP
 from api.routers.governance import _person_name_sql
 from api.schemas import events as S
+from api.schemas import finance as FS
 from api.services import event_service as ES
 from api.services.rbac_service import UserContext, actor_scope_org_pks, require_org_in_scope
 
@@ -821,32 +824,127 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_MANAGE), conn
             raise ES.invalid("Registration cannot close after the event ends.")
         venue_pk = _venue_pk(cur, user, body.event_location_pk, body.venue_organization_pk)
         _festival_date(cur, body.festival_calendar_date_pk)
+        money_problem = ES.money_setup_problem(
+            financial_scope_pk=body.financial_scope_pk, create_sub_scope=body.create_sub_scope, global_scope_pk=body.global_scope_pk,
+            pranami_amount=body.pranami_amount, pranami_account_pk=body.pranami_account_pk, registration_open=body.registration_open)
+        if money_problem:
+            raise ES.invalid(money_problem)
         codes = sorted({c.strip().upper() for c in body.participant_type_codes if c.strip()})
         ES.participant_type_pks(cur, codes)
-        event_id = next_id(cur, "EVENT")
-        cur.execute(
-            """
-            INSERT INTO nss.event (event_id, programme_type_pk, event_name, description, organizer_organization_pk, event_location_pk,
-                                   start_date, end_date, festival_calendar_date_pk, registration_open, registration_closes_on,
-                                   registration_needs_payment, planned_income, planned_spending, created_by_sangha_sevi_pk)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING event_pk
-            """,
-            (event_id, str(pt["programme_type_pk"]), body.event_name.strip(), (body.description or "").strip() or None,
-             str(organizer), venue_pk,
-             body.start_date, end, str(body.festival_calendar_date_pk) if body.festival_calendar_date_pk else None,
-             body.registration_open, body.registration_closes_on, body.registration_needs_payment,
-             body.planned_income, body.planned_spending, user.actor_pk),
-        )
-        pk = cur.fetchone()[0]
-        if body.financial_scope_pk is not None:
-            # §20.5.2: the event admin picks an existing year sub-scope of the organizer when creating the event.
-            ES.link_scope(cur, event=ES.load_event(cur, pk), scope_pk=body.financial_scope_pk, actor_pk=user.actor_pk)
-        ES.sync_days(cur, pk, body.start_date, end, actor_pk=user.actor_pk)
-        ES.set_participant_types(cur, pk, codes, actor_pk=user.actor_pk)
-        ES.add_history(cur, pk, "CREATED", actor_pk=user.actor_pk, to_status="DRAFT",
-                       new={"start_date": body.start_date, "end_date": end})
+        # All or nothing (§22): a refused money step (no finance role, a taken sub-scope, an account without a gateway) leaves no
+        # half-made event, scope or head behind - the same way Finance's own event setup works.
+        cur.execute("SAVEPOINT event_create")
+        try:
+            pk, event_id = _insert_event(cur, conn, user, body, pt, organizer, venue_pk, end, codes)
+        except HTTPException:
+            cur.execute("ROLLBACK TO SAVEPOINT event_create")
+            raise
+        cur.execute("RELEASE SAVEPOINT event_create")
         _audit(cur, user, "CREATE", "event", pk, f"Created event {event_id} ({body.event_name.strip()})")
         return _detail(cur, user, pk)
+
+
+def _insert_event(cur, conn, user: UserContext, body: S.EventCreate, pt: dict, organizer, venue_pk, end, codes) -> tuple:
+    """The writes of a new event: the row, its money (§22), its days and participant types, the history line. Returns (pk, event_id)."""
+    event_id = next_id(cur, "EVENT")
+    cur.execute(
+        """
+        INSERT INTO nss.event (event_id, programme_type_pk, event_name, description, organizer_organization_pk, event_location_pk,
+                               start_date, end_date, festival_calendar_date_pk, registration_open, registration_closes_on,
+                               registration_needs_payment, planned_income, planned_spending, created_by_sangha_sevi_pk)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING event_pk
+        """,
+        (event_id, str(pt["programme_type_pk"]), body.event_name.strip(), (body.description or "").strip() or None,
+         str(organizer), venue_pk,
+         body.start_date, end, str(body.festival_calendar_date_pk) if body.festival_calendar_date_pk else None,
+         body.registration_open, body.registration_closes_on, body.registration_needs_payment or body.pranami_amount is not None,
+         body.planned_income, body.planned_spending, user.actor_pk),
+    )
+    pk = cur.fetchone()[0]
+    scope_pk = body.financial_scope_pk
+    if body.create_sub_scope:
+        # §22: this year's sub-scope (and, when missing, the programme's global scope) made by Finance's own create-scope.
+        scope_pk = _make_year_sub_scope(cur, conn, user, organizer, pt, body.global_scope_pk)
+    if scope_pk is not None:
+        # §20.5.2: the event names its year sub-scope (an existing one picked, or the one just made).
+        ES.link_scope(cur, event=ES.load_event(cur, pk), scope_pk=scope_pk, actor_pk=user.actor_pk)
+    ES.sync_days(cur, pk, body.start_date, end, actor_pk=user.actor_pk)
+    ES.set_participant_types(cur, pk, codes, actor_pk=user.actor_pk)
+    if body.pranami_amount is not None:
+        # §22: the fixed Pranami head INTO the linked sub-scope, by Finance's own event-Pranami setup (§20.4).
+        _make_event_pranami(conn, user, pk, organizer, body.pranami_amount, body.pranami_account_pk)
+    ES.add_history(cur, pk, "CREATED", actor_pk=user.actor_pk, to_status="DRAFT", new={"start_date": body.start_date, "end_date": end})
+    return pk, event_id
+
+
+def _make_year_sub_scope(cur, conn, user: UserContext, organizer, pt: dict, global_scope_pk) -> str:
+    """§22: this financial year's sub-scope of the event's money (e.g. Rasa 2026) under a global scope of the organizer - the chosen one,
+    else the one named after the programme type, made when missing. Both through Finance's own POST /finance/scopes handler (its finance-
+    administrator, scope, current-year and FIN-BR-069 rules); a free sub-scope already there for the year is reused."""
+    if not user.has_permission("FINANCE_MANAGE"):
+        raise ES.forbidden("Only a finance administrator of the organizer makes the event's year sub-scope.")
+    year = FIN.current_year(cur)
+    if year is None or year["status"] == "CLOSED":
+        raise ES.invalid("There is no financial year open for a new sub-scope; choose an existing one or set the money up later.")
+    if global_scope_pk is None:
+        cur.execute("SELECT financial_scope_pk FROM nss.financial_scope WHERE is_active = TRUE AND status = 'ACTIVE' AND scope_type = 'EVENT' "
+                    "AND organization_pk = %s AND financial_year_pk IS NULL AND parent_scope_pk IS NULL "
+                    "AND LOWER(BTRIM(scope_name)) = LOWER(BTRIM(%s)) ORDER BY created_at LIMIT 1", (str(organizer), pt["programme_type_name"]))
+        found = cur.fetchone()
+        global_scope_pk = found[0] if found else FIN.create_scope(
+            FS.ScopeCreate(scope_name=pt["programme_type_name"], scope_type="EVENT", organization_pk=organizer, activate=True),
+            user, conn).financial_scope_pk
+    if str(global_scope_pk) not in {str(g["financial_scope_pk"]) for g in ES.global_scope_options(cur, organizer)}:
+        raise ES.invalid("That global scope is not an active Event scope of the organizer spanning years.")
+    sub = ES.year_sub_scope_of(cur, global_scope_pk, year["financial_year_pk"])
+    if sub is not None:
+        problem = ES.reusable_sub_scope_problem(sub)
+        if problem:
+            raise ES.conflict(problem)
+        return str(sub["financial_scope_pk"])
+    cur.execute("SELECT scope_name FROM nss.financial_scope WHERE financial_scope_pk = %s", (str(global_scope_pk),))
+    made = FIN.create_scope(
+        FS.ScopeCreate(scope_name=f"{cur.fetchone()[0]} {year['year_code']}", scope_type="EVENT", organization_pk=organizer,
+                       financial_year_pk=year["financial_year_pk"], parent_scope_pk=global_scope_pk, activate=True),
+        user, conn)
+    return str(made.financial_scope_pk)
+
+
+def _make_event_pranami(conn, user: UserContext, event_pk, organizer, amount, account_pk) -> None:
+    """§22: the event's fixed Pranami, by Finance's own POST /finance/events handler for an event (§20.4: a ONE_TIME head in the event's
+    year sub-scope, paid into the organizer's account). FINANCE_CONFIGURE is that route's own gate."""
+    if not user.has_permission("FINANCE_CONFIGURE"):
+        raise ES.forbidden("Only the organizer's Treasurer or a finance administrator sets the event's Pranami.")
+    FIN_SETUP.create_event(FS.EventCreate(organization_pk=organizer, collection_account_pk=account_pk, event_pk=event_pk, fixed_amount=amount),
+                           user, conn)
+
+
+@router.get("/money-options", response_model=S.MoneyOptions)
+def money_options(organization_pk: UUID | None = Query(None, description="The organizer (required)"), user: UserContext = Depends(_MANAGE),
+                  conn=Depends(get_connection)):
+    """§22: what the event form's Money section offers for this organizer - the year sub-scopes to pick, and for a finance administrator
+    the global scopes a new one may go under, the current year and the receiving accounts."""
+    if organization_pk is None:
+        raise ES.invalid("Name the organizer (organization_pk).")
+    with conn.cursor() as cur:
+        require_org_in_scope(cur, user, organization_pk, "organize events for this organization")
+        finance_admin = user.has_permission("FINANCE_MANAGE") and FIN._is_finance_admin(cur, user, organization_pk)
+        can_pranami = user.has_permission("FINANCE_CONFIGURE") and FIN._is_finance_admin(cur, user, organization_pk)
+        year = FIN.current_year(cur)
+        year_problem = (None if year is not None and year["status"] != "CLOSED"
+                        else "There is no financial year open for a new sub-scope.")
+        accounts: list = []
+        if can_pranami:
+            cur.execute("SELECT financial_account_pk, account_label, is_default FROM nss.financial_account WHERE is_active = TRUE "
+                        "AND status = 'ACTIVE' AND organization_pk = %s ORDER BY is_default DESC, LOWER(account_label)", (str(organization_pk),))
+            accounts = ES.rows(cur)
+        return S.MoneyOptions(
+            finance_admin=finance_admin, can_set_pranami=can_pranami,
+            year_code=year["year_code"] if year else None, year_problem=year_problem,
+            sub_scopes=ES.sub_scope_options(cur, organization_pk),
+            global_scopes=ES.global_scope_options(cur, organization_pk) if finance_admin else [],
+            accounts=accounts,
+        )
 
 
 @router.get("/sub-scopes", response_model=list[S.SubScopeOption])

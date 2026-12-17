@@ -370,3 +370,45 @@ class TestTheEventFormOwnerRules:
         assert "ES.require_own_organizer(cur, user, organizer, pt)" in create
         assert "ES.require_own_organizer(cur, user, org, pt)" in inspect.getsource(R.update_event)
         assert "if user.is_super_admin():" in inspect.getsource(ES.require_own_organizer)
+
+
+class TestTheMoneySetUpWithTheEvent:
+    """Owner 17-12-2026 (SOL-MOD21-006 §22) - the pure checks of the event form's Money section."""
+
+    def _problem(self, **over):
+        args = dict(financial_scope_pk=None, create_sub_scope=False, global_scope_pk=None, pranami_amount=None, pranami_account_pk=None,
+                    registration_open=True)
+        args.update(over)
+        return ES.money_setup_problem(**args)
+
+    def test_nothing_or_one_way_is_fine(self):
+        assert self._problem() is None
+        assert self._problem(financial_scope_pk=uuid4()) is None
+        assert self._problem(create_sub_scope=True, global_scope_pk=uuid4(), pranami_amount=250, pranami_account_pk=uuid4()) is None
+
+    def test_the_refusals(self):
+        assert "not both" in self._problem(financial_scope_pk=uuid4(), create_sub_scope=True)
+        assert "only when making" in self._problem(global_scope_pk=uuid4())
+        assert "both its fixed amount and the account" in self._problem(financial_scope_pk=uuid4(), pranami_amount=250)
+        assert "choose one or make one" in self._problem(pranami_amount=250, pranami_account_pk=uuid4())
+        assert "let members register" in self._problem(financial_scope_pk=uuid4(), pranami_amount=250, pranami_account_pk=uuid4(),
+                                                       registration_open=False)
+
+    def test_a_year_sub_scope_is_reused_only_while_free(self):
+        sub = {"scope_code": "EKM-EVT-2", "scope_name": "Rasa 2026-27", "parent_scope_name": "Rasa", "year_code": "2026-27",
+               "status": "ACTIVE", "event_pk": None}
+        assert ES.reusable_sub_scope_problem(sub) is None
+        assert "keeps another event" in ES.reusable_sub_scope_problem({**sub, "event_pk": uuid4()})
+        assert "closed" in ES.reusable_sub_scope_problem({**sub, "status": "CLOSED"})
+
+    def test_it_reuses_finances_own_handlers(self):
+        import inspect
+
+        from api.routers import events as R
+        make = inspect.getsource(R._make_year_sub_scope)
+        assert make.count("FIN.create_scope(") == 2 and "FINANCE_MANAGE" in make and "ES.reusable_sub_scope_problem(sub)" in make
+        pranami = inspect.getsource(R._make_event_pranami)
+        assert "FIN_SETUP.create_event(" in pranami and "FINANCE_CONFIGURE" in pranami
+        create = inspect.getsource(R.create_event)
+        assert create.index("ES.money_setup_problem(") < create.index("SAVEPOINT event_create")      # refused before anything is written
+        assert "ROLLBACK TO SAVEPOINT event_create" in create                                         # and all or nothing after

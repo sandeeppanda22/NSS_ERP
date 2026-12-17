@@ -37,6 +37,8 @@
         registration_open: false, registration_closes_on: "", registration_needs_payment: false, saving: false, error: "", draft: true,
         // §20.5: the plan (two totals) and - when creating - the year sub-scope the event's money is kept in
         planned_income: "", planned_spending: "", financial_scope_pk: "",
+        // §22: "make this year's sub-scope" (financial_scope_pk = NEW_SCOPE) under a global scope ("" = named after the type), and the fixed Pranami
+        global_scope_pk: "", pranami_amount: "", pranami_account_pk: "",
     });
     const newLink = () => ({ show: false, financial_scope_pk: "", saving: false, error: "" });
     const amountOrNull = (v) => (v === "" || v === null || v === undefined ? null : String(v).trim() || null);
@@ -48,6 +50,7 @@
     const newCollection = () => ({ show: false, accounts: [], collection_account_pk: "", fixed_amount: "", saving: false, error: "" });
     const newTypeAdd = () => ({ show: false, name: "", saving: false, error: "" });
     const ADD_TYPE = "__add__";                     // the dropdown's "+ Add a new type" option
+    const NEW_SCOPE = "__new__";                    // the Money section's "Make this year's sub-scope" option (§22)
     const newFestival = () => ({ show: false, festival_name: "", festival_master_pk: "", calendar_year: "", observed_date: "", saving: false, error: "" });
 
     async function call(path, opts) {
@@ -80,7 +83,7 @@
             evtFestival: newFestival(),
             evtTypeAdd: newTypeAdd(),
             // §20.5: the year sub-scopes the organizer may name, the link form and "see the details"
-            evtSubScopes: [], evtLink: newLink(), evtMoneyDetail: null, evtMoneyLoading: false,
+            evtSubScopes: [], evtMoneyOptions: null, evtNewScopeValue: NEW_SCOPE, evtLink: newLink(), evtMoneyDetail: null, evtMoneyLoading: false,
             // venues
             evtVenues: [], evtVenuesLoading: false, evtVenuesError: "", evtVenueQ: "", evtVenueForm: newVenue(),
             // programme types
@@ -220,19 +223,60 @@
                 this.evtEnsureVenues();
                 if (def) this.evtLoadSubScopes(def.organization_pk);
             },
-            // §20.5.2: the year sub-scopes (e.g. Rasa 2026) the organizer's finance administrator has made, not naming another event.
+            // §20.5.2 + §22: what the Money section offers for the organizer - the year sub-scopes to pick and, for a finance
+            // administrator, the global scopes a new one may go under, the current year and the receiving accounts (one call).
             async evtLoadSubScopes(orgPk) {
-                this.evtSubScopes = [];
+                this.evtSubScopes = []; this.evtMoneyOptions = null;
                 if (!orgPk || !this.canManageEvents) return;
-                try { this.evtSubScopes = await call(`${API}/sub-scopes?organization_pk=${encodeURIComponent(orgPk)}`); } catch (e) { this.evtSubScopes = []; }
+                try {
+                    const o = await call(`${API}/money-options?organization_pk=${encodeURIComponent(orgPk)}`);
+                    this.evtMoneyOptions = o; this.evtSubScopes = o.sub_scopes;
+                    const f = this.evtForm;
+                    if (f.show && f.mode === "create" && o.accounts.length && !f.pranami_account_pk) f.pranami_account_pk = o.accounts[0].financial_account_pk;
+                } catch (e) { this.evtSubScopes = []; this.evtMoneyOptions = null; }
             },
-            evtFormSubScopesNeeded() { if (this.evtForm.organizer_pk) this.evtLoadSubScopes(this.evtForm.organizer_pk); },
+            get evtCanMakeSubScope() { const o = this.evtMoneyOptions; return !!(o && o.finance_admin && !o.year_problem); },
+            get evtCanSetPranami() { const o = this.evtMoneyOptions; return !!(o && o.can_set_pranami && o.accounts.length); },
+            // The name the new year sub-scope will get: the chosen global scope's (else the programme type's) + the year, e.g. "Rasa 2026-27".
+            get evtNewSubScopeName() {
+                const o = this.evtMoneyOptions, f = this.evtForm;
+                if (!o) return "";
+                const g = o.global_scopes.find((x) => x.financial_scope_pk === f.global_scope_pk);
+                const base = g ? g.scope_name : (this.evtFormType ? this.evtFormType.programme_type_name : "the programme");
+                return `${base} ${o.year_code || ""}`.trim();
+            },
+            evtFormSubScopesNeeded() { if (this.evtForm.organizer_pk && !this.evtMoneyOptions) this.evtLoadSubScopes(this.evtForm.organizer_pk); },
+            // ── The four-card form (owner 17-12-2026): the Pranami is a choice in the Money card; a fixed one opens registration ──
+            evtSetPranami(fixed) {
+                const f = this.evtForm;
+                f.registration_needs_payment = !!fixed;
+                if (fixed) f.registration_open = true;                       // members pay the Pranami when they register (§20.4)
+            },
+            evtRegistrationToggled() { if (!this.evtForm.registration_open) this.evtForm.registration_needs_payment = false; },
+            // What publishing will need, shown beside the Save button; it never blocks the draft (the server checks again on Publish).
+            get evtChecklist() {
+                const f = this.evtForm;
+                const money = f.financial_scope_pk === NEW_SCOPE ? "to be made now" : (f.financial_scope_pk ? "chosen" : "");
+                const items = [
+                    { label: "Type and name", ok: !!(f.programme_type_pk && f.event_name.trim()) },
+                    { label: "Dates", ok: !!f.start_date },
+                    { label: "Venue", ok: !!f.venue_choice && !this.evtVenueMissing, note: "needed to publish" },
+                ];
+                if (f.mode === "create") {
+                    items.push({ label: "Money", ok: !!money, optional: true, note: money || "not set (optional)" });
+                    if (f.registration_needs_payment) {
+                        const now = this.evtCanSetPranami && amountOrNull(f.pranami_amount) && f.financial_scope_pk;
+                        items.push({ label: "Pranami", ok: !!now, optional: true, note: now ? `Rs. ${f.pranami_amount}` : "set on the event's page later" });
+                    }
+                }
+                return items;
+            },
             // Only someone with more than one organization of their own picks among them; nobody names another organization.
             evtOrganizerPicked() {
                 const o = this.evtFormOrganizer;
                 this.evtForm.organizer_name = o ? o.organization_name : "";
                 if (this.evtForm.venue_choice === "own" && !this.evtOwnPremises) this.evtForm.venue_choice = "";
-                this.evtForm.financial_scope_pk = "";
+                Object.assign(this.evtForm, { financial_scope_pk: "", global_scope_pk: "", pranami_account_pk: "" });   // the money belongs to the organizer
                 this.evtLoadSubScopes(this.evtForm.organizer_pk);
             },
             evtOpenEdit() {
@@ -296,7 +340,14 @@
                     registration_needs_payment: f.registration_needs_payment,
                     planned_income: amountOrNull(f.planned_income), planned_spending: amountOrNull(f.planned_spending),
                 };
-                if (f.mode === "create" && f.financial_scope_pk) body.financial_scope_pk = f.financial_scope_pk;
+                if (f.mode === "create" && f.financial_scope_pk === NEW_SCOPE) {
+                    body.create_sub_scope = true;
+                    if (f.global_scope_pk) body.global_scope_pk = f.global_scope_pk;
+                } else if (f.mode === "create" && f.financial_scope_pk) body.financial_scope_pk = f.financial_scope_pk;
+                // §22: the fixed Pranami, set in the same save by a finance administrator (else afterwards on the event's page)
+                if (f.mode === "create" && f.registration_open && f.registration_needs_payment && this.evtCanSetPranami && amountOrNull(f.pranami_amount)) {
+                    body.pranami_amount = amountOrNull(f.pranami_amount); body.pranami_account_pk = f.pranami_account_pk || null;
+                }
                 if (f.mode === "create" || f.draft) {
                     Object.assign(body, { programme_type_pk: f.programme_type_pk, start_date: f.start_date, end_date: f.end_date || null });
                     if (f.organizer_pk) body.organizer_organization_pk = f.organizer_pk;

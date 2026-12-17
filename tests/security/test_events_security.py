@@ -52,6 +52,7 @@ READS = [
     ("GET", f"{E}/sub-scopes", None),                    # §20.5: the year sub-scopes an event may name (EVENT_MANAGE)
     ("GET", f"{E}/{U}/money", None),                     # §20.5.5: see the details
     ("GET", f"{E}/venue-sakhas", None),                  # §21: the "another Sakha" venue search (EVENT_MANAGE)
+    ("GET", f"{E}/money-options", None),                 # §22: the event form's Money section (EVENT_MANAGE)
 ]
 WRITES = [
     ("POST", f"{E}/programme-types", {"programme_type_code": "T_X", "programme_type_name": "X"}),

@@ -638,3 +638,22 @@ The address shown for premises is always the organization's, read live and never
 
 `event_location.organization_pk` (nullable FK, one active row per organization; a premises row carries no address of its
 own); the two standing venues are seeded. Changes an existing table: **full rebuild**.
+
+
+# 22. Addendum — the event's money set up on the event form (owner 17-12-2026, option B) — APPROVED 17-12-2026
+
+**Status: APPROVED by the owner on 17-12-2026** ("b"). It amends §20.5.2 (pick an EXISTING sub-scope) and §20.6 (the Pranami
+set up only after the event exists) for a creator who is a finance administrator.
+
+1. The New event form has a **Money** section: where the money is kept, and the fixed Pranami.
+2. **Where it is kept:** pick an existing year sub-scope (as before), or - for a **finance administrator of the organizer**
+   (Treasurer / President / Secretary by seat, a Finance role, or the NSS ERP Administrator) - **"Make <programme> <year>
+   now"**: this financial year's sub-scope under a chosen global scope of the organizer, or under the one named after the
+   programme type, which is made when missing. A free sub-scope already there for that year is reused; one keeping another
+   event's money is refused with the reason (one sub-scope per global scope per year, FIN-BR-069).
+3. **Pranami:** with "Members may register" and "Registration needs a fixed Pranami", a finance administrator (who also
+   holds `FINANCE_CONFIGURE`) enters the **fixed amount** and the **receiving account**; it becomes the event's ONE_TIME
+   Pranami head in the sub-scope (§20.4). Everyone else sees where it is set later (event Overview → Pranami collection).
+4. **One save, all or nothing:** the event, the scope(s) and the head are made together by Finance's own handlers (the
+   same rules as Finance → Years & Scopes and the event's Pranami collection); a refused step leaves nothing behind.
+5. Only finance administrators make scopes (unchanged). No data change; no rebuild.

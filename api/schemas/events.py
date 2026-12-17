@@ -109,6 +109,12 @@ class EventCreate(BaseModel):
     planned_income: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
     planned_spending: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=2)
     financial_scope_pk: UUID | None = Field(None, description="An existing year sub-scope of the organizer (FIN-BR-069)")
+    # Owner 17-12-2026 (SOL-MOD21-006 §22): the event's money set up in the same save, by a finance administrator of the organizer.
+    create_sub_scope: bool = Field(False, description="Make this year's sub-scope (e.g. Rasa 2026) under the programme's global scope")
+    global_scope_pk: UUID | None = Field(None, description="With create_sub_scope: the global scope to put it under; empty = the one named after "
+                                                           "the programme type (made when missing)")
+    pranami_amount: Decimal | None = Field(None, gt=0, max_digits=14, decimal_places=2, description="The fixed Pranami every registrant pays")
+    pranami_account_pk: UUID | None = Field(None, description="The organizer's receiving account the Pranami is paid into")
 
 
 class EventUpdate(BaseModel):
@@ -145,6 +151,30 @@ class SubScopeOption(BaseModel):
     parent_scope_code: str
     parent_scope_name: str
     year_code: str
+
+
+class GlobalScopeOption(BaseModel):
+    """A global Event scope of the organizer (no year, no parent) a new year sub-scope may go under (§22)."""
+    financial_scope_pk: UUID
+    scope_code: str
+    scope_name: str
+
+
+class AccountOption(BaseModel):
+    financial_account_pk: UUID
+    account_label: str
+    is_default: bool = False
+
+
+class MoneyOptions(BaseModel):
+    """What the event form's Money section offers the caller for this organizer (§22). The server re-checks every choice."""
+    finance_admin: bool                     # may make the year sub-scope (and its global scope)
+    can_set_pranami: bool                   # may set the fixed Pranami (FINANCE_CONFIGURE as a finance administrator)
+    year_code: str | None = None            # the current financial year a new sub-scope is made in
+    year_problem: str | None = None         # why no sub-scope can be made now (no year / the year is closed)
+    sub_scopes: list[SubScopeOption] = []
+    global_scopes: list[GlobalScopeOption] = []
+    accounts: list[AccountOption] = []
 
 
 class AnswerBody(BaseModel):

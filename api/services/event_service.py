@@ -890,6 +890,48 @@ def sub_scope_options(cur, organization_pk) -> list[dict]:
     return rows(cur)
 
 
+# ── The event's money set up from the event form (owner 17-12-2026, SOL-MOD21-006 §22) ──────────────────────
+
+def global_scope_options(cur, organization_pk) -> list[dict]:
+    """The organizer's global Event scopes (ACTIVE, no year, no parent) a new year sub-scope may go under."""
+    cur.execute("SELECT financial_scope_pk, scope_code, scope_name FROM nss.financial_scope WHERE is_active = TRUE AND status = 'ACTIVE' "
+                "AND scope_type = 'EVENT' AND organization_pk = %s AND financial_year_pk IS NULL AND parent_scope_pk IS NULL "
+                "ORDER BY LOWER(scope_name)", (str(organization_pk),))
+    return rows(cur)
+
+
+def money_setup_problem(*, financial_scope_pk, create_sub_scope: bool, global_scope_pk, pranami_amount, pranami_account_pk,
+                        registration_open: bool) -> str | None:
+    """Pure: why the Money part of a new event cannot be done as asked, or None (§22)."""
+    if financial_scope_pk is not None and create_sub_scope:
+        return "Choose an existing year sub-scope or make a new one, not both."
+    if global_scope_pk is not None and not create_sub_scope:
+        return "A global scope is chosen only when making a new year sub-scope under it."
+    if (pranami_amount is None) != (pranami_account_pk is None):
+        return "The Pranami needs both its fixed amount and the account it is paid into."
+    if pranami_amount is not None and financial_scope_pk is None and not create_sub_scope:
+        return "The Pranami is collected into the event's year sub-scope: choose one or make one."
+    if pranami_amount is not None and not registration_open:
+        return "Members pay the Pranami when they register: let members register."
+    return None
+
+
+def year_sub_scope_of(cur, global_scope_pk, year_pk) -> dict | None:
+    """The live year sub-scope of a global scope in a year (one at most, uq_financial_scope_sub_scope_year), or None."""
+    cur.execute(_SCOPE_SELECT + " AND s.parent_scope_pk = %s AND s.financial_year_pk = %s", (str(global_scope_pk), str(year_pk)))
+    return one(cur)
+
+
+def reusable_sub_scope_problem(sub: dict) -> str | None:
+    """Pure: an existing year sub-scope may be reused for a new event only while it is ACTIVE and keeps no other event's money."""
+    if sub["status"] != "ACTIVE":
+        return f"{sub['scope_code']} ({sub['scope_name']}) is {sub['status'].lower()}; it cannot take a new event."
+    if sub["event_pk"] is not None:
+        return (f"{sub['parent_scope_name']} already has its {sub['year_code']} sub-scope {sub['scope_code']}, which keeps another event's "
+                "money: choose another global scope, or link this event to that one later.")
+    return None
+
+
 def link_problem(scope: dict | None, event: dict) -> str | None:
     """Why *scope* cannot be the event's money (§20.5, FIN-BR-069), or None. Pure."""
     if scope is None:

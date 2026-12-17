@@ -436,3 +436,79 @@ class TestTheEventFormOwnerRules:
         assert out["ownOffered"] is True and out["own"] == {"event_location_pk": None, "venue_organization_pk": "s1"} and out["ownAddress"] == "Unit 4"
         assert out["fixed"] == {"event_location_pk": "v-k"} and out["fixedAddress"] == "A/4"
         assert out["sakhaMissing"] is True and out["sakha"] == {"event_location_pk": None, "venue_organization_pk": "s2"} and out["sakhaMissingAfter"] is False
+
+
+
+class TestTheMoneySectionOfANewEvent:
+    """Owner 17-12-2026 (SOL-MOD21-006 §22): the year sub-scope picked or made, and the fixed Pranami, in the same save."""
+
+    def _form(self) -> str:
+        return _between(_admin_events(), "<!-- Create / edit form -->", "<!-- Events list -->")
+
+    def test_one_call_brings_the_options(self):
+        assert "`${API}/money-options?organization_pk=" in EVT_ADMIN and "this.evtSubScopes = o.sub_scopes" in EVT_ADMIN
+        from api.schemas.events import MoneyOptions
+        assert {"finance_admin", "can_set_pranami", "year_code", "year_problem", "sub_scopes", "global_scopes", "accounts"} <= set(MoneyOptions.model_fields)
+
+    def test_the_form_offers_to_make_the_sub_scope_and_set_the_pranami(self):
+        form = self._form()
+        assert '<h3 class="evt-form-card-title"><span class="evt-step">4</span> Money</h3>' in form
+        assert '<template x-if="evtCanMakeSubScope">' in form and "'Make ' + evtNewSubScopeName + ' now'" in form
+        assert 'x-model="evtForm.global_scope_pk"' in form and 'x-for="g in evtMoneyOptions.global_scopes"' in form
+        assert 'x-model="evtForm.pranami_amount"' in form and 'x-for="a in evtMoneyOptions.accounts"' in form
+        assert "No year sub-scope yet" in form and "Overview → Pranami collection" in form    # the hints for everyone else
+
+    def test_the_body_sends_one_way_and_the_pranami_only_with_a_finance_role(self):
+        body = _between(EVT_ADMIN, "async evtSubmitForm() {", "// ── Lifecycle")
+        assert "f.financial_scope_pk === NEW_SCOPE" in body and "body.create_sub_scope = true" in body
+        assert "this.evtCanSetPranami && amountOrNull(f.pranami_amount)" in body and "body.pranami_account_pk" in body
+
+
+
+class TestTheFourCardEventForm:
+    """Owner 17-12-2026 (approved redesign): What, When & where, Who, Money - with the save bar at the bottom and a checklist."""
+
+    def _form(self) -> str:
+        return _between(_admin_events(), "<!-- Create / edit form -->", "<!-- Events list -->")
+
+    def test_the_four_cards_in_order(self):
+        form = self._form()
+        titles = re.findall(r'<span class="evt-step">(\d)</span> ([^<]+)</h3>', form)
+        assert titles == [("1", "What"), ("2", "When &amp; where"), ("3", "Who"), ("4", "Money")]
+        cards = form.split('class="evt-form-card"')[1:]
+        assert 'evtForm.programme_type_pk' in cards[0] and 'evtForm.description' in cards[0]
+        assert 'evtForm.venue_choice' in cards[1] and 'evtForm.start_date' in cards[1] and 'evtFestivalPicked' in cards[1]
+        assert 'evtForm.organizer_pk' in cards[2] and 'evtForm.registration_open' in cards[2]
+        assert 'evtForm.planned_income' in cards[3] and 'evtForm.financial_scope_pk' in cards[3] and 'evtSetPranami(true)' in cards[3]
+
+    def test_the_save_bar_stays_at_the_bottom_with_the_checklist(self):
+        form = self._form()
+        assert '<div class="evt-form-footer">' in form and 'x-for="c in evtChecklist"' in form
+        css = _between(ADMIN_HTML, ".evt-form-footer {", "}")
+        assert "position: sticky" in css and "bottom: 0" in css
+        assert "@media (max-width: 640px)" in _between(ADMIN_HTML, ".evt-form-body {", ".evt-form-actions .btn-action")
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_a_fixed_pranami_opens_registration_and_the_checklist(self):
+        script = f"""
+        const window = {{}}; const NSS = {{ SAKHA_LIKE_ORG_TYPES: ["SAKHA_SANGHA"], codeLabel: (c) => c }};
+        {EVT_ADMIN}
+        const t = window.NSSEventsAdmin.install({{ currentUser: {{ permissions: ["EVENT_MANAGE"] }} }});
+        t.evtRef = {{ programme_types: [], festival_dates: [], own_organizers: [], fixed_venues: [] }};
+        t.evtLoadSubScopes = () => null; t.evtEnsureVenues = () => null;
+        t.evtOpenCreate();
+        const out = {{}};
+        out.start = t.evtChecklist.map(c => [c.label, c.ok]);
+        t.evtSetPranami(true); out.fixed = [t.evtForm.registration_open, t.evtForm.registration_needs_payment];
+        out.pranamiItem = t.evtChecklist.find(c => c.label === "Pranami").note;
+        t.evtForm.registration_open = false; t.evtRegistrationToggled(); out.closed = t.evtForm.registration_needs_payment;
+        t.evtSetPranami(false); out.none = t.evtForm.registration_needs_payment;
+        t.evtForm.financial_scope_pk = "__new__"; out.money = t.evtChecklist.find(c => c.label === "Money").note;
+        console.log(JSON.stringify(out));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert out["start"] == [["Type and name", False], ["Dates", False], ["Venue", False], ["Money", False]]
+        assert out["fixed"] == [True, True] and out["pranamiItem"] == "set on the event's page later"
+        assert out["closed"] is False and out["none"] is False and out["money"] == "to be made now"

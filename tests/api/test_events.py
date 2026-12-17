@@ -807,3 +807,52 @@ class TestFestivals:
     def test_correcting_a_date_stays_with_the_calendar_administrator(self, client, sakha_admin_h):
         assert client.patch(f"/api/v1/foundation/festival-calendar-dates/{FAKE_UUID}", json={"is_confirmed": True},
                             headers=sakha_admin_h).status_code == 403
+
+
+
+class TestTheMoneySetUpWithTheEvent:
+    """Owner 17-12-2026 (SOL-MOD21-006 §22): a finance administrator sets the event's year sub-scope (made under the programme's global
+    scope) and its fixed Pranami in the same save. Everything here is rolled back with the module's savepoint."""
+
+    def _body(self, client, h, org, today, **over):
+        body = {"programme_type_pk": _type_pk(client, h), "event_name": f"Money {uuid4().hex[:6]}", "organizer_organization_pk": str(org),
+                "start_date": (today + timedelta(days=12)).isoformat(), "registration_open": True}
+        body.update(over)
+        return body
+
+    def test_the_options_for_a_finance_administrator(self, client, admin_h, register_org_pk, write_conn):
+        ensure_open_year_covering_today(write_conn)
+        o = _ok(client.get(f"{E}/money-options", params={"organization_pk": register_org_pk}, headers=admin_h))
+        assert o["finance_admin"] is True and o["can_set_pranami"] is True and o["year_code"] and o["year_problem"] is None
+
+    def test_a_plain_event_admin_sees_no_making_and_is_refused(self, client, sakha_admin_h, register_org_pk, write_conn, today):
+        ensure_open_year_covering_today(write_conn)
+        o = _ok(client.get(f"{E}/money-options", params={"organization_pk": register_org_pk}, headers=sakha_admin_h))
+        assert o["finance_admin"] is False and o["global_scopes"] == [] and o["accounts"] == []
+        r = client.post(E, json=self._body(client, sakha_admin_h, register_org_pk, today, create_sub_scope=True), headers=sakha_admin_h)
+        assert r.status_code == 403 and "finance administrator" in r.text
+
+    def test_one_save_makes_the_sub_scope_and_the_pranami(self, client, admin_h, register_org_pk, mock_gateway, write_conn, today):
+        ensure_open_year_covering_today(write_conn)
+        acct = make_account(client, admin_h, register_org_pk, mock_gateway)
+        e = _ok(client.post(E, json=self._body(client, admin_h, register_org_pk, today, create_sub_scope=True, pranami_amount="251.00",
+                                                pranami_account_pk=acct["financial_account_pk"]), headers=admin_h), 201)
+        assert e["registration_needs_payment"] is True
+        assert e["money"]["scope"] and e["money"]["scope"]["scope_name"].startswith("UPBS ")         # "<programme> <year>"
+        assert e["collection"]["fixed_amount"] == "251.00" and e["collection"]["financial_scope_pk"] == e["money"]["scope"]["financial_scope_pk"]
+        # the next UPBS event of the year finds the year's sub-scope taken by this one and says so
+        r = client.post(E, json=self._body(client, admin_h, register_org_pk, today, create_sub_scope=True), headers=admin_h)
+        assert r.status_code == 409 and "keeps another event" in r.text
+
+    def test_a_refused_pranami_writes_nothing(self, client, admin_h, register_org_pk, write_conn, today):
+        ensure_open_year_covering_today(write_conn)
+        before = _ok(client.get(E, params={"page_size": 100}, headers=admin_h))["total"]
+        r = client.post(E, json=self._body(client, admin_h, register_org_pk, today, create_sub_scope=True, pranami_amount="251.00",
+                                           pranami_account_pk=FAKE_UUID), headers=admin_h)
+        assert r.status_code in (404, 422)
+        assert _ok(client.get(E, params={"page_size": 100}, headers=admin_h))["total"] == before        # all or nothing
+
+    def test_the_pranami_needs_its_sub_scope_and_registration(self, client, admin_h, register_org_pk, today):
+        r = client.post(E, json=self._body(client, admin_h, register_org_pk, today, pranami_amount="10", pranami_account_pk=FAKE_UUID),
+                        headers=admin_h)
+        assert r.status_code == 422 and "choose one or make one" in r.text
