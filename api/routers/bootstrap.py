@@ -21,6 +21,7 @@ from api.schemas.bootstrap import (
     PermissionResponse,
     RoleResponse,
 )
+from api.services.rbac_service import SEAT_ONLY_ROLES
 
 router = APIRouter(prefix="/api/v1/bootstrap", tags=["bootstrap"])
 
@@ -63,7 +64,10 @@ def list_roles(conn=Depends(get_connection)) -> list[RoleResponse]:
              ORDER BY display_order
             """
         )
-        return rows_to_models(cur, RoleResponse)
+        roles = rows_to_models(cur, RoleResponse)
+    for r in roles:
+        r.assignable = r.role_code not in SEAT_ONLY_ROLES          # seat-only roles are never assigned by hand (owner 2026-12-17)
+    return roles
 
 
 @router.get("/permissions", response_model=list[PermissionResponse])

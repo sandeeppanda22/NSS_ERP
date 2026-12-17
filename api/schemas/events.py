@@ -14,6 +14,12 @@ from pydantic import BaseModel, Field, model_validator
 
 # ── Programme types ────────────────────────────────────────────────────
 
+class ProgrammeTypeQuickAdd(BaseModel):
+    """Owner 17-12-2026 (§21): a new programme type typed straight into the event form's dropdown - the name only; the code is
+    made from it, the organizer levels are the defaults. Anyone who can create events may add one; the list is NSS-wide."""
+    programme_type_name: str = Field(..., min_length=1, max_length=150)
+
+
 class ProgrammeTypeCreate(BaseModel):
     programme_type_code: str = Field(..., min_length=2, max_length=50, description="Upper case, e.g. GITA_JAYANTI; fixed once created")
     programme_type_name: str = Field(..., min_length=1, max_length=150)
@@ -77,6 +83,8 @@ class VenueResponse(BaseModel):
     map_link: str | None
     notes: str | None
     event_count: int = 0
+    # §21: set when the venue is an organization's premises (its address is then the organization's and cannot be edited here).
+    organization_pk: UUID | None = None
 
 
 # ── Events ─────────────────────────────────────────────────────────────
@@ -88,6 +96,8 @@ class EventCreate(BaseModel):
     organizer_organization_pk: UUID | None = Field(
         None, description="Empty = the creator's own organization (owner 13-12-2026); required when their scope gives no single one")
     event_location_pk: UUID | None = Field(None, description="Required before publishing")
+    venue_organization_pk: UUID | None = Field(
+        None, description="§21: hold it at this organization's premises instead (own premises, another Sakha); not with event_location_pk")
     start_date: date
     end_date: date | None = Field(None, description="Empty = a one-day event")
     festival_calendar_date_pk: UUID | None = Field(None, description="Optional festival date the event takes its date from")
@@ -109,6 +119,7 @@ class EventUpdate(BaseModel):
     description: str | None = Field(None, max_length=5000)
     organizer_organization_pk: UUID | None = None
     event_location_pk: UUID | None = None
+    venue_organization_pk: UUID | None = Field(None, description="§21: an organization's premises; not with event_location_pk")
     start_date: date | None = None
     end_date: date | None = None
     festival_calendar_date_pk: UUID | None = None
@@ -324,6 +335,7 @@ class EventDetail(EventSummary):
     location_id: str | None
     location_address: str | None
     location_map_link: str | None
+    location_organization_pk: UUID | None = None          # §21: the venue is this organization's premises
     festival_calendar_date_pk: UUID | None
     festival_name: str | None
     festival_date: date | None
@@ -476,6 +488,29 @@ class DefaultOrganizer(BaseModel):
     organization_name: str
 
 
+class OwnOrganizer(BaseModel):
+    """One of the caller's own organizations (§21): the organizer of their events, with its premises address for the venue."""
+    organization_pk: UUID
+    organization_name: str
+    type_code: str
+    address: str | None = None
+    has_premises: bool = False
+
+
+class FixedVenue(BaseModel):
+    """A standing venue the form always offers (§21): the Kendra's Satsikhya Mandira, Smruti Mandira."""
+    event_location_pk: UUID
+    location_name: str
+    address: str | None = None
+    organization_pk: UUID
+
+
+class VenueSakha(BaseModel):
+    organization_pk: UUID
+    organization_name: str
+    address: str | None = None
+
+
 class EventReference(BaseModel):
     statuses: list[str]
     registration_statuses: list[str]
@@ -490,6 +525,9 @@ class EventReference(BaseModel):
     can_configure: bool
     # The caller's own organization, pre-selected as organizer on a new event (owner 13-12-2026); None = they choose.
     default_organizer: DefaultOrganizer | None = None
+    # §21: the caller's own organizations (the organizer is one of them, fixed) and the standing venues.
+    own_organizers: list[OwnOrganizer] = []
+    fixed_venues: list[FixedVenue] = []
 
 
 EventDetail.model_rebuild()

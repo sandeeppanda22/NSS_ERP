@@ -20,12 +20,13 @@ this module enforces them first, with readable messages.
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
 
-from api.helpers import SAKHA_LIKE_ORG_TYPES, org_subtree_cte_sql
+from api.helpers import SAKHA_LIKE_ORG_TYPES, next_id, org_subtree_cte_sql
 from api.services.rbac_service import UserContext, org_in_scope
 
 # ── Frozen vocabularies (parity-tested against the DDL CHECKs) ─────────────
@@ -217,6 +218,29 @@ def today_ist(cur) -> date:
     return cur.fetchone()[0]
 
 
+# ── Venues: an ordinary place, or an organization's PREMISES (owner 17-12-2026, SOL-MOD21-006 §21) ──
+# A premises venue is an event_location row naming its organization; its address is the organization's, read here and never copied.
+def org_address_sql(o: str) -> tuple[str, str]:
+    """(expression, joins) giving the printable premises address of organization alias `o` (address lines, city / village,
+    district, PIN) - the ONE definition every venue read uses."""
+    joins = (f" LEFT JOIN nss.city_village {o}_cv ON {o}_cv.city_village_pk = {o}.city_village_pk"
+             f" LEFT JOIN nss.district {o}_d ON {o}_d.district_pk = {o}.district_pk"
+             f" LEFT JOIN nss.postal_code {o}_pc ON {o}_pc.postal_code_pk = {o}.postal_code_pk")
+    expr = (f"NULLIF(CONCAT_WS(', ', {o}.address_line_1, {o}.address_line_2, {o}_cv.city_village_name, {o}_d.district_name, "
+            f"{o}_pc.postal_code), '')")
+    return expr, joins
+
+
+_VO_ADDRESS, _VO_JOINS = org_address_sql("vo")
+# A venue's address (alias l = event_location): its own text for an ordinary place, the organization's for premises.
+VENUE_ADDRESS_SQL = f"COALESCE(l.address_text, {_VO_ADDRESS})"
+VENUE_ORG_JOINS_SQL = " LEFT JOIN nss.organization vo ON vo.organization_pk = l.organization_pk" + _VO_JOINS
+
+# The two standing venues the event form always offers (§21): the premises of these singleton organizations (the Kendra's
+# Satsikhya Mandira, Bhubaneswar; Smruti Mandira, Puri). Their rows and names come from the reference-data seed.
+FIXED_VENUE_ORG_TYPES = ("KENDRA", "SMRUTI_MANDIRA")
+
+
 # The one SELECT of an event (admin and member views share it). %(today)s = today_ist().
 EVENT_SELECT = """
     SELECT e.event_pk, e.event_id, e.event_name, e.description, e.status AS stored_status,
@@ -226,7 +250,8 @@ EVENT_SELECT = """
            e.cancelled_at, e.cancellation_reason, e.copied_from_event_pk, src.event_id AS copied_from_event_id,
            e.programme_type_pk, pt.programme_type_code, pt.programme_type_name,
            e.organizer_organization_pk, o.organization_name AS organizer_name, omd.value_code AS organizer_type_code,
-           e.event_location_pk, l.location_id, l.location_name, l.address_text AS location_address, l.map_link AS location_map_link,
+           e.event_location_pk, l.location_id, l.location_name, """ + VENUE_ADDRESS_SQL + """ AS location_address,
+           l.map_link AS location_map_link, l.organization_pk AS location_organization_pk,
            e.festival_calendar_date_pk, fm.festival_name, fcd.observed_date AS festival_date,
            e.planned_income, e.planned_spending, pomd.value_code AS organizer_parent_type_code,
            e.created_at, e.updated_at
@@ -236,7 +261,7 @@ EVENT_SELECT = """
       JOIN nss.master_data omd ON omd.master_data_pk = o.organization_type_master_data_pk
       LEFT JOIN nss.organization po ON po.organization_pk = o.parent_organization_pk
       LEFT JOIN nss.master_data pomd ON pomd.master_data_pk = po.organization_type_master_data_pk
-      LEFT JOIN nss.event_location l ON l.event_location_pk = e.event_location_pk
+      LEFT JOIN nss.event_location l ON l.event_location_pk = e.event_location_pk""" + VENUE_ORG_JOINS_SQL + """
       LEFT JOIN nss.festival_calendar_date fcd ON fcd.festival_calendar_date_pk = e.festival_calendar_date_pk
       LEFT JOIN nss.festival_master fm ON fm.festival_master_pk = fcd.festival_master_pk
       LEFT JOIN nss.event src ON src.event_pk = e.copied_from_event_pk
@@ -396,12 +421,14 @@ def organizer_check(cur, organization_pk, programme_type: dict) -> dict:
     return org
 
 
+_OWN_ADDRESS, _OWN_JOINS = org_address_sql("o")
 _ORG_CANDIDATE_SQL = """
-    SELECT o.organization_pk, o.organization_name, md.value_code AS type_code, pmd.value_code AS parent_type_code
+    SELECT o.organization_pk, o.organization_name, md.value_code AS type_code, pmd.value_code AS parent_type_code,
+           """ + _OWN_ADDRESS + """ AS address, (o.address_line_1 IS NOT NULL) AS has_premises
       FROM nss.organization o
       JOIN nss.master_data md ON md.master_data_pk = o.organization_type_master_data_pk
       LEFT JOIN nss.organization p ON p.organization_pk = o.parent_organization_pk
-      LEFT JOIN nss.master_data pmd ON pmd.master_data_pk = p.organization_type_master_data_pk
+      LEFT JOIN nss.master_data pmd ON pmd.master_data_pk = p.organization_type_master_data_pk""" + _OWN_JOINS + """
      WHERE o.is_active = TRUE AND (o.organization_pk::text = ANY(%(pks)s)
            OR (%(kendra)s AND md.value_code = 'KENDRA')
            OR (%(mahila)s AND md.value_code = 'MAHILA_SANGHA' AND pmd.value_code = 'KENDRA'))
@@ -409,13 +436,12 @@ _ORG_CANDIDATE_SQL = """
 """
 
 
-def default_organizer(cur, user: UserContext, programme_type: dict | None = None) -> dict | None:
-    """Owner 13-12-2026 (§18): the admin creating an event has THEIR OWN organization selected as organizer. Read from the
-    admin's scopes: a scoped admin -> the organization of the scope (a Sakha / Zilla / Anchalika / Patha Chakra admin);
-    an NSS-wide or Kendra admin and the NSS ERP Administrator -> the Kendra; the Mahila admin -> the central Mahila Sangha.
-    The Advisory Board is never one (§19). Only organizations the programme type allows count (all default levels when no
-    type is given). Returns {organization_pk, organization_name}, or None when the caller's scope gives no single answer
-    (several organizations, or none) - the form then asks them to choose."""
+def own_organizers(cur, user: UserContext, programme_type: dict | None = None) -> list[dict]:
+    """The organizations the caller may organize an event FOR - their own (owner 17-12-2026, §21: the organizer is the creator's
+    own organization, fixed). Read from the admin's scopes: a scoped admin -> the organization of each scope; an NSS-wide or
+    Kendra admin and the NSS ERP Administrator -> the Kendra; the Mahila admin -> the central Mahila Sangha. The Advisory Board is
+    never one (§19). Only organizations the programme type allows count (all default levels when no type is given). Each row
+    carries its premises address (`address`, `has_premises`) for the venue's "own premises" choice."""
     allowed = programme_type["allowed_organizer_type_codes"] if programme_type else list(DEFAULT_ORGANIZER_TYPES)
     pks = sorted({str(s.organization_pk) for s in user.scopes if s.organization_pk})
     cur.execute(_ORG_CANDIDATE_SQL, {
@@ -423,11 +449,103 @@ def default_organizer(cur, user: UserContext, programme_type: dict | None = None
         "kendra": user.is_super_admin() or user.is_nss_wide(),
         "mahila": any(s.scope_level == "KENDRA_MAHILA_SANGHA" for s in user.scopes),
     })
-    fits = [r for r in rows(cur) if r["type_code"] != ADVISORY_BOARD_TYPE
+    return [r for r in rows(cur) if r["type_code"] != ADVISORY_BOARD_TYPE
             and organizer_problem(r["type_code"], r["parent_type_code"], allowed) is None]
+
+
+def default_organizer(cur, user: UserContext, programme_type: dict | None = None) -> dict | None:
+    """Owner 13-12-2026 (§18): the admin creating an event has THEIR OWN organization selected as organizer - the one of
+    own_organizers(). Returns {organization_pk, organization_name}, or None when there is not exactly one (the form then lets
+    them pick among their own)."""
+    fits = own_organizers(cur, user, programme_type)
     if len(fits) != 1:
         return None
     return {"organization_pk": fits[0]["organization_pk"], "organization_name": fits[0]["organization_name"]}
+
+
+def require_own_organizer(cur, user: UserContext, organization_pk, programme_type: dict) -> None:
+    """Owner 17-12-2026 (§21): an event is organized by the creator's OWN organization, never another one picked from a search.
+    The NSS ERP Administrator (super administrator, by role) may still name any organizer the type allows - support work and
+    the test suite; the page fixes the organizer for everyone."""
+    if user.is_super_admin():
+        return
+    if str(organization_pk) not in {str(o["organization_pk"]) for o in own_organizers(cur, user, programme_type)}:
+        raise invalid("An event is organized by your own organization; you cannot name another one as organizer.")
+
+
+# ── Premises venues (§21) ──────────────────────────────────────────────
+
+def premises_problem(*, active: bool, has_address: bool) -> str | None:
+    """Pure: may this organization be an event venue? Only an active one with a premises address (ORG-BR-099 already keeps the
+    Anchalika / Zilla Sangha and the Patha Chakra without one)."""
+    if not active:
+        return "That organization is not active."
+    if not has_address:
+        return "That organization has no premises address, so it cannot be a venue."
+    return None
+
+
+def premises_venue(cur, organization_pk, *, actor_pk=None) -> str:
+    """The event_location_pk of an organization's premises venue, made on first use (VEN<n>, named after the organization; the
+    two standing venues come from the seed with their own names). Its address is never copied - it is read from the organization."""
+    cur.execute("SELECT organization_name, is_active, address_line_1 IS NOT NULL FROM nss.organization WHERE organization_pk = %s",
+                (str(organization_pk),))
+    org = cur.fetchone()
+    if org is None:
+        raise invalid("Venue organization not found.")
+    problem = premises_problem(active=org[1], has_address=org[2])
+    if problem:
+        raise invalid(problem)
+    cur.execute("SELECT event_location_pk FROM nss.event_location WHERE organization_pk = %s AND is_active = TRUE", (str(organization_pk),))
+    found = cur.fetchone()
+    if found:
+        return str(found[0])
+    cur.execute(
+        "INSERT INTO nss.event_location (location_id, location_name, organization_pk, created_by_sangha_sevi_pk) "
+        "VALUES (%s, %s, %s, %s) RETURNING event_location_pk",
+        (next_id(cur, "EVENT_LOCATION"), org[0], str(organization_pk), actor_pk),
+    )
+    return str(cur.fetchone()[0])
+
+
+def fixed_venues(cur) -> list[dict]:
+    """The standing venues the form always offers (§21), with their addresses from the organization."""
+    cur.execute(
+        "SELECT l.event_location_pk, l.location_name, " + VENUE_ADDRESS_SQL + " AS address, l.organization_pk "
+        "  FROM nss.event_location l" + VENUE_ORG_JOINS_SQL +
+        "  JOIN nss.master_data vmd ON vmd.master_data_pk = vo.organization_type_master_data_pk "
+        " WHERE l.is_active = TRUE AND vo.is_active = TRUE AND vmd.value_code = ANY(%s) ORDER BY vmd.value_code",
+        (list(FIXED_VENUE_ORG_TYPES),),
+    )
+    return rows(cur)
+
+
+def venue_sakhas(cur, q: str, limit: int = 20) -> list[dict]:
+    """Every active Sakha-like organization with a premises address whose name matches - the "another Sakha" venue search (NSS-wide:
+    a venue is a place, not an authority)."""
+    expr, joins = org_address_sql("o")
+    cur.execute(
+        "SELECT o.organization_pk, o.organization_name, " + expr + " AS address FROM nss.organization o"
+        "  JOIN nss.master_data md ON md.master_data_pk = o.organization_type_master_data_pk" + joins +
+        " WHERE o.is_active = TRUE AND o.address_line_1 IS NOT NULL AND md.value_code = ANY(%s) AND o.organization_name ILIKE %s"
+        " ORDER BY LOWER(o.organization_name) LIMIT %s",
+        (list(SAKHA_LIKE_ORG_TYPES), f"%{q.strip()}%", limit),
+    )
+    return rows(cur)
+
+
+# ── Programme types added from the event form (§21) ─────────────────────
+
+def programme_type_code_from_name(name: str, taken: set[str]) -> str:
+    """Pure: the code of a programme type made from its name (capitals, digits, underscores; starts with a letter; at most 50),
+    numbered _2, _3 ... when taken. Nobody types a code."""
+    base = re.sub(r"[^A-Z0-9]+", "_", name.upper()).strip("_")[:44] or "TYPE"
+    if not base[0].isalpha():
+        base = "T_" + base[:42]
+    code, n = base, 2
+    while code in taken:
+        code, n = f"{base}_{n}", n + 1
+    return code
 
 
 def load_programme_type(cur, programme_type_pk=None, *, code: str | None = None, active_only: bool = True) -> dict:

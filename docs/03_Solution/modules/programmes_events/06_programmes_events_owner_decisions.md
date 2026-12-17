@@ -588,3 +588,53 @@ registering: the member, login only. Changing the event's Finance link: the Trea
 4. **Q4 Maybe:** a Maybe member may pay the Pranami in advance (20.2.4).
 
 Nothing in §20 is left open. Approved by the owner on 16-12-2026.
+
+
+# 21. Addendum — the event form: programme types, name, organizer, venue (owner 17-12-2026) — APPROVED 17-12-2026
+
+**Status: APPROVED by the owner on 17-12-2026.** It amends decision #7 (venues) and §18 (the organizer) where they differ.
+
+## 21.1 Programme types are not fixed
+
+1. The event form's programme-type dropdown has a **"+ Add a new type"** choice. It opens a popup in the middle of the
+   screen asking for the name only; the new type is stored in the database and the list is **NSS-wide**, so everyone
+   sees it the next time they open the dropdown.
+2. **Anyone who can create events** (`EVENT_MANAGE`) may add one. The code is made from the name (nobody types it); the
+   organizer levels start as the defaults (§18). The same name twice (capitals ignored) is refused.
+3. Restricting a type's levels, the annual flag, the default festival and switching a type off stay on the Programme
+   Types screen (`EVENT_CONFIGURE`).
+
+## 21.2 The event name
+
+Choosing a programme type copies its name into the event name, which stays editable. Changing the type again replaces
+the name only while the user has not typed their own.
+
+## 21.3 The organizer is fixed
+
+The organizer is the logged-in user's **own organization**, shown and not editable. A user who is admin of more than one
+organization picks among **their own** only; the NSS ERP Administrator and NSS-wide admins get the Kendra (§18). The API
+refuses another organizer; the NSS ERP Administrator (super administrator, by role) may still name one for support work.
+
+## 21.4 The venue
+
+Decision #7 said an organization is not an event location. **Amended:** a venue may be an organization's **premises**.
+The venue choice is:
+
+1. **Satsikhya Mandira, Bhubaneswar** (the Kendra's premises) and **Smruti Mandira, Puri** - always offered;
+2. **Own premises** - the organizer's own, when it has a premises address (not offered when it is one of the two above,
+   nor for an Anchalika / Zilla Sangha or Patha Chakra, which have no premises address by ORG-BR-099);
+3. **Another Sakha** - a searchable list of every Sakha with a premises address (NSS-wide: a venue is a place, not an
+   authority);
+4. **Another place** - the existing venue list, with **"+ New venue"**.
+
+The address shown for premises is always the organization's, read live and never copied. One venue row per organization
+(`event_location.organization_pk`); a premises venue is not edited or removed on the Venues screen.
+
+## 21.5 Popups
+
+"+ New venue", "+ Add a festival date" and "+ Add a new type" open a popup in the middle of the screen, sized to it.
+
+## 21.6 Data
+
+`event_location.organization_pk` (nullable FK, one active row per organization; a premises row carries no address of its
+own); the two standing venues are seeded. Changes an existing table: **full rebuild**.

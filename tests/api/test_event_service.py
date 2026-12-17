@@ -333,3 +333,40 @@ class TestTheEventsSubScope:
 
         from api.routers.finance import carry_scopes_forward
         assert "fs.parent_scope_pk IS NULL" in inspect.getsource(carry_scopes_forward)
+
+
+class TestTheEventFormOwnerRules:
+    """Owner 17-12-2026 (SOL-MOD21-006 §21) - the pure parts."""
+
+    def test_a_typed_name_makes_the_code(self):
+        assert ES.programme_type_code_from_name("Gita Jayanti", set()) == "GITA_JAYANTI"
+        assert ES.programme_type_code_from_name("Gita Jayanti", {"GITA_JAYANTI"}) == "GITA_JAYANTI_2"
+        assert ES.programme_type_code_from_name("Gita Jayanti", {"GITA_JAYANTI", "GITA_JAYANTI_2"}) == "GITA_JAYANTI_3"
+        assert ES.programme_type_code_from_name("2026 Rasa!", set()) == "T_2026_RASA"
+        assert ES.programme_type_code_from_name("!!!", set()) == "TYPE"
+        long = ES.programme_type_code_from_name("x" * 200, {"X" * 44})
+        assert len(long) <= 50 and long.endswith("_2")
+
+    def test_only_an_active_organization_with_premises_is_a_venue(self):
+        assert ES.premises_problem(active=True, has_address=True) is None
+        assert "not active" in ES.premises_problem(active=False, has_address=True)
+        assert "no premises address" in ES.premises_problem(active=True, has_address=False)
+
+    def test_the_standing_venues_are_singleton_organizations(self):
+        from api.helpers import SINGLETON_ORG_TYPES
+        assert set(ES.FIXED_VENUE_ORG_TYPES) <= set(SINGLETON_ORG_TYPES)
+
+    def test_a_premises_address_is_read_never_copied(self):
+        expr, joins = ES.org_address_sql("vo")
+        assert "vo.address_line_1" in expr and "vo_pc.postal_code" in expr and "nss.city_village vo_cv" in joins
+        assert ES.VENUE_ADDRESS_SQL.startswith("COALESCE(l.address_text, ")
+        assert "AS location_address" in ES.EVENT_SELECT and "l.organization_pk AS location_organization_pk" in ES.EVENT_SELECT
+
+    def test_the_organizer_is_the_creators_own(self):
+        import inspect
+
+        from api.routers import events as R
+        create = inspect.getsource(R.create_event)
+        assert "ES.require_own_organizer(cur, user, organizer, pt)" in create
+        assert "ES.require_own_organizer(cur, user, org, pt)" in inspect.getsource(R.update_event)
+        assert "if user.is_super_admin():" in inspect.getsource(ES.require_own_organizer)

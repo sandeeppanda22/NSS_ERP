@@ -51,10 +51,12 @@ READS = [
     ("GET", f"{E}/{U}/markers", None),
     ("GET", f"{E}/sub-scopes", None),                    # §20.5: the year sub-scopes an event may name (EVENT_MANAGE)
     ("GET", f"{E}/{U}/money", None),                     # §20.5.5: see the details
+    ("GET", f"{E}/venue-sakhas", None),                  # §21: the "another Sakha" venue search (EVENT_MANAGE)
 ]
 WRITES = [
     ("POST", f"{E}/programme-types", {"programme_type_code": "T_X", "programme_type_name": "X"}),
     ("PATCH", f"{E}/programme-types/{U}", {"programme_type_name": "X"}),
+    ("POST", f"{E}/programme-types/quick", {"programme_type_name": "X"}),   # §21: from the event form (EVENT_MANAGE)
     ("POST", f"{E}/venues", {"location_name": "X"}),
     ("PATCH", f"{E}/venues/{U}", {"location_name": "X"}),
     ("DELETE", f"{E}/venues/{U}", None),

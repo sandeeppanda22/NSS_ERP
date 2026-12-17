@@ -26,9 +26,13 @@
     };
     const LEVELS = ["KENDRA", ...NSS.SAKHA_LIKE_ORG_TYPES, "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA"];
 
-    const picker = (typeCodes) => ({ query: "", results: [], selected: null, searching: false, _timer: null, typeCodes: typeCodes || [] });
     const newEventForm = () => ({
-        show: false, mode: "create", pk: null, programme_type_pk: "", event_name: "", description: "", organizer: picker(),
+        show: false, mode: "create", pk: null, programme_type_pk: "", event_name: "", description: "",
+        // §21 (owner 17-12-2026): the organizer is the creator's own organization (fixed; a pick only among their own); the event
+        // name starts as the programme type's name; the venue is a standing venue, the organizer's own premises, another Sakha or
+        // another place from the venue list.
+        organizer_pk: "", organizer_name: "", name_auto: "", type_prev: "",
+        venue_choice: "", venue_sakha: { query: "", results: [], selected: null, _timer: null },
         event_location_pk: "", start_date: "", end_date: "", festival_calendar_date_pk: "", participant_type_codes: ["PARTICIPANT"],
         registration_open: false, registration_closes_on: "", registration_needs_payment: false, saving: false, error: "", draft: true,
         // §20.5: the plan (two totals) and - when creating - the year sub-scope the event's money is kept in
@@ -42,6 +46,8 @@
     const newType = () => ({ show: false, pk: null, programme_type_code: "", programme_type_name: "", description: "", levels: [...LEVELS], is_annual: false,
         default_festival_master_pk: "", saving: false, error: "" });
     const newCollection = () => ({ show: false, accounts: [], collection_account_pk: "", fixed_amount: "", saving: false, error: "" });
+    const newTypeAdd = () => ({ show: false, name: "", saving: false, error: "" });
+    const ADD_TYPE = "__add__";                     // the dropdown's "+ Add a new type" option
     const newFestival = () => ({ show: false, festival_name: "", festival_master_pk: "", calendar_year: "", observed_date: "", saving: false, error: "" });
 
     async function call(path, opts) {
@@ -72,6 +78,7 @@
             evtHistory: [],
             evtCollection: newCollection(),
             evtFestival: newFestival(),
+            evtTypeAdd: newTypeAdd(),
             // §20.5: the year sub-scopes the organizer may name, the link form and "see the details"
             evtSubScopes: [], evtLink: newLink(), evtMoneyDetail: null, evtMoneyLoading: false,
             // venues
@@ -86,6 +93,31 @@
             get evtFestivalDates() { return (this.evtRef && this.evtRef.festival_dates) || []; },
             get evtFestivals() { return ((this.evtRef && this.evtRef.festivals) || []).filter((f) => !f.is_erp_reference_date); },
             get evtFormType() { return this.evtProgrammeTypes.find((t) => t.programme_type_pk === this.evtForm.programme_type_pk) || null; },
+            evtAddTypeValue: ADD_TYPE,
+            // §21: the caller's own organizations the chosen type allows - the organizer is one of them, never another.
+            get evtOwnOrganizers() {
+                const t = this.evtFormType, own = (this.evtRef && this.evtRef.own_organizers) || [];
+                return t ? own.filter((o) => t.allowed_organizer_type_codes.includes(o.type_code)) : own;
+            },
+            get evtFormOrganizer() { return ((this.evtRef && this.evtRef.own_organizers) || []).find((o) => o.organization_pk === this.evtForm.organizer_pk) || null; },
+            get evtFixedVenues() { return (this.evtRef && this.evtRef.fixed_venues) || []; },
+            // "Own premises": the organizer's, when it has an address and is not already one of the standing venues.
+            get evtOwnPremises() {
+                const o = this.evtFormOrganizer;
+                if (!o || !o.has_premises || this.evtFixedVenues.some((v) => v.organization_pk === o.organization_pk)) return null;
+                return o;
+            },
+            // The address shown under the venue choice (always the organization's for premises).
+            get evtVenueAddress() {
+                const f = this.evtForm, c = f.venue_choice;
+                if (!c) return "";
+                if (c === "own") return (this.evtOwnPremises && this.evtOwnPremises.address) || "";
+                if (c === "sakha") return (f.venue_sakha.selected && f.venue_sakha.selected.address) || "";
+                if (c === "other") { const v = this.evtVenues.find((x) => x.event_location_pk === f.event_location_pk); return (v && v.address_text) || ""; }
+                const fixed = this.evtFixedVenues.find((v) => v.event_location_pk === c);
+                return (fixed && fixed.address) || "";
+            },
+            get evtVenueMissing() { const f = this.evtForm; return (f.venue_choice === "sakha" && !f.venue_sakha.selected) || (f.venue_choice === "other" && !f.event_location_pk); },
             evtDates(e) { return NSS.eventDateRange(e.start_date, e.end_date); },
             evtStatusLabel: (s) => NSS.eventStatusLabel(s),
             evtStatusBadge: (s) => NSS.eventStatusBadgeClass(s),
@@ -129,7 +161,7 @@
             evtLiveBusy() {
                 return !!(this.evtForm.show || this.evtAction.kind || this.evtSession.show || this.evtDayEdit.pk || this.evtRegCancel.pk
                     || this.evtVenueForm.show || this.evtTypeForm.show || this.evtCollection.show || this.evtLink.show
-                    || this.evtFestival.show || (this.evrKind === "event" && (this.evrDirtyCount || 0) > 0));
+                    || this.evtFestival.show || this.evtTypeAdd.show || (this.evrKind === "event" && (this.evrDirtyCount || 0) > 0));
             },
 
             // ── Events list ──
@@ -179,9 +211,10 @@
             // ── Create / edit ──
             evtOpenCreate() {
                 const f = newEventForm();
-                const def = this.evtRef && this.evtRef.default_organizer;
-                if (def) f.organizer.selected = { organization_pk: def.organization_pk, organization_name: def.organization_name };
-                f.organizer.query = def ? def.organization_name : "";
+                const own = (this.evtRef && this.evtRef.own_organizers) || [];
+                const def = (this.evtRef && this.evtRef.default_organizer) || own[0] || null;
+                if (def) { f.organizer_pk = def.organization_pk; f.organizer_name = def.organization_name; }
+                else f.error = "You have no organization of your own that can organize an event.";
                 f.show = true;
                 this.evtForm = f;
                 this.evtEnsureVenues();
@@ -193,7 +226,15 @@
                 if (!orgPk || !this.canManageEvents) return;
                 try { this.evtSubScopes = await call(`${API}/sub-scopes?organization_pk=${encodeURIComponent(orgPk)}`); } catch (e) { this.evtSubScopes = []; }
             },
-            evtFormSubScopesNeeded() { const o = this.evtForm.organizer.selected; if (o) this.evtLoadSubScopes(o.organization_pk); },
+            evtFormSubScopesNeeded() { if (this.evtForm.organizer_pk) this.evtLoadSubScopes(this.evtForm.organizer_pk); },
+            // Only someone with more than one organization of their own picks among them; nobody names another organization.
+            evtOrganizerPicked() {
+                const o = this.evtFormOrganizer;
+                this.evtForm.organizer_name = o ? o.organization_name : "";
+                if (this.evtForm.venue_choice === "own" && !this.evtOwnPremises) this.evtForm.venue_choice = "";
+                this.evtForm.financial_scope_pk = "";
+                this.evtLoadSubScopes(this.evtForm.organizer_pk);
+            },
             evtOpenEdit() {
                 const e = this.evtSelected;
                 const f = newEventForm();
@@ -205,16 +246,33 @@
                     registration_needs_payment: e.registration_needs_payment,
                     planned_income: e.planned_income || "", planned_spending: e.planned_spending || "",
                 });
-                f.organizer.selected = { organization_pk: e.organizer_organization_pk, organization_name: e.organizer_name };
-                f.organizer.query = e.organizer_name;
+                Object.assign(f, { organizer_pk: e.organizer_organization_pk, organizer_name: e.organizer_name, type_prev: e.programme_type_pk });
+                // The venue choice the stored venue stands for (§21).
+                const vo = e.location_organization_pk;
+                if (vo && this.evtFixedVenues.some((v) => v.organization_pk === vo)) f.venue_choice = e.event_location_pk;
+                else if (vo && vo === e.organizer_organization_pk) f.venue_choice = "own";
+                else if (vo) {
+                    f.venue_choice = "sakha";
+                    f.venue_sakha.selected = { organization_pk: vo, organization_name: e.location_name, address: e.location_address };
+                    f.venue_sakha.query = e.location_name;
+                } else if (e.event_location_pk) f.venue_choice = "other";
                 this.evtForm = f;
                 this.evtEnsureVenues();
             },
             evtCancelForm() { this.evtForm = newEventForm(); },
-            // Choosing a type narrows the organizer search to the levels it allows (never the Advisory Board, §18).
+            // Choosing a type: "+ Add a new type" opens the popup (§21); otherwise the type's name becomes the event name unless the
+            // user has typed their own, and the organizer stays one of their own organizations the type allows (§18).
             evtFormTypeChanged() {
+                const f = this.evtForm;
+                if (f.programme_type_pk === ADD_TYPE) { f.programme_type_pk = f.type_prev; this.evtTypeAdd = Object.assign(newTypeAdd(), { show: true }); return; }
+                f.type_prev = f.programme_type_pk;
                 const t = this.evtFormType;
-                this.evtForm.organizer.typeCodes = t ? t.allowed_organizer_type_codes.filter((c) => c !== "ADVISORY_BOARD") : [];
+                if (t && (!f.event_name.trim() || f.event_name === f.name_auto)) { f.event_name = t.programme_type_name; f.name_auto = t.programme_type_name; }
+                if (f.mode === "create" && t && !this.evtOwnOrganizers.some((o) => o.organization_pk === f.organizer_pk)) {
+                    const first = this.evtOwnOrganizers[0];
+                    f.organizer_pk = first ? first.organization_pk : "";
+                    this.evtOrganizerPicked();
+                }
                 const fest = t && t.default_festival_master_pk && this.evtFestivalDates.find((d) => d.festival_master_pk === t.default_festival_master_pk && d.observed_date >= today());
                 if (fest && !this.evtForm.festival_calendar_date_pk) this.evtFestivalPicked(fest.festival_calendar_date_pk);
             },
@@ -232,7 +290,7 @@
                 const f = this.evtForm;
                 f.saving = true; f.error = "";
                 const body = {
-                    event_name: f.event_name, description: f.description || null, event_location_pk: f.event_location_pk || null,
+                    event_name: f.event_name, description: f.description || null, ...this.evtVenueBody(),
                     festival_calendar_date_pk: f.festival_calendar_date_pk || null, participant_type_codes: f.participant_type_codes,
                     registration_open: f.registration_open, registration_closes_on: f.registration_closes_on || null,
                     registration_needs_payment: f.registration_needs_payment,
@@ -241,7 +299,7 @@
                 if (f.mode === "create" && f.financial_scope_pk) body.financial_scope_pk = f.financial_scope_pk;
                 if (f.mode === "create" || f.draft) {
                     Object.assign(body, { programme_type_pk: f.programme_type_pk, start_date: f.start_date, end_date: f.end_date || null });
-                    if (f.organizer.selected) body.organizer_organization_pk = f.organizer.selected.organization_pk;
+                    if (f.organizer_pk) body.organizer_organization_pk = f.organizer_pk;
                 }
                 try {
                     const e = f.mode === "create" ? await send("POST", API, body) : await send("PATCH", `${API}/${f.pk}`, body);
@@ -411,6 +469,42 @@
                 } catch (err) { c.error = err.message; } finally { c.saving = false; }
             },
 
+            // The venue part of the event's body (§21): a listed place or a standing venue by its pk, premises by the organization.
+            evtVenueBody() {
+                const f = this.evtForm, c = f.venue_choice;
+                if (c === "own") return { event_location_pk: null, venue_organization_pk: f.organizer_pk };
+                if (c === "sakha") return { event_location_pk: null, venue_organization_pk: f.venue_sakha.selected ? f.venue_sakha.selected.organization_pk : null };
+                if (c === "other") return { event_location_pk: f.event_location_pk || null };
+                return { event_location_pk: c || null };
+            },
+            evtVenueChoiceChanged() {
+                const f = this.evtForm;
+                if (f.venue_choice !== "other") f.event_location_pk = "";
+                if (f.venue_choice !== "sakha") f.venue_sakha = { query: "", results: [], selected: null, _timer: null };
+            },
+            // "Another Sakha": every Sakha with a premises address, searched by name (NSS-wide).
+            evtSakhaVenueInput() {
+                const v = this.evtForm.venue_sakha;
+                v.selected = null; clearTimeout(v._timer);
+                if (v.query.trim().length < 2) { v.results = []; return; }
+                v._timer = setTimeout(async () => {
+                    try { v.results = await call(`${API}/venue-sakhas?q=${encodeURIComponent(v.query.trim())}`); } catch (e) { v.results = []; }
+                }, 250);
+            },
+            evtSakhaVenuePick(org) { const v = this.evtForm.venue_sakha; v.selected = org; v.query = org.organization_name; v.results = []; },
+
+            // ── A new programme type from the dropdown (§21): the name only, NSS-wide, anyone who creates events ──
+            async evtSaveTypeAdd() {
+                const a = this.evtTypeAdd;
+                a.saving = true; a.error = "";
+                try {
+                    const t = await send("POST", `${API}/programme-types/quick`, { programme_type_name: a.name.trim() });
+                    await this.evtLoadRef();
+                    this.evtTypeAdd = newTypeAdd();
+                    if (this.evtForm.show) { this.evtForm.programme_type_pk = t.programme_type_pk; this.evtFormTypeChanged(); }
+                } catch (e) { a.error = e.message; } finally { a.saving = false; }
+            },
+
             // ── Festivals: an event admin ADDS one for their own event (§10; never a system-rule festival) ──
             evtOpenFestival() { const f = newFestival(); f.show = true; f.calendar_year = String(new Date().getFullYear()); this.evtFestival = f; },
             async evtSaveFestival() {
@@ -453,7 +547,7 @@
                     const v = f.pk ? await send("PATCH", `${API}/venues/${f.pk}`, body) : await send("POST", `${API}/venues`, body);
                     this.evtVenueForm = newVenue();
                     await this.evtLoadVenues();
-                    if (this.evtForm.show && !f.pk) this.evtForm.event_location_pk = v.event_location_pk;
+                    if (this.evtForm.show && !f.pk) { this.evtForm.venue_choice = "other"; this.evtForm.event_location_pk = v.event_location_pk; }
                 } catch (e) { f.error = e.message; } finally { f.saving = false; }
             },
             async evtRemoveVenue(v) {

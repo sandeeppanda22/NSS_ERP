@@ -99,6 +99,7 @@ from api.services.rbac_service import (
     require_person_in_scope as _require_person_in_scope,
     require_account_in_scope as _require_account_in_scope,
     load_composite_grants as _load_composite_grants,
+    SEAT_ONLY_ROLES,
 )
 from api.services import finance_contribution, local_mahila_service, org_reparent_service
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
@@ -2020,6 +2021,15 @@ def assign_role(
                 detail=f"Role not found: {body.role_code}",
             )
         role_master_pk, role_name, role_scope_level = role_row
+
+        # A role that only comes from a seat is never assigned by hand (owner 2026-12-17): the Treasurer seat of a Sakha's Governing
+        # Body, or the central Mahila Sangha's Treasurer / Secretary / President / Joint Secretary, gives it - seat the person instead.
+        if body.role_code in SEAT_ONLY_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"{role_name} comes with the office seat and cannot be assigned. Seat the person in the Governing Body "
+                       "(Governance > Assignments) and the role follows automatically.",
+            )
 
         # Every role has exactly one fixed scope_level of its own (SOL-ADMIN-004
         # §8.7 — e.g. NSS_ERP_ADMIN is always NSS-WIDE, NSS_ERP_SAKHA_ADMIN is

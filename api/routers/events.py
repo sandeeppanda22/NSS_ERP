@@ -74,6 +74,17 @@ def _venue(cur, venue_pk) -> None:
         raise ES.invalid("Venue not found.")
 
 
+def _venue_pk(cur, user: UserContext, venue_pk, venue_org_pk):
+    """The venue named by a create / edit: a venue from the list, or (§21) an organization's premises - own premises, another
+    Sakha, the standing ones - made into its venue row on first use. Never both."""
+    if venue_pk is not None and venue_org_pk is not None:
+        raise ES.invalid("Choose one venue: a place from the list or an organization's premises, not both.")
+    if venue_org_pk is not None:
+        return ES.premises_venue(cur, venue_org_pk, actor_pk=user.actor_pk)
+    _venue(cur, venue_pk)
+    return str(venue_pk) if venue_pk else None
+
+
 def _festival_date(cur, fcd_pk) -> None:
     if fcd_pk is None:
         return
@@ -232,7 +243,10 @@ def reference(user: UserContext = Depends(get_current_user), conn=Depends(get_co
             """
         )
         festival_dates = ES.rows(cur)
-        default_org = ES.default_organizer(cur, user) if user.has_permission("EVENT_MANAGE") else None
+        manage = user.has_permission("EVENT_MANAGE")
+        default_org = ES.default_organizer(cur, user) if manage else None
+        own = ES.own_organizers(cur, user) if manage else []
+        fixed = ES.fixed_venues(cur) if manage else []
     return S.EventReference(
         statuses=list(ES.STATUSES), registration_statuses=list(ES.REGISTRATION_STATUSES),
         participant_types=participant_types, programme_types=programme_types,
@@ -240,7 +254,7 @@ def reference(user: UserContext = Depends(get_current_user), conn=Depends(get_co
         max_event_days=ES.MAX_EVENT_DAYS, late_marking_days=ES.LATE_MARKING_DAYS,
         can_view=user.has_any_permission("EVENT_VIEW", "EVENT_MANAGE"), can_manage=user.has_permission("EVENT_MANAGE"),
         can_configure=user.has_permission("EVENT_CONFIGURE"),
-        default_organizer=default_org,
+        default_organizer=default_org, own_organizers=own, fixed_venues=fixed,
     )
 
 
@@ -294,18 +308,52 @@ def create_programme_type(body: S.ProgrammeTypeCreate, user: UserContext = Depen
         cur.execute("SELECT 1 FROM nss.programme_type WHERE programme_type_code = %s", (code,))
         if cur.fetchone():
             raise ES.conflict(f"A programme type {code} already exists.")
-        cur.execute(
-            """
-            INSERT INTO nss.programme_type (programme_type_code, programme_type_name, description, allowed_organizer_type_codes,
-                                            is_annual, default_festival_master_pk, created_by_sangha_sevi_pk)
-            VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING programme_type_pk
-            """,
-            (code, body.programme_type_name.strip(), (body.description or "").strip() or None, organizers, body.is_annual,
-             str(body.default_festival_master_pk) if body.default_festival_master_pk else None, user.actor_pk),
-        )
-        pk = cur.fetchone()[0]
-        _audit(cur, user, "CREATE", "programme_type", pk, f"Created programme type {code}")
+        _require_new_type_name(cur, body.programme_type_name)
+        pk = _insert_programme_type(cur, user, code, body.programme_type_name.strip(), (body.description or "").strip() or None,
+                                    organizers, body.is_annual, body.default_festival_master_pk)
         return _programme_type(cur, pk)
+
+
+@router.post("/programme-types/quick", response_model=S.ProgrammeTypeResponse, status_code=status.HTTP_201_CREATED)
+def quick_add_programme_type(body: S.ProgrammeTypeQuickAdd, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
+    """Owner 17-12-2026 (§21): a new type added from the event form's dropdown by anyone who can create events - the name only.
+    The code is made from the name, the organizer levels are the defaults; the list is NSS-wide, so everyone sees it next time.
+    Restricting a type's levels, the annual flag and the default festival stay on the Programme Types screen (EVENT_CONFIGURE)."""
+    name = body.programme_type_name.strip()
+    if not name:
+        raise ES.invalid("Type the programme type's name.")
+    with conn.cursor() as cur:
+        _require_new_type_name(cur, name)
+        cur.execute("SELECT programme_type_code FROM nss.programme_type")
+        code = ES.programme_type_code_from_name(name, {r[0] for r in cur.fetchall()})
+        pk = _insert_programme_type(cur, user, code, name, None, list(ES.DEFAULT_ORGANIZER_TYPES), False, None)
+        return _programme_type(cur, pk)
+
+
+def _require_new_type_name(cur, name: str) -> None:
+    """The same name twice is one type (§21; capitals ignored): say which one, and that a switched-off one is switched on instead."""
+    cur.execute("SELECT programme_type_name, status FROM nss.programme_type WHERE is_active = TRUE AND LOWER(BTRIM(programme_type_name)) = LOWER(BTRIM(%s))",
+                (name,))
+    row = cur.fetchone()
+    if row:
+        raise ES.conflict(f"The programme type {row[0]} is already in the list." if row[1] == "ACTIVE" else
+                          f"The programme type {row[0]} exists but is switched off; switch it on under Programme Types.")
+
+
+def _insert_programme_type(cur, user: UserContext, code: str, name: str, description, organizers: list[str], is_annual: bool,
+                           festival_pk) -> str:
+    """The one INSERT of a programme type (the Programme Types screen and the event form's quick add)."""
+    cur.execute(
+        """
+        INSERT INTO nss.programme_type (programme_type_code, programme_type_name, description, allowed_organizer_type_codes,
+                                        is_annual, default_festival_master_pk, created_by_sangha_sevi_pk)
+        VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING programme_type_pk
+        """,
+        (code, name, description, organizers, is_annual, str(festival_pk) if festival_pk else None, user.actor_pk),
+    )
+    pk = cur.fetchone()[0]
+    _audit(cur, user, "CREATE", "programme_type", pk, f"Created programme type {code}")
+    return pk
 
 
 @router.patch("/programme-types/{programme_type_pk}", response_model=S.ProgrammeTypeResponse)
@@ -342,10 +390,10 @@ def update_programme_type(programme_type_pk: UUID, body: S.ProgrammeTypeUpdate, 
 # ═══════════════════════════════════════════════════════════════════════
 
 _VENUE_SELECT = """
-    SELECT l.event_location_pk, l.location_id, l.location_name, l.address_text, l.district_pk, d.district_name,
-           l.pin_code, l.map_link, l.notes,
+    SELECT l.event_location_pk, l.location_id, l.location_name, """ + ES.VENUE_ADDRESS_SQL + """ AS address_text, l.district_pk,
+           d.district_name, l.pin_code, l.map_link, l.notes, l.organization_pk,
            (SELECT COUNT(*) FROM nss.event e WHERE e.event_location_pk = l.event_location_pk AND e.is_active = TRUE) AS event_count
-      FROM nss.event_location l LEFT JOIN nss.district d ON d.district_pk = l.district_pk
+      FROM nss.event_location l LEFT JOIN nss.district d ON d.district_pk = l.district_pk""" + ES.VENUE_ORG_JOINS_SQL + """
      WHERE l.is_active = TRUE
 """
 
@@ -358,14 +406,30 @@ def _venue_row(cur, pk) -> S.VenueResponse:
     return S.VenueResponse(**row)
 
 
+def _not_premises(venue: S.VenueResponse) -> None:
+    """§21: an organization's premises venue follows the organization (its name and address); it is not edited or removed here."""
+    if venue.organization_pk is not None:
+        raise ES.invalid("This venue is an organization's premises: its address is the organization's, and it is not edited or removed here.")
+
+
+@router.get("/venue-sakhas", response_model=list[S.VenueSakha])
+def venue_sakhas(q: str = Query("", max_length=100), user: UserContext = Depends(_MANAGE), conn=Depends(get_connection)):
+    """§21: the "another Sakha" venue search - every active Sakha with a premises address, NSS-wide (a venue is a place, not an authority)."""
+    with conn.cursor() as cur:
+        return [S.VenueSakha(**r) for r in ES.venue_sakhas(cur, q)]
+
+
 @router.get("/venues", response_model=list[S.VenueResponse])
-def list_venues(q: str | None = Query(None, max_length=100), user: UserContext = Depends(_VIEW), conn=Depends(get_connection)):
+def list_venues(q: str | None = Query(None, max_length=100),
+                include_premises: bool = Query(False, description="§21: also the organizations' premises venues (the list shows other places only)"),
+                user: UserContext = Depends(_VIEW), conn=Depends(get_connection)):
+    sql = _VENUE_SELECT + ("" if include_premises else " AND l.organization_pk IS NULL")
     with conn.cursor() as cur:
         if q and q.strip():
-            cur.execute(_VENUE_SELECT + " AND (l.location_name ILIKE %s OR l.location_id ILIKE %s) ORDER BY LOWER(l.location_name) LIMIT 200",
+            cur.execute(sql + " AND (l.location_name ILIKE %s OR l.location_id ILIKE %s) ORDER BY LOWER(l.location_name) LIMIT 200",
                         (f"%{q.strip()}%", f"{q.strip()}%"))
         else:
-            cur.execute(_VENUE_SELECT + " ORDER BY LOWER(l.location_name) LIMIT 500")
+            cur.execute(sql + " ORDER BY LOWER(l.location_name) LIMIT 500")
         return [S.VenueResponse(**r) for r in ES.rows(cur)]
 
 
@@ -391,7 +455,7 @@ def create_venue(body: S.VenueCreate, user: UserContext = Depends(_MANAGE), conn
 @router.patch("/venues/{event_location_pk}", response_model=S.VenueResponse)
 def update_venue(event_location_pk: UUID, body: S.VenueUpdate, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
     with conn.cursor() as cur:
-        _venue_row(cur, event_location_pk)
+        _not_premises(_venue_row(cur, event_location_pk))
         sets: dict = {}
         for field in ("location_name", "address_text", "notes"):
             if field in body.model_fields_set:
@@ -417,7 +481,7 @@ def update_venue(event_location_pk: UUID, body: S.VenueUpdate, user: UserContext
 def delete_venue(event_location_pk: UUID, user: UserContext = Depends(_MANAGE), conn=Depends(get_write_connection)):
     """Soft delete. A venue an event that has not finished still uses is kept (change the event's venue first)."""
     with conn.cursor() as cur:
-        _venue_row(cur, event_location_pk)
+        _not_premises(_venue_row(cur, event_location_pk))
         cur.execute(
             "SELECT event_id FROM nss.event WHERE is_active = TRUE AND status NOT IN ('COMPLETED', 'CANCELLED') AND "
             "(event_location_pk = %s OR event_pk IN (SELECT event_pk FROM nss.event_day WHERE event_location_pk = %s AND is_active = TRUE)) "
@@ -750,11 +814,12 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_MANAGE), conn
             organizer = found["organization_pk"]
         require_org_in_scope(cur, user, organizer, "organize events for this organization")
         ES.organizer_check(cur, organizer, pt)
+        ES.require_own_organizer(cur, user, organizer, pt)
         end = body.end_date or body.start_date
         ES.check_dates(body.start_date, end)
         if body.registration_closes_on and body.registration_closes_on > end:
             raise ES.invalid("Registration cannot close after the event ends.")
-        _venue(cur, body.event_location_pk)
+        venue_pk = _venue_pk(cur, user, body.event_location_pk, body.venue_organization_pk)
         _festival_date(cur, body.festival_calendar_date_pk)
         codes = sorted({c.strip().upper() for c in body.participant_type_codes if c.strip()})
         ES.participant_type_pks(cur, codes)
@@ -767,7 +832,7 @@ def create_event(body: S.EventCreate, user: UserContext = Depends(_MANAGE), conn
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING event_pk
             """,
             (event_id, str(pt["programme_type_pk"]), body.event_name.strip(), (body.description or "").strip() or None,
-             str(organizer), str(body.event_location_pk) if body.event_location_pk else None,
+             str(organizer), venue_pk,
              body.start_date, end, str(body.festival_calendar_date_pk) if body.festival_calendar_date_pk else None,
              body.registration_open, body.registration_closes_on, body.registration_needs_payment,
              body.planned_income, body.planned_spending, user.actor_pk),
@@ -824,6 +889,8 @@ def update_event(event_pk: UUID, body: S.EventUpdate, user: UserContext = Depend
             org = body.organizer_organization_pk or e["organizer_organization_pk"]
             require_org_in_scope(cur, user, org, "organize events for this organization")
             ES.organizer_check(cur, org, pt)
+            if "organizer_organization_pk" in given and str(org) != str(e["organizer_organization_pk"]):
+                ES.require_own_organizer(cur, user, org, pt)
             sets["programme_type_pk"] = str(pt["programme_type_pk"])
             sets["organizer_organization_pk"] = str(org)
         start, end = e["start_date"], e["end_date"]
@@ -841,11 +908,11 @@ def update_event(event_pk: UUID, body: S.EventUpdate, user: UserContext = Depend
             sets["event_name"] = body.event_name.strip()
         if "description" in given:
             sets["description"] = (body.description or "").strip() or None
-        if "event_location_pk" in given:
-            if body.event_location_pk is None and e["stored_status"] != "DRAFT":
+        if "event_location_pk" in given or "venue_organization_pk" in given:
+            venue_pk = _venue_pk(cur, user, body.event_location_pk, body.venue_organization_pk)
+            if venue_pk is None and e["stored_status"] != "DRAFT":
                 raise ES.invalid("A published event needs a venue.")
-            _venue(cur, body.event_location_pk)
-            sets["event_location_pk"] = str(body.event_location_pk) if body.event_location_pk else None
+            sets["event_location_pk"] = venue_pk
         if "festival_calendar_date_pk" in given:
             _festival_date(cur, body.festival_calendar_date_pk)
             sets["festival_calendar_date_pk"] = str(body.festival_calendar_date_pk) if body.festival_calendar_date_pk else None

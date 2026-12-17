@@ -225,6 +225,70 @@ class TestVenues:
         assert client.post(f"{E}/venues", json={"location_name": "X", "map_link": "http://x"}, headers=admin_h).status_code == 422
 
 
+class TestTheEventFormOwnerRules:
+    """Owner 17-12-2026 (SOL-MOD21-006 §21). Every row these tests make is rolled back with the module's savepoint."""
+
+    @pytest.fixture()
+    def with_premises(self, write_conn, register_org_pk, other_org_pk):
+        """Both test Sakhas get a premises address (rolled back with the module)."""
+        with write_conn.cursor() as cur:
+            cur.execute("UPDATE nss.organization SET address_line_1 = COALESCE(address_line_1, 'Test premises') "
+                        "WHERE organization_pk = ANY(%s::uuid[])", ([register_org_pk, other_org_pk],))
+        return register_org_pk, other_org_pk
+
+    def test_anyone_who_creates_events_adds_a_type_by_name(self, client, sakha_admin_h, plain_member_h):
+        name = f"Gita Path {uuid4().hex[:4]}"
+        t = _ok(client.post(f"{E}/programme-types/quick", json={"programme_type_name": name}, headers=sakha_admin_h), 201)
+        assert t["programme_type_name"] == name and t["programme_type_code"].startswith("GITA_PATH_") and t["status"] == "ACTIVE"
+        # NSS-wide: everyone sees it next time
+        assert name in {x["programme_type_name"] for x in _ok(client.get(f"{E}/programme-types", headers=plain_member_h))}
+        again = client.post(f"{E}/programme-types/quick", json={"programme_type_name": name.upper()}, headers=sakha_admin_h)
+        assert again.status_code == 409 and "already in the list" in again.text
+        assert client.post(f"{E}/programme-types/quick", json={"programme_type_name": "X"}, headers=plain_member_h).status_code == 403
+
+    def test_the_reference_gives_the_own_organizers_and_the_standing_venues(self, client, sakha_admin_h, register_org_pk):
+        ref = _ok(client.get(f"{E}/reference", headers=sakha_admin_h))
+        assert [o["organization_pk"] for o in ref["own_organizers"]] == [register_org_pk]
+        assert {v["location_name"] for v in ref["fixed_venues"]} == {"Satsikhya Mandira, Bhubaneswar", "Smruti Mandira, Puri"}
+        assert all(v["address"] for v in ref["fixed_venues"])                     # read from the organization
+
+    def test_own_premises_and_another_sakha_as_venue(self, client, sakha_admin_h, with_premises, today):
+        own, other = with_premises
+        e = _event(client, sakha_admin_h, own, today + timedelta(days=15), venue=False, venue_organization_pk=own)
+        assert e["location_organization_pk"] == own and e["location_address"]                 # the organization's address, read live
+        again = _event(client, sakha_admin_h, own, today + timedelta(days=16), venue=False, venue_organization_pk=own)
+        assert again["event_location_pk"] == e["event_location_pk"]               # one premises venue per organization
+        moved = _ok(client.patch(f"{E}/{e['event_pk']}", json={"venue_organization_pk": other}, headers=sakha_admin_h))
+        assert moved["location_organization_pk"] == other
+        found = _ok(client.get(f"{E}/venue-sakhas", params={"q": moved["location_name"][:4]}, headers=sakha_admin_h))
+        assert other in {s["organization_pk"] for s in found}
+        # the venue list shows other places only, and a premises venue is not edited there
+        assert e["event_location_pk"] not in {v["event_location_pk"] for v in _ok(client.get(f"{E}/venues", headers=sakha_admin_h))}
+        r = client.patch(f"{E}/venues/{e['event_location_pk']}", json={"location_name": "X"}, headers=sakha_admin_h)
+        assert r.status_code == 422 and "premises" in r.text
+
+    def test_one_venue_only(self, client, sakha_admin_h, with_premises, today):
+        own, _ = with_premises
+        body = {"programme_type_pk": _type_pk(client, sakha_admin_h), "event_name": "Both", "start_date": (today + timedelta(days=9)).isoformat(),
+                "event_location_pk": _venue(client, sakha_admin_h)["event_location_pk"], "venue_organization_pk": own}
+        r = client.post(E, json=body, headers=sakha_admin_h)
+        assert r.status_code == 422 and "not both" in r.text
+
+    def test_an_organization_without_premises_is_no_venue(self, client, sakha_admin_h, write_conn, register_org_pk, today):
+        with write_conn.cursor() as cur:
+            cur.execute("SELECT address_line_1 FROM nss.organization WHERE organization_pk = %s", (register_org_pk,))
+            before = cur.fetchone()[0]
+            cur.execute("UPDATE nss.organization SET address_line_1 = NULL WHERE organization_pk = %s", (register_org_pk,))
+        try:
+            body = {"programme_type_pk": _type_pk(client, sakha_admin_h), "event_name": "Nowhere",
+                    "start_date": (today + timedelta(days=9)).isoformat(), "venue_organization_pk": register_org_pk}
+            r = client.post(E, json=body, headers=sakha_admin_h)
+            assert r.status_code == 422 and "no premises address" in r.text
+        finally:
+            with write_conn.cursor() as cur:                          # put the Sakha's address back for the rest of the module
+                cur.execute("UPDATE nss.organization SET address_line_1 = %s WHERE organization_pk = %s", (before, register_org_pk))
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # Events: create, scope, lifecycle
 # ═══════════════════════════════════════════════════════════════════════

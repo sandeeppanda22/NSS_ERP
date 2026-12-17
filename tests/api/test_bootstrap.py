@@ -40,6 +40,13 @@ class TestRoles:
         assert isinstance(roles, list)
         assert len(roles) >= 8, f"Expected at least 8 frozen roles, got {len(roles)}"
 
+    def test_seat_only_roles_are_marked_not_assignable(self, client):
+        """Owner 2026-12-17: the Assign Role dropdown hides the roles that only come from a seat."""
+        from api.services.rbac_service import SEAT_ONLY_ROLES
+        roles = {r["role_code"]: r for r in client.get("/api/v1/bootstrap/roles").json()}
+        for code, role in roles.items():
+            assert role["assignable"] is (code not in SEAT_ONLY_ROLES), code
+
     def test_roles_have_required_fields(self, client):
         """Each role has the expected response fields."""
         response = client.get("/api/v1/bootstrap/roles")

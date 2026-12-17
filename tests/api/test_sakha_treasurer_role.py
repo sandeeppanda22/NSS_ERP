@@ -1,6 +1,6 @@
 """
 DB-free checks of the Sakha Treasurer finance role (owner 2026-11-20): the seated Treasurer of a Sakha's Governing Body is the finance
-administrator of that Sakha - record and configure, never approve by permission, and nothing outside finance.
+administrator of that Sakha - record and configure, never approve by permission; the seat also gives Sakha admin (owner 2026-12-17).
 """
 import re
 from pathlib import Path
@@ -14,8 +14,10 @@ PATCH = (ROOT / "database/seed/00_bootstrap/10_sakha_treasurer_role_patch.sql").
 def test_the_composite_rule_gives_the_treasurer_seat_the_finance_role_over_the_sakhas_own_organization():
     rules = rbac_service._COMPOSITE_GRANT_RULES_SQL
     assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['TREASURER'\],\s+'NSS_ERP_SAKHA_TREASURER',\s+'BODY_ORG'\)", rules)
-    # the existing President / Secretary rule for the same body is untouched
-    assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['PRESIDENT','SECRETARY'\],\s+'NSS_ERP_SAKHA_ADMIN',\s+'BODY_ORG'\)", rules)
+    # owner 2026-12-17: the Treasurer is also the Sakha's admin, with the President and Secretary
+    assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['PRESIDENT','SECRETARY','TREASURER'\],\s+'NSS_ERP_SAKHA_ADMIN',\s+'BODY_ORG'\)", rules)
+    # ...but never the Finance admin role, which stays with the President and Secretary
+    assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['PRESIDENT','SECRETARY'\],\s+'NSS_ERP_SAKHA_FINANCE_ADMIN',\s+'BODY_ORG'\)", rules)
 
 
 def test_the_role_carries_view_manage_and_configure_but_never_approve():
@@ -59,3 +61,16 @@ def test_the_dashboard_offers_the_treasurer_a_finance_entry():
     js = (ROOT / "frontend/assets/js/dashboard.js").read_text(encoding="utf-8")
     block = js[js.index("NSS_ERP_SAKHA_TREASURER: {"):]
     assert 'adminUrl: "/admin#finOverview"' in block.split("},", 1)[0]
+
+
+def test_every_bodys_treasurer_gets_that_bodys_admin_role():
+    """Owner 2026-12-17: the Treasurer of every body that has one holds the body's admin role, like its President and Secretary."""
+    rules = rbac_service._COMPOSITE_GRANT_RULES_SQL
+    for body, role in (('SAKHA_GOVERNING_BODY', 'NSS_ERP_SAKHA_ADMIN'), ('ANCHALIKA_GOVERNING_BODY', 'NSS_ERP_ANCHALIKA_ADMIN'),
+                       ('ZILLA_GOVERNING_BODY', 'NSS_ERP_ZILLA_ADMIN'), ('PATHA_CHAKRA_GOVERNING_BODY', 'NSS_ERP_PATHA_CHAKRA_ADMIN'),
+                       ('SEVAK_SANGHA_EXECUTIVE', 'NSS_ERP_SAKHA_ADMIN'), ('MAHILA_PARICHALANA_MANDALI', 'NSS_ERP_SAKHA_ADMIN'),
+                       ('MAHILA_PARICHALANA_MANDALI', 'NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN')):
+        rows = re.findall(r"\('" + body + r"',\s+\w+,\s+ARRAY\[([^\]]*)\],\s+'" + role + r"'", rules)
+        assert rows and all("'TREASURER'" in r for r in rows), (body, role)
+    # the Kendra GB rule stays 'every member'
+    assert re.search(r"\('KENDRA_GOVERNING_BODY',\s+NULL,\s+NULL::text\[\],\s+'NSS_ERP_KENDRA_ADMIN'", rules)

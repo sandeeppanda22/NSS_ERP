@@ -46,7 +46,7 @@ VALUES
      'ORGANIZATIONAL',
      'KENDRA_MAHILA_SANGHA',
      'Sets up financial scopes and funds of the Mahila Sangha, and views, records and configures its finance. Held by seat by the Mahila Governing '
-     'Body''s Treasurer and Secretary; also given by assignment.',
+     'Body''s Treasurer and Secretary; never assigned by hand.',
      15),
     ('NSS_ERP_MAHILA_FINANCE_VIEWER',
      'Mahila Sangha Finance Viewer',

@@ -24,6 +24,8 @@ class RoleResponse(BaseModel):
     description: str | None
     display_order: int
     is_active: bool
+    # False for a role that only comes from a seat (rbac_service.SEAT_ONLY_ROLES): Assign Role refuses it, the dropdown hides it.
+    assignable: bool = True
 
 
 class PermissionResponse(BaseModel):

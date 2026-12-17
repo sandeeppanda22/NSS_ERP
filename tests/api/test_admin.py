@@ -2779,3 +2779,34 @@ class TestLocalSakhaNumberUniqueness:
 
 
 
+
+
+
+# ── Seat-only roles (owner 2026-12-17) ────────────────────────────────
+
+class TestSeatOnlyRolesAreNeverAssigned:
+    """The Sakha Treasurer's and the central Mahila Sangha's finance roles come only from the office seat (rbac_service.SEAT_ONLY_ROLES):
+    Assign Role refuses them, whatever the scope."""
+
+    @pytest.fixture(scope="class")
+    def other_account_pk(self, write_conn, admin_user):
+        cur = write_conn.cursor()
+        cur.execute("SELECT user_account_pk FROM nss.user_account WHERE is_active = TRUE AND user_account_pk <> %s ORDER BY created_at LIMIT 1",
+                    (str(admin_user["user_account_pk"]),))
+        row = cur.fetchone()
+        if row is None:
+            pytest.skip("No second active user account in this database.")
+        return str(row[0])
+
+    @pytest.mark.parametrize("role_code,scope_level", [
+        ("NSS_ERP_SAKHA_TREASURER", "SAKHA"),
+        ("NSS_ERP_MAHILA_FINANCE_ADMIN", "KENDRA_MAHILA_SANGHA"),
+        ("NSS_ERP_MAHILA_FINANCE_VIEWER", "KENDRA_MAHILA_SANGHA"),
+    ])
+    def test_refused_with_a_plain_message(self, client, admin_headers, other_account_pk, two_sakhas, role_code, scope_level):
+        body = {"role_code": role_code, "scope_level": scope_level}
+        if scope_level == "SAKHA":
+            body["organization_pk"] = two_sakhas[0]
+        r = client.post(f"/api/v1/admin/users/{other_account_pk}/roles", headers=admin_headers, json=body)
+        assert r.status_code == 422, r.text
+        assert "comes with the office seat" in r.json()["detail"]

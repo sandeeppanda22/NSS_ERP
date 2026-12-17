@@ -83,6 +83,14 @@ const NULL_ORG_SCOPE_ORG_TYPE = {
 // Finance tabs (finance.js): the hash / landing names the entry guard in init() recognises.
 const FINANCE_TABS = ["finOverview", "finStructure", "finFunds", "finBudget", "finAudit", "finRules", "finSinking", "finTransactions", "finTransfers", "finSetup", "finCollections"];
 
+// The groups of the Assign Role dropdown, in the order shown (assignableRoleGroups below sorts each role into one).
+const ROLE_GROUPS = [
+    { key: "ADMIN", label: "Administrators" },
+    { key: "FINANCE", label: "Finance" },
+    { key: "SYSTEM", label: "System-wide" },
+    { key: "OTHER", label: "Other" },
+];
+
 // The title in the top banner for every admin-console tab (one list: it used to be written out twice in admin.html, and eighteen tabs were in neither).
 // orgDashboard is named after the organization on screen (currentTabLabel below); a tab missing here falls back to "Administration".
 const ADMIN_TAB_LABELS = {
@@ -1665,10 +1673,24 @@ function adminApp() {
         get assignableRoles() {
             const heldCodes = new Set(this.roleTargetActiveRoles.map(r => r.role_code));
             return this.availableRoles.filter(role => {
+                // A seat-only role (the Sakha Treasurer's, the central Mahila Sangha's finance roles) comes with the office seat and is never
+                // assigned by hand (owner 2026-12-17; the server says so in GET /bootstrap/roles `assignable` and refuses it too).
+                if (role.assignable === false) return false;
                 if (!heldCodes.has(role.role_code)) return true;
                 if (!this._scopeNeedsOrg(role.scope_level)) return false;
                 return this._orgsForScope(role.scope_level, role.role_code).length > 0;
             });
+        },
+
+        // The Assign Role dropdown, grouped by the kind of role (owner 2026-12-17): administrators, finance roles, system-wide roles, other.
+        // Each group keeps the server's display order; an empty group is not shown.
+        get assignableRoleGroups() {
+            const kind = role => role.role_class === "SYSTEM" ? "SYSTEM"
+                : /FINANCE|TREASURER/.test(role.role_code) ? "FINANCE"
+                : /_ADMIN$/.test(role.role_code) ? "ADMIN" : "OTHER";
+            return ROLE_GROUPS
+                .map(g => ({ ...g, roles: this.assignableRoles.filter(r => kind(r) === g.key) }))
+                .filter(g => g.roles.length);
         },
 
         // Sakha-level role: suggest the target member's own Sakha, if it is

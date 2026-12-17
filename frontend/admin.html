@@ -11861,35 +11861,69 @@
                                                 <template x-for="t in evtProgrammeTypes" :key="t.programme_type_pk">
                                                     <option :value="t.programme_type_pk" x-text="t.programme_type_name"></option>
                                                 </template>
+                                                <option :value="evtAddTypeValue">+ Add a new type…</option>
                                             </select>
                                         </div>
                                         <div class="form-group">
                                             <label class="form-label">Event name</label>
                                             <input type="text" class="form-input" x-model="evtForm.event_name" maxlength="200">
+                                            <p class="form-hint">Starts as the programme type's name; change it as you like.</p>
                                         </div>
-                                        <div class="form-group typeahead-wrap">
-                                            <label class="form-label">Organizer</label>
-                                            <input type="text" class="form-input" x-model="evtForm.organizer.query" @input="corrOnOrgQueryInput(evtForm.organizer)"
-                                                   :disabled="!evtForm.draft" placeholder="Search an organization…" autocomplete="off">
-                                            <div class="typeahead-menu" x-show="evtForm.organizer.results.length > 0">
-                                                <template x-for="org in evtForm.organizer.results" :key="org.organization_pk">
-                                                    <div class="typeahead-item" @click="corrSelectOrg(evtForm.organizer, org)">
-                                                        <span x-text="org.organization_name"></span>
-                                                        <span class="meta" x-text="org.type_name || org.type_code"></span>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                            <p class="form-hint">Your own organization is chosen for you; change it if another organizes the event.</p>
-                                        </div>
+                                        <!-- §21: the organizer is your own organization - fixed; a choice only among your own -->
                                         <div class="form-group">
+                                            <label class="form-label">Organizer</label>
+                                            <template x-if="evtForm.mode === 'create' && evtOwnOrganizers.length > 1">
+                                                <select class="nss-select" x-model="evtForm.organizer_pk" @change="evtOrganizerPicked()">
+                                                    <template x-for="o in evtOwnOrganizers" :key="o.organization_pk">
+                                                        <option :value="o.organization_pk" :selected="o.organization_pk === evtForm.organizer_pk" x-text="o.organization_name"></option>
+                                                    </template>
+                                                </select>
+                                            </template>
+                                            <template x-if="!(evtForm.mode === 'create' && evtOwnOrganizers.length > 1)">
+                                                <div class="form-input" style="background:#f8fafc;" x-text="evtForm.organizer_name || 'None'"></div>
+                                            </template>
+                                            <p class="form-hint">Your own organization organizes the event.</p>
+                                        </div>
+                                        <!-- §21: a standing venue, the organizer's own premises, another Sakha, or another place -->
+                                        <div class="form-group typeahead-wrap">
                                             <label class="form-label">Venue</label>
-                                            <select class="nss-select" x-model="evtForm.event_location_pk">
-                                                <option value="">Not set</option>
-                                                <template x-for="v in evtVenues" :key="v.event_location_pk">
-                                                    <option :value="v.event_location_pk" x-text="v.location_name"></option>
+                                            <select class="nss-select" x-model="evtForm.venue_choice" @change="evtVenueChoiceChanged()">
+                                                <option value="">Not set yet</option>
+                                                <template x-for="v in evtFixedVenues" :key="v.event_location_pk">
+                                                    <option :value="v.event_location_pk" :selected="v.event_location_pk === evtForm.venue_choice" x-text="v.location_name"></option>
                                                 </template>
+                                                <template x-if="evtOwnPremises">
+                                                    <option value="own" :selected="evtForm.venue_choice === 'own'" x-text="'Own premises (' + evtOwnPremises.organization_name + ')'"></option>
+                                                </template>
+                                                <option value="sakha">Another Sakha…</option>
+                                                <option value="other">Another place…</option>
                                             </select>
-                                            <a class="link-action" style="font-size:0.78rem;" @click="evtOpenVenue(null)">+ New venue</a>
+                                            <template x-if="evtForm.venue_choice === 'sakha'">
+                                                <div style="margin-top:0.4rem; position:relative;">
+                                                    <input type="text" class="form-input" x-model="evtForm.venue_sakha.query" @input="evtSakhaVenueInput()"
+                                                           placeholder="Type a Sakha's name…" autocomplete="off">
+                                                    <div class="typeahead-menu" x-show="evtForm.venue_sakha.results.length > 0">
+                                                        <template x-for="org in evtForm.venue_sakha.results" :key="org.organization_pk">
+                                                            <div class="typeahead-item" @click="evtSakhaVenuePick(org)">
+                                                                <span x-text="org.organization_name"></span>
+                                                                <span class="meta" x-text="org.address || ''"></span>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <template x-if="evtForm.venue_choice === 'other'">
+                                                <div style="margin-top:0.4rem;">
+                                                    <select class="nss-select" x-model="evtForm.event_location_pk">
+                                                        <option value="">Choose a place…</option>
+                                                        <template x-for="v in evtVenues" :key="v.event_location_pk">
+                                                            <option :value="v.event_location_pk" :selected="v.event_location_pk === evtForm.event_location_pk" x-text="v.location_name"></option>
+                                                        </template>
+                                                    </select>
+                                                    <a class="link-action" style="font-size:0.78rem;" @click="evtOpenVenue(null)">+ New venue</a>
+                                                </div>
+                                            </template>
+                                            <p class="form-hint" x-show="evtVenueAddress" x-text="evtVenueAddress"></p>
                                         </div>
                                         <div class="form-group">
                                             <label class="form-label">Festival (optional)</label>
@@ -11952,7 +11986,7 @@
                                     </div>
                                     <div class="alert-msg alert-error" x-show="evtForm.error" x-text="evtForm.error" style="margin-top:0.5rem;"></div>
                                     <div style="display:flex; gap:0.6rem; margin-top:0.75rem;">
-                                        <button class="btn-action primary" :disabled="evtForm.saving || !evtForm.programme_type_pk || !evtForm.event_name.trim() || !evtForm.start_date"
+                                        <button class="btn-action primary" :disabled="evtForm.saving || !evtForm.programme_type_pk || !evtForm.event_name.trim() || !evtForm.start_date || !evtForm.organizer_pk || evtVenueMissing"
                                                 @click="evtSubmitForm()" x-text="evtForm.saving ? 'Saving…' : (evtForm.mode === 'create' ? 'Create draft' : 'Save')"></button>
                                         <button class="btn-action" @click="evtCancelForm()">Cancel</button>
                                     </div>
@@ -11960,11 +11994,12 @@
                             </div>
                         </template>
 
-                        <!-- Add a festival date (shared by the form) -->
+                        <!-- Add a festival date (shared by the form) - a popup in the middle of the screen (owner 17-12-2026) -->
                         <template x-if="evtFestival.show">
-                            <div class="data-card">
-                                <div class="data-card-header"><h2 class="data-card-title">Add a festival date</h2></div>
-                                <div style="padding: 0.75rem 1.25rem;">
+                            <div class="modal-overlay" @click.self="evtFestival.show = false" @keydown.escape.window="evtFestival.show = false">
+                                <div class="modal-card" style="max-width:560px;">
+                                    <div class="modal-card-header"><h3>Add a festival date</h3></div>
+                                    <div class="modal-card-body">
                                     <div class="form-grid-2">
                                         <div class="form-group">
                                             <label class="form-label">Festival</label>
@@ -11988,10 +12023,32 @@
                                     </div>
                                     <p class="form-hint">The festivals the system's own rules use (such as Dola Purnima) are kept by the Administrator, not here.</p>
                                     <div class="alert-msg alert-error" x-show="evtFestival.error" x-text="evtFestival.error"></div>
-                                    <div style="display:flex; gap:0.6rem; margin-top:0.5rem;">
+                                    </div>
+                                    <div class="modal-card-footer">
+                                        <button class="btn-action" @click="evtFestival.show = false">Cancel</button>
                                         <button class="btn-action primary" :disabled="evtFestival.saving || !evtFestival.observed_date || (!evtFestival.festival_master_pk && !evtFestival.festival_name.trim())"
                                                 @click="evtSaveFestival()" x-text="evtFestival.saving ? 'Saving…' : 'Add'"></button>
-                                        <button class="btn-action" @click="evtFestival.show = false">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- A new programme type from the form's dropdown (§21): the name only; everyone NSS-wide sees it next time -->
+                        <template x-if="evtTypeAdd.show">
+                            <div class="modal-overlay" @click.self="evtTypeAdd.show = false" @keydown.escape.window="evtTypeAdd.show = false">
+                                <div class="modal-card">
+                                    <div class="modal-card-header"><h3>Add a programme type</h3><p>It joins the list for everyone in NSS.</p></div>
+                                    <div class="modal-card-body">
+                                        <div class="form-group">
+                                            <label class="form-label">Name</label>
+                                            <input type="text" class="form-input" x-model="evtTypeAdd.name" maxlength="150" @keydown.enter="evtTypeAdd.name.trim() && evtSaveTypeAdd()">
+                                        </div>
+                                        <div class="alert-msg alert-error" x-show="evtTypeAdd.error" x-text="evtTypeAdd.error"></div>
+                                    </div>
+                                    <div class="modal-card-footer">
+                                        <button class="btn-action" @click="evtTypeAdd.show = false">Cancel</button>
+                                        <button class="btn-action primary" :disabled="evtTypeAdd.saving || !evtTypeAdd.name.trim()" @click="evtSaveTypeAdd()"
+                                                x-text="evtTypeAdd.saving ? 'Adding…' : 'Add'"></button>
                                     </div>
                                 </div>
                             </div>
@@ -12512,10 +12569,12 @@
 
                     <!-- ═══ VIEW: Event venues (EVENT_VIEW; writes EVENT_MANAGE) ═══ -->
                     <div x-show="(activeTab === 'evtVenues' || (activeTab === 'evtEvents' && evtVenueForm.show)) && canViewEvents" x-cloak>
+                        <!-- New / edit venue - a popup in the middle of the screen (owner 17-12-2026) -->
                         <template x-if="evtVenueForm.show">
-                            <div class="data-card">
-                                <div class="data-card-header"><h2 class="data-card-title" x-text="evtVenueForm.pk ? 'Edit venue' : 'New venue'"></h2></div>
-                                <div style="padding: 0.75rem 1.25rem;">
+                            <div class="modal-overlay" @click.self="evtVenueForm.show = false" @keydown.escape.window="evtVenueForm.show = false">
+                                <div class="modal-card" style="max-width:560px;">
+                                <div class="modal-card-header"><h3 x-text="evtVenueForm.pk ? 'Edit venue' : 'New venue'"></h3></div>
+                                <div class="modal-card-body">
                                     <div class="form-grid-2">
                                         <div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" x-model="evtVenueForm.location_name" maxlength="200"></div>
                                         <div class="form-group"><label class="form-label">PIN code (optional)</label><input type="text" class="form-input" x-model="evtVenueForm.pin_code" maxlength="6" inputmode="numeric"></div>
@@ -12524,10 +12583,11 @@
                                     </div>
                                     <div class="form-group"><label class="form-label">Notes (optional)</label><textarea class="form-input" rows="2" x-model="evtVenueForm.notes"></textarea></div>
                                     <div class="alert-msg alert-error" x-show="evtVenueForm.error" x-text="evtVenueForm.error"></div>
-                                    <div style="display:flex; gap:0.6rem;">
-                                        <button class="btn-action primary" :disabled="evtVenueForm.saving || !evtVenueForm.location_name.trim()" @click="evtSaveVenue()" x-text="evtVenueForm.saving ? 'Saving…' : 'Save venue'"></button>
-                                        <button class="btn-action" @click="evtVenueForm.show = false">Cancel</button>
-                                    </div>
+                                </div>
+                                <div class="modal-card-footer">
+                                    <button class="btn-action" @click="evtVenueForm.show = false">Cancel</button>
+                                    <button class="btn-action primary" :disabled="evtVenueForm.saving || !evtVenueForm.location_name.trim()" @click="evtSaveVenue()" x-text="evtVenueForm.saving ? 'Saving…' : 'Save venue'"></button>
+                                </div>
                                 </div>
                             </div>
                         </template>
@@ -14507,8 +14567,12 @@
                         <label class="form-label">Role</label>
                         <select class="nss-select" x-model="roleForm.role_code" @change="onRoleFormRoleChange()">
                             <option value="">Select a role...</option>
-                            <template x-for="role in assignableRoles" :key="role.role_code">
-                                <option :value="role.role_code" x-text="role.role_name"></option>
+                            <template x-for="group in assignableRoleGroups" :key="group.key">
+                                <optgroup :label="group.label">
+                                    <template x-for="role in group.roles" :key="role.role_code">
+                                        <option :value="role.role_code" x-text="role.role_name"></option>
+                                    </template>
+                                </optgroup>
                             </template>
                         </select>
                     </div>

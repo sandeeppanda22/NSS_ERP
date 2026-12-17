@@ -222,7 +222,7 @@ def test_the_finance_offices_hold_the_finance_roles_by_seat():
     assert re.search(r"\('KENDRA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['TREASURER','SECRETARY','ASSISTANT_SECRETARY'\],\s+'NSS_ERP_KENDRA_FINANCE_ADMIN',\s+'NULL'\)", rules)
     assert "PRESIDENT" not in re.search(r"\('KENDRA_GOVERNING_BODY',[^)]*?'NSS_ERP_KENDRA_FINANCE_ADMIN'", rules, re.S).group(0)
     assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['TREASURER'\],\s+'NSS_ERP_SAKHA_TREASURER',\s+'BODY_ORG'\)", rules)       # unchanged
-    assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['PRESIDENT','SECRETARY'\],\s+'NSS_ERP_SAKHA_ADMIN',\s+'BODY_ORG'\)", rules)  # their admin role stays, without finance
+    assert re.search(r"\('SAKHA_GOVERNING_BODY',\s+NULL,\s+ARRAY\['PRESIDENT','SECRETARY','TREASURER'\],\s+'NSS_ERP_SAKHA_ADMIN',\s+'BODY_ORG'\)", rules)  # their admin role stays, without finance (+ the Treasurer, owner 2026-12-17)
     for role in ("NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_KENDRA_FINANCE_ADMIN"):
         assert f"'{role}'" in PATCH                                                  # the roles the rules grant are the ones the patch creates
 

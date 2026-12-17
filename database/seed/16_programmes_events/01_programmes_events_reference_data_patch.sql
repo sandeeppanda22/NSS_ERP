@@ -79,3 +79,24 @@ SELECT v.code, v.name, v.description, o.codes, v.is_annual
   ) AS v (code, name, description, is_annual)
  CROSS JOIN organizers o
 ON CONFLICT (programme_type_code) DO NOTHING;
+
+-- The two standing venues (owner 17-12-2026, SOL-MOD21-006 §21): the premises of the Kendra (Satsikhya Mandira, Bhubaneswar) and of
+-- Smruti Mandira, Puri. Each is an event_location row naming its organization; the address is read from the organization.
+-- Idempotent: an organization that already has an active premises venue is skipped; the VEN numbers come from the same counter
+-- next_id() uses, bumped once for the rows added.
+WITH wanted AS (
+    SELECT o.organization_pk, v.label, ROW_NUMBER() OVER (ORDER BY v.ord) AS rn
+      FROM (VALUES ('KENDRA', 'Satsikhya Mandira, Bhubaneswar', 1), ('SMRUTI_MANDIRA', 'Smruti Mandira, Puri', 2)) AS v (type_code, label, ord)
+      JOIN nss.master_data md ON md.value_code = v.type_code
+      JOIN nss.master_category mc ON mc.master_category_pk = md.master_category_pk AND mc.category_code = 'ORGANIZATION_TYPE'
+      JOIN nss.organization o ON o.organization_type_master_data_pk = md.master_data_pk AND o.is_active = TRUE
+     WHERE NOT EXISTS (SELECT 1 FROM nss.event_location l WHERE l.organization_pk = o.organization_pk AND l.is_active = TRUE)
+),
+bumped AS (
+    UPDATE nss.id_sequence_master SET current_value = current_value + (SELECT COUNT(*) FROM wanted), updated_at = NOW()
+     WHERE sequence_code = 'EVENT_LOCATION' AND EXISTS (SELECT 1 FROM wanted)
+    RETURNING prefix, current_value
+)
+INSERT INTO nss.event_location (location_id, location_name, organization_pk)
+SELECT b.prefix || (b.current_value - (SELECT COUNT(*) FROM wanted) + w.rn), w.label, w.organization_pk
+  FROM wanted w CROSS JOIN bumped b;

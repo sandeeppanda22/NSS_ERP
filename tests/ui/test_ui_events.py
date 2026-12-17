@@ -211,11 +211,13 @@ class TestTheRulesShownAreTheServers:
         assert 'const LEVELS = ["KENDRA", ...NSS.SAKHA_LIKE_ORG_TYPES, "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA"];' in EVT_ADMIN
         assert ES.DEFAULT_ORGANIZER_TYPES[0] == "KENDRA" and ES.DEFAULT_ORGANIZER_TYPES[-4:] == ("ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "MAHILA_SANGHA")
         assert "ADVISORY_BOARD" not in re.search(r"const LEVEL_LABELS = \{.*?\};", EVT_ADMIN, re.S).group(0)
-        assert 'filter((c) => c !== "ADVISORY_BOARD")' in EVT_ADMIN
+        # §21: the organizer is one of the caller's own organizations (the server never lists the Advisory Board), as the type allows
+        assert "own.filter((o) => t.allowed_organizer_type_codes.includes(o.type_code))" in EVT_ADMIN
+        assert ES.ADVISORY_BOARD_TYPE == "ADVISORY_BOARD" and "r[\"type_code\"] != ADVISORY_BOARD_TYPE" in (FE.parent / "api/services/event_service.py").read_text(encoding="utf-8")
 
     def test_a_new_event_starts_with_the_creators_own_organization(self):
         body = _between(EVT_ADMIN, "evtOpenCreate() {", "evtOpenEdit()")
-        assert "this.evtRef.default_organizer" in body and "f.organizer.selected = {" in body
+        assert "this.evtRef.default_organizer" in body and "f.organizer_pk = def.organization_pk" in body
 
     def test_buttons_follow_the_servers_flags(self):
         panel = _admin_events()
@@ -357,3 +359,80 @@ class TestUnderNode:
                 NSS.eventStatusBadgeClass("NOPE")]));
         """)
         assert out == ["1 Dec 2026 – 3 Dec 2026", "1 Dec 2026", "", "Published", "Waiting for payment", "badge-muted"]
+
+
+class TestTheEventFormOwnerRules:
+    """Owner 17-12-2026 (SOL-MOD21-006 §21): a new programme type from the dropdown, the event name from the type, the organizer
+    fixed to the creator's own organization, and the venue chosen among the standing venues, own premises, another Sakha or another
+    place; the festival-date, new-venue and new-type forms are popups in the middle of the screen."""
+
+    def _form(self) -> str:
+        return _between(_admin_events(), "<!-- Create / edit form -->", "<!-- Events list -->")
+
+    def test_the_dropdown_offers_a_new_type_and_the_popup_posts_the_name_only(self):
+        form = self._form()
+        assert '<option :value="evtAddTypeValue">+ Add a new type…</option>' in form
+        assert '<template x-if="evtTypeAdd.show">' in form and 'x-model="evtTypeAdd.name"' in form
+        assert "`${API}/programme-types/quick`, { programme_type_name: a.name.trim() }" in EVT_ADMIN
+
+    def test_the_organizer_is_never_searched(self):
+        form = self._form()
+        assert "corrOnOrgQueryInput(evtForm.organizer)" not in form and "Search an organization" not in form
+        assert 'x-for="o in evtOwnOrganizers"' in form                 # a pick only among the caller's own organizations
+        assert 'x-text="evtForm.organizer_name || \'None\'"' in form
+
+    def test_the_venue_choices(self):
+        form = self._form()
+        assert 'x-for="v in evtFixedVenues"' in form and '<template x-if="evtOwnPremises">' in form
+        assert '<option value="sakha">Another Sakha…</option>' in form and '<option value="other">Another place…</option>' in form
+        assert "`${API}/venue-sakhas?q=" in EVT_ADMIN and 'x-text="evtVenueAddress"' in form
+        assert "!evtForm.organizer_pk || evtVenueMissing" in form
+
+    def test_the_three_small_forms_are_centred_popups(self):
+        events, venues = _admin_events(), _admin_venues()
+        for block, flag in ((events, "evtFestival.show"), (events, "evtTypeAdd.show"), (venues, "evtVenueForm.show")):
+            part = block[block.index(f'<template x-if="{flag}">'):][:400]
+            assert '<div class="modal-overlay"' in part and "modal-card" in part, flag
+        assert "evtTypeAdd.show" in _between(EVT_ADMIN, "evtLiveBusy() {", "},")
+
+    def test_the_reference_carries_what_the_form_reads(self):
+        from api.schemas.events import EventReference, FixedVenue, OwnOrganizer
+        assert {"own_organizers", "fixed_venues"} <= set(EventReference.model_fields)
+        assert {"organization_pk", "organization_name", "type_code", "address", "has_premises"} <= set(OwnOrganizer.model_fields)
+        assert {"event_location_pk", "location_name", "address", "organization_pk"} <= set(FixedVenue.model_fields)
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_the_name_follows_the_type_until_it_is_typed_and_the_venue_body(self):
+        script = f"""
+        const window = {{}}; const NSS = {{ SAKHA_LIKE_ORG_TYPES: ["SAKHA_SANGHA", "SAKHA_ASANA"], codeLabel: (c) => c }};
+        {EVT_ADMIN}
+        const t = window.NSSEventsAdmin.install({{ currentUser: {{ permissions: ["EVENT_MANAGE"] }} }});
+        t.evtRef = {{ programme_types: [
+            {{ programme_type_pk: "p1", programme_type_name: "Gita Path", status: "ACTIVE", allowed_organizer_type_codes: ["SAKHA_SANGHA"] }},
+            {{ programme_type_pk: "p2", programme_type_name: "UPBS", status: "ACTIVE", allowed_organizer_type_codes: ["KENDRA", "SAKHA_SANGHA"] }}],
+          festival_dates: [], own_organizers: [{{ organization_pk: "s1", organization_name: "Ekamra", type_code: "SAKHA_SANGHA", has_premises: true, address: "Unit 4" }}],
+          fixed_venues: [{{ event_location_pk: "v-k", location_name: "Satsikhya Mandira, Bhubaneswar", organization_pk: "k", address: "A/4" }}],
+          default_organizer: {{ organization_pk: "s1", organization_name: "Ekamra" }} }};
+        t.evtLoadSubScopes = () => null; t.evtEnsureVenues = () => null;
+        t.evtOpenCreate();
+        const out = {{ organizer: t.evtForm.organizer_name }};
+        t.evtForm.programme_type_pk = "p1"; t.evtFormTypeChanged(); out.first = t.evtForm.event_name;
+        t.evtForm.programme_type_pk = "p2"; t.evtFormTypeChanged(); out.second = t.evtForm.event_name;
+        t.evtForm.event_name = "UPBS at Ekamra"; t.evtForm.programme_type_pk = "p1"; t.evtFormTypeChanged(); out.typed = t.evtForm.event_name;
+        t.evtForm.programme_type_pk = "__add__"; t.evtFormTypeChanged(); out.addKeepsType = t.evtForm.programme_type_pk; out.popup = t.evtTypeAdd.show;
+        out.ownOffered = !!t.evtOwnPremises;
+        t.evtForm.venue_choice = "own"; out.own = t.evtVenueBody(); out.ownAddress = t.evtVenueAddress;
+        t.evtForm.venue_choice = "v-k"; out.fixed = t.evtVenueBody(); out.fixedAddress = t.evtVenueAddress;
+        t.evtForm.venue_choice = "sakha"; out.sakhaMissing = t.evtVenueMissing;
+        t.evtSakhaVenuePick({{ organization_pk: "s2", organization_name: "Puri Sakha", address: "Puri" }}); out.sakha = t.evtVenueBody(); out.sakhaMissingAfter = t.evtVenueMissing;
+        console.log(JSON.stringify(out));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert out["organizer"] == "Ekamra"
+        assert out["first"] == "Gita Path" and out["second"] == "UPBS" and out["typed"] == "UPBS at Ekamra"
+        assert out["addKeepsType"] == "p1" and out["popup"] is True
+        assert out["ownOffered"] is True and out["own"] == {"event_location_pk": None, "venue_organization_pk": "s1"} and out["ownAddress"] == "Unit 4"
+        assert out["fixed"] == {"event_location_pk": "v-k"} and out["fixedAddress"] == "A/4"
+        assert out["sakhaMissing"] is True and out["sakha"] == {"event_location_pk": None, "venue_organization_pk": "s2"} and out["sakhaMissingAfter"] is False

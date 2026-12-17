@@ -28,7 +28,7 @@ VALUES
      'ORGANIZATIONAL',
      'SAKHA',
      'Finance recorder of a Sakha: held automatically by the seated (or acting) Treasurer of the Sakha''s Governing Body. Views and records '
-     'the Sakha''s finance; configuration is the Sakha admin''s and approvals stay with the Treasurer and President seats. Carries no other access.',
+     'the Sakha''s finance; configuration is the Sakha admin''s and approvals stay with the Treasurer and President seats. The seat also gives the Sakha Administrator role (owner 2026-12-17).',
      12)
 ON CONFLICT (role_code) DO NOTHING;
 

@@ -365,6 +365,9 @@ def load_user_context(conn, user_account_pk: UUID) -> UserContext | None:
 # The central MAHILA Parichalana Mandali (owner 2026-12-09, Mahila Bye-Law 6(viii), 6(vi)(1), 7(ii)): its TREASURER and SECRETARY, who keep the accounts and operate
 # the funds jointly, hold NSS_ERP_MAHILA_FINANCE_ADMIN; its PRESIDENT and JOINT_SECRETARY the view-only NSS_ERP_MAHILA_FINANCE_VIEWER. Only the central body
 # (requires_org_null TRUE): a local per-Sakha Mahila body gets no finance role.
+# Owner 2026-12-17: the TREASURER of every body that has one also holds that body's ADMIN role, like its President and Secretary (the Kendra GB
+# already gives every member Kendra admin). The Treasurer keeps NSS_ERP_SAKHA_TREASURER for finance and does NOT get the Finance admin role; the
+# controls that bind the Treasurer (finance_approval.require_not_the_treasurer) go by seat, so admin access does not lift them.
 # Certain governance body positions carry automatic RBAC authority — this is
 # the deferred §63 composite rule: "every admin role will get auto assigned
 # to its concerned body's President, Secretary — except Kendra GB, where all
@@ -394,11 +397,11 @@ _COMPOSITE_GRANT_RULES_SQL = """
                 'NSS_ERP_KENDRA_ADMIN',               'NULL'),
             ('ADVISORY_BOARD',              NULL,  ARRAY['PRESIDENT','SECRETARY'],
                 'NSS_ERP_ADVISORY_BOARD_ADMIN',       'NULL'),
-            ('MAHILA_PARICHALANA_MANDALI',  TRUE,  ARRAY['PRESIDENT','JOINT_SECRETARY'],
+            ('MAHILA_PARICHALANA_MANDALI',  TRUE,  ARRAY['PRESIDENT','JOINT_SECRETARY','TREASURER'],
                 'NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN', 'NULL'),
-            ('MAHILA_PARICHALANA_MANDALI',  FALSE, ARRAY['PRESIDENT','JOINT_SECRETARY'],
+            ('MAHILA_PARICHALANA_MANDALI',  FALSE, ARRAY['PRESIDENT','JOINT_SECRETARY','TREASURER'],
                 'NSS_ERP_SAKHA_ADMIN',                'BODY_ORG'),
-            ('SAKHA_GOVERNING_BODY',        NULL,  ARRAY['PRESIDENT','SECRETARY'],
+            ('SAKHA_GOVERNING_BODY',        NULL,  ARRAY['PRESIDENT','SECRETARY','TREASURER'],
                 'NSS_ERP_SAKHA_ADMIN',                'BODY_ORG'),
             ('SAKHA_GOVERNING_BODY',        NULL,  ARRAY['TREASURER'],
                 'NSS_ERP_SAKHA_TREASURER',            'BODY_ORG'),
@@ -410,16 +413,22 @@ _COMPOSITE_GRANT_RULES_SQL = """
                 'NSS_ERP_MAHILA_FINANCE_ADMIN',       'NULL'),
             ('MAHILA_PARICHALANA_MANDALI',  TRUE,  ARRAY['PRESIDENT','JOINT_SECRETARY'],
                 'NSS_ERP_MAHILA_FINANCE_VIEWER',      'NULL'),
-            ('SEVAK_SANGHA_EXECUTIVE',      NULL,  ARRAY['PRESIDENT','SECRETARY'],
+            ('SEVAK_SANGHA_EXECUTIVE',      NULL,  ARRAY['PRESIDENT','SECRETARY','TREASURER'],
                 'NSS_ERP_SAKHA_ADMIN',                'BODY_ORG'),
-            ('ANCHALIKA_GOVERNING_BODY',    NULL,  ARRAY['PRESIDENT','SECRETARY'],
+            ('ANCHALIKA_GOVERNING_BODY',    NULL,  ARRAY['PRESIDENT','SECRETARY','TREASURER'],
                 'NSS_ERP_ANCHALIKA_ADMIN',            'BODY_ORG'),
-            ('ZILLA_GOVERNING_BODY',        NULL,  ARRAY['PRESIDENT','SECRETARY'],
+            ('ZILLA_GOVERNING_BODY',        NULL,  ARRAY['PRESIDENT','SECRETARY','TREASURER'],
                 'NSS_ERP_ZILLA_ADMIN',                'BODY_ORG'),
-            ('PATHA_CHAKRA_GOVERNING_BODY', NULL,  ARRAY['PRESIDENT','SECRETARY'],
+            ('PATHA_CHAKRA_GOVERNING_BODY', NULL,  ARRAY['PRESIDENT','SECRETARY','TREASURER'],
                 'NSS_ERP_PATHA_CHAKRA_ADMIN',          'BODY_ORG')
     )
 """
+
+
+# Roles that only ever come from a SEAT (the composite rules above), never from an assignment (owner 2026-12-17): the Sakha Treasurer's
+# finance role and the central Mahila Sangha's two finance roles. Assign Role refuses them and the role list marks them not assignable,
+# so nobody gets a seat's finance access without holding the seat. The Sakha / Kendra Finance admin roles stay assignable (owner 2026-11-22).
+SEAT_ONLY_ROLES = frozenset({"NSS_ERP_SAKHA_TREASURER", "NSS_ERP_MAHILA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_VIEWER"})
 
 
 def load_composite_grants(cur, person_pk) -> tuple[list["ScopeInfo"], set[str]]:
