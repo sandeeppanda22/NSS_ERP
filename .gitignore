@@ -41,6 +41,7 @@ database/seed/demo/
 # Local clipboard images (VS Code extension)
 # Local Project Context file
 clipboard_image_*
+WhatsApp Image*
 NSS_ERP_PROJECT_CONTEXT.md
 
 # User Guide step pictures: the pictures and auto/manifest.json (which step has which picture; the guide page reads it) ARE

@@ -138,10 +138,15 @@
 
         .data-rows { padding: 0; }
 
+        /* A label and its value share one line when they fit; when they don't (a phone, a long address or link), the value drops
+           to its own line under the label instead of crushing the label to one letter per line (owner bug report 17-12-2026,
+           the same rule as dashboard.html). A value with no spaces (a link) breaks inside the card instead of widening the page. */
         .data-row {
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: flex-start;
+            gap: 0.3rem 0.75rem;
             padding: 0.55rem 0;
             border-bottom: 1px solid #f3f4f6;
         }
@@ -151,9 +156,7 @@
         .data-label {
             font-size: 0.8rem;
             color: #6b7280;
-            flex: 1 1 auto;
-            min-width: 0;
-            overflow-wrap: anywhere;
+            flex-shrink: 0;
         }
 
         .data-value {
@@ -161,8 +164,9 @@
             color: #1f2937;
             text-align: right;
             font-weight: 500;
-            flex-shrink: 0;
-            padding-left: 0.75rem;
+            min-width: 140px;
+            flex: 1 1 140px;
+            overflow-wrap: anywhere;
         }
 
         .data-value.mono {
