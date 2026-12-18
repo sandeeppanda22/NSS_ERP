@@ -512,3 +512,58 @@ class TestTheFourCardEventForm:
         assert out["start"] == [["Type and name", False], ["Dates", False], ["Venue", False], ["Money", False]]
         assert out["fixed"] == [True, True] and out["pranamiItem"] == "set on the event's page later"
         assert out["closed"] is False and out["none"] is False and out["money"] == "to be made now"
+
+
+
+class TestTheMemberEventsTab:
+    """Owner 18-12-2026 (approved redesign): a tab bar with counts, event cards, notices coloured by kind and grouped by when."""
+
+    NOTICE_KINDS = ("PUBLISHED", "RESCHEDULED", "CANCELLED", "REGISTRATION_CONFIRMED", "REGISTRATION_CANCELLED", "ATTENDANCE_QUESTION")
+
+    def test_one_tab_bar_with_counts(self):
+        member = _member()
+        assert 'x-for="t in evmTabs"' in member and 'class="evm-tab-count"' in member
+        assert "overflow-x: auto" in _between(DASH_HTML, ".evm-tabbar {", "}")             # it scrolls sideways on a phone
+
+    def test_cards_replace_the_tables(self):
+        member = _member()
+        for marker in ("<!-- Upcoming / past events -->", "<!-- My registrations -->", "<!-- Events I mark"):
+            block = member[member.index(marker):][:4000]
+            assert 'class="evm-cards"' in block and "<table" not in block.split("<!--", 2)[1], marker
+
+    def test_every_notice_kind_has_its_colour_and_a_label(self):
+        labels = _between(CONFIG, "EVENT_NOTICE_LABELS:", "}")
+        for kind in self.NOTICE_KINDS:
+            assert re.search(rf"\b{kind}:", labels), kind
+            assert ".evm-kind-" + kind.lower().replace("_", "-") + " {" in DASH_HTML, kind
+
+    def test_the_question_is_answered_from_its_notice(self):
+        member = _member()
+        assert "evmAnswerFrom(n, 'YES')" in member and "evmAnswerFrom(n, 'MAYBE')" in member and "evmAnswerFrom(n, 'NO')" in member
+        assert "`${API}/published/${n.event_pk}/answer`" in EVT_MEMBER and "'Reason: ' + n.reason" in member
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_when_and_groups_under_node(self):
+        script = f"""
+        const window = {{}}; const NSS = {{ formatDate: (d) => "F:" + d }};
+        {EVT_MEMBER}
+        const t = window.NSSEventsMember.install({{}});
+        const now = new Date(2026, 11, 18, 12, 0, 0).getTime();
+        const ago = (ms) => new Date(now - ms).toISOString();
+        const out = {{ ago: [t.evmAgo(ago(20000), now), t.evmAgo(ago(5 * 60000), now), t.evmAgo(ago(2 * 3600000), now),
+                             t.evmAgo(ago(30 * 3600000), now), t.evmAgo(ago(3 * 86400000), now), t.evmAgo("2026-11-01T10:00:00Z", now)] }};
+        t.evm.notices = [{{ at: ago(3600000) }}, {{ at: ago(3 * 86400000) }}, {{ at: ago(30 * 86400000) }}];
+        out.groups = t.evmNoticeGroups(now).map((g) => [g.label, g.items.length]);
+        out.day = [t.evmDay("2026-12-08"), t.evmMonth("2026-12-08")];
+        out.kind = t.evmKindClass("REGISTRATION_CONFIRMED");
+        t.evm.unseen = 2; t.evm.mineLoaded = true; t.evm.mine = [{{ status: "CONFIRMED" }}, {{ status: "CANCELLED" }}];
+        out.tabs = t.evmTabs.map((x) => [x.view, x.count]);
+        console.log(JSON.stringify(out));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert out["ago"] == ["Just now", "5 min ago", "2 h ago", "Yesterday", "3 days ago", "F:2026-11-01"]
+        assert out["groups"] == [["Today", 1], ["This week", 1], ["Earlier", 1]]
+        assert out["day"] == ["8", "Dec"] and out["kind"] == "evm-kind evm-kind-registration-confirmed"
+        assert out["tabs"] == [["upcoming", None], ["past", None], ["mine", 1], ["notices", 2], ["marking", None]]

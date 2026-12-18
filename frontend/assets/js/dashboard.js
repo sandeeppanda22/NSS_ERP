@@ -1758,9 +1758,10 @@ function dashboardApp() {
 
             // And for the tabs that _refreshTab() fills but init() does not: before this, a refresh on Membership showed an empty "My Change Requests",
             // on Applications no office bearers / approvals / history, and on an organisation tab no auditor activity / pending approvals (owner 2026-11-21).
+            // Events too (owner bug report 18-12-2026: a refresh on Events showed "No events to show" until Upcoming was clicked again).
             if (this.tab === "membership") {
                 this._loadMyChangeRequests();
-            } else if (this.tab === "sendApplication" || (typeof this.tab === "string" && this.tab.startsWith("admin_"))) {
+            } else if (this.tab === "sendApplication" || this.tab === "events" || (typeof this.tab === "string" && this.tab.startsWith("admin_"))) {
                 this._refreshTab(this.tab);
             }
         },

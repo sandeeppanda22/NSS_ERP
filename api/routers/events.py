@@ -891,9 +891,10 @@ def _make_year_sub_scope(cur, conn, user: UserContext, organizer, pt: dict, glob
                     "AND organization_pk = %s AND financial_year_pk IS NULL AND parent_scope_pk IS NULL "
                     "AND LOWER(BTRIM(scope_name)) = LOWER(BTRIM(%s)) ORDER BY created_at LIMIT 1", (str(organizer), pt["programme_type_name"]))
         found = cur.fetchone()
+        # Called as a plain function, Finance's handler returns its row as a dict (FastAPI builds ScopeResponse only for HTTP callers).
         global_scope_pk = found[0] if found else FIN.create_scope(
             FS.ScopeCreate(scope_name=pt["programme_type_name"], scope_type="EVENT", organization_pk=organizer, activate=True),
-            user, conn).financial_scope_pk
+            user, conn)["financial_scope_pk"]
     if str(global_scope_pk) not in {str(g["financial_scope_pk"]) for g in ES.global_scope_options(cur, organizer)}:
         raise ES.invalid("That global scope is not an active Event scope of the organizer spanning years.")
     sub = ES.year_sub_scope_of(cur, global_scope_pk, year["financial_year_pk"])
@@ -907,7 +908,7 @@ def _make_year_sub_scope(cur, conn, user: UserContext, organizer, pt: dict, glob
         FS.ScopeCreate(scope_name=f"{cur.fetchone()[0]} {year['year_code']}", scope_type="EVENT", organization_pk=organizer,
                        financial_year_pk=year["financial_year_pk"], parent_scope_pk=global_scope_pk, activate=True),
         user, conn)
-    return str(made.financial_scope_pk)
+    return str(made["financial_scope_pk"])
 
 
 def _make_event_pranami(conn, user: UserContext, event_pk, organizer, amount, account_pk) -> None:

@@ -242,6 +242,65 @@
             font-family: ui-monospace, SFMono-Regular, monospace;
         }
 
+        /* ── Member Events tab (owner 18-12-2026 redesign): tab bar with counts, event cards, grouped notices ── */
+        .evm-tabbar { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: thin; padding: 0.35rem; margin-bottom: 1rem;
+                      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; }
+        .evm-tab { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; flex-shrink: 0; padding: 0.5rem 0.9rem;
+                   border: 0; border-radius: 0.55rem; background: transparent; color: #334155; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .evm-tab:hover { background: #f1f5f9; }
+        .evm-tab.is-active { background: #0D7377; color: #ffffff; }          /* the primary button colour (nss-layout.css) */
+        .evm-tab-count { min-width: 1.25rem; padding: 0 0.35rem; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 0.72rem; line-height: 1.25rem; text-align: center; }
+        .evm-tab-count.is-alert { background: #dc2626; color: #ffffff; }
+        .evm-tab.is-active .evm-tab-count:not(.is-alert) { background: rgba(255, 255, 255, 0.25); color: #ffffff; }
+        .evm-search { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; }
+        .evm-search .form-input { flex: 1 1 auto; min-width: 0; }
+        .evm-empty { color: #6b7280; padding: 1.25rem 0; text-align: center; }
+        .evm-cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+        .evm-card { display: flex; gap: 0.85rem; align-items: flex-start; padding: 0.85rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #ffffff; }
+        .evm-card[role="button"] { cursor: pointer; }
+        .evm-card[role="button"]:hover { border-color: #94a3b8; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
+        .evm-date { flex: 0 0 3.25rem; display: flex; flex-direction: column; align-items: center; padding: 0.35rem 0; border-radius: 0.55rem;
+                    background: #f1f5f9; color: #1B2A4A; line-height: 1.1; }
+        .evm-date-day { font-size: 1.3rem; font-weight: 700; }
+        .evm-date-month { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+        .evm-card-main { flex: 1 1 auto; min-width: 0; }
+        .evm-card-title { display: block; font-weight: 700; color: #0f172a; font-size: 0.95rem; overflow-wrap: anywhere; }
+        .evm-card-sub { color: #64748b; font-size: 0.8rem; margin-top: 0.15rem; overflow-wrap: anywhere; }
+        .evm-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.45rem; align-items: center; }
+        .evm-chip { font-size: 0.7rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #e0f2f1; color: #1f5f62; }
+        .evm-chip-muted { background: #f1f5f9; color: #64748b; }
+        .evm-card-action { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.35rem; align-items: stretch; }
+        .evm-notice-group + .evm-notice-group { margin-top: 0.5rem; }
+        .evm-notice-group-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; padding: 0.6rem 0 0.3rem; }
+        .evm-notice { position: relative; display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.7rem 0.75rem 0.7rem 1.4rem;
+                      border-radius: 0.6rem; cursor: pointer; }
+        .evm-notice + .evm-notice { border-top: 1px solid #f1f5f9; }
+        .evm-notice:hover { background: #f8fafc; }
+        .evm-notice.is-unseen { background: #eff6ff; }
+        .evm-notice-dot { position: absolute; left: 0.55rem; top: 1.05rem; width: 0.45rem; height: 0.45rem; border-radius: 999px; background: #2563eb; }
+        .evm-notice-main { flex: 1 1 auto; min-width: 0; }
+        .evm-notice-top { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+        .evm-notice-title { font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+        .evm-notice-reason { margin-top: 0.35rem; padding: 0.35rem 0.6rem; border-left: 3px solid #fca5a5; background: #fef2f2; color: #7f1d1d;
+                             font-size: 0.8rem; border-radius: 0 0.35rem 0.35rem 0; overflow-wrap: anywhere; }
+        .evm-notice-when { flex: 0 0 auto; color: #94a3b8; font-size: 0.75rem; white-space: nowrap; }
+        .evm-answer { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
+        .evm-kind { font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px; white-space: nowrap; }
+        .evm-kind-published { background: #dbeafe; color: #1d4ed8; }
+        .evm-kind-rescheduled { background: #fef3c7; color: #92400e; }
+        .evm-kind-cancelled { background: #fee2e2; color: #b91c1c; }
+        .evm-kind-registration-confirmed { background: #dcfce7; color: #166534; }
+        .evm-kind-registration-cancelled { background: #f1f5f9; color: #475569; }
+        .evm-kind-attendance-question { background: #ede9fe; color: #6d28d9; }
+        @media (max-width: 640px) {
+            .evm-cards { grid-template-columns: 1fr; }
+            .evm-card { flex-wrap: wrap; }
+            .evm-card-action { flex: 1 1 100%; flex-direction: row; }
+            .evm-card-action .btn-action { flex: 1 1 0; }
+            .evm-notice { flex-wrap: wrap; }
+            .evm-notice-when { order: -1; flex-basis: 100%; }
+        }
+
         /* ── Grid Layout ─────────────────────────────────── */
         .card-grid {
             display: grid;
@@ -5030,16 +5089,14 @@
                          member is NAMED to mark (the shared live register, event-register.js). A meeting is not an event (SOL-MOD21-006
                          §19): meetings and their decisions are on the Governance / Advisory Board tabs. Logic: events-member.js. The server decides who may do what; this page only shows it. -->
                     <div x-show="tab === 'events'">
-                        <div class="data-card">
-                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0.75rem 1.25rem;">
-                                <button class="btn-action" :class="{ primary: evm.view === 'upcoming' }" @click="evmShow('upcoming')">Upcoming</button>
-                                <button class="btn-action" :class="{ primary: evm.view === 'past' }" @click="evmShow('past')">Past</button>
-                                <button class="btn-action" :class="{ primary: evm.view === 'mine' }" @click="evmShow('mine')">My registrations</button>
-                                <button class="btn-action" :class="{ primary: evm.view === 'notices' }" @click="evmShow('notices')">
-                                    Notices <span class="count-badge" x-show="evmUnseenCount() > 0" x-text="evmUnseenCount()"></span>
+                        <!-- One tab bar with counts; it scrolls sideways on a phone (owner 18-12-2026 redesign) -->
+                        <div class="evm-tabbar" role="tablist">
+                            <template x-for="t in evmTabs" :key="t.view">
+                                <button type="button" class="evm-tab" role="tab" :class="{ 'is-active': evmTabActive(t.view) }" :aria-selected="evmTabActive(t.view)" @click="evmShow(t.view)">
+                                    <span x-text="t.label"></span>
+                                    <span class="evm-tab-count" x-show="t.count" x-text="t.count" :class="{ 'is-alert': t.dot }"></span>
                                 </button>
-                                <button class="btn-action" :class="{ primary: evm.view === 'marking' || evm.view === 'register' }" @click="evmShow('marking')">Events I mark</button>
-                            </div>
+                            </template>
                         </div>
 
                         <div class="alert-msg alert-success" x-show="evm.note" x-text="evm.note" style="margin: 0 0 0.75rem;"></div>
@@ -5053,29 +5110,29 @@
                                 <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">Events of every Sakha and of the Kendra. Open one to see its days and register.</p>
                             </div>
                             <div style="padding: 0.75rem 1.25rem;">
-                                <div class="dir-toolbar">
-                                    <div class="form-group">
-                                        <label class="form-label">Search</label>
-                                        <input type="text" class="form-input" x-model="evm.q" @keydown.enter="_loadEvents()" placeholder="Event or organizer name…" autocomplete="off">
-                                    </div>
-                                    <div class="form-group" style="align-self: end;"><button class="btn-action primary" @click="_loadEvents()">Search</button></div>
+                                <div class="evm-search">
+                                    <input type="text" class="form-input" x-model="evm.q" @keydown.enter="_loadEvents()" placeholder="Search an event or organizer…" autocomplete="off" aria-label="Search events">
+                                    <button class="btn-action primary" @click="_loadEvents()">Search</button>
                                 </div>
-                                <p x-show="evm.items.length === 0" style="color:#6b7280; padding: 0.5rem 0;">No events to show.</p>
-                                <div style="overflow-x:auto;" x-show="evm.items.length > 0">
-                                    <table class="table table-sm">
-                                        <thead><tr><th>Event</th><th>Organizer</th><th>Dates</th><th>Venue</th><th>Status</th></tr></thead>
-                                        <tbody>
-                                            <template x-for="e in evm.items" :key="e.event_pk">
-                                                <tr @click="evmOpen(e.event_pk)" style="cursor:pointer;">
-                                                    <td><span x-text="e.event_name"></span> <span style="color:#6b7280; font-size:0.75rem;" x-text="e.programme_type_name"></span></td>
-                                                    <td x-text="e.organizer_name"></td>
-                                                    <td x-text="evmDates(e)"></td>
-                                                    <td x-text="e.location_name || '—'"></td>
-                                                    <td><span class="badge badge-xs" :class="evmStatusBadge(e.status)" x-text="evmStatusLabel(e.status)"></span></td>
-                                                </tr>
-                                            </template>
-                                        </tbody>
-                                    </table>
+                                <p class="evm-empty" x-show="evm.items.length === 0">No events to show.</p>
+                                <div class="evm-cards" x-show="evm.items.length > 0">
+                                    <template x-for="e in evm.items" :key="e.event_pk">
+                                        <div class="evm-card" role="button" tabindex="0" @click="evmOpen(e.event_pk)" @keydown.enter="evmOpen(e.event_pk)">
+                                            <div class="evm-date"><span class="evm-date-day" x-text="evmDay(e.start_date)"></span><span class="evm-date-month" x-text="evmMonth(e.start_date)"></span></div>
+                                            <div class="evm-card-main">
+                                                <div class="evm-card-title" x-text="e.event_name"></div>
+                                                <div class="evm-card-sub" x-text="e.organizer_name + ' · ' + evmDates(e)"></div>
+                                                <div class="evm-card-sub" x-show="e.location_name" x-text="e.location_name"></div>
+                                                <div class="evm-chips">
+                                                    <span class="badge badge-xs" :class="evmStatusBadge(e.status)" x-text="evmStatusLabel(e.status)"></span>
+                                                    <span class="evm-chip" x-show="e.registration_open && e.status !== 'CANCELLED' && e.status !== 'COMPLETED'">Registration open</span>
+                                                    <span class="evm-chip" x-show="e.registration_needs_payment">Pranami</span>
+                                                    <span class="evm-chip evm-chip-muted" x-text="e.programme_type_name"></span>
+                                                </div>
+                                            </div>
+                                            <div class="evm-card-action"><span class="btn-action">View</span></div>
+                                        </div>
+                                    </template>
                                 </div>
                             </div>
                         </div>
@@ -5180,25 +5237,28 @@
                         <!-- My registrations -->
                         <div class="data-card" x-show="evm.view === 'mine' && !evm.loading">
                             <div class="data-card-header"><h2 class="data-card-title">My registrations</h2></div>
-                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
-                                <p x-show="evm.mine.length === 0" style="color:#6b7280;">You have not registered for any event yet.</p>
-                                <table class="table table-sm" x-show="evm.mine.length > 0">
-                                    <thead><tr><th>Event</th><th>Dates</th><th>As</th><th>Registration</th><th></th></tr></thead>
-                                    <tbody>
-                                        <template x-for="r in evm.mine" :key="r.event_registration_pk">
-                                            <tr>
-                                                <td><a class="link-action" @click="evmOpen(r.event_pk)" x-text="r.event_name"></a> <span style="color:#6b7280; font-size:0.75rem;" x-text="r.organizer_name"></span></td>
-                                                <td x-text="evmDates(r)"></td>
-                                                <td x-text="r.participant_type_name"></td>
-                                                <td><span class="badge badge-xs" :class="evmRegBadge(r.status)" x-text="evmRegLabel(r.status)"></span></td>
-                                                <td>
-                                                    <button class="btn-action" x-show="r.status === 'PENDING_PAYMENT'" @click="evmPay()">Pay</button>
-                                                    <button class="btn-action" x-show="r.status !== 'CANCELLED' && r.event_status !== 'COMPLETED' && r.event_status !== 'CANCELLED'" :disabled="evm.acting" @click="evmCancelMine(r)">Cancel</button>
-                                                </td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
+                            <div style="padding: 0.75rem 1.25rem;">
+                                <p class="evm-empty" x-show="evm.mine.length === 0">You have not registered for any event yet.</p>
+                                <div class="evm-cards" x-show="evm.mine.length > 0">
+                                    <template x-for="r in evm.mine" :key="r.event_registration_pk">
+                                        <div class="evm-card">
+                                            <div class="evm-date"><span class="evm-date-day" x-text="evmDay(r.start_date)"></span><span class="evm-date-month" x-text="evmMonth(r.start_date)"></span></div>
+                                            <div class="evm-card-main">
+                                                <a class="evm-card-title link-action" @click="evmOpen(r.event_pk)" x-text="r.event_name"></a>
+                                                <div class="evm-card-sub" x-text="r.organizer_name + ' · ' + evmDates(r)"></div>
+                                                <div class="evm-chips">
+                                                    <span class="badge badge-xs" :class="evmRegBadge(r.status)" x-text="evmRegLabel(r.status)"></span>
+                                                    <span class="evm-chip" x-show="r.fixed_amount" x-text="'Pranami Rs. ' + r.fixed_amount"></span>
+                                                    <span class="evm-chip evm-chip-muted" x-show="r.cancellation_reason" x-text="'Reason: ' + r.cancellation_reason"></span>
+                                                </div>
+                                            </div>
+                                            <div class="evm-card-action">
+                                                <button class="btn-action primary" x-show="r.status === 'PENDING_PAYMENT'" @click="evmPay()">Pay Pranami</button>
+                                                <button class="btn-action" x-show="r.status !== 'CANCELLED' && r.event_status !== 'COMPLETED' && r.event_status !== 'CANCELLED'" :disabled="evm.acting" @click="evmCancelMine(r)">Cancel</button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
 
@@ -5206,16 +5266,33 @@
                         <div class="data-card" x-show="evm.view === 'notices' && !evm.loading">
                             <div class="data-card-header">
                                 <h2 class="data-card-title">Notices</h2>
-                                <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">New, rescheduled and cancelled events, and changes to your registrations (last 90 days).</p>
+                                <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">New, rescheduled and cancelled events, and changes to your registrations (last 90 days). Opening this list marks them read.</p>
                             </div>
-                            <div style="padding: 0.75rem 1.25rem;">
-                                <p x-show="evm.notices.length === 0" style="color:#6b7280;">No notices.</p>
-                                <template x-for="n in evm.notices" :key="n.kind + n.event_pk + n.at">
-                                    <div style="padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9; cursor: pointer;" @click="evmOpen(n.event_pk)">
-                                        <span class="badge badge-xs badge-status-proposed" x-show="n.unseen">New</span>
-                                        <strong x-text="evmNoticeLabel(n.kind)"></strong>:
-                                        <span x-text="n.event_name"></span> <span style="color:#6b7280;" x-text="'(' + n.organizer_name + ', ' + evmDates(n) + ')'"></span>
-                                        <div x-show="n.reason" style="color:#6b7280; font-size: 0.8rem;" x-text="n.reason"></div>
+                            <div style="padding: 0.5rem 1.25rem 0.75rem;">
+                                <p class="evm-empty" x-show="evm.notices.length === 0">No notices in the last 90 days.</p>
+                                <template x-for="g in evmNoticeGroups()" :key="g.label">
+                                    <div class="evm-notice-group">
+                                        <div class="evm-notice-group-label" x-text="g.label"></div>
+                                        <template x-for="n in g.items" :key="n.kind + n.event_pk + n.at">
+                                            <div class="evm-notice" :class="{ 'is-unseen': n.unseen }" role="button" tabindex="0" @click="evmOpen(n.event_pk)" @keydown.enter="evmOpen(n.event_pk)">
+                                                <span class="evm-notice-dot" x-show="n.unseen" aria-label="New"></span>
+                                                <div class="evm-notice-main">
+                                                    <div class="evm-notice-top">
+                                                        <span :class="evmKindClass(n.kind)" x-text="evmNoticeLabel(n.kind)"></span>
+                                                        <span class="evm-notice-title" x-text="n.event_name"></span>
+                                                    </div>
+                                                    <div class="evm-card-sub" x-text="n.organizer_name + ' · ' + evmDates(n)"></div>
+                                                    <div class="evm-notice-reason" x-show="n.reason" x-text="'Reason: ' + n.reason"></div>
+                                                    <!-- "Will you attend?" answered right here (§20.2) -->
+                                                    <div class="evm-answer" x-show="n.kind === 'ATTENDANCE_QUESTION'" @click.stop>
+                                                        <button type="button" class="btn-action primary" :disabled="evm.acting" @click="evmAnswerFrom(n, 'YES')">Yes</button>
+                                                        <button type="button" class="btn-action" :disabled="evm.acting" @click="evmAnswerFrom(n, 'MAYBE')">Maybe</button>
+                                                        <button type="button" class="btn-action" :disabled="evm.acting" @click="evmAnswerFrom(n, 'NO')">No</button>
+                                                    </div>
+                                                </div>
+                                                <div class="evm-notice-when" x-text="evmAgo(n.at)"></div>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                             </div>
@@ -5224,21 +5301,21 @@
                         <!-- Events I mark -->
                         <div class="data-card" x-show="evm.view === 'marking' && !evm.loading">
                             <div class="data-card-header"><h2 class="data-card-title">Events I mark</h2></div>
-                            <div style="padding: 0.75rem 1.25rem; overflow-x:auto;">
-                                <p x-show="evm.marking.length === 0" style="color:#6b7280;">You are not named to mark attendance at any event.</p>
-                                <table class="table table-sm" x-show="evm.marking.length > 0">
-                                    <thead><tr><th>Event</th><th>Dates</th><th>Status</th><th></th></tr></thead>
-                                    <tbody>
-                                        <template x-for="e in evm.marking" :key="e.event_pk">
-                                            <tr>
-                                                <td x-text="e.event_name"></td>
-                                                <td x-text="evmDates(e)"></td>
-                                                <td><span class="badge badge-xs" :class="evmStatusBadge(e.status)" x-text="evmStatusLabel(e.status)"></span></td>
-                                                <td><button class="btn-action primary" @click="evmOpenRegister(e.event_pk)">Open register</button></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
+                            <div style="padding: 0.75rem 1.25rem;">
+                                <p class="evm-empty" x-show="evm.marking.length === 0">You are not named to mark attendance at any event.</p>
+                                <div class="evm-cards" x-show="evm.marking.length > 0">
+                                    <template x-for="e in evm.marking" :key="e.event_pk">
+                                        <div class="evm-card">
+                                            <div class="evm-date"><span class="evm-date-day" x-text="evmDay(e.start_date)"></span><span class="evm-date-month" x-text="evmMonth(e.start_date)"></span></div>
+                                            <div class="evm-card-main">
+                                                <div class="evm-card-title" x-text="e.event_name"></div>
+                                                <div class="evm-card-sub" x-text="e.organizer_name + ' · ' + evmDates(e)"></div>
+                                                <div class="evm-chips"><span class="badge badge-xs" :class="evmStatusBadge(e.status)" x-text="evmStatusLabel(e.status)"></span></div>
+                                            </div>
+                                            <div class="evm-card-action"><button class="btn-action primary" @click="evmOpenRegister(e.event_pk)">Open register</button></div>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
 
