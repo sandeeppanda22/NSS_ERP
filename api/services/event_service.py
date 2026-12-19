@@ -747,6 +747,10 @@ def event_numbers(cur, event: dict) -> dict:
                (SELECT COUNT(*) FROM nss.event_registration g
                  WHERE g.event_pk = %(ev)s AND g.is_active = TRUE AND g.status <> 'CANCELLED'
                    AND NOT EXISTS (SELECT 1 FROM asked WHERE asked.sangha_sevi_pk = g.sangha_sevi_pk)) AS registered_outside,
+               -- owner 18-12-2026: the organizing body's own ("home") registrations beside those from elsewhere
+               (SELECT COUNT(*) FROM nss.event_registration g
+                 WHERE g.event_pk = %(ev)s AND g.is_active = TRUE AND g.status <> 'CANCELLED'
+                   AND EXISTS (SELECT 1 FROM asked WHERE asked.sangha_sevi_pk = g.sangha_sevi_pk)) AS registered_home,
                (SELECT COUNT(DISTINCT a.sangha_sevi_pk) FROM nss.event_attendance a WHERE a.event_pk = %(ev)s AND a.is_active = TRUE) AS present
         """,
         {**params, "ev": str(event["event_pk"])},
@@ -754,6 +758,7 @@ def event_numbers(cur, event: dict) -> dict:
     n = one(cur)
     n["no_reply"] = max(n["asked"] - n["yes"] - n["maybe"] - n["no"], 0)
     n["expected"] = expected_count(n["yes"], n["maybe"], n["registered_outside"])
+    n["registered"] = n["registered_home"] + n["registered_outside"]
     cur.execute(
         """
         SELECT d.event_day_pk, d.day_number, d.day_date, COUNT(a.event_attendance_pk) AS present

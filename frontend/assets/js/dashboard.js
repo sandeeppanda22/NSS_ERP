@@ -1156,7 +1156,7 @@ function dashboardApp() {
         // GET /finance/my-pranami/heads lists what the member's own Sakha and the Kendra can collect by UPI; POST /finance/my-pranami/pay
         // starts a payment of THEIR OWN Pranami (the payer is the token). This page never marks anything paid: the gateway's
         // signed webhook does, and the status poll below only reports it. Links are rendered only with the expected scheme.
-        pranamiPay: { heads: [], requests: [], amounts: {}, selected: {}, head: "", saving: false, error: "", result: null, now: 0 },
+        pranamiPay: { heads: [], requests: [], amounts: {}, selected: {}, head: "", saving: false, error: "", result: null, now: 0, from: "" },
         _pranamiPayTimer: null,
 
         // The contribution cards grouped by the Sangha they pay: the member's own Sakha first, then the Kendra (the server sorts them so).
@@ -1272,7 +1272,7 @@ function dashboardApp() {
                     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }),
                 });
                 if (!res.ok) throw new Error(await NSS.extractError(res));
-                p.result = await res.json();
+                p.result = await res.json(); p.from = "pranami";
                 p.selected = {};
                 for (const x of heads) delete p.amounts[x.finance_head_pk];         // the next visit starts from what is then due
                 this._pranamiStartClock();
@@ -1290,7 +1290,13 @@ function dashboardApp() {
             if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
                 p.error = "Enter a positive amount with at most two decimals."; return;
             }
-            p.head = h.finance_head_pk;
+            if (await this.pranamiPayFor(h.finance_head_pk, amount, "pranami")) delete p.amounts[h.finance_head_pk];   // the next visit starts from what is then due
+        },
+        // The ONE way a single payment starts - the Pranami tab's cards and an event's fixed Pranami on the event page (owner 18-12-2026).
+        // It opens the payment popup; `from` says which page to refresh when the payment is done. Returns true once a request exists.
+        async pranamiPayFor(headPk, amount, from) {
+            const p = this.pranamiPay;
+            p.head = headPk; p.from = from || "pranami";
             p.saving = true; p.error = "";
             try {
                 const res = await NSSAuth.apiFetch("/api/v1/finance/my-pranami/pay", {
@@ -1299,28 +1305,34 @@ function dashboardApp() {
                 });
                 if (!res.ok) throw new Error(await NSS.extractError(res));
                 p.result = await res.json();
-                delete p.amounts[h.finance_head_pk];                                   // the next visit starts from what is then due
                 this._pranamiStartClock();
                 this._pranamiPayPoll(p.result.upi_payment_request_pk, 0);
+                return true;
             } catch (err) {
                 p.error = err.message || "Could not start the payment.";
+                return false;
             } finally {
                 p.saving = false;
             }
         },
-        // Report (never decide) the status: stops on a final status, when the member leaves the tab, or after ~20 minutes.
+        // A payment was booked: refresh what shows it - the Pranami tab, and the event page when it was paid from there.
+        _pranamiPaid() {
+            this._loadPranami({ silent: true });
+            if (this.pranamiPay.from === "event" && this.evm && this.evm.detail) this.evmOpen(this.evm.detail.event_pk, { silent: true });
+        },
+        // Report (never decide) the status: stops on a final status, when the payment popup is closed, or after ~20 minutes.
         _pranamiPayPoll(pk, tries) {
             clearTimeout(this._pranamiPayTimer);
             this._pranamiPayTimer = setTimeout(async () => {
                 const p = this.pranamiPay;
-                if (!p.result || p.result.upi_payment_request_pk !== pk || this.tab !== "pranami") return;
+                if (!p.result || p.result.upi_payment_request_pk !== pk) return;
                 if (!document.hidden) {
                     try {
                         const res = await NSSAuth.apiFetch(`/api/v1/finance/my-pranami/requests/${pk}`);
                         if (res.ok && p.result && p.result.upi_payment_request_pk === pk) p.result = await res.json();
                     } catch { /* keep polling; a transient error is not a status */ }
                 }
-                if (p.result.status === "PAID") { this._loadPranami({ silent: true }); return; }
+                if (p.result.status === "PAID") { this._pranamiPaid(); return; }
                 if (["FAILED", "EXPIRED", "CANCELLED"].includes(p.result.status) || tries > 400) return;
                 this._pranamiPayPoll(pk, tries + 1);
             }, 3000);
@@ -1333,7 +1345,7 @@ function dashboardApp() {
             try {
                 const res = await NSSAuth.apiFetch(`/api/v1/finance/my-pranami/requests/${h.pending_request_pk}`);
                 if (!res.ok) throw new Error(await NSS.extractError(res));
-                p.result = await res.json();
+                p.result = await res.json(); p.from = "pranami";
                 this._pranamiStartClock();
                 this._pranamiPayPoll(p.result.upi_payment_request_pk, 0);
             } catch (err) {
@@ -1366,14 +1378,18 @@ function dashboardApp() {
                 const res = await NSSAuth.apiFetch(`/api/v1/finance/my-pranami/requests/${p.result.upi_payment_request_pk}/demo-pay?outcome=${outcome === "failed" ? "failed" : "paid"}`, { method: "POST" });
                 if (!res.ok) throw new Error(await NSS.extractError(res));
                 p.result = await res.json();
-                this._loadPranami({ silent: true });
+                this._pranamiPaid();
             } catch (err) {
                 p.error = err.message || "Could not complete the demo payment.";
             } finally {
                 p.saving = false;
             }
         },
-        pranamiPayClose() { clearInterval(this._pranamiClock); clearTimeout(this._pranamiPayTimer); this.pranamiPay.result = null; this.pranamiPay.head = ""; this.pranamiPay.error = ""; this.pranamiPay.selected = {}; this._loadPranamiPayHeads(); },
+        pranamiPayClose() {
+            const fromEvent = this.pranamiPay.from === "event";
+            clearInterval(this._pranamiClock); clearTimeout(this._pranamiPayTimer); this.pranamiPay.result = null; this.pranamiPay.head = ""; this.pranamiPay.error = ""; this.pranamiPay.selected = {}; this.pranamiPay.from = ""; this._loadPranamiPayHeads();
+            if (fromEvent && this.evm && this.evm.detail) this.evmOpen(this.evm.detail.event_pk, { silent: true });          // the event page shows the new state
+        },
 
         // The "valid for mm:ss" countdown of the payment page: ticks once a second while the payment is waiting, then stops by itself.
         _pranamiClock: null,

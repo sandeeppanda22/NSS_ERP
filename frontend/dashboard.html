@@ -269,36 +269,84 @@
         .evm-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.45rem; align-items: center; }
         .evm-chip { font-size: 0.7rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #e0f2f1; color: #1f5f62; }
         .evm-chip-muted { background: #f1f5f9; color: #64748b; }
+        .evm-chip-new { background: #2563eb; color: #ffffff; font-weight: 700; }
+        .evm-chip-ask { background: #ede9fe; color: #6d28d9; font-weight: 700; }
         .evm-card-action { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.35rem; align-items: stretch; }
         .evm-notice-group + .evm-notice-group { margin-top: 0.5rem; }
         .evm-notice-group-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; padding: 0.6rem 0 0.3rem; }
-        .evm-notice { position: relative; display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.7rem 0.75rem 0.7rem 1.4rem;
-                      border-radius: 0.6rem; cursor: pointer; }
-        .evm-notice + .evm-notice { border-top: 1px solid #f1f5f9; }
-        .evm-notice:hover { background: #f8fafc; }
-        .evm-notice.is-unseen { background: #eff6ff; }
-        .evm-notice-dot { position: absolute; left: 0.55rem; top: 1.05rem; width: 0.45rem; height: 0.45rem; border-radius: 999px; background: #2563eb; }
+        /* Each notification a small card tinted by its kind, with a coloured left edge (owner 18-12-2026: "rows are plain white");
+           unread ones are bold with a stronger edge and a shadow. */
+        .evm-notice { position: relative; display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 0.9rem;
+                      border: 1px solid #e2e8f0; border-left: 4px solid #94a3b8; border-radius: 0.6rem; background: #f8fafc; cursor: pointer;
+                      transition: box-shadow 0.15s ease, transform 0.15s ease; }
+        .evm-notice + .evm-notice { margin-top: 0.5rem; }
+        .evm-notice:hover { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
+        .evm-notice.is-unseen { box-shadow: 0 1px 6px rgba(15, 23, 42, 0.10); border-left-width: 6px; }
+        .evm-notice.is-unseen .evm-notice-text { font-weight: 600; }
+        .evm-tone-published { background: #eff6ff; border-left-color: #2563eb; }
+        .evm-tone-rescheduled { background: #fffbeb; border-left-color: #d97706; }
+        .evm-tone-cancelled { background: #fef2f2; border-left-color: #dc2626; }
+        .evm-tone-registration-confirmed { background: #f0fdf4; border-left-color: #16a34a; }
+        .evm-tone-registration-cancelled { background: #f8fafc; border-left-color: #64748b; }
+        .evm-tone-attendance-question { background: #f5f3ff; border-left-color: #7c3aed; }
+        .evm-notice-text { margin: 0; color: #334155; line-height: 1.45; overflow-wrap: anywhere; }
+        .evm-notice-name { font-weight: 700; color: #0f172a; }
         .evm-notice-main { flex: 1 1 auto; min-width: 0; }
-        .evm-notice-top { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
-        .evm-notice-title { font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
-        .evm-notice-reason { margin-top: 0.35rem; padding: 0.35rem 0.6rem; border-left: 3px solid #fca5a5; background: #fef2f2; color: #7f1d1d;
-                             font-size: 0.8rem; border-radius: 0 0.35rem 0.35rem 0; overflow-wrap: anywhere; }
         .evm-notice-when { flex: 0 0 auto; color: #94a3b8; font-size: 0.75rem; white-space: nowrap; }
+        /* The event page (owner 18-12-2026): header, fact tiles, then About + Programme beside a sticky "Your response" card */
+        .evm-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+        .evm-detail-titles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+        .evm-detail-title { font-size: 1.35rem; font-weight: 700; color: #0f172a; margin: 0; overflow-wrap: anywhere; }
+        .evm-facts { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 1rem; }
+        .evm-fact { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.75rem 0.9rem; min-width: 0; }
+        .evm-fact-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; }
+        .evm-fact-value { font-weight: 700; color: #0f172a; margin-top: 0.2rem; overflow-wrap: anywhere; }
+        .evm-fact-sub { display: block; color: #64748b; font-size: 0.8rem; margin-top: 0.15rem; overflow-wrap: anywhere; }
+        .evm-detail-body { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+        .evm-detail-main { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+        .evm-detail-side { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; }
+        .evm-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.1rem; }
+        .evm-panel-title { font-size: 0.95rem; font-weight: 700; color: #1B2A4A; margin: 0 0 0.6rem; }
+        .evm-panel-part + .evm-panel-part { border-top: 1px solid #f1f5f9; margin-top: 0.85rem; padding-top: 0.85rem; }
+        .evm-panel-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; margin-bottom: 0.45rem; }
+        .evm-seg { display: flex; border: 1px solid #cbd5e1; border-radius: 0.6rem; overflow: hidden; }
+        .evm-seg-btn { flex: 1 1 0; padding: 0.5rem 0.4rem; border: 0; background: #ffffff; color: #334155; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+        .evm-seg-btn + .evm-seg-btn { border-left: 1px solid #cbd5e1; }
+        .evm-seg-btn.is-on { background: #0D7377; color: #ffffff; }
+        .evm-seg-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+        .evm-wide { width: 100%; justify-content: center; }
+        .evm-pay-wait { margin-top: 0.5rem; padding: 0.5rem 0.7rem; border-radius: 0.5rem; background: #fffbeb; color: #78350f; font-size: 0.82rem; }
+        .evm-day-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .evm-day-chip { font-size: 0.8rem; padding: 0.3rem 0.65rem; border-radius: 999px; background: #f1f5f9; color: #334155; }
+        .evm-day { padding: 0.6rem 0; border-top: 1px solid #f1f5f9; }
+        .evm-day-chips + .evm-day, .evm-day:first-of-type { margin-top: 0.4rem; }
+        .evm-session { display: flex; gap: 0.6rem; font-size: 0.85rem; padding: 0.15rem 0 0.15rem 0.75rem; }
+        .evm-session-time { color: #0D7377; font-weight: 600; min-width: 5.5rem; }
+        @media (max-width: 900px) {
+            .evm-detail-body { grid-template-columns: 1fr; }
+            .evm-detail-side { grid-column: 1; grid-row: 1; position: static; }
+            .evm-detail-main { grid-row: 2; }
+        }
+        /* The ONE payment popup (owner 18-12-2026): centred, sized to the screen, scrolls inside on a small one. */
+        .pay-modal-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 1rem;
+                             background: rgba(15, 23, 42, 0.5); }
+        .pay-modal { width: 100%; max-width: 900px; max-height: calc(100vh - 2rem); overflow-y: auto; margin: 0;
+                     box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3); }
+        @media (max-width: 640px) { .pay-modal-overlay { padding: 0.5rem; } .pay-modal { max-height: calc(100vh - 1rem); } }
         .evm-answer { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
-        .evm-kind { font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px; white-space: nowrap; }
-        .evm-kind-published { background: #dbeafe; color: #1d4ed8; }
-        .evm-kind-rescheduled { background: #fef3c7; color: #92400e; }
-        .evm-kind-cancelled { background: #fee2e2; color: #b91c1c; }
-        .evm-kind-registration-confirmed { background: #dcfce7; color: #166534; }
-        .evm-kind-registration-cancelled { background: #f1f5f9; color: #475569; }
-        .evm-kind-attendance-question { background: #ede9fe; color: #6d28d9; }
+        .evm-kind { flex: 0 0 auto; width: 0.65rem; height: 0.65rem; margin-top: 0.4rem; border-radius: 999px; background: #94a3b8; }
+        .evm-kind-published { background: #2563eb; }
+        .evm-kind-rescheduled { background: #d97706; }
+        .evm-kind-cancelled { background: #dc2626; }
+        .evm-kind-registration-confirmed { background: #16a34a; }
+        .evm-kind-registration-cancelled { background: #64748b; }
+        .evm-kind-attendance-question { background: #7c3aed; }
         @media (max-width: 640px) {
             .evm-cards { grid-template-columns: 1fr; }
             .evm-card { flex-wrap: wrap; }
             .evm-card-action { flex: 1 1 100%; flex-direction: row; }
             .evm-card-action .btn-action { flex: 1 1 0; }
-            .evm-notice { flex-wrap: wrap; }
-            .evm-notice-when { order: -1; flex-basis: 100%; }
+            .evm-notice { gap: 0.6rem; padding: 0.65rem 0.4rem; }
         }
 
         /* ── Grid Layout ─────────────────────────────────── */
@@ -5084,6 +5132,100 @@
                     <!-- MEETINGS:end -->
                     </div>
 
+                    <!-- The payment in progress / its outcome: ONE payment popup (owner 18-12-2026), opened from the Pranami tab and from an
+                         event page alike (dashboard.js pranamiPayFor); a checkout page inside: summary on the left, what to do on the right.
+                         Closing it only leaves - a waiting request stays on its card and can be resumed or cancelled there. -->
+                    <template x-if="pranamiPay.result">
+                        <div class="pay-modal-overlay">
+<div class="pay-card pay-modal" role="dialog" aria-modal="true" aria-label="Payment">
+                            <div class="pay-card__top">
+                                <button type="button" class="btn-action" @click="pranamiPayClose()" x-text="pranamiPay.from === 'event' ? '← Back to the event' : '← Back to my Pranami'"></button>
+                                <span class="pay-secure"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Secure UPI payment</span>
+                            </div>
+
+                            <ol class="pay-steps" aria-label="Payment steps">
+                                <li class="is-done"><span>1</span> Review</li>
+                                <li :class="pranamiPay.result && pranamiPay.result.status === 'PAID' ? 'is-done' : 'is-current'"><span>2</span> Pay</li>
+                                <li :class="pranamiPay.result && pranamiPay.result.status === 'PAID' ? 'is-current' : ''"><span>3</span> Receipt</li>
+                            </ol>
+
+                            <div class="pay-grid">
+                                <!-- Summary -->
+                                <div class="pay-summary">
+                                    <div class="pay-label">Amount to pay</div>
+                                    <div class="pay-amount" x-text="pranamiPay.result ? NSS.formatMoney(pranamiPay.result.amount) : ''"></div>
+                                    <dl class="pay-dl">
+                                        <div><dt>Paying to</dt><dd x-text="pranamiPay.result && pranamiPay.result.organization_name || '—'"></dd></div>
+                                        <div x-show="pranamiPay.result && pranamiPay.result.items.length === 0"><dt>Towards</dt><dd x-text="pranamiPay.result && pranamiPay.result.head_name"></dd></div>
+                                        <div><dt>Paid by</dt><dd x-text="user && user.person_name || '—'"></dd></div>
+                                        <div><dt>Payment reference</dt><dd class="mono" x-text="pranamiPay.result && pranamiPay.result.request_reference"></dd></div>
+                                        <div x-show="pranamiPay.result && ['CREATED','PENDING'].includes(pranamiPay.result.status)"><dt>Valid for</dt><dd class="mono" x-text="pranamiExpiresIn()"></dd></div>
+                                    </dl>
+                                    <div class="pay-items" x-show="pranamiPay.result && pranamiPay.result.items.length > 0">
+                                        <template x-for="it in (pranamiPay.result ? pranamiPay.result.items : [])" :key="it.head_name">
+                                            <div class="pay-item">
+                                                <span x-text="it.head_name"></span>
+                                                <b x-text="NSS.formatMoney(it.amount)"></b>
+                                                <span class="mono pay-muted" x-show="it.receipt_number" x-text="it.receipt_number"></span>
+                                                <button type="button" class="link-action" x-show="it.financial_receipt_pk"
+                                                        @click="pranamiDownloadReceipt(it.financial_receipt_pk, it.receipt_number)">Download PDF</button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- What to do now -->
+                                <div class="pay-action">
+                                    <!-- WAITING -->
+                                    <div x-show="pranamiPay.result && ['CREATED','PENDING'].includes(pranamiPay.result.status)">
+                                        <h3 class="pay-title">Pay with UPI, a card or net banking</h3>
+                                        <p class="pay-muted">Use a UPI app (Google Pay, PhonePe, Paytm, BHIM ...) or open the payment page to pay by card or net banking. This page updates by itself once the bank confirms.</p>
+                                        <div class="pay-buttons">
+                                            <template x-if="pranamiSafeUpi(pranamiPay.result && pranamiPay.result.upi_uri)"><a class="btn-action primary pay-btn" :href="pranamiSafeUpi(pranamiPay.result.upi_uri)">Pay with UPI app</a></template>
+                                            <template x-if="pranamiSafeUrl(pranamiPay.result && pranamiPay.result.pay_url)"><a class="btn-action primary pay-btn" :href="pranamiSafeUrl(pranamiPay.result.pay_url)" target="_blank" rel="noopener noreferrer">Open payment page</a></template>
+                                            <button type="button" class="btn-action danger pay-btn" :disabled="pranamiPay.saving" @click="pranamiCancelRequest(pranamiPay.result.upi_payment_request_pk)">Cancel payment</button>
+                                        </div>
+                                        <div class="pay-waiting"><span class="pay-pulse"></span> Waiting for confirmation from your bank…</div>
+
+                                        <div class="pay-test" x-show="pranamiPay.result && pranamiPay.result.demo_payable">
+                                            <div class="pay-test__tag">TEST MODE</div>
+                                            <p>This is the demo payment gateway: no real money moves. Choose an outcome to see how the page, the booking and your receipt behave.</p>
+                                            <div class="pay-buttons">
+                                                <button type="button" class="btn-action primary" :disabled="pranamiPay.saving" @click="pranamiDemoPay('paid')"
+                                                        x-text="pranamiPay.saving ? 'Working…' : 'Simulate successful payment'"></button>
+                                                <button type="button" class="btn-action" :disabled="pranamiPay.saving" @click="pranamiDemoPay('failed')">Simulate failed payment</button>
+                                            </div>
+                                        </div>
+                                        <div class="alert-msg alert-error" style="margin-top: 0.75rem;" x-show="pranamiPay.error" x-text="pranamiPay.error"></div>
+                                    </div>
+
+                                    <!-- PAID -->
+                                    <div class="pay-outcome pay-outcome--ok" x-show="pranamiPay.result && pranamiPay.result.status === 'PAID'">
+                                        <div class="pay-outcome__icon" aria-hidden="true">✓</div>
+                                        <h3 class="pay-title">Payment received. Thank you!</h3>
+                                        <p class="pay-muted" x-show="pranamiPay.result && pranamiPay.result.receipt_number">Your receipt number is <b class="mono" x-text="pranamiPay.result && pranamiPay.result.receipt_number"></b>. It is also kept under History.</p>
+                                        <div class="pay-buttons">
+                                            <button type="button" class="btn-action primary pay-btn" x-show="pranamiPay.result && pranamiPay.result.financial_receipt_pk && pranamiPay.result.items.length === 0"
+                                                    @click="pranamiDownloadReceipt(pranamiPay.result.financial_receipt_pk, pranamiPay.result.receipt_number)">Download receipt (PDF)</button>
+                                            <button type="button" class="btn-action primary pay-btn" x-show="pranamiPay.result && pranamiPay.result.items.length > 1"
+                                                    @click="pranamiDownloadSummary(pranamiPay.result.upi_payment_request_pk, pranamiPay.result.request_reference)">Download payment summary (PDF)</button>
+                                            <button type="button" class="btn-action" @click="pranamiPayClose()">Done</button>
+                                        </div>
+                                    </div>
+
+                                    <!-- NOT PAID -->
+                                    <div class="pay-outcome pay-outcome--bad" x-show="pranamiPay.result && ['FAILED','EXPIRED','CANCELLED'].includes(pranamiPay.result.status)">
+                                        <div class="pay-outcome__icon" aria-hidden="true">✕</div>
+                                        <h3 class="pay-title" x-text="pranamiPay.result && pranamiPay.result.status === 'EXPIRED' ? 'This payment request expired' : 'Payment did not go through'"></h3>
+                                        <p class="pay-muted">You have not been charged for it here. Start a new payment if you still wish to pay.</p>
+                                        <div class="pay-buttons"><button type="button" class="btn-action primary" @click="pranamiPayClose()">Try again</button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                    </template>
+
                     <!-- ── Events (Programmes & Events, Tier 8; SOL-MOD21-006) ──
                          Every published event of every Sakha, the member's own registrations, in-app notices, the events the
                          member is NAMED to mark (the shared live register, event-register.js). A meeting is not an event (SOL-MOD21-006
@@ -5124,6 +5266,8 @@
                                                 <div class="evm-card-sub" x-text="e.organizer_name + ' · ' + evmDates(e)"></div>
                                                 <div class="evm-card-sub" x-show="e.location_name" x-text="e.location_name"></div>
                                                 <div class="evm-chips">
+                                                    <span class="evm-chip evm-chip-new" x-show="evmIsNew(e)">New</span>
+                                                    <span class="evm-chip evm-chip-ask" x-show="evmAsks(e)">Please answer</span>
                                                     <span class="badge badge-xs" :class="evmStatusBadge(e.status)" x-text="evmStatusLabel(e.status)"></span>
                                                     <span class="evm-chip" x-show="e.registration_open && e.status !== 'CANCELLED' && e.status !== 'COMPLETED'">Registration open</span>
                                                     <span class="evm-chip" x-show="e.registration_needs_payment">Pranami</span>
@@ -5138,97 +5282,138 @@
                         </div>
 
                         <!-- One event -->
+                        <!-- Header, fact tiles, then About + Programme beside a "Your response" card (owner 18-12-2026 redesign) -->
                         <template x-if="evm.view === 'detail' && evm.detail">
-                            <div class="data-card">
-                                <div class="data-card-header">
-                                    <h2 class="data-card-title">
-                                        <span x-text="evm.detail.event_name"></span>
+                            <div class="evm-detail">
+                                <div class="evm-detail-head">
+                                    <button class="btn-action" @click="evmBack()">← Back</button>
+                                    <div class="evm-detail-titles">
+                                        <h2 class="evm-detail-title" x-text="evm.detail.event_name"></h2>
                                         <span class="badge badge-sm" :class="evmStatusBadge(evm.detail.status)" x-text="evmStatusLabel(evm.detail.status)"></span>
-                                    </h2>
-                                    <button class="btn-action" @click="evmBack()">Back</button>
-                                </div>
-                                <div style="padding: 0.75rem 1.25rem;">
-                                    <div class="alert-msg alert-error" x-show="evm.detail.status === 'CANCELLED'" style="margin-bottom:0.75rem;">
-                                        Cancelled: <span x-text="evm.detail.cancellation_reason"></span>
+                                        <span class="evm-chip evm-chip-muted" x-text="evm.detail.programme_type_name"></span>
                                     </div>
-                                    <p><strong x-text="evm.detail.programme_type_name"></strong> organized by <strong x-text="evm.detail.organizer_name"></strong></p>
-                                    <p x-text="evmDates(evm.detail)"></p>
-                                    <p x-show="evm.detail.location_name">
-                                        At <span x-text="evm.detail.location_name"></span><span x-show="evm.detail.location_address" x-text="', ' + evm.detail.location_address"></span>
-                                        <a x-show="evm.detail.location_map_link" :href="evm.detail.location_map_link" target="_blank" rel="noopener" class="link-action">Map</a>
-                                    </p>
-                                    <p x-show="evm.detail.festival_name" style="color:#6b7280;">On <span x-text="evm.detail.festival_name"></span></p>
-                                    <p x-show="evm.detail.description" x-text="evm.detail.description" style="white-space: pre-line; margin-top: 0.5rem;"></p>
+                                </div>
+                                <div class="alert-msg alert-error" x-show="evm.detail.status === 'CANCELLED'" style="margin-bottom:0.75rem;">
+                                    Cancelled: <span x-text="evm.detail.cancellation_reason"></span>
+                                </div>
 
-                                    <div x-show="evm.detail.days.length > 1 || evm.detail.sessions.length" style="margin-top: 0.75rem;">
-                                        <h3 class="form-section-title">Programme</h3>
-                                        <template x-for="d in evm.detail.days" :key="d.event_day_pk">
-                                            <div style="margin-bottom: 0.4rem;">
-                                                <strong x-text="'Day ' + d.day_number + ' - ' + formatDate(d.day_date)"></strong>
-                                                <span x-show="d.location_name" style="color:#6b7280;" x-text="' at ' + d.location_name"></span>
-                                                <template x-for="s in evm.detail.sessions.filter(s => s.event_day_pk === d.event_day_pk)" :key="s.event_session_pk">
-                                                    <div style="padding-left: 1rem; font-size: 0.85rem;">
-                                                        <span x-text="(s.start_time ? s.start_time.slice(0,5) : '') + (s.end_time ? '–' + s.end_time.slice(0,5) : '')"></span>
-                                                        <span x-text="s.session_name"></span>
+                                <!-- Fact tiles -->
+                                <div class="evm-facts">
+                                    <div class="evm-fact">
+                                        <div class="evm-fact-label">When</div>
+                                        <div class="evm-fact-value" x-text="evmDates(evm.detail)"></div>
+                                        <div class="evm-fact-sub" x-text="evmDayCount(evm.detail)"></div>
+                                    </div>
+                                    <div class="evm-fact" x-show="evm.detail.location_name">
+                                        <div class="evm-fact-label">Where</div>
+                                        <div class="evm-fact-value" x-text="evm.detail.location_name"></div>
+                                        <div class="evm-fact-sub" x-show="evm.detail.location_address" x-text="evm.detail.location_address"></div>
+                                        <a x-show="evm.detail.location_map_link" :href="evm.detail.location_map_link" target="_blank" rel="noopener" class="link-action evm-fact-sub">Map</a>
+                                    </div>
+                                    <div class="evm-fact">
+                                        <div class="evm-fact-label">Organized by</div>
+                                        <div class="evm-fact-value" x-text="evm.detail.organizer_name"></div>
+                                    </div>
+                                    <div class="evm-fact" x-show="evm.detail.festival_name">
+                                        <div class="evm-fact-label">Festival</div>
+                                        <div class="evm-fact-value" x-text="evm.detail.festival_name"></div>
+                                    </div>
+                                    <div class="evm-fact" x-show="evm.detail.registration_needs_payment">
+                                        <div class="evm-fact-label">Pranami</div>
+                                        <div class="evm-fact-value" x-text="evm.detail.collection && evm.detail.collection.fixed_amount ? NSS.formatMoney(evm.detail.collection.fixed_amount) : 'Fixed amount'"></div>
+                                        <div class="evm-fact-sub">Paid by everyone who registers</div>
+                                    </div>
+                                </div>
+
+                                <div class="evm-detail-body">
+                                    <!-- Your response: the question, the registration and the register (first on a phone) -->
+                                    <aside class="evm-detail-side">
+                                        <div class="evm-panel">
+                                            <h3 class="evm-panel-title">Your response</h3>
+
+                                            <!-- "Will you attend?" (§20.2): the organizing body's members answer Yes / No / Maybe until the first day -->
+                                            <div class="evm-panel-part" x-show="evm.detail.asked">
+                                                <div class="evm-panel-label">Will you attend?</div>
+                                                <div class="evm-seg" role="group" aria-label="Will you attend?">
+                                                    <template x-for="a in ['YES', 'MAYBE', 'NO']" :key="a">
+                                                        <button type="button" class="evm-seg-btn" :class="{ 'is-on': evm.detail.my_answer === a }" :aria-pressed="evm.detail.my_answer === a"
+                                                                :disabled="evm.acting || !!evm.detail.answer_problem" @click="evmAnswer(a)" x-text="evmAnswerLabel(a)"></button>
+                                                    </template>
+                                                </div>
+                                                <p class="form-hint" x-show="!evm.detail.answer_problem" x-text="(evm.detail.my_answer ? 'You answered ' + evmAnswerLabel(evm.detail.my_answer) + '. ' : 'Your Sangha is organizing this event. ') + 'You can change it until ' + evmWeekdayDate(evm.detail.start_date) + '.'"></p>
+                                                <p class="form-hint" x-show="evm.detail.answer_problem" x-text="evm.detail.answer_problem"></p>
+                                                <p class="form-hint" x-show="evm.detail.my_answer === 'MAYBE' && evm.detail.registration_needs_payment && evm.detail.collection && evm.detail.collection.finance_head_pk">
+                                                    You may pay the Pranami of <span x-text="NSS.formatMoney(evm.detail.collection && evm.detail.collection.fixed_amount)"></span> in advance.
+                                                    <button class="btn-action" :disabled="pranamiPay.saving" @click="evmPay()">Pay now</button>
+                                                </p>
+                                            </div>
+
+                                            <!-- Registration (any member, answer B; for the organizing body's members, a Yes registers) -->
+                                            <div class="evm-panel-part">
+                                                <div class="evm-panel-label">Registration</div>
+                                                <template x-if="evm.detail.my_registration && evm.detail.my_registration.status !== 'CANCELLED'">
+                                                    <div>
+                                                        <p>You are registered <span class="badge badge-xs" :class="evmRegBadge(evm.detail.my_registration.status)" x-text="evmRegLabel(evm.detail.my_registration.status)"></span></p>
+                                                        <div x-show="evm.detail.my_registration.status === 'PENDING_PAYMENT'" style="margin-top: 0.5rem;">
+                                                            <p class="form-hint" x-show="evm.detail.my_registration.fixed_amount">Pranami due: <strong x-text="NSS.formatMoney(evm.detail.my_registration.fixed_amount)"></strong></p>
+                                                            <button class="btn-action primary evm-wide" x-show="!evmPayProblem(evm.detail)" :disabled="pranamiPay.saving" @click="evmPay()" x-text="pranamiPay.saving ? 'Starting…' : 'Pay Pranami'"></button>
+                                                            <!-- nothing to pay into yet: say so calmly instead of offering a button that cannot work -->
+                                                            <p class="evm-pay-wait" x-show="evmPayProblem(evm.detail)" x-text="evmPayProblem(evm.detail)"></p>
+                                                        </div>
+                                                        <button class="btn-action evm-wide" style="margin-top: 0.5rem;" x-show="!evm.detail.asked || evm.detail.answer_problem" :disabled="evm.acting" @click="evmCancelMine(evm.detail.my_registration)">Cancel my registration</button>
+                                                    </div>
+                                                </template>
+                                                <template x-if="!(evm.detail.my_registration && evm.detail.my_registration.status !== 'CANCELLED')">
+                                                    <div>
+                                                        <p x-show="evm.detail.asked && !evm.detail.answer_problem" class="form-hint">Answer Yes above to register.</p>
+                                                        <div x-show="!evm.detail.asked || evm.detail.answer_problem">
+                                                            <p x-show="evm.detail.registration_problem" class="form-hint" x-text="evm.detail.registration_problem"></p>
+                                                            <button class="btn-action primary evm-wide" x-show="!evm.detail.registration_problem" :disabled="evm.acting" @click="evmRegister()"
+                                                                    x-text="evm.acting ? 'Registering…' : 'Register'"></button>
+                                                            <p x-show="!evm.detail.registration_problem && evm.detail.registration_needs_payment" class="form-hint">
+                                                                Everyone who registers pays the event's Pranami<span x-show="evm.detail.collection && evm.detail.collection.fixed_amount" x-text="' of ' + NSS.formatMoney(evm.detail.collection && evm.detail.collection.fixed_amount)"></span>: after registering, pay it on your Pranami tab to confirm your place.
+                                                            </p>
+                                                        </div>
                                                     </div>
                                                 </template>
                                             </div>
-                                        </template>
-                                    </div>
 
-                                    <!-- "Will you attend?" (§20.2): the organizing body's members answer Yes / No / Maybe until the first day -->
-                                    <div class="form-section" style="margin-top: 1rem;" x-show="evm.detail.asked">
-                                        <h3 class="form-section-title">Will you attend?</h3>
-                                        <div class="flex" style="gap: 0.5rem; flex-wrap: wrap;">
-                                            <template x-for="a in ['YES', 'MAYBE', 'NO']" :key="a">
-                                                <button class="btn-action" :class="{ primary: evm.detail.my_answer === a }" :disabled="evm.acting || !!evm.detail.answer_problem"
-                                                        @click="evmAnswer(a)" x-text="evmAnswerLabel(a)"></button>
+                                            <!-- why the Pranami cannot be paid now (no silent jump to another tab) -->
+                                            <div class="alert-msg alert-error" role="alert" x-show="evm.payError" x-text="evm.payError" style="margin-top: 0.75rem;"></div>
+                                            <div x-show="evm.detail.can_mark || evm.detail.marking_problem" class="evm-panel-part">
+                                                <div class="evm-panel-label">Attendance</div>
+                                                <p x-show="evm.detail.marking_problem" class="form-hint" x-text="evm.detail.marking_problem"></p>
+                                                <button class="btn-action primary evm-wide" x-show="evm.detail.can_mark" @click="evmOpenRegister(evm.detail.event_pk)">Open the attendance register</button>
+                                            </div>
+                                        </div>
+                                    </aside>
+
+                                    <div class="evm-detail-main">
+                                        <div class="evm-panel" x-show="evm.detail.description">
+                                            <h3 class="evm-panel-title">About</h3>
+                                            <p x-text="evm.detail.description" style="white-space: pre-line;"></p>
+                                        </div>
+                                        <div class="evm-panel" x-show="evm.detail.days.length > 1 || evm.detail.sessions.length">
+                                            <h3 class="evm-panel-title">Programme</h3>
+                                            <!-- plain days as chips; a day with sessions, its own venue or a note as a short list -->
+                                            <div class="evm-day-chips">
+                                                <template x-for="d in evm.detail.days.filter((x) => evmDayPlain(x))" :key="d.event_day_pk">
+                                                    <span class="evm-day-chip"><strong x-text="'Day ' + d.day_number"></strong> · <span x-text="evmWeekdayDate(d.day_date)"></span></span>
+                                                </template>
+                                            </div>
+                                            <template x-for="d in evm.detail.days.filter((x) => !evmDayPlain(x))" :key="d.event_day_pk">
+                                                <div class="evm-day">
+                                                    <div class="evm-day-head">
+                                                        <strong x-text="'Day ' + d.day_number"></strong> · <span x-text="evmWeekdayDate(d.day_date)"></span>
+                                                        <span class="evm-card-sub" x-show="d.location_name" x-text="' at ' + d.location_name"></span>
+                                                    </div>
+                                                    <p class="evm-card-sub" x-show="d.notes" x-text="d.notes"></p>
+                                                    <template x-for="s in evmDaySessions(d)" :key="s.event_session_pk">
+                                                        <div class="evm-session"><span class="evm-session-time" x-text="evmTime(s)"></span><span x-text="s.session_name"></span></div>
+                                                    </template>
+                                                </div>
                                             </template>
                                         </div>
-                                        <p class="form-hint" x-show="!evm.detail.answer_problem && !evm.detail.my_answer">Your Sangha is organizing this event. Please answer; you can change it until the first day.</p>
-                                        <p class="form-hint" x-show="!evm.detail.answer_problem && evm.detail.my_answer">You answered <strong x-text="evmAnswerLabel(evm.detail.my_answer)"></strong>. You can change it until the first day.</p>
-                                        <p style="color:#6b7280;" x-show="evm.detail.answer_problem" x-text="evm.detail.answer_problem"></p>
-                                        <p x-show="evm.detail.my_answer === 'MAYBE' && evm.detail.registration_needs_payment && evm.detail.collection && evm.detail.collection.finance_head_pk" style="margin-top: 0.4rem;">
-                                            You may pay the Pranami of <span x-text="NSS.formatMoney(evm.detail.collection && evm.detail.collection.fixed_amount)"></span> in advance.
-                                            <button class="btn-action" @click="evmPay()">Pay on the Pranami tab</button>
-                                        </p>
-                                    </div>
-
-                                    <!-- Registration (any member, answer B; for the organizing body's members, a Yes registers) -->
-                                    <div class="form-section" style="margin-top: 1rem;">
-                                        <h3 class="form-section-title">Registration</h3>
-                                        <template x-if="evm.detail.my_registration && evm.detail.my_registration.status !== 'CANCELLED'">
-                                            <div>
-                                                <p>
-                                                    You are registered
-                                                    <span class="badge badge-xs" :class="evmRegBadge(evm.detail.my_registration.status)" x-text="evmRegLabel(evm.detail.my_registration.status)"></span>
-                                                </p>
-                                                <p x-show="evm.detail.my_registration.status === 'PENDING_PAYMENT'" style="margin-top: 0.4rem;">
-                                                    Pranami: <span x-text="NSS.formatMoney(evm.detail.my_registration.fixed_amount)"></span>.
-                                                    <button class="btn-action primary" @click="evmPay()">Pay on the Pranami tab</button>
-                                                </p>
-                                                <button class="btn-action" style="margin-top: 0.5rem;" x-show="!evm.detail.asked || evm.detail.answer_problem" :disabled="evm.acting" @click="evmCancelMine(evm.detail.my_registration)">Cancel my registration</button>
-                                            </div>
-                                        </template>
-                                        <template x-if="!(evm.detail.my_registration && evm.detail.my_registration.status !== 'CANCELLED')">
-                                            <div>
-                                                <p x-show="evm.detail.asked && !evm.detail.answer_problem" class="form-hint">Answer Yes above to register.</p>
-                                                <div x-show="!evm.detail.asked || evm.detail.answer_problem">
-                                                    <p x-show="evm.detail.registration_problem" style="color:#6b7280;" x-text="evm.detail.registration_problem"></p>
-                                                    <button class="btn-action primary" x-show="!evm.detail.registration_problem" :disabled="evm.acting" @click="evmRegister()"
-                                                            x-text="evm.acting ? 'Registering…' : 'Register'"></button>
-                                                    <p x-show="!evm.detail.registration_problem && evm.detail.registration_needs_payment" class="form-hint">
-                                                        Everyone who registers pays the event's Pranami<span x-show="evm.detail.collection && evm.detail.collection.fixed_amount" x-text="' of ' + NSS.formatMoney(evm.detail.collection && evm.detail.collection.fixed_amount)"></span>: after registering, pay it on your Pranami tab to confirm your place.
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </template>
-                                    </div>
-
-                                    <div x-show="evm.detail.can_mark || evm.detail.marking_problem" class="form-section">
-                                        <h3 class="form-section-title">Attendance</h3>
-                                        <p x-show="evm.detail.marking_problem" style="color:#6b7280;" x-text="evm.detail.marking_problem"></p>
-                                        <button class="btn-action primary" x-show="evm.detail.can_mark" @click="evmOpenRegister(evm.detail.event_pk)">Open the attendance register</button>
                                     </div>
                                 </div>
                             </div>
@@ -5253,7 +5438,7 @@
                                                 </div>
                                             </div>
                                             <div class="evm-card-action">
-                                                <button class="btn-action primary" x-show="r.status === 'PENDING_PAYMENT'" @click="evmPay()">Pay Pranami</button>
+                                                <button class="btn-action primary" x-show="r.status === 'PENDING_PAYMENT'" :disabled="pranamiPay.saving" @click="evmPayFromList(r)">Pay Pranami</button>
                                                 <button class="btn-action" x-show="r.status !== 'CANCELLED' && r.event_status !== 'COMPLETED' && r.event_status !== 'CANCELLED'" :disabled="evm.acting" @click="evmCancelMine(r)">Cancel</button>
                                             </div>
                                         </div>
@@ -5263,26 +5448,27 @@
                         </div>
 
                         <!-- Notices -->
+                        <!-- Notifications (owner 18-12-2026): one short sentence each, like a phone notification - changes and questions;
+                             a new event only while it is unread, since Upcoming already lists it -->
                         <div class="data-card" x-show="evm.view === 'notices' && !evm.loading">
                             <div class="data-card-header">
-                                <h2 class="data-card-title">Notices</h2>
-                                <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">New, rescheduled and cancelled events, and changes to your registrations (last 90 days). Opening this list marks them read.</p>
+                                <h2 class="data-card-title">Notifications</h2>
+                                <p style="font-size: 0.78rem; color: #6b7280; margin-top: 0.2rem;">Changes to events and your registrations, and questions to answer (last 90 days). Opening this list marks them read.</p>
                             </div>
                             <div style="padding: 0.5rem 1.25rem 0.75rem;">
-                                <p class="evm-empty" x-show="evm.notices.length === 0">No notices in the last 90 days.</p>
+                                <p class="evm-empty" x-show="!evmHasNotifications">No notifications in the last 90 days.</p>
                                 <template x-for="g in evmNoticeGroups()" :key="g.label">
                                     <div class="evm-notice-group">
                                         <div class="evm-notice-group-label" x-text="g.label"></div>
                                         <template x-for="n in g.items" :key="n.kind + n.event_pk + n.at">
-                                            <div class="evm-notice" :class="{ 'is-unseen': n.unseen }" role="button" tabindex="0" @click="evmOpen(n.event_pk)" @keydown.enter="evmOpen(n.event_pk)">
-                                                <span class="evm-notice-dot" x-show="n.unseen" aria-label="New"></span>
+                                            <div class="evm-notice" :class="[evmNoticeTone(n.kind), { 'is-unseen': n.fresh }]" role="button" tabindex="0" @click="evmOpen(n.event_pk)" @keydown.enter="evmOpen(n.event_pk)">
+                                                <span :class="evmKindClass(n.kind)" :title="evmNoticeLabel(n.kind)" aria-hidden="true"></span>
                                                 <div class="evm-notice-main">
-                                                    <div class="evm-notice-top">
-                                                        <span :class="evmKindClass(n.kind)" x-text="evmNoticeLabel(n.kind)"></span>
-                                                        <span class="evm-notice-title" x-text="n.event_name"></span>
-                                                    </div>
-                                                    <div class="evm-card-sub" x-text="n.organizer_name + ' · ' + evmDates(n)"></div>
-                                                    <div class="evm-notice-reason" x-show="n.reason" x-text="'Reason: ' + n.reason"></div>
+                                                    <p class="evm-notice-text">
+                                                        <template x-for="(p, i) in evmNotificationParts(n)" :key="i">
+                                                            <span :class="{ 'evm-notice-name': p[1] }" x-text="p[0]"></span>
+                                                        </template>
+                                                    </p>
                                                     <!-- "Will you attend?" answered right here (§20.2) -->
                                                     <div class="evm-answer" x-show="n.kind === 'ATTENDANCE_QUESTION'" @click.stop>
                                                         <button type="button" class="btn-action primary" :disabled="evm.acting" @click="evmAnswerFrom(n, 'YES')">Yes</button>
@@ -5577,93 +5763,6 @@
                             <div class="alert-msg alert-error" style="margin: 0 1.25rem 1rem;" x-show="pranamiPay.error" x-text="pranamiPay.error"></div>
                         </div>
 
-                        <!-- The payment in progress / its outcome: a checkout page (summary on the left, what to do on the right) -->
-                        <div class="pay-card" x-show="pranami.view === 'pay' && pranamiPay.result" x-cloak>
-                            <div class="pay-card__top">
-                                <button type="button" class="btn-action" @click="pranamiPayClose()">← Back to my Pranami</button>
-                                <span class="pay-secure"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Secure UPI payment</span>
-                            </div>
-
-                            <ol class="pay-steps" aria-label="Payment steps">
-                                <li class="is-done"><span>1</span> Review</li>
-                                <li :class="pranamiPay.result && pranamiPay.result.status === 'PAID' ? 'is-done' : 'is-current'"><span>2</span> Pay</li>
-                                <li :class="pranamiPay.result && pranamiPay.result.status === 'PAID' ? 'is-current' : ''"><span>3</span> Receipt</li>
-                            </ol>
-
-                            <div class="pay-grid">
-                                <!-- Summary -->
-                                <div class="pay-summary">
-                                    <div class="pay-label">Amount to pay</div>
-                                    <div class="pay-amount" x-text="pranamiPay.result ? NSS.formatMoney(pranamiPay.result.amount) : ''"></div>
-                                    <dl class="pay-dl">
-                                        <div><dt>Paying to</dt><dd x-text="pranamiPay.result && pranamiPay.result.organization_name || '—'"></dd></div>
-                                        <div x-show="pranamiPay.result && pranamiPay.result.items.length === 0"><dt>Towards</dt><dd x-text="pranamiPay.result && pranamiPay.result.head_name"></dd></div>
-                                        <div><dt>Paid by</dt><dd x-text="user && user.person_name || '—'"></dd></div>
-                                        <div><dt>Payment reference</dt><dd class="mono" x-text="pranamiPay.result && pranamiPay.result.request_reference"></dd></div>
-                                        <div x-show="pranamiPay.result && ['CREATED','PENDING'].includes(pranamiPay.result.status)"><dt>Valid for</dt><dd class="mono" x-text="pranamiExpiresIn()"></dd></div>
-                                    </dl>
-                                    <div class="pay-items" x-show="pranamiPay.result && pranamiPay.result.items.length > 0">
-                                        <template x-for="it in (pranamiPay.result ? pranamiPay.result.items : [])" :key="it.head_name">
-                                            <div class="pay-item">
-                                                <span x-text="it.head_name"></span>
-                                                <b x-text="NSS.formatMoney(it.amount)"></b>
-                                                <span class="mono pay-muted" x-show="it.receipt_number" x-text="it.receipt_number"></span>
-                                                <button type="button" class="link-action" x-show="it.financial_receipt_pk"
-                                                        @click="pranamiDownloadReceipt(it.financial_receipt_pk, it.receipt_number)">Download PDF</button>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-
-                                <!-- What to do now -->
-                                <div class="pay-action">
-                                    <!-- WAITING -->
-                                    <div x-show="pranamiPay.result && ['CREATED','PENDING'].includes(pranamiPay.result.status)">
-                                        <h3 class="pay-title">Pay with UPI, a card or net banking</h3>
-                                        <p class="pay-muted">Use a UPI app (Google Pay, PhonePe, Paytm, BHIM ...) or open the payment page to pay by card or net banking. This page updates by itself once the bank confirms.</p>
-                                        <div class="pay-buttons">
-                                            <template x-if="pranamiSafeUpi(pranamiPay.result && pranamiPay.result.upi_uri)"><a class="btn-action primary pay-btn" :href="pranamiSafeUpi(pranamiPay.result.upi_uri)">Pay with UPI app</a></template>
-                                            <template x-if="pranamiSafeUrl(pranamiPay.result && pranamiPay.result.pay_url)"><a class="btn-action primary pay-btn" :href="pranamiSafeUrl(pranamiPay.result.pay_url)" target="_blank" rel="noopener noreferrer">Open payment page</a></template>
-                                            <button type="button" class="btn-action danger pay-btn" :disabled="pranamiPay.saving" @click="pranamiCancelRequest(pranamiPay.result.upi_payment_request_pk)">Cancel payment</button>
-                                        </div>
-                                        <div class="pay-waiting"><span class="pay-pulse"></span> Waiting for confirmation from your bank…</div>
-
-                                        <div class="pay-test" x-show="pranamiPay.result && pranamiPay.result.demo_payable">
-                                            <div class="pay-test__tag">TEST MODE</div>
-                                            <p>This is the demo payment gateway: no real money moves. Choose an outcome to see how the page, the booking and your receipt behave.</p>
-                                            <div class="pay-buttons">
-                                                <button type="button" class="btn-action primary" :disabled="pranamiPay.saving" @click="pranamiDemoPay('paid')"
-                                                        x-text="pranamiPay.saving ? 'Working…' : 'Simulate successful payment'"></button>
-                                                <button type="button" class="btn-action" :disabled="pranamiPay.saving" @click="pranamiDemoPay('failed')">Simulate failed payment</button>
-                                            </div>
-                                        </div>
-                                        <div class="alert-msg alert-error" style="margin-top: 0.75rem;" x-show="pranamiPay.error" x-text="pranamiPay.error"></div>
-                                    </div>
-
-                                    <!-- PAID -->
-                                    <div class="pay-outcome pay-outcome--ok" x-show="pranamiPay.result && pranamiPay.result.status === 'PAID'">
-                                        <div class="pay-outcome__icon" aria-hidden="true">✓</div>
-                                        <h3 class="pay-title">Payment received. Thank you!</h3>
-                                        <p class="pay-muted" x-show="pranamiPay.result && pranamiPay.result.receipt_number">Your receipt number is <b class="mono" x-text="pranamiPay.result && pranamiPay.result.receipt_number"></b>. It is also kept under History.</p>
-                                        <div class="pay-buttons">
-                                            <button type="button" class="btn-action primary pay-btn" x-show="pranamiPay.result && pranamiPay.result.financial_receipt_pk && pranamiPay.result.items.length === 0"
-                                                    @click="pranamiDownloadReceipt(pranamiPay.result.financial_receipt_pk, pranamiPay.result.receipt_number)">Download receipt (PDF)</button>
-                                            <button type="button" class="btn-action primary pay-btn" x-show="pranamiPay.result && pranamiPay.result.items.length > 1"
-                                                    @click="pranamiDownloadSummary(pranamiPay.result.upi_payment_request_pk, pranamiPay.result.request_reference)">Download payment summary (PDF)</button>
-                                            <button type="button" class="btn-action" @click="pranamiPayClose()">Done</button>
-                                        </div>
-                                    </div>
-
-                                    <!-- NOT PAID -->
-                                    <div class="pay-outcome pay-outcome--bad" x-show="pranamiPay.result && ['FAILED','EXPIRED','CANCELLED'].includes(pranamiPay.result.status)">
-                                        <div class="pay-outcome__icon" aria-hidden="true">✕</div>
-                                        <h3 class="pay-title" x-text="pranamiPay.result && pranamiPay.result.status === 'EXPIRED' ? 'This payment request expired' : 'Payment did not go through'"></h3>
-                                        <p class="pay-muted">You have not been charged for it here. Start a new payment if you still wish to pay.</p>
-                                        <div class="pay-buttons"><button type="button" class="btn-action primary" @click="pranamiPayClose()">Try again</button></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
                         <div class="flex" style="align-items:center; justify-content:center; padding:2rem;" x-show="pranami.loading"><div class="spinner"></div></div>
                         <div class="alert-msg alert-error" x-show="pranami.error" x-text="pranami.error"></div>

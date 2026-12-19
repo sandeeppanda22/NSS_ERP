@@ -163,7 +163,7 @@ class TestPranamiHistoryView:
     def test_each_view_shows_only_its_own_blocks(self):
         panel = _pranami_panel()
         assert "x-show=\"pranami.view === 'pay' && pranamiPay.heads.length > 0 && !pranamiPay.result\"" in panel     # the contribution cards
-        assert "x-show=\"pranami.view === 'pay' && pranamiPay.result\"" in panel                                      # the payment in progress
+        assert '<template x-if="pranamiPay.result">' in _between(DASH_HTML, "<!-- The payment in progress / its outcome", "<!-- ── Events (Programmes & Events")  # the payment popup
         assert "x-show=\"pranami.view === 'history' && pranamiFiltered().length > 0\"" in panel                       # the history table
         assert "x-show=\"pranami.view === 'history'\"" in panel                                                       # totals + year filter
 

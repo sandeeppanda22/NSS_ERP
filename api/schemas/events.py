@@ -313,6 +313,9 @@ class EventNumbers(BaseModel):
     registered_outside: int
     expected: int
     present: int
+    # owner 18-12-2026: registrations of the organizing body ("home") beside those from elsewhere (registered_outside)
+    registered_home: int = 0
+    registered: int = 0                     # registered_home + registered_outside
     present_by_day: list[DayPresent] = []
 
 

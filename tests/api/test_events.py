@@ -637,6 +637,11 @@ class TestWillYouAttend:
         n = _ok(client.get(f"{E}/{e['event_pk']}", headers=admin_h))["numbers"]
         assert (n["maybe"], n["yes"], n["registered_outside"]) == (1, 0, 1)
         assert n["expected"] == 2 and n["no_reply"] == n["asked"] - 1 and n["present"] == 0
+        # owner 18-12-2026: a Maybe is not a registration; the visitor is the one registration, from another Sakha
+        assert (n["registered_home"], n["registered"]) == (0, 1)
+        _ok(client.put(f"{E}/published/{e['event_pk']}/answer", json={"answer": "YES"}, headers=plain_member_h))   # a Yes registers
+        n = _ok(client.get(f"{E}/{e['event_pk']}", headers=admin_h))["numbers"]
+        assert (n["registered_home"], n["registered_outside"], n["registered"]) == (1, 1, 2)
 
     def test_registering_as_a_member_of_the_organizing_body_is_a_yes(self, client, admin_h, plain_member_h, register_org_pk, today):
         e = _published(client, admin_h, register_org_pk, today + timedelta(days=9))

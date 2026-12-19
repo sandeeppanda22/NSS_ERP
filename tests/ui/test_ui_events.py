@@ -157,7 +157,7 @@ class TestPanelsAgreeWithTheMixinsAndTheApi:
         member = _member()
         lists = _between(member, "<!-- Upcoming / past events -->", "<!-- One event -->")
         assert set(re.findall(r"\be\.([a-z_]+)", lists)) <= set(EventSummary.model_fields)
-        assert set(re.findall(r"\bn\.([a-z_]+)", member)) <= set(Notice.model_fields)
+        assert set(re.findall(r"\bn\.([a-z_]+)", member)) <= set(Notice.model_fields) | {"fresh"}     # `fresh`: unread when the list was opened (page-side)
         mine = _between(member, "<!-- My registrations -->", "<!-- Notices -->")
         assert set(re.findall(r"\br\.([a-z_]+)", mine)) <= set(MyRegistration.model_fields)
         assert set(re.findall(r"\bv\.([a-z_]+)", _admin_venues())) <= set(VenueResponse.model_fields)
@@ -235,8 +235,39 @@ class TestTheRulesShownAreTheServers:
                 assert gone not in text, (name, gone)
         assert "EVENT_DECISION" not in CONFIG and "eventDecision" not in CONFIG
 
-    def test_a_fee_is_paid_on_the_pranami_tab(self):
-        assert 'evmPay() { this.switchTab("pranami"); }' in EVT_MEMBER
+    def test_a_fee_is_paid_on_the_event_page_in_the_shared_popup(self):
+        """Owner 18-12-2026: pay the Pranami on the event page itself - the Pranami tab's own pranamiPayFor(), the same popup."""
+        body = _between(EVT_MEMBER, "async evmPay() {", "async evmPayFromList(")
+        assert 'this.pranamiPayFor(d.collection.finance_head_pk, String(amount), "event")' in body
+        assert "switchTab" not in body                                   # never a silent jump to another tab (owner bug report 18-12-2026)
+        assert 'x-show="evm.payError" x-text="evm.payError"' in _member()
+        assert 'x-show="!evmPayProblem(evm.detail)"' in _member() and 'class="evm-pay-wait" x-show="evmPayProblem(evm.detail)"' in _member()
+        assert 'this.evm.payError = "";' in _between(EVT_MEMBER, "async evmAnswer(answer) {", "} catch")
+        assert "evmPayFromList(r)" in _member() and "async pranamiPayFor(headPk, amount, from)" in DASH_JS
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_why_the_pranami_cannot_be_paid_yet(self):
+        script = f"""
+        const window = {{}}; const NSS = {{}};
+        {EVT_MEMBER}
+        const t = window.NSSEventsMember.install({{}});
+        const head = {{ finance_head_pk: "h", head_status: "ACTIVE", fixed_amount: "251.00" }};
+        console.log(JSON.stringify([t.evmPayProblem({{ collection: null }}), t.evmPayProblem({{ collection: {{ ...head, finance_head_pk: null }} }}),
+            t.evmPayProblem({{ collection: {{ ...head, head_status: "INACTIVE" }} }}), t.evmPayProblem({{ collection: {{ ...head, fixed_amount: null }} }}),
+            t.evmPayProblem({{ collection: head }})]));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert "once the organizer's Treasurer has set up" in out[0] and "once the organizer's Treasurer has set up" in out[1] and "switched off" in out[2] and "no fixed amount" in out[3]
+        assert out[4] is None
+
+    def test_a_member_sees_a_live_pranami_head_even_without_the_flag(self):
+        import inspect
+
+        from api.routers import events as R
+        src = inspect.getsource(R._detail)
+        assert 'collection.get("finance_head_pk") and collection.get("head_status") == "ACTIVE"' in src
 
     def test_csp_safe_markup(self):
         for text in (_admin_all(), _member()):
@@ -536,11 +567,13 @@ class TestTheMemberEventsTab:
         for kind in self.NOTICE_KINDS:
             assert re.search(rf"\b{kind}:", labels), kind
             assert ".evm-kind-" + kind.lower().replace("_", "-") + " {" in DASH_HTML, kind
+            assert ".evm-tone-" + kind.lower().replace("_", "-") + " {" in DASH_HTML, kind          # the card's tint (owner 18-12-2026)
+        assert ":class=\"[evmNoticeTone(n.kind), { 'is-unseen': n.fresh }]\"" in _member()
 
     def test_the_question_is_answered_from_its_notice(self):
         member = _member()
         assert "evmAnswerFrom(n, 'YES')" in member and "evmAnswerFrom(n, 'MAYBE')" in member and "evmAnswerFrom(n, 'NO')" in member
-        assert "`${API}/published/${n.event_pk}/answer`" in EVT_MEMBER and "'Reason: ' + n.reason" in member
+        assert "`${API}/published/${n.event_pk}/answer`" in EVT_MEMBER and "[` Reason: ${n.reason}`, false]" in EVT_MEMBER
 
     @pytest.mark.skipif(NODE is None, reason="node not available")
     def test_when_and_groups_under_node(self):
@@ -552,7 +585,8 @@ class TestTheMemberEventsTab:
         const ago = (ms) => new Date(now - ms).toISOString();
         const out = {{ ago: [t.evmAgo(ago(20000), now), t.evmAgo(ago(5 * 60000), now), t.evmAgo(ago(2 * 3600000), now),
                              t.evmAgo(ago(30 * 3600000), now), t.evmAgo(ago(3 * 86400000), now), t.evmAgo("2026-11-01T10:00:00Z", now)] }};
-        t.evm.notices = [{{ at: ago(3600000) }}, {{ at: ago(3 * 86400000) }}, {{ at: ago(30 * 86400000) }}];
+        t.evm.notices = [{{ event_pk: "a", kind: "RESCHEDULED", at: ago(3600000) }}, {{ event_pk: "b", kind: "CANCELLED", at: ago(3 * 86400000) }},
+                         {{ event_pk: "c", kind: "REGISTRATION_CONFIRMED", at: ago(30 * 86400000) }}];
         out.groups = t.evmNoticeGroups(now).map((g) => [g.label, g.items.length]);
         out.day = [t.evmDay("2026-12-08"), t.evmMonth("2026-12-08")];
         out.kind = t.evmKindClass("REGISTRATION_CONFIRMED");
@@ -567,3 +601,186 @@ class TestTheMemberEventsTab:
         assert out["groups"] == [["Today", 1], ["This week", 1], ["Earlier", 1]]
         assert out["day"] == ["8", "Dec"] and out["kind"] == "evm-kind evm-kind-registration-confirmed"
         assert out["tabs"] == [["upcoming", None], ["past", None], ["mine", 1], ["notices", 2], ["marking", None]]
+
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_a_refresh_comes_back_to_the_same_place(self):
+        """Owner bug report 18-12-2026: whatever Events view was refreshed, it opened on Upcoming."""
+        script = f"""
+        const store = {{}};
+        const sessionStorage = {{ getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => {{ store[k] = String(v); }} }};
+        const window = {{}}; const NSS = {{}};
+        {EVT_MEMBER}
+        const out = {{ fresh: window.NSSEventsMember.install({{}}).evm.view }};
+        store.nss_dashboard_events_place = JSON.stringify({{ view: "notices", back: "upcoming", pk: null }});
+        out.notices = window.NSSEventsMember.install({{}}).evm.view;
+        store.nss_dashboard_events_place = JSON.stringify({{ view: "detail", back: "past", pk: "e1" }});
+        const t = window.NSSEventsMember.install({{}});
+        out.detail = [t.evm.view, t.evm.back, t.evm.placePk];
+        store.nss_dashboard_events_place = JSON.stringify({{ view: "detail", back: "past", pk: null }});
+        out.noPk = window.NSSEventsMember.install({{}}).evm.view;
+        store.nss_dashboard_events_place = "not json";
+        out.broken = window.NSSEventsMember.install({{}}).evm.view;
+        const u = window.NSSEventsMember.install({{ evrClose() {{}} }});
+        u._loadEvents = () => null; u.evmShow("marking");
+        out.saved = JSON.parse(store.nss_dashboard_events_place).view;
+        console.log(JSON.stringify(out));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert out == {"fresh": "upcoming", "notices": "notices", "detail": ["detail", "past", "e1"], "noPk": "upcoming",
+                       "broken": "upcoming", "saved": "marking"}
+
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_each_notification_is_one_sentence(self):
+        """Owner 18-12-2026: "the content should be strictly like a notification" - one short sentence each, names in bold."""
+        script = f"""
+        const window = {{}};
+        {CONFIG}
+        NSS.eventDateRange = (a, b) => a + "~" + b;
+        {EVT_MEMBER}
+        const t = window.NSSEventsMember.install({{}});
+        const base = {{ event_pk: "k", event_name: "Kishor Puja", organizer_name: "Ekamra Saraswata Sangha", start_date: "2026-12-19", end_date: "2026-12-28" }};
+        const say = (kind, extra) => t.evmNotificationParts({{ ...base, kind, ...(extra || {{}}) }}).map((p) => (p[1] ? "*" + p[0] + "*" : p[0])).join("");
+        console.log(JSON.stringify([say("PUBLISHED"), say("ATTENDANCE_QUESTION"), say("RESCHEDULED", {{ reason: "khih" }}),
+            say("CANCELLED", {{ reason: "xaxx" }}), say("REGISTRATION_CONFIRMED"), say("REGISTRATION_CANCELLED")]));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        assert json.loads(done.stdout.strip().splitlines()[-1]) == [
+            "*Ekamra Saraswata Sangha* announced *Kishor Puja*, 2026-12-19~2026-12-28.",
+            "*Will you attend Kishor Puja?* Please answer by Sat 19 Dec.",
+            "*Kishor Puja* moved to 2026-12-19~2026-12-28. Reason: khih",
+            "*Kishor Puja* has been cancelled. Reason: xaxx",
+            "Your registration for *Kishor Puja* is confirmed.",
+            "Your registration for *Kishor Puja* was cancelled.",
+        ]
+        member = _member()
+        assert 'x-for="(p, i) in evmNotificationParts(n)"' in member and "'evm-notice-name': p[1]" in member and "x-html" not in member
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_new_events_stay_on_upcoming_and_the_cards_carry_the_chips(self):
+        """Option A: a "new event" shows only while unread (Upcoming lists the event); its card says New / Please answer instead."""
+        script = f"""
+        const window = {{}}; const NSS = {{}};
+        {EVT_MEMBER}
+        const t = window.NSSEventsMember.install({{}});
+        t.evm.notices = [
+          {{ event_pk: "a", kind: "PUBLISHED", at: "2026-12-18T04:00:00Z", unseen: true, fresh: true }},
+          {{ event_pk: "b", kind: "PUBLISHED", at: "2026-12-18T04:00:00Z", unseen: false, fresh: false }},
+          {{ event_pk: "b", kind: "RESCHEDULED", at: "2026-12-18T04:10:00Z", unseen: false, fresh: false }},
+          {{ event_pk: "c", kind: "ATTENDANCE_QUESTION", at: "2026-12-18T04:00:00Z", unseen: false, fresh: false }} ];
+        const shown = t.evmNoticeGroups(new Date("2026-12-18T12:00:00Z").getTime()).flatMap((g) => g.items.map((n) => n.event_pk + ":" + n.kind));
+        console.log(JSON.stringify({{ shown, isNew: ["a", "b"].map((pk) => t.evmIsNew({{ event_pk: pk }})),
+            asks: ["a", "c"].map((pk) => t.evmAsks({{ event_pk: pk }})), any: t.evmHasNotifications }}));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert sorted(out["shown"]) == ["a:PUBLISHED", "b:RESCHEDULED", "c:ATTENDANCE_QUESTION"]   # b's old "new event" is gone
+        assert out["isNew"] == [True, False] and out["asks"] == [False, True] and out["any"] is True
+        upcoming = _between(_member(), "<!-- Upcoming / past events -->", "<!-- One event -->")
+        assert 'x-show="evmIsNew(e)">New</span>' in upcoming and 'x-show="evmAsks(e)">Please answer</span>' in upcoming
+
+
+
+class TestTheMemberEventPage:
+    """Owner 18-12-2026 (approved redesign): header, fact tiles, About + Programme beside a "Your response" card."""
+
+    def _page(self) -> str:
+        return _between(_member(), "<!-- One event -->", "<!-- My registrations -->")
+
+    def test_the_layout(self):
+        page = self._page()
+        assert '<div class="evm-facts">' in page and page.count('class="evm-fact"') == 5
+        for label in ("When", "Where", "Organized by", "Festival", "Pranami"):
+            assert f'<div class="evm-fact-label">{label}</div>' in page, label
+        assert page.index('<aside class="evm-detail-side">') < page.index('<div class="evm-detail-main">')     # the response first on a phone
+        assert "position: sticky" in _between(DASH_HTML, ".evm-detail-side {", "}")
+        assert "@media (max-width: 900px)" in _between(DASH_HTML, ".evm-detail-body {", ".evm-detail-main { grid-row: 2; }")
+
+    def test_the_response_card_keeps_every_server_rule(self):
+        page = self._page()
+        for needle in ("evmAnswer(a)", "evm.detail.answer_problem", "evm.detail.registration_problem", 'x-show="evm.detail.can_mark"',
+                       "evmRegister()", "evmCancelMine(evm.detail.my_registration)", "evmPay()", "evmOpenRegister(evm.detail.event_pk)"):
+            assert needle in page, needle
+        assert 'class="evm-seg"' in page and "'is-on': evm.detail.my_answer === a" in page
+
+    def test_plain_days_are_chips(self):
+        page = self._page()
+        assert 'evm.detail.days.filter((x) => evmDayPlain(x))' in page and 'evm.detail.days.filter((x) => !evmDayPlain(x))' in page
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_the_date_helpers_under_node(self):
+        script = f"""
+        const window = {{}};
+        {CONFIG}
+        {EVT_MEMBER}
+        const t = window.NSSEventsMember.install({{}});
+        t.evm.detail = {{ sessions: [{{ event_day_pk: "d2", start_time: "06:00:00", end_time: "08:30:00" }}] }};
+        console.log(JSON.stringify([t.evmWeekdayDate("2026-12-19"), t.evmWeekdayDate("2026-12-28"),
+            t.evmDayCount({{ start_date: "2026-12-19", end_date: "2026-12-28" }}), t.evmDayCount({{ start_date: "2026-12-19", end_date: "2026-12-19" }}),
+            t.evmDayPlain({{ event_day_pk: "d1" }}), t.evmDayPlain({{ event_day_pk: "d2" }}), t.evmDayPlain({{ event_day_pk: "d3", notes: "x" }}),
+            t.evmTime(t.evm.detail.sessions[0])]));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        assert json.loads(done.stdout.strip().splitlines()[-1]) == ["Sat 19 Dec", "Mon 28 Dec", "10 days", "1 day", True, False, False, "06:00–08:30"]
+
+
+
+class TestTheAdminEventPage:
+    """Owner 18-12-2026 (approved redesign): actions in the header (Copy / Cancel under More), a tab bar, fact tiles, the expected figures
+    with an answer bar, money tiles with progress, the Pranami collection inside Money, days as chips."""
+
+    def _page(self) -> str:
+        return _between(_admin_events(), "<!-- One event -->", "<!-- Registrations -->")
+
+    def test_the_actions_sit_in_the_header_with_copy_and_cancel_under_more(self):
+        page = self._page()
+        head = _between(page, '<div class="evt-detail-head">', "<!-- Reschedule / Cancel / Correct / Copy")
+        for needle in ("evtPublish()", "evtComplete()", "evtOpenEdit()", "evtOpenAction('reschedule')", "evtOpenAction('correct')"):
+            assert needle in head, needle
+        menu = _between(head, '<div class="evt-more-menu"', "</div>")
+        assert "evtOpenAction('copy')" in menu and "evtOpenAction('cancel')" in menu
+        assert '@click.outside="evtMoreOpen = false"' in head and "this.evtMoreOpen = false;" in _between(EVT_ADMIN, "evtOpenAction(kind) {", "},")
+
+    def test_the_overview_blocks(self):
+        page = self._page()
+        assert '<div class="evt-tabbar" role="tablist">' in page and 'x-text="evtSelected.registered_count"' in page
+        for label in ("When", "Where", "Organizer", "Registration"):
+            assert f'<div class="evt-fact-label">{label}</div>' in page, label
+        assert 'x-for="p in evtAnswerParts"' in page and "evtPct(evtMoney.money_in, evtMoney.planned_income)" in page
+        money = _between(page, "<!-- The event's money", "<!-- Days and sessions")
+        assert "Pranami collection" in money and "evtCanSetUpCollection" in money       # the collection now lives inside Money
+        assert "evtSelected.days.filter((x) => evtDayPlain(x))" in page and "evtEditDay(d)" in page
+
+    @pytest.mark.skipif(NODE is None, reason="node not available")
+    def test_the_answer_bar_and_the_progress_under_node(self):
+        script = f"""
+        const window = {{}};
+        {CONFIG}
+        {EVT_ADMIN}
+        const t = window.NSSEventsAdmin.install({{ currentUser: {{ permissions: [] }} }});
+        Object.defineProperty(t, "evtNumbers", {{ get: () => ({{ asked: 4, yes: 2, maybe: 1, no: 0, no_reply: 1 }}) }});
+        console.log(JSON.stringify({{ parts: t.evtAnswerParts.map((p) => [p.key, p.count, p.pct]),
+            pct: [t.evtPct("250", "1000"), t.evtPct("2000", "1000"), t.evtPct("10", null), t.evtPct("0", "0")],
+            when: [t.evtWeekdayDate("2026-12-19"), t.evtDayCount({{ start_date: "2026-12-19", end_date: "2026-12-28" }})] }}));
+        """
+        done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+        assert out["parts"] == [["yes", 2, 50], ["maybe", 1, 25], ["no", 0, 0], ["noreply", 1, 25]]
+        assert out["pct"] == [25, 100, 0, 0] and out["when"] == ["Sat 19 Dec", "10 days"]
+
+    def test_the_registered_tile_beside_expected_and_present(self):
+        """Owner 18-12-2026: a Registered tile in the same row as Expected and Present, own Sakha and other Sakhas in colours."""
+        page = self._page()
+        kpis = _between(page, '<div class="evt-kpis">', "<!-- How the asked members answered -->")
+        assert kpis.index('<div class="evt-kpi-label">Registered</div>') < kpis.index('<div class="evt-kpi-label">Expected</div>') < kpis.index('<div class="evt-kpi-label">Present</div>')
+        assert 'x-text="evtNumbers.registered"' in kpis and "evtPct(evtNumbers.registered_home, evtNumbers.registered)" in kpis
+        assert "evt-legend-dot is-home" in kpis and "evt-legend-dot is-away" in kpis and "evtHomeAway" not in EVT_ADMIN + ADMIN_HTML
+        from api.schemas.events import EventNumbers
+        assert {"registered_home", "registered"} <= set(EventNumbers.model_fields)

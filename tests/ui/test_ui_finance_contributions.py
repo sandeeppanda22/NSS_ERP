@@ -36,7 +36,7 @@ def _contrib_form() -> str:
 
 
 def _cards() -> str:
-    return _between(DASH_HTML, "<!-- Your contributions:", "<!-- The payment in progress")
+    return _between(DASH_HTML, "<!-- Your contributions:", 'x-show="pranami.loading"')
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -312,7 +312,8 @@ class TestPayRequestFromTheCard:
 
     def test_a_paid_payment_refreshes_the_cards(self):
         poll = _between(DASH_JS, "_pranamiPayPoll(pk, tries) {", "pranamiPayClose()")
-        assert 'this._loadPranami({ silent: true })' in poll          # which reloads the cards too (see _loadPranami)
+        assert 'this._pranamiPaid()' in poll                                # one refresh for a booked payment (Pranami tab + event page)
+        assert 'this._loadPranami({ silent: true })' in _between(DASH_JS, "_pranamiPaid() {", "},")   # which reloads the cards too
         assert "this._loadPranamiPayHeads();" in _between(DASH_JS, "async _loadPranami(opts = {}) {", "// Financial years that have")
 
 
@@ -341,7 +342,7 @@ class TestThePaymentPageIsACheckout:
     """Owner 2026-11-18: the member's "Your payment" panel looks like a real checkout."""
 
     def _panel(self):
-        return _between(DASH_HTML, "<!-- The payment in progress / its outcome", 'x-show="pranami.loading"')
+        return _between(DASH_HTML, "<!-- The payment in progress / its outcome", "<!-- ── Events (Programmes & Events")
 
     def test_it_shows_the_summary_the_steps_and_every_outcome(self):
         panel = self._panel()
@@ -374,9 +375,9 @@ class TestAWaitingPaymentCanBeResumedOrCancelled:
     """Owner 2026-11-18: leaving the payment page (Back, reload) must not leave an unexplained "waiting for the bank"."""
 
     def test_the_panel_cancel_really_cancels_and_back_does_not(self):
-        panel = _between(DASH_HTML, "<!-- The payment in progress / its outcome", 'x-show="pranami.loading"')
+        panel = _between(DASH_HTML, "<!-- The payment in progress / its outcome", "<!-- ── Events (Programmes & Events")
         assert "pranamiCancelRequest(pranamiPay.result.upi_payment_request_pk)" in panel and ">Cancel payment<" in panel
-        assert '@click="pranamiPayClose()">← Back to my Pranami' in panel          # Back only leaves; the request stays waiting
+        assert '@click="pranamiPayClose()" x-text="pranamiPay.from === \'event\' ? \'← Back to the event\' : \'← Back to my Pranami\'"' in panel   # Back only leaves
 
     def test_a_waiting_card_offers_resume_and_cancel(self):
         cards = _between(DASH_HTML, "<!-- Your contributions:", "<!-- The ticked contributions")

@@ -191,6 +191,93 @@
         .evt-checklist .is-optional { color: #6b7280; }
         .evt-checklist .meta { color: inherit; opacity: 0.85; font-weight: 400; }
         .evt-form-actions { display: flex; gap: 0.6rem; margin-left: auto; }
+        /* ── The admin event page (owner 18-12-2026 redesign): header with actions, tab bar, fact tiles, figures, money tiles ── */
+        .evt-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin-bottom: 0.9rem; }
+        .evt-detail-titles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 auto; }
+        .evt-detail-title { font-size: 1.3rem; font-weight: 700; color: #0f172a; margin: 0; overflow-wrap: anywhere; }
+        .evt-detail-id { color: #64748b; font-weight: 600; font-size: 0.95rem; }
+        .evt-detail-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+        .evt-chip { font-size: 0.72rem; padding: 0.12rem 0.55rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
+        .evt-more { position: relative; }
+        .evt-more-menu { position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 20; min-width: 12rem; padding: 0.3rem; background: #ffffff;
+                         border: 1px solid #e2e8f0; border-radius: 0.6rem; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15); }
+        .evt-more-menu button { display: block; width: 100%; text-align: left; padding: 0.5rem 0.7rem; border: 0; background: transparent;
+                                border-radius: 0.4rem; font-size: 0.85rem; color: #334155; cursor: pointer; }
+        .evt-more-menu button:hover { background: #f1f5f9; }
+        .evt-more-menu button.is-danger { color: #b91c1c; }
+        .evt-tabbar { display: flex; gap: 0.35rem; overflow-x: auto; padding: 0.3rem; margin-bottom: 1rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.7rem; }
+        .evt-tab { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; flex-shrink: 0; padding: 0.45rem 0.85rem; border: 0;
+                   border-radius: 0.5rem; background: transparent; color: #334155; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .evt-tab:hover { background: #f1f5f9; }
+        .evt-tab.is-active { background: #0D7377; color: #ffffff; }
+        .evt-tab-count { min-width: 1.25rem; padding: 0 0.35rem; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 0.72rem; line-height: 1.25rem; text-align: center; }
+        .evt-tab.is-active .evt-tab-count { background: rgba(255, 255, 255, 0.25); color: #ffffff; }
+        .evt-facts { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 1rem; }
+        .evt-fact { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.75rem 0.9rem; min-width: 0; }
+        .evt-fact.is-warning { background: #fffbeb; border-color: #fcd34d; }
+        .evt-fact-label, .evt-kpi-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; }
+        .evt-fact-value { font-weight: 700; color: #0f172a; margin-top: 0.2rem; overflow-wrap: anywhere; }
+        .evt-fact-sub { color: #64748b; font-size: 0.8rem; margin-top: 0.15rem; overflow-wrap: anywhere; }
+        .evt-fact.is-warning .evt-fact-sub { color: #92400e; }
+        .evt-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+        .evt-panel-title { font-size: 0.95rem; font-weight: 700; color: #1B2A4A; margin: 0 0 0.75rem; }
+        .evt-muted { color: #64748b; }
+        .evt-kpis { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        .evt-kpi { border: 1px solid #e2e8f0; border-radius: 0.65rem; padding: 0.7rem 0.85rem; background: #f8fafc; }
+        .evt-kpi-main { background: #ecfdf5; border-color: #a7f3d0; }
+        .evt-kpi-value { font-size: 1.8rem; font-weight: 800; color: #0f172a; line-height: 1.15; }
+        .evt-kpi-sub { color: #64748b; font-size: 0.78rem; margin-top: 0.15rem; }
+        .evt-answers { margin-top: 0.85rem; }
+        .evt-answers-head { font-size: 0.8rem; color: #64748b; margin-bottom: 0.3rem; }
+        .evt-answer-bar { display: flex; height: 0.75rem; border-radius: 999px; overflow: hidden; background: #e2e8f0; }
+        .evt-answer-seg.is-yes, .evt-legend-dot.is-yes { background: #16a34a; }
+        .evt-answer-seg.is-maybe, .evt-legend-dot.is-maybe { background: #f59e0b; }
+        .evt-answer-seg.is-no, .evt-legend-dot.is-no { background: #dc2626; }
+        .evt-answer-seg.is-noreply, .evt-legend-dot.is-noreply { background: #cbd5e1; }
+        .evt-answer-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-top: 0.4rem; font-size: 0.8rem; color: #334155; }
+        .evt-legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+        .evt-legend-dot { width: 0.6rem; height: 0.6rem; border-radius: 999px; display: inline-block; }
+        .evt-legend-dot.is-home { background: #0D7377; }
+        .evt-legend-dot.is-away { background: #f97316; }
+        .evt-kpi-registered { background: #f0fdfa; border-color: #99f6e4; }
+        .evt-split-bar { display: flex; height: 0.5rem; border-radius: 999px; overflow: hidden; background: #e2e8f0; margin-top: 0.35rem; }
+        .evt-split-bar .is-home { background: #0D7377; }
+        .evt-split-bar .is-away { background: #f97316; }
+        .evt-split-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin-top: 0.35rem; }
+        .evt-days-strip { display: flex; gap: 0.4rem; overflow-x: auto; margin-top: 0.85rem; padding-bottom: 0.2rem; }
+        .evt-day-cell { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 3.6rem; padding: 0.35rem 0.5rem;
+                        border: 1px solid #e2e8f0; border-radius: 0.5rem; background: #f8fafc; }
+        .evt-day-num { font-size: 0.68rem; color: #64748b; }
+        .evt-money-where { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+        .evt-money-where p { margin: 0; }
+        .evt-money-tiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 0.85rem; }
+        .evt-money-tile { border: 1px solid #e2e8f0; border-radius: 0.65rem; padding: 0.75rem 0.9rem; background: #f8fafc; }
+        .evt-money-figure { margin-top: 0.2rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; }
+        .evt-money-figure strong { font-size: 1.25rem; color: #0f172a; }
+        .evt-progress { height: 0.5rem; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 0.45rem; }
+        .evt-progress span { display: block; height: 100%; border-radius: 999px; }
+        .evt-progress .is-income { background: #16a34a; }
+        .evt-progress .is-spending { background: #f59e0b; }
+        .evt-collection { margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid #f1f5f9; }
+        .evt-collection p { margin: 0.3rem 0 0; }
+        .evt-collection-missing { margin-top: 0.4rem; padding: 0.6rem 0.75rem; border-radius: 0.5rem; background: #fffbeb; color: #78350f; font-size: 0.85rem; }
+        .evt-collection-missing .btn-action { margin-top: 0.5rem; }
+        .evt-day-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .evt-day-chip { font-size: 0.8rem; padding: 0.3rem 0.65rem; border-radius: 999px; background: #f1f5f9; color: #334155; border: 1px solid transparent; cursor: pointer; }
+        .evt-day-chip:hover:not(:disabled) { border-color: #94a3b8; }
+        .evt-day-chip:disabled { cursor: default; }
+        .evt-day-row { padding: 0.6rem 0; border-top: 1px solid #f1f5f9; }
+        .evt-day-chips + .evt-day-row { margin-top: 0.5rem; }
+        .evt-day-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+        .evt-day-row p { margin: 0.2rem 0 0; font-size: 0.82rem; }
+        .evt-day-edit { margin-top: 0.6rem; padding: 0.75rem; border: 1px dashed #cbd5e1; border-radius: 0.6rem; background: #f8fafc; }
+        .evt-session { display: flex; gap: 0.6rem; font-size: 0.85rem; padding: 0.15rem 0 0.15rem 0.75rem; }
+        .evt-session-time { color: #0D7377; font-weight: 600; min-width: 5.5rem; }
+        @media (max-width: 640px) {
+            .evt-detail-actions { width: 100%; }
+            .evt-detail-actions > .btn-action { flex: 1 1 auto; }
+            .evt-more-menu { right: auto; left: 0; }
+        }
         @media (max-width: 640px) {
             .evt-form-body { padding: 0.5rem 0.75rem 0.25rem; }
             .evt-form-card { padding: 0.85rem 0.9rem; }
@@ -12237,114 +12324,230 @@
                         </div>
 
                         <!-- One event -->
+                        <!-- Header with the actions, a tab bar, then the Overview as tiles and panels (owner 18-12-2026 redesign) -->
                         <div class="flex" style="justify-content:center; padding:2rem;" x-show="evtDetailLoading"><div class="spinner"></div></div>
                         <template x-if="evtSelected && !evtForm.show">
-                            <div class="data-card">
-                                <div class="data-card-header">
-                                    <h2 class="data-card-title">
-                                        <span class="mono" x-text="evtSelected.event_id"></span> <span x-text="evtSelected.event_name"></span>
+                            <div class="evt-detail">
+                                <div class="evt-detail-head">
+                                    <button class="btn-action" @click="evtBack()">← Back to the list</button>
+                                    <div class="evt-detail-titles">
+                                        <h2 class="evt-detail-title"><span class="mono evt-detail-id" x-text="evtSelected.event_id"></span> <span x-text="evtSelected.event_name"></span></h2>
                                         <span class="badge badge-sm" :class="evtStatusBadge(evtSelected.status)" x-text="evtStatusLabel(evtSelected.status)"></span>
-                                    </h2>
-                                    <button class="btn-action" @click="evtBack()">Back to the list</button>
+                                        <span class="evt-chip" x-text="evtSelected.programme_type_name"></span>
+                                    </div>
+                                    <!-- What may be done now: the next step first; Copy and Cancel under "More" -->
+                                    <div class="evt-detail-actions" x-show="evtSelected.can_manage">
+                                        <button class="btn-action primary" x-show="evtMoves.publish" @click="evtPublish()">Publish</button>
+                                        <button class="btn-action primary" x-show="evtMoves.complete" @click="evtComplete()">Complete</button>
+                                        <button class="btn-action" x-show="evtMoves.edit" @click="evtOpenEdit()">Edit</button>
+                                        <button class="btn-action" x-show="evtMoves.reschedule" @click="evtOpenAction('reschedule')">Reschedule</button>
+                                        <button class="btn-action" x-show="evtMoves.correct" @click="evtOpenAction('correct')">Correct</button>
+                                        <div class="evt-more" x-show="(evtMoves.copy && canManageEvents) || evtMoves.cancel" @click.outside="evtMoreOpen = false">
+                                            <button class="btn-action" @click="evtMoreOpen = !evtMoreOpen" :aria-expanded="evtMoreOpen">More ▾</button>
+                                            <div class="evt-more-menu" x-show="evtMoreOpen" x-cloak>
+                                                <button type="button" x-show="evtMoves.copy && canManageEvents" @click="evtOpenAction('copy')">Copy to a new date</button>
+                                                <button type="button" class="is-danger" x-show="evtMoves.cancel" @click="evtOpenAction('cancel')">Cancel event</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div style="padding: 0.75rem 1.25rem;">
-                                    <div class="alert-msg alert-error" x-show="evtDetailError" x-text="evtDetailError" style="margin-bottom:0.5rem;"></div>
-                                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.75rem;">
-                                        <button class="btn-action" :class="{ primary: evtSection === 'overview' }" @click="evtShowSection('overview')">Overview</button>
-                                        <button class="btn-action" :class="{ primary: evtSection === 'registrations' }" @click="evtShowSection('registrations')">Registrations</button>
-                                        <button class="btn-action" :class="{ primary: evtSection === 'markers' }" @click="evtShowSection('markers')">Markers</button>
-                                        <button class="btn-action" :class="{ primary: evtSection === 'attendance' }" @click="evtShowSection('attendance')">Attendance</button>
-                                        <button class="btn-action" :class="{ primary: evtSection === 'history' }" @click="evtShowSection('history')">History</button>
+                                <div class="alert-msg alert-error" x-show="evtDetailError" x-text="evtDetailError" style="margin-bottom:0.5rem;"></div>
+                                <div class="alert-msg alert-error" x-show="evtSelected.status === 'CANCELLED'" style="margin-bottom:0.75rem;">Cancelled: <span x-text="evtSelected.cancellation_reason"></span></div>
+
+                                <!-- Reschedule / Cancel / Correct / Copy: the form for the action chosen above -->
+                                <template x-if="evtAction.kind">
+                                    <div class="evt-panel evt-action-panel">
+                                        <h3 class="evt-panel-title" x-text="{ reschedule: 'Reschedule', cancel: 'Cancel the event', correct: 'Correct the record', copy: 'Copy to a new date' }[evtAction.kind]"></h3>
+                                        <div class="form-grid-2">
+                                            <div class="form-group" x-show="evtAction.kind === 'reschedule' || evtAction.kind === 'copy'">
+                                                <label class="form-label">Starts</label><input type="date" class="form-input" x-model="evtAction.start_date">
+                                            </div>
+                                            <div class="form-group" x-show="evtAction.kind === 'reschedule' || evtAction.kind === 'copy'">
+                                                <label class="form-label">Ends (empty = one day)</label><input type="date" class="form-input" x-model="evtAction.end_date">
+                                            </div>
+                                            <div class="form-group" x-show="evtAction.kind === 'correct' || evtAction.kind === 'copy'">
+                                                <label class="form-label" x-text="evtAction.kind === 'copy' ? 'New name (empty = the same)' : 'Event name'"></label>
+                                                <input type="text" class="form-input" x-model="evtAction.event_name" maxlength="200">
+                                            </div>
+                                        </div>
+                                        <div class="form-group" x-show="evtAction.kind === 'correct'">
+                                            <label class="form-label">Description</label><textarea class="form-input" rows="3" x-model="evtAction.description"></textarea>
+                                        </div>
+                                        <div class="form-group" x-show="evtAction.kind !== 'copy'">
+                                            <label class="form-label">Reason (required; members see it for a reschedule or a cancellation)</label>
+                                            <textarea class="form-input" rows="2" x-model="evtAction.reason" maxlength="2000"></textarea>
+                                        </div>
+                                        <div class="alert-msg alert-error" x-show="evtAction.error" x-text="evtAction.error"></div>
+                                        <div style="display:flex; gap:0.6rem; margin-top:0.5rem;">
+                                            <button class="btn-action primary" :disabled="evtAction.saving || (evtAction.kind !== 'copy' && !evtAction.reason.trim()) || ((evtAction.kind === 'reschedule' || evtAction.kind === 'copy') && !evtAction.start_date)"
+                                                    @click="evtSubmitAction()" x-text="evtAction.saving ? 'Saving…' : 'Confirm'"></button>
+                                            <button class="btn-action" @click="evtAction.kind = ''">Close</button>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- The sections (Overview here; Registrations, Markers, Attendance and History follow below, inside this same box) -->
+                                <div class="evt-detail-content">
+                                <!-- One tab bar (scrolls sideways on a phone) -->
+                                <div class="evt-tabbar" role="tablist">
+                                    <button type="button" class="evt-tab" :class="{ 'is-active': evtSection === 'overview' }" @click="evtShowSection('overview')">Overview</button>
+                                    <button type="button" class="evt-tab" :class="{ 'is-active': evtSection === 'registrations' }" @click="evtShowSection('registrations')">
+                                        Registrations <span class="evt-tab-count" x-show="evtSelected.registered_count" x-text="evtSelected.registered_count"></span>
+                                    </button>
+                                    <button type="button" class="evt-tab" :class="{ 'is-active': evtSection === 'markers' }" @click="evtShowSection('markers')">Markers</button>
+                                    <button type="button" class="evt-tab" :class="{ 'is-active': evtSection === 'attendance' }" @click="evtShowSection('attendance')">Attendance</button>
+                                    <button type="button" class="evt-tab" :class="{ 'is-active': evtSection === 'history' }" @click="evtShowSection('history')">History</button>
+                                </div>
+
+                                <!-- Overview -->
+                                <div x-show="evtSection === 'overview'">
+                                    <!-- Fact tiles -->
+                                    <div class="evt-facts">
+                                        <div class="evt-fact">
+                                            <div class="evt-fact-label">When</div>
+                                            <div class="evt-fact-value" x-text="evtDates(evtSelected)"></div>
+                                            <div class="evt-fact-sub" x-text="evtDayCount(evtSelected)"></div>
+                                        </div>
+                                        <div class="evt-fact">
+                                            <div class="evt-fact-label">Where</div>
+                                            <div class="evt-fact-value" x-text="evtSelected.location_name || 'Not set yet'"></div>
+                                            <div class="evt-fact-sub" x-show="evtSelected.location_address" x-text="evtSelected.location_address"></div>
+                                        </div>
+                                        <div class="evt-fact">
+                                            <div class="evt-fact-label">Organizer</div>
+                                            <div class="evt-fact-value" x-text="evtSelected.organizer_name"></div>
+                                            <div class="evt-fact-sub" x-show="evtSelected.festival_name" x-text="'On ' + evtSelected.festival_name"></div>
+                                        </div>
+                                        <div class="evt-fact" :class="{ 'is-warning': evtSelected.registration_needs_payment && !(evtSelected.collection && evtSelected.collection.finance_head_pk) }">
+                                            <div class="evt-fact-label">Registration</div>
+                                            <div class="evt-fact-value" x-text="evtSelected.registration_open ? ('Open' + (evtSelected.registration_closes_on ? ' until ' + NSS.formatDate(evtSelected.registration_closes_on) : '')) : 'Not open'"></div>
+                                            <div class="evt-fact-sub" x-show="evtSelected.collection && evtSelected.collection.finance_head_pk && evtSelected.collection.fixed_amount"
+                                                 x-text="evtSelected.collection ? 'Pranami ' + NSS.formatMoney(evtSelected.collection.fixed_amount) : ''"></div>
+                                            <div class="evt-fact-sub" x-show="evtSelected.registration_needs_payment && !(evtSelected.collection && evtSelected.collection.finance_head_pk)">Pranami not set up yet - see Money</div>
+                                        </div>
+                                        <div class="evt-fact" x-show="evtSelected.copied_from_event_id">
+                                            <div class="evt-fact-label">Copied from</div>
+                                            <div class="evt-fact-value mono" x-text="evtSelected.copied_from_event_id"></div>
+                                        </div>
                                     </div>
 
-                                    <!-- Overview -->
-                                    <div x-show="evtSection === 'overview'">
-                                        <div class="alert-msg alert-error" x-show="evtSelected.status === 'CANCELLED'">Cancelled: <span x-text="evtSelected.cancellation_reason"></span></div>
-                                        <div class="form-grid-2" style="font-size:0.88rem;">
-                                            <div><span class="form-label">Type</span> <span x-text="evtSelected.programme_type_name"></span></div>
-                                            <div><span class="form-label">Organizer</span> <span x-text="evtSelected.organizer_name"></span></div>
-                                            <div><span class="form-label">Dates</span> <span x-text="evtDates(evtSelected)"></span></div>
-                                            <div><span class="form-label">Venue</span> <span x-text="evtSelected.location_name || 'Not set'"></span></div>
-                                            <div x-show="evtSelected.festival_name"><span class="form-label">Festival</span> <span x-text="evtSelected.festival_name"></span></div>
-                                            <div><span class="form-label">Registration</span>
-                                                <span x-text="evtSelected.registration_open ? ('Open' + (evtSelected.registration_closes_on ? ' until ' + NSS.formatDate(evtSelected.registration_closes_on) : '') + (evtSelected.registration_needs_payment ? ', with a fee' : '')) : 'Not open'"></span></div>
-                                            <div x-show="evtSelected.copied_from_event_id"><span class="form-label">Copied from</span> <span class="mono" x-text="evtSelected.copied_from_event_id"></span></div>
-                                        </div>
-                                        <p x-show="evtSelected.description" x-text="evtSelected.description" style="white-space:pre-line; margin-top:0.5rem;"></p>
+                                    <div class="evt-panel" x-show="evtSelected.description">
+                                        <h3 class="evt-panel-title">About</h3>
+                                        <p x-text="evtSelected.description" style="white-space:pre-line;"></p>
+                                    </div>
 
-                                        <!-- Who is expected (§20.3): separate numbers, live -->
-                                        <div class="form-section" style="margin-top:1rem;" x-show="evtNumbers">
-                                            <h3 class="form-section-title">Who is expected</h3>
-                                            <template x-if="evtNumbers">
-                                                <div>
-                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap;">
-                                                        <span class="count-chip">Asked: <strong x-text="evtNumbers.asked"></strong></span>
-                                                        <span class="count-chip">Yes: <strong x-text="evtNumbers.yes"></strong></span>
-                                                        <span class="count-chip">Maybe: <strong x-text="evtNumbers.maybe"></strong></span>
-                                                        <span class="count-chip">No: <strong x-text="evtNumbers.no"></strong></span>
-                                                        <span class="count-chip">No reply: <strong x-text="evtNumbers.no_reply"></strong></span>
-                                                        <span class="count-chip">Registered from outside: <strong x-text="evtNumbers.registered_outside"></strong></span>
+                                    <!-- Who is expected (§20.3): separate numbers, live -->
+                                    <div class="evt-panel" x-show="evtNumbers">
+                                        <h3 class="evt-panel-title">Who is expected</h3>
+                                        <template x-if="evtNumbers">
+                                            <div class="evt-expected">
+                                                <div class="evt-kpis">
+                                                    <!-- Registered (owner 18-12-2026): the organizer's own members and those from other Sakhas, in colours -->
+                                                    <div class="evt-kpi evt-kpi-registered">
+                                                        <div class="evt-kpi-label">Registered</div>
+                                                        <div class="evt-kpi-value" x-text="evtNumbers.registered"></div>
+                                                        <div class="evt-split-bar" role="img" :aria-label="evtNumbers.registered_home + ' own, ' + evtNumbers.registered_outside + ' from other Sakhas'">
+                                                            <span class="is-home" :style="'width:' + evtPct(evtNumbers.registered_home, evtNumbers.registered) + '%'" x-show="evtNumbers.registered_home > 0"></span>
+                                                            <span class="is-away" :style="'width:' + evtPct(evtNumbers.registered_outside, evtNumbers.registered) + '%'" x-show="evtNumbers.registered_outside > 0"></span>
+                                                        </div>
+                                                        <div class="evt-kpi-sub evt-split-legend">
+                                                            <span class="evt-legend-item"><span class="evt-legend-dot is-home"></span><span x-text="evtNumbers.registered_home + ' ' + evtSelected.organizer_name"></span></span>
+                                                            <span class="evt-legend-item"><span class="evt-legend-dot is-away"></span><span x-text="evtNumbers.registered_outside + ' other Sakhas'"></span></span>
+                                                        </div>
                                                     </div>
-                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
-                                                        <span class="count-chip">Expected: <strong x-text="evtNumbers.expected"></strong></span>
-                                                        <span class="count-chip">Present: <strong x-text="evtNumbers.present"></strong></span>
-                                                        <template x-for="d in evtNumbers.present_by_day" :key="d.event_day_pk">
-                                                            <span class="count-chip" x-show="evtNumbers.present_by_day.length > 1" x-text="'Day ' + d.day_number + ': ' + d.present"></span>
+                                                    <div class="evt-kpi evt-kpi-main">
+                                                        <div class="evt-kpi-label">Expected</div>
+                                                        <div class="evt-kpi-value" x-text="evtNumbers.expected"></div>
+                                                        <div class="evt-kpi-sub" x-text="'Yes ' + evtNumbers.yes + ' + Maybe ' + evtNumbers.maybe + ' + from outside ' + evtNumbers.registered_outside"></div>
+                                                    </div>
+                                                    <div class="evt-kpi">
+                                                        <div class="evt-kpi-label">Present</div>
+                                                        <div class="evt-kpi-value" x-text="evtNumbers.present"></div>
+                                                        <div class="evt-kpi-sub" x-text="evtAttendanceStarted ? 'from the attendance marks' : 'Attendance starts ' + evtWeekdayDate(evtSelected.start_date)"></div>
+                                                    </div>
+                                                </div>
+                                                <!-- How the asked members answered -->
+                                                <div class="evt-answers">
+                                                    <div class="evt-answers-head"><span x-text="evtNumbers.asked + ' asked'"></span></div>
+                                                    <div class="evt-answer-bar" role="img" :aria-label="evtAnswerParts.map((p) => p.label + ' ' + p.count).join(', ')">
+                                                        <template x-for="p in evtAnswerParts" :key="p.key">
+                                                            <span :class="'evt-answer-seg is-' + p.key" :style="'width:' + p.pct + '%'" x-show="p.pct > 0"></span>
                                                         </template>
                                                     </div>
-                                                    <p class="form-hint">Expected = Yes + Maybe + members from outside who registered. No reply is not counted. Present is counted from the attendance marks.</p>
-                                                </div>
-                                            </template>
-                                        </div>
-
-                                        <!-- The event's money (§20.5): plan beside actual, read from Finance -->
-                                        <div class="form-section" style="margin-top:1rem;" x-show="evtMoney">
-                                            <h3 class="form-section-title">Money</h3>
-                                            <template x-if="evtMoney">
-                                                <div>
-                                                    <p x-show="evtMoney.scope" style="font-size:0.88rem;">Kept in <strong x-text="evtMoney.scope ? (evtMoney.scope.parent_scope_name + ' → ' + evtMoney.scope.scope_name) : ''"></strong>
-                                                        <span class="mono" style="color:#6b7280;" x-text="evtMoney.scope ? '(' + evtMoney.scope.scope_code + ', ' + (evtMoney.scope.year_code || '') + ')' : ''"></span></p>
-                                                    <p x-show="!evtMoney.scope" class="form-hint">Not linked to Finance yet: choose the year's sub-scope its money is kept in.</p>
-                                                    <table class="table table-sm" style="max-width:32rem;">
-                                                        <thead><tr><th></th><th>Planned</th><th>Actual</th><th>Difference</th></tr></thead>
-                                                        <tbody>
-                                                            <tr><td>Income</td><td x-text="evtMoney.planned_income !== null ? NSS.formatMoney(evtMoney.planned_income) : '—'"></td>
-                                                                <td x-text="NSS.formatMoney(evtMoney.money_in)"></td>
-                                                                <td x-text="evtLeft(evtMoney.planned_income, evtMoney.money_in) === null ? '—' : NSS.formatMoney(evtLeft(evtMoney.planned_income, evtMoney.money_in))"></td></tr>
-                                                            <tr><td>Spending</td><td x-text="evtMoney.planned_spending !== null ? NSS.formatMoney(evtMoney.planned_spending) : '—'"></td>
-                                                                <td x-text="NSS.formatMoney(evtMoney.money_spent)"></td>
-                                                                <td x-text="evtLeft(evtMoney.planned_spending, evtMoney.money_spent) === null ? '—' : NSS.formatMoney(evtLeft(evtMoney.planned_spending, evtMoney.money_spent))"></td></tr>
-                                                        </tbody>
-                                                    </table>
-                                                    <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
-                                                        <button class="btn-action" x-show="evtMoney.scope" @click="evtToggleMoneyDetail()" x-text="evtMoneyDetail ? 'Hide the details' : 'See the details'"></button>
-                                                        <button class="btn-action" x-show="evtSelected.can_set_finance_link && !evtLink.show" @click="evtOpenLink()" x-text="evtMoney.scope ? 'Change where it is kept' : 'Choose where it is kept'"></button>
+                                                    <div class="evt-answer-legend">
+                                                        <template x-for="p in evtAnswerParts" :key="p.key">
+                                                            <span class="evt-legend-item"><span :class="'evt-legend-dot is-' + p.key"></span><span x-text="p.label + ' ' + p.count"></span></span>
+                                                        </template>
                                                     </div>
-                                                    <template x-if="evtLink.show">
-                                                        <div class="form-group" style="margin-top:0.5rem; max-width:32rem;">
-                                                            <label class="form-label">The year's sub-scope</label>
-                                                            <select class="nss-select" x-model="evtLink.financial_scope_pk">
-                                                                <option value="">Choose…</option>
-                                                                <option x-show="evtMoney.scope" :value="evtMoney.scope ? evtMoney.scope.financial_scope_pk : ''" x-text="evtMoney.scope ? evtMoney.scope.scope_name + ' (now)' : ''"></option>
-                                                                <template x-for="o in evtSubScopes" :key="o.financial_scope_pk">
-                                                                    <option :value="o.financial_scope_pk" x-text="o.parent_scope_name + ' → ' + o.scope_name + ' (' + o.year_code + ')'"></option>
-                                                                </template>
-                                                            </select>
-                                                            <p class="form-hint" x-show="!evtSubScopes.length">No free sub-scope: the organizer's finance administrator makes one in Finance → Years &amp; Scopes (a global scope, then this year's sub-scope under it).</p>
-                                                            <div class="alert-msg alert-error" x-show="evtLink.error" x-text="evtLink.error"></div>
-                                                            <div class="flex" style="gap:0.6rem; margin-top:0.4rem;">
-                                                                <button class="btn-action primary" :disabled="evtLink.saving" @click="evtSaveLink()" x-text="evtLink.saving ? 'Saving…' : 'Save'"></button>
-                                                                <button class="btn-action" @click="evtLink.show = false">Cancel</button>
-                                                            </div>
-                                                        </div>
+                                                </div>
+                                                <!-- Present day by day, once attendance has started -->
+                                                <div class="evt-days-strip" x-show="evtAttendanceStarted && evtNumbers.present_by_day.length > 1">
+                                                    <template x-for="d in evtNumbers.present_by_day" :key="d.event_day_pk">
+                                                        <div class="evt-day-cell"><span class="evt-day-num" x-text="'Day ' + d.day_number"></span><strong x-text="d.present"></strong></div>
                                                     </template>
-                                                    <div class="flex" style="justify-content:center; padding:0.75rem;" x-show="evtMoneyLoading"><div class="spinner"></div></div>
-                                                    <template x-if="evtMoneyDetail">
-                                                        <div style="margin-top:0.75rem;">
-                                                            <p x-show="evtMoneyDetail.heads.length === 0" style="color:#6b7280;">Nothing has been posted in this sub-scope yet.</p>
-                                                            <template x-for="h in evtMoneyDetail.heads" :key="h.finance_head_pk">
-                                                                <div style="margin-bottom:0.75rem;">
-                                                                    <div style="font-weight:600;"><span x-text="h.head_name"></span> <span class="form-hint" x-text="(h.direction === 'INCOME' ? 'income' : 'spending') + ' · ' + NSS.formatMoney(h.total)"></span></div>
+                                                </div>
+                                                <p class="form-hint">Expected = Yes + Maybe + members from outside who registered. No reply is not counted. Present is counted from the attendance marks.</p>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <!-- The event's money (§20.5): plan beside actual, read from Finance; the Pranami collection inside -->
+                                    <div class="evt-panel" x-show="evtMoney">
+                                        <h3 class="evt-panel-title">Money</h3>
+                                        <template x-if="evtMoney">
+                                            <div>
+                                                <div class="evt-money-where">
+                                                    <p x-show="evtMoney.scope">Kept in <strong x-text="evtMoney.scope ? (evtMoney.scope.parent_scope_name + ' → ' + evtMoney.scope.scope_name) : ''"></strong>
+                                                        <span class="mono evt-muted" x-text="evtMoney.scope ? '(' + evtMoney.scope.scope_code + ', ' + (evtMoney.scope.year_code || '') + ')' : ''"></span></p>
+                                                    <p x-show="!evtMoney.scope" class="form-hint">Not linked to Finance yet: choose the year's sub-scope its money is kept in.</p>
+                                                    <button class="btn-action" x-show="evtSelected.can_set_finance_link && !evtLink.show" @click="evtOpenLink()" x-text="evtMoney.scope ? 'Change where it is kept' : 'Choose where it is kept'"></button>
+                                                </div>
+                                                <template x-if="evtLink.show">
+                                                    <div class="form-group" style="margin-top:0.5rem; max-width:32rem;">
+                                                        <label class="form-label">The year's sub-scope</label>
+                                                        <select class="nss-select" x-model="evtLink.financial_scope_pk">
+                                                            <option value="">Choose…</option>
+                                                            <option x-show="evtMoney.scope" :value="evtMoney.scope ? evtMoney.scope.financial_scope_pk : ''" x-text="evtMoney.scope ? evtMoney.scope.scope_name + ' (now)' : ''"></option>
+                                                            <template x-for="o in evtSubScopes" :key="o.financial_scope_pk">
+                                                                <option :value="o.financial_scope_pk" x-text="o.parent_scope_name + ' → ' + o.scope_name + ' (' + o.year_code + ')'"></option>
+                                                            </template>
+                                                        </select>
+                                                        <p class="form-hint" x-show="!evtSubScopes.length">No free sub-scope: the organizer's finance administrator makes one in Finance → Years &amp; Scopes (a global scope, then this year's sub-scope under it).</p>
+                                                        <div class="alert-msg alert-error" x-show="evtLink.error" x-text="evtLink.error"></div>
+                                                        <div class="flex" style="gap:0.6rem; margin-top:0.4rem;">
+                                                            <button class="btn-action primary" :disabled="evtLink.saving" @click="evtSaveLink()" x-text="evtLink.saving ? 'Saving…' : 'Save'"></button>
+                                                            <button class="btn-action" @click="evtLink.show = false">Cancel</button>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                                <!-- Income and spending: actual against the plan -->
+                                                <div class="evt-money-tiles">
+                                                    <div class="evt-money-tile">
+                                                        <div class="evt-kpi-label">Income</div>
+                                                        <div class="evt-money-figure"><strong x-text="NSS.formatMoney(evtMoney.money_in)"></strong>
+                                                            <span class="evt-muted" x-show="evtMoney.planned_income !== null" x-text="'of ' + NSS.formatMoney(evtMoney.planned_income) + ' planned'"></span></div>
+                                                        <div class="evt-progress" x-show="evtMoney.planned_income !== null"><span class="is-income" :style="'width:' + evtPct(evtMoney.money_in, evtMoney.planned_income) + '%'"></span></div>
+                                                        <div class="evt-kpi-sub" x-show="evtLeft(evtMoney.planned_income, evtMoney.money_in) !== null"
+                                                             x-text="'Still to come ' + NSS.formatMoney(evtLeft(evtMoney.planned_income, evtMoney.money_in))"></div>
+                                                    </div>
+                                                    <div class="evt-money-tile">
+                                                        <div class="evt-kpi-label">Spending</div>
+                                                        <div class="evt-money-figure"><strong x-text="NSS.formatMoney(evtMoney.money_spent)"></strong>
+                                                            <span class="evt-muted" x-show="evtMoney.planned_spending !== null" x-text="'of ' + NSS.formatMoney(evtMoney.planned_spending) + ' planned'"></span></div>
+                                                        <div class="evt-progress" x-show="evtMoney.planned_spending !== null"><span class="is-spending" :style="'width:' + evtPct(evtMoney.money_spent, evtMoney.planned_spending) + '%'"></span></div>
+                                                        <div class="evt-kpi-sub" x-show="evtLeft(evtMoney.planned_spending, evtMoney.money_spent) !== null"
+                                                             x-text="'Left in the plan ' + NSS.formatMoney(evtLeft(evtMoney.planned_spending, evtMoney.money_spent))"></div>
+                                                    </div>
+                                                </div>
+                                                <button class="btn-action" style="margin-top:0.6rem;" x-show="evtMoney.scope" @click="evtToggleMoneyDetail()" x-text="evtMoneyDetail ? 'Hide the details' : 'See the details'"></button>
+                                                <div class="flex" style="justify-content:center; padding:0.75rem;" x-show="evtMoneyLoading"><div class="spinner"></div></div>
+                                                <template x-if="evtMoneyDetail">
+                                                    <div style="margin-top:0.75rem;">
+                                                        <p x-show="evtMoneyDetail.heads.length === 0" style="color:#6b7280;">Nothing has been posted in this sub-scope yet.</p>
+                                                        <template x-for="h in evtMoneyDetail.heads" :key="h.finance_head_pk">
+                                                            <div style="margin-bottom:0.75rem;">
+                                                                <div style="font-weight:600;"><span x-text="h.head_name"></span> <span class="form-hint" x-text="(h.direction === 'INCOME' ? 'income' : 'spending') + ' · ' + NSS.formatMoney(h.total)"></span></div>
+                                                                <div style="overflow-x:auto;">
                                                                     <table class="table table-sm">
                                                                         <thead><tr><th>Date</th><th>Entry</th><th>Member</th><th>Amount</th></tr></thead>
                                                                         <tbody>
@@ -12359,94 +12562,105 @@
                                                                         </tbody>
                                                                     </table>
                                                                 </div>
-                                                            </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+
+                                                <!-- The event's fixed Pranami (§20.4), a head in the event's year sub-scope -->
+                                                <div class="evt-collection" x-show="evtSelected.registration_needs_payment || (evtSelected.collection && evtSelected.collection.finance_head_pk)">
+                                                    <div class="evt-kpi-label">Pranami collection</div>
+                                                    <template x-if="evtSelected.collection && evtSelected.collection.finance_head_pk">
+                                                        <p>
+                                                            Collected under <strong x-text="evtSelected.collection.head_name || evtSelected.collection.scope_code"></strong>
+                                                            <span x-show="evtSelected.collection.fixed_amount" x-text="' - Pranami ' + NSS.formatMoney(evtSelected.collection.fixed_amount)"></span>
+                                                            <span class="badge badge-xs" :class="evtSelected.collection.head_status === 'ACTIVE' ? 'badge-status-active' : 'badge-muted'" x-text="evtSelected.collection.head_status === 'ACTIVE' ? 'On' : 'Off'"></span>
+                                                        </p>
+                                                    </template>
+                                                    <template x-if="!(evtSelected.collection && evtSelected.collection.finance_head_pk)">
+                                                        <div class="evt-collection-missing">
+                                                            <p>Everyone who registers pays the event's fixed Pranami, but it is not set up yet: members cannot pay until it is. The organizer's Treasurer or Finance administrator sets it up, after the event names the year's sub-scope its money is kept in (above).</p>
+                                                            <button class="btn-action primary" x-show="evtCanSetUpCollection && !evtCollection.show" @click="evtOpenCollection()">Set up the collection</button>
+                                                        </div>
+                                                    </template>
+                                                    <template x-if="evtCollection.show">
+                                                        <div class="form-grid-2" style="margin-top:0.5rem;">
+                                                            <div class="form-group">
+                                                                <label class="form-label">Receiving account</label>
+                                                                <select class="nss-select" x-model="evtCollection.collection_account_pk">
+                                                                    <option value="">Choose…</option>
+                                                                    <template x-for="a in evtCollection.accounts" :key="a.financial_account_pk"><option :value="a.financial_account_pk" x-text="a.account_label"></option></template>
+                                                                </select>
+                                                                <p class="form-hint" x-show="!evtCollection.accounts.length">The organizer has no active receiving account; add one under Finance → Heads &amp; Accounts.</p>
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label class="form-label">Pranami (Rs., fixed)</label>
+                                                                <input type="number" class="form-input" min="1" step="0.01" x-model="evtCollection.fixed_amount">
+                                                            </div>
+                                                            <div class="alert-msg alert-error" x-show="evtCollection.error" x-text="evtCollection.error"></div>
+                                                            <div style="display:flex; gap:0.6rem;">
+                                                                <button class="btn-action primary" :disabled="evtCollection.saving || !evtCollection.collection_account_pk || !evtCollection.fixed_amount" @click="evtSaveCollection()" x-text="evtCollection.saving ? 'Saving…' : 'Set up'"></button>
+                                                                <button class="btn-action" @click="evtCollection.show = false">Cancel</button>
+                                                            </div>
                                                         </div>
                                                     </template>
                                                 </div>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <!-- Days and sessions: plain days as chips, a day with a venue / note / session as its own row -->
+                                    <div class="evt-panel">
+                                        <h3 class="evt-panel-title">Days and sessions</h3>
+                                        <div class="evt-day-chips">
+                                            <template x-for="d in evtSelected.days.filter((x) => evtDayPlain(x))" :key="d.event_day_pk">
+                                                <button type="button" class="evt-day-chip" :disabled="!evtMoves.edit" @click="evtEditDay(d)" :title="evtMoves.edit ? 'Give this day its own venue or a note' : ''">
+                                                    <strong x-text="'Day ' + d.day_number"></strong> · <span x-text="evtWeekdayDate(d.day_date)"></span>
+                                                </button>
                                             </template>
                                         </div>
-
-                                        <!-- What may be done now -->
-                                        <div class="flex" style="gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;" x-show="evtSelected.can_manage">
-                                            <button class="btn-action" x-show="evtMoves.edit" @click="evtOpenEdit()">Edit</button>
-                                            <button class="btn-action primary" x-show="evtMoves.publish" @click="evtPublish()">Publish</button>
-                                            <button class="btn-action" x-show="evtMoves.reschedule" @click="evtOpenAction('reschedule')">Reschedule</button>
-                                            <button class="btn-action primary" x-show="evtMoves.complete" @click="evtComplete()">Complete</button>
-                                            <button class="btn-action" x-show="evtMoves.correct" @click="evtOpenAction('correct')">Correct</button>
-                                            <button class="btn-action" x-show="evtMoves.copy && canManageEvents" @click="evtOpenAction('copy')">Copy to a new date</button>
-                                            <button class="btn-action danger" x-show="evtMoves.cancel" @click="evtOpenAction('cancel')">Cancel event</button>
-                                        </div>
-                                        <template x-if="evtAction.kind">
-                                            <div class="form-section" style="margin-top:0.75rem;">
-                                                <h3 class="form-section-title" x-text="{ reschedule: 'Reschedule', cancel: 'Cancel the event', correct: 'Correct the record', copy: 'Copy to a new date' }[evtAction.kind]"></h3>
+                                        <template x-for="d in evtSelected.days.filter((x) => !evtDayPlain(x))" :key="d.event_day_pk">
+                                            <div class="evt-day-row">
+                                                <div class="evt-day-row-head">
+                                                    <strong x-text="'Day ' + d.day_number"></strong> · <span x-text="evtWeekdayDate(d.day_date)"></span>
+                                                    <span class="evt-muted" x-show="d.location_name" x-text="' at ' + d.location_name"></span>
+                                                    <button class="btn-action" x-show="evtMoves.edit && evtDayEdit.pk !== d.event_day_pk" @click="evtEditDay(d)">Edit</button>
+                                                </div>
+                                                <p class="evt-muted" x-show="d.notes" x-text="d.notes"></p>
+                                                <template x-for="s in evtDaySessions(d)" :key="s.event_session_pk">
+                                                    <div class="evt-session"><span class="evt-session-time" x-text="(s.start_time ? s.start_time.slice(0,5) : '') + (s.end_time ? '–' + s.end_time.slice(0,5) : '')"></span><span x-text="s.session_name"></span></div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <!-- editing one day: its own venue and a note -->
+                                        <template x-if="evtDayEdit.pk">
+                                            <div class="evt-day-edit">
                                                 <div class="form-grid-2">
-                                                    <div class="form-group" x-show="evtAction.kind === 'reschedule' || evtAction.kind === 'copy'">
-                                                        <label class="form-label">Starts</label><input type="date" class="form-input" x-model="evtAction.start_date">
+                                                    <div class="form-group">
+                                                        <label class="form-label" x-text="'Venue of ' + (evtSelected.days.find((x) => x.event_day_pk === evtDayEdit.pk) ? 'Day ' + evtSelected.days.find((x) => x.event_day_pk === evtDayEdit.pk).day_number : 'the day')"></label>
+                                                        <select class="nss-select" x-model="evtDayEdit.event_location_pk">
+                                                            <option value="">The event's venue</option>
+                                                            <template x-for="v in evtVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                                        </select>
                                                     </div>
-                                                    <div class="form-group" x-show="evtAction.kind === 'reschedule' || evtAction.kind === 'copy'">
-                                                        <label class="form-label">Ends (empty = one day)</label><input type="date" class="form-input" x-model="evtAction.end_date">
-                                                    </div>
-                                                    <div class="form-group" x-show="evtAction.kind === 'correct' || evtAction.kind === 'copy'">
-                                                        <label class="form-label" x-text="evtAction.kind === 'copy' ? 'New name (empty = the same)' : 'Event name'"></label>
-                                                        <input type="text" class="form-input" x-model="evtAction.event_name" maxlength="200">
-                                                    </div>
+                                                    <div class="form-group"><label class="form-label">Note (optional)</label><input type="text" class="form-input" x-model="evtDayEdit.notes"></div>
                                                 </div>
-                                                <div class="form-group" x-show="evtAction.kind === 'correct'">
-                                                    <label class="form-label">Description</label><textarea class="form-input" rows="3" x-model="evtAction.description"></textarea>
-                                                </div>
-                                                <div class="form-group" x-show="evtAction.kind !== 'copy'">
-                                                    <label class="form-label">Reason (required; members see it for a reschedule or a cancellation)</label>
-                                                    <textarea class="form-input" rows="2" x-model="evtAction.reason" maxlength="2000"></textarea>
-                                                </div>
-                                                <div class="alert-msg alert-error" x-show="evtAction.error" x-text="evtAction.error"></div>
-                                                <div style="display:flex; gap:0.6rem; margin-top:0.5rem;">
-                                                    <button class="btn-action primary" :disabled="evtAction.saving || (evtAction.kind !== 'copy' && !evtAction.reason.trim()) || ((evtAction.kind === 'reschedule' || evtAction.kind === 'copy') && !evtAction.start_date)"
-                                                            @click="evtSubmitAction()" x-text="evtAction.saving ? 'Saving…' : 'Confirm'"></button>
-                                                    <button class="btn-action" @click="evtAction.kind = ''">Close</button>
+                                                <div class="alert-msg alert-error" x-show="evtDayEdit.error" x-text="evtDayEdit.error"></div>
+                                                <div style="display:flex; gap:0.6rem;">
+                                                    <button class="btn-action primary" :disabled="evtDayEdit.saving" @click="evtSaveDay()">Save</button>
+                                                    <button class="btn-action" @click="evtDayEdit.pk = null">Cancel</button>
                                                 </div>
                                             </div>
                                         </template>
-
-                                        <!-- Days and sessions -->
-                                        <div class="form-section" style="margin-top:1rem;">
-                                            <h3 class="form-section-title">Days and sessions</h3>
+                                        <!-- every session, editable (a session for every day has no day) -->
+                                        <div style="overflow-x:auto; margin-top:0.75rem;" x-show="evtSelected.sessions.length">
                                             <table class="table table-sm">
-                                                <thead><tr><th>Day</th><th>Date</th><th>Venue</th><th>Notes</th><th></th></tr></thead>
-                                                <tbody>
-                                                    <template x-for="d in evtSelected.days" :key="d.event_day_pk">
-                                                        <tr>
-                                                            <td x-text="d.day_number"></td>
-                                                            <td x-text="NSS.formatDate(d.day_date)"></td>
-                                                            <td>
-                                                                <template x-if="evtDayEdit.pk === d.event_day_pk">
-                                                                    <select class="nss-select" x-model="evtDayEdit.event_location_pk">
-                                                                        <option value="">The event's venue</option>
-                                                                        <template x-for="v in evtVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
-                                                                    </select>
-                                                                </template>
-                                                                <span x-show="evtDayEdit.pk !== d.event_day_pk" x-text="d.location_name || 'The event\'s venue'"></span>
-                                                            </td>
-                                                            <td>
-                                                                <template x-if="evtDayEdit.pk === d.event_day_pk"><input type="text" class="form-input" x-model="evtDayEdit.notes"></template>
-                                                                <span x-show="evtDayEdit.pk !== d.event_day_pk" x-text="d.notes || ''"></span>
-                                                            </td>
-                                                            <td>
-                                                                <button class="btn-action" x-show="evtMoves.edit && evtDayEdit.pk !== d.event_day_pk" @click="evtEditDay(d)">Edit</button>
-                                                                <button class="btn-action primary" x-show="evtDayEdit.pk === d.event_day_pk" :disabled="evtDayEdit.saving" @click="evtSaveDay()">Save</button>
-                                                                <button class="btn-action" x-show="evtDayEdit.pk === d.event_day_pk" @click="evtDayEdit.pk = null">Cancel</button>
-                                                            </td>
-                                                        </tr>
-                                                    </template>
-                                                </tbody>
-                                            </table>
-                                            <div class="alert-msg alert-error" x-show="evtDayEdit.error" x-text="evtDayEdit.error"></div>
-                                            <table class="table table-sm" style="margin-top:0.75rem;" x-show="evtSelected.sessions.length">
                                                 <thead><tr><th>Session</th><th>Day</th><th>Time</th><th>Venue</th><th></th></tr></thead>
                                                 <tbody>
                                                     <template x-for="s in evtSelected.sessions" :key="s.event_session_pk">
                                                         <tr>
                                                             <td x-text="s.session_name"></td>
-                                                            <td x-text="s.day_date ? NSS.formatDate(s.day_date) : 'Every day'"></td>
+                                                            <td x-text="s.day_date ? evtWeekdayDate(s.day_date) : 'Every day'"></td>
                                                             <td x-text="(s.start_time ? s.start_time.slice(0,5) : '') + (s.end_time ? '–' + s.end_time.slice(0,5) : '')"></td>
                                                             <td x-text="s.location_name || ''"></td>
                                                             <td>
@@ -12457,77 +12671,39 @@
                                                     </template>
                                                 </tbody>
                                             </table>
-                                            <button class="btn-action" style="margin-top:0.5rem;" x-show="evtMoves.edit && !evtSession.show" @click="evtOpenSession(null)">+ Add a session</button>
-                                            <template x-if="evtSession.show">
-                                                <div style="margin-top:0.5rem;">
-                                                    <div class="form-grid-3">
-                                                        <div class="form-group"><label class="form-label">Session name</label><input type="text" class="form-input" x-model="evtSession.session_name" maxlength="200"></div>
-                                                        <div class="form-group">
-                                                            <label class="form-label">Day</label>
-                                                            <select class="nss-select" x-model="evtSession.event_day_pk">
-                                                                <option value="">Every day</option>
-                                                                <template x-for="d in evtSelected.days" :key="d.event_day_pk"><option :value="d.event_day_pk" x-text="'Day ' + d.day_number + ' - ' + NSS.formatDate(d.day_date)"></option></template>
-                                                            </select>
-                                                        </div>
-                                                        <div class="form-group">
-                                                            <label class="form-label">Venue</label>
-                                                            <select class="nss-select" x-model="evtSession.event_location_pk">
-                                                                <option value="">The day's venue</option>
-                                                                <template x-for="v in evtVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
-                                                            </select>
-                                                        </div>
-                                                        <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="evtSession.start_time"></div>
-                                                        <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="evtSession.end_time"></div>
-                                                        <div class="form-group"><label class="form-label">Description</label><input type="text" class="form-input" x-model="evtSession.description"></div>
-                                                    </div>
-                                                    <div class="alert-msg alert-error" x-show="evtSession.error" x-text="evtSession.error"></div>
-                                                    <div style="display:flex; gap:0.6rem;">
-                                                        <button class="btn-action primary" :disabled="evtSession.saving || !evtSession.session_name.trim()" @click="evtSaveSession()" x-text="evtSession.saving ? 'Saving…' : 'Save session'"></button>
-                                                        <button class="btn-action" @click="evtSession.show = false">Cancel</button>
-                                                    </div>
-                                                </div>
-                                            </template>
                                         </div>
-
-                                        <!-- The event's fixed Pranami (§20.4), a head in the event's year sub-scope -->
-                                        <div class="form-section" style="margin-top:1rem;" x-show="evtSelected.registration_needs_payment || (evtSelected.collection && evtSelected.collection.finance_head_pk)">
-                                            <h3 class="form-section-title">Pranami collection</h3>
-                                            <template x-if="evtSelected.collection && evtSelected.collection.finance_head_pk">
-                                                <p>
-                                                    Collected under <strong x-text="evtSelected.collection.head_name || evtSelected.collection.scope_code"></strong>
-                                                    <span x-show="evtSelected.collection.fixed_amount" x-text="' - Pranami ' + NSS.formatMoney(evtSelected.collection.fixed_amount)"></span>
-                                                    <span class="badge badge-xs" :class="evtSelected.collection.head_status === 'ACTIVE' ? 'badge-status-active' : 'badge-muted'" x-text="evtSelected.collection.head_status === 'ACTIVE' ? 'On' : 'Off'"></span>
-                                                </p>
-                                            </template>
-                                            <template x-if="!(evtSelected.collection && evtSelected.collection.finance_head_pk)">
-                                                <div>
-                                                    <p class="form-hint">Everyone who registers pays the event's fixed Pranami, but it is not set up yet: members cannot pay until it is. The organizer's Treasurer or Finance administrator sets it up, after the event names the year's sub-scope its money is kept in (see Money above).</p>
-                                                    <button class="btn-action primary" x-show="evtCanSetUpCollection && !evtCollection.show" @click="evtOpenCollection()">Set up the collection</button>
-                                                </div>
-                                            </template>
-                                            <template x-if="evtCollection.show">
-                                                <div class="form-grid-2" style="margin-top:0.5rem;">
+                                        <button class="btn-action" style="margin-top:0.5rem;" x-show="evtMoves.edit && !evtSession.show" @click="evtOpenSession(null)">+ Add a session</button>
+                                        <template x-if="evtSession.show">
+                                            <div style="margin-top:0.5rem;">
+                                                <div class="form-grid-3">
+                                                    <div class="form-group"><label class="form-label">Session name</label><input type="text" class="form-input" x-model="evtSession.session_name" maxlength="200"></div>
                                                     <div class="form-group">
-                                                        <label class="form-label">Receiving account</label>
-                                                        <select class="nss-select" x-model="evtCollection.collection_account_pk">
-                                                            <option value="">Choose…</option>
-                                                            <template x-for="a in evtCollection.accounts" :key="a.financial_account_pk"><option :value="a.financial_account_pk" x-text="a.account_label"></option></template>
+                                                        <label class="form-label">Day</label>
+                                                        <select class="nss-select" x-model="evtSession.event_day_pk">
+                                                            <option value="">Every day</option>
+                                                            <template x-for="d in evtSelected.days" :key="d.event_day_pk"><option :value="d.event_day_pk" x-text="'Day ' + d.day_number + ' - ' + NSS.formatDate(d.day_date)"></option></template>
                                                         </select>
-                                                        <p class="form-hint" x-show="!evtCollection.accounts.length">The organizer has no active receiving account; add one under Finance → Heads &amp; Accounts.</p>
                                                     </div>
                                                     <div class="form-group">
-                                                        <label class="form-label">Pranami (Rs., fixed)</label>
-                                                        <input type="number" class="form-input" min="1" step="0.01" x-model="evtCollection.fixed_amount">
+                                                        <label class="form-label">Venue</label>
+                                                        <select class="nss-select" x-model="evtSession.event_location_pk">
+                                                            <option value="">The day's venue</option>
+                                                            <template x-for="v in evtVenues" :key="v.event_location_pk"><option :value="v.event_location_pk" x-text="v.location_name"></option></template>
+                                                        </select>
                                                     </div>
-                                                    <div class="alert-msg alert-error" x-show="evtCollection.error" x-text="evtCollection.error"></div>
-                                                    <div style="display:flex; gap:0.6rem;">
-                                                        <button class="btn-action primary" :disabled="evtCollection.saving || !evtCollection.collection_account_pk || !evtCollection.fixed_amount" @click="evtSaveCollection()" x-text="evtCollection.saving ? 'Saving…' : 'Set up'"></button>
-                                                        <button class="btn-action" @click="evtCollection.show = false">Cancel</button>
-                                                    </div>
+                                                    <div class="form-group"><label class="form-label">Starts at</label><input type="time" class="form-input" x-model="evtSession.start_time"></div>
+                                                    <div class="form-group"><label class="form-label">Ends at</label><input type="time" class="form-input" x-model="evtSession.end_time"></div>
+                                                    <div class="form-group"><label class="form-label">Description</label><input type="text" class="form-input" x-model="evtSession.description"></div>
                                                 </div>
-                                            </template>
-                                        </div>
+                                                <div class="alert-msg alert-error" x-show="evtSession.error" x-text="evtSession.error"></div>
+                                                <div style="display:flex; gap:0.6rem;">
+                                                    <button class="btn-action primary" :disabled="evtSession.saving || !evtSession.session_name.trim()" @click="evtSaveSession()" x-text="evtSession.saving ? 'Saving…' : 'Save session'"></button>
+                                                    <button class="btn-action" @click="evtSession.show = false">Cancel</button>
+                                                </div>
+                                            </div>
+                                        </template>
                                     </div>
+                                </div>
 
                                     <!-- Registrations -->
                                     <div x-show="evtSection === 'registrations'">

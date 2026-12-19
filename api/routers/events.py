@@ -174,7 +174,10 @@ def _detail(cur, user: UserContext, event_pk, *, member_view: bool = False) -> S
         "participant_types": ES.event_participant_types(cur, event_pk),
         "days": _days(cur, event_pk),
         "sessions": _sessions(cur, event_pk),
-        "collection": collection if collection and (can_manage or e["registration_needs_payment"]) else None,
+        # A member sees the collection of a paid event - and of any event with a live Pranami head, so its Pranami can be paid on the
+        # event page (owner 18-12-2026), even when the "needs a fixed Pranami" flag was not ticked when the head was set up.
+        "collection": collection if collection and (can_manage or e["registration_needs_payment"]
+                                                    or (collection.get("finance_head_pk") and collection.get("head_status") == "ACTIVE")) else None,
         "can_manage": can_manage,
     }
     may_mark = can_manage or ES.is_marker(cur, event_pk, user)

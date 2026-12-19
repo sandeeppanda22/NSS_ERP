@@ -122,6 +122,24 @@
             },
             get evtVenueMissing() { const f = this.evtForm; return (f.venue_choice === "sakha" && !f.venue_sakha.selected) || (f.venue_choice === "other" && !f.event_location_pk); },
             evtDates(e) { return NSS.eventDateRange(e.start_date, e.end_date); },
+            // ── The event page (owner 18-12-2026 redesign; screen only) ──
+            evtMoreOpen: false,                                   // the header's "More" menu (Copy, Cancel)
+            evtDayCount: (e) => (e ? NSS.eventDayCount(e.start_date, e.end_date) : ""),
+            evtWeekdayDate: (d) => NSS.weekdayDate(d),
+            // How the asked members answered, as the parts of one bar (Yes / Maybe / No / No reply), each with its share of "asked".
+            get evtAnswerParts() {
+                const n = this.evtNumbers;
+                if (!n) return [];
+                const asked = Number(n.asked) || 0;
+                return [["yes", "Yes", n.yes], ["maybe", "Maybe", n.maybe], ["no", "No", n.no], ["noreply", "No reply", n.no_reply]]
+                    .map(([key, label, count]) => ({ key, label, count: Number(count) || 0, pct: asked ? Math.round(((Number(count) || 0) * 100) / asked) : 0 }));
+            },
+            // A share in per cent for a progress bar (0 when there is no plan), never above 100.
+            evtPct(part, whole) { const w = Number(whole); return w > 0 ? Math.min(100, Math.round((Number(part) || 0) * 100 / w)) : 0; },
+            evtDaySessions(d) { return ((this.evtSelected && this.evtSelected.sessions) || []).filter((s) => s.event_day_pk === d.event_day_pk); },
+            // A day with nothing of its own (no venue, note or session) is a chip; the others are listed with their sessions.
+            evtDayPlain(d) { return !d.location_name && !d.notes && this.evtDaySessions(d).length === 0; },
+            get evtAttendanceStarted() { return !!(this.evtSelected && this.evtSelected.start_date <= today()); },
             evtStatusLabel: (s) => NSS.eventStatusLabel(s),
             evtStatusBadge: (s) => NSS.eventStatusBadgeClass(s),
             evtRegLabel: (s) => NSS.eventRegistrationLabel(s),
@@ -372,6 +390,7 @@
                 catch (e) { this.evtDetailError = e.message; }
             },
             evtOpenAction(kind) {
+                this.evtMoreOpen = false;
                 const e = this.evtSelected;
                 const a = newAction();
                 a.kind = kind;

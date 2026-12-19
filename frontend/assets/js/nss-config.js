@@ -543,6 +543,21 @@ const NSS = {
         if (!start) return "";
         return !end || end === start ? this.formatDate(start) : `${this.formatDate(start)} – ${this.formatDate(end)}`;
     },
+    // "Sat 19 Dec" from a calendar date's own parts (UTC arithmetic, so no time zone moves the day) - the member and admin event pages.
+    weekdayDate(d) {
+        if (!d) return "";
+        const [y, m, day] = String(d).slice(0, 10).split("-").map(Number);
+        const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(Date.UTC(y, m - 1, day)).getUTCDay()];
+        const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1] || "";
+        return `${wd} ${day} ${mon}`;
+    },
+    // How many days an event runs, inclusive: "1 day", "10 days".
+    eventDayCount(start, end) {
+        if (!start) return "";
+        const p = (s) => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return Date.UTC(y, m - 1, d); };
+        const n = Math.round((p(end || start) - p(start)) / 86400000) + 1;
+        return n === 1 ? "1 day" : `${n} days`;
+    },
 
     // ── Finance (Tier 12) ──────────────────────────────────────────────
     // Lifecycle statuses of a financial year / scope / fund / transaction /

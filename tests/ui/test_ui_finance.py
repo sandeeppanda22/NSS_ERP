@@ -407,7 +407,7 @@ class TestCustomizationAndCollectionScreens:
     def test_polling_never_decides_a_payment_and_stops(self):
         for src, name in ((DASH_JS, "_pranamiPayPoll"),):
             body = src.split(f"{name}(pk, tries) {{")[1].split("pranamiPayClose()")[0]
-            assert "tries > 400" in body and "document.hidden" in body and 'this.tab !== "pranami"' in body
+            assert "tries > 400" in body and "document.hidden" in body and "if (!p.result || p.result.upi_payment_request_pk !== pk) return;" in body   # stops when the popup closes
             assert '"PAID"' in body and "status =" not in body.replace("p.result.status ===", ""), "the page may only REPORT the status it was given"
 
     def test_the_member_pay_card_posts_only_the_head_and_amount(self):

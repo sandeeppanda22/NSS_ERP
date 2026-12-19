@@ -24,7 +24,9 @@ def _between(text: str, start: str, end: str) -> str:
 
 
 def _panel() -> str:
-    return _between(DASH_HTML, "<div x-show=\"tab === 'pranami'\">", "<!-- ── Finance approvals")
+    # the Pranami tab and the ONE payment popup it opens (owner 18-12-2026: the popup is shared with the event page)
+    return (_between(DASH_HTML, "<div x-show=\"tab === 'pranami'\">", "<!-- ── Finance approvals")
+            + _between(DASH_HTML, "<!-- The payment in progress / its outcome", "<!-- ── Events (Programmes & Events"))
 
 
 class TestMarkup:
