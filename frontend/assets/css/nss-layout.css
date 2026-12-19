@@ -121,16 +121,17 @@ body {
     display: flex; align-items: center; gap: 0.6rem; min-width: 0;
 }
 .topbar-logo {
-    width: 32px; height: 32px; flex: 0 0 auto; object-fit: contain;
+    /* max-width:none + min-width: Tailwind's preflight gives every img max-width:100%, so when the identity block
+     * squeezed the brand the logo shrank to a dot (owner 19-12-2026). It stays 32px. */
+    width: 32px; height: 32px; min-width: 32px; max-width: none; flex: 0 0 auto; object-fit: contain;
 }
 /* min-width:0 is what actually lets the title ellipsize — without it this
  * block's automatic minimum size is its full text width, which is how the
  * title got pushed onto a second line in the first place. */
 .topbar-heading { min-width: 0; }
-.topbar-title {
-    font-size: 1.05rem; font-weight: 600; color: #1B2A4A;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
+/* Owner 19-12-2026: the top bar shows the logo only, no "Nilachala Saraswata Sangha" text; beside the logo the current tab name is
+ * the heading, styled like the desktop one (.topbar-breadcrumb-desktop). */
+.topbar-heading .topbar-breadcrumb { font-size: 1.05rem; font-weight: 600; color: #1B2A4A; }
 /* Desktop-only stand-in for .topbar-brand (see the sidebar-brand comment
  * above) — just the current tab name, since the Sangha identity itself is
  * already permanently visible in the sidebar at these widths. */
@@ -695,8 +696,10 @@ tr.row-inactive:hover { opacity: 0.75; }
         flex-direction: row; align-items: center;
         gap: 0.5rem; padding: 0.6rem 1rem;
     }
-    .main-content .topbar-left { flex: 0 1 auto; min-width: 0; }
-    .main-content .topbar-user-info { flex: 0 0 auto; justify-content: flex-end; }
+    /* The left side never gets narrower than the menu button + the logo (32 + 12 + 32 px); the identity block may
+     * shrink and wrap its badges onto a second row instead of squeezing the logo away (owner 19-12-2026). */
+    .main-content .topbar-left { flex: 0 1 auto; min-width: 76px; }
+    .main-content .topbar-user-info { flex: 0 1 auto; justify-content: flex-end; }
 }
 
 .spinner { width: 24px; height: 24px; border: 3px solid #e5e7eb; border-top-color: #0D7377; border-radius: 50%; animation: spin 0.6s linear infinite; }

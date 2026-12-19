@@ -28,6 +28,8 @@
     const BASE = "/api/v1/finance";
     const JSON_HEADERS = { "Content-Type": "application/json" };
     const MONEY_RE = /^\d+(\.\d{1,2})?$/;
+    // finance_contribution.FUND_HOLDING_GLOBAL_SCOPE_TYPES (parity-tested): the year-less scope types that still hold funds themselves.
+    const FUND_HOLDING_GLOBAL_SCOPE_TYPES = ["ORGANIZATION"];
 
     const blank = (v) => {
         const t = (v == null ? "" : String(v)).trim();
@@ -511,6 +513,29 @@
             finScopeOptions: [], finFundOptions: {},          // scope_pk -> [ACTIVE funds]
 
             get finScopesTotalPages() { return Math.max(1, Math.ceil(this.finScopesTotal / this.finScopesPageSize)); },
+
+            // Owner 19-12-2026 - the page's copy of finance_contribution.global_scope_fund_problem (parity-tested): a GLOBAL scope (no year, no parent)
+            // holds no funds - they go in its year sub-scopes - except the Sangha's general ORGANIZATION scope, and no scope that has sub-scopes.
+            finScopeIsGlobal(s) { return !!s && !s.financial_year_pk && !s.parent_scope_pk; },
+            finScopeHoldsFunds(s) {
+                if (!s || Number(s.sub_scope_count || 0) > 0) return false;
+                return !(this.finScopeIsGlobal(s) && !FUND_HOLDING_GLOBAL_SCOPE_TYPES.includes(s.scope_type));
+            },
+            // The Years & Scopes list as a tree (the server already orders each global scope's year sub-scopes right under it): a sub-scope row is
+            // indented, and a global scope's sub-scopes fold away with its arrow.
+            finScopeCollapsed: {},
+            finToggleScopeGroup(pk) { this.finScopeCollapsed = { ...this.finScopeCollapsed, [pk]: !this.finScopeCollapsed[pk] }; },
+            get finScopeRows() {
+                const shown = new Set(this.finScopes.map((s) => s.financial_scope_pk));
+                return this.finScopes
+                    .filter((s) => !(s.parent_scope_pk && shown.has(s.parent_scope_pk) && this.finScopeCollapsed[s.parent_scope_pk]))
+                    .map((s) => ({ ...s, _child: !!s.parent_scope_pk, _orphan: !!s.parent_scope_pk && !shown.has(s.parent_scope_pk) }));
+            },
+            // A scope's name in a pick-list: a year sub-scope shows under which global scope it sits.
+            finScopeOptionLabel(s) {
+                const base = s.scope_code + " — " + s.scope_name + (s.status === "DRAFT" ? " (draft)" : "");
+                return s.parent_scope_pk ? "   └ " + base : base;
+            },
 
             async finLoadScopeOptions() {
                 try {

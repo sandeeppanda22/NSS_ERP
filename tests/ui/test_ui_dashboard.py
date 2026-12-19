@@ -161,12 +161,11 @@ class TestDashboardTopbar:
     def test_topbar_shows_current_tab_title(self, admin_page: Page):
         """Topbar title reflects the active tab name."""
         _wait_dashboard_ready(admin_page)
-        # .topbar-title is now the fixed brand name; the active tab is shown
+        # Owner 19-12-2026: the top bar shows the logo only - no Sangha name; the active tab is shown
         # in the breadcrumb (desktop: .topbar-breadcrumb-desktop, mobile:
-        # .topbar-breadcrumb) driven by currentTabLabel.
-        assert admin_page.locator(".topbar-title").text_content().strip(), (
-            "Topbar brand title should not be empty"
-        )
+        # .topbar-breadcrumb beside the logo) driven by currentTabLabel.
+        assert admin_page.locator(".topbar-title").count() == 0, "the Sangha name is no longer written in the top bar"
+        assert admin_page.locator(".topbar-brand .topbar-logo").count() == 1
         crumb = admin_page.locator(".topbar-breadcrumb-desktop")
         text = crumb.text_content().strip()
         assert len(text) > 0, "Topbar current-tab label should not be empty"

@@ -241,6 +241,13 @@
         .evt-legend-dot.is-away { background: #f97316; }
         .evt-kpi-registered { background: #f0fdfa; border-color: #99f6e4; }
         .evt-split-bar { display: flex; height: 0.5rem; border-radius: 999px; overflow: hidden; background: #e2e8f0; margin-top: 0.35rem; }
+        /* Years & Scopes as a tree (owner 19-12-2026): a global scope, its year sub-scopes indented under it */
+        tr.fin-scope-child td:first-child { padding-left: 1.6rem; }
+        tr.fin-scope-child { background: #f8fafc; }
+        .fin-scope-tree { color: #94a3b8; margin-right: 0.3rem; }
+        .fin-scope-fold { border: 0; background: transparent; color: #0D7377; cursor: pointer; font-size: 0.8rem; padding: 0 0.25rem 0 0; }
+        .fin-scope-tag { display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.68rem; background: #e6f4f4; color: #0D7377; }
+        .fin-scope-tag.year { background: #f1f5f9; color: #475569; }
         .evt-split-bar .is-home { background: #0D7377; }
         .evt-split-bar .is-away { background: #f97316; }
         .evt-split-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin-top: 0.35rem; }
@@ -1241,7 +1248,6 @@
                 <div class="topbar-brand">
                     <img src="/assets/img/nss-logo.png" alt="NSS" class="topbar-logo">
                     <div class="topbar-heading">
-                        <div class="topbar-title">Nilachala Saraswata Sangha</div>
                         <div class="topbar-breadcrumb" x-text="currentTabLabel"></div>
                     </div>
                 </div>
@@ -8983,13 +8989,25 @@
                                                 <table class="admin-table">
                                                     <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Organization</th><th>Funds</th><th>Status</th></tr></thead>
                                                     <tbody>
-                                                        <template x-for="s in finScopes" :key="s.financial_scope_pk">
-                                                            <tr @click="finOpenScope(s.financial_scope_pk)" style="cursor:pointer;">
-                                                                <td class="mono" style="font-size:0.78rem;" x-text="s.scope_code"></td>
-                                                                <td style="font-size:0.82rem;" x-text="s.scope_name"></td>
+                                                        <template x-for="s in finScopeRows" :key="s.financial_scope_pk">
+                                                            <tr @click="finOpenScope(s.financial_scope_pk)" style="cursor:pointer;" :class="{ 'fin-scope-child': s._child }">
+                                                                <td class="mono" style="font-size:0.78rem; white-space:nowrap;">
+                                                                    <span class="fin-scope-tree" x-show="s._child" aria-hidden="true">└</span>
+                                                                    <button type="button" class="fin-scope-fold" x-show="!s._child && s.sub_scope_count > 0"
+                                                                            @click.stop="finToggleScopeGroup(s.financial_scope_pk)"
+                                                                            :aria-label="finScopeCollapsed[s.financial_scope_pk] ? 'Show its year sub-scopes' : 'Hide its year sub-scopes'"
+                                                                            x-text="finScopeCollapsed[s.financial_scope_pk] ? '▸' : '▾'"></button>
+                                                                    <span x-text="s.scope_code"></span>
+                                                                </td>
+                                                                <td style="font-size:0.82rem;">
+                                                                    <span x-text="s.scope_name"></span>
+                                                                    <span class="fin-scope-tag" x-show="finScopeIsGlobal(s) && s.scope_type !== 'ORGANIZATION'" x-text="'Global · ' + s.sub_scope_count + ' year sub-scope' + (s.sub_scope_count === 1 ? '' : 's')"></span>
+                                                                    <span class="fin-scope-tag year" x-show="s._child" x-text="s.year_code"></span>
+                                                                    <div style="font-size:0.72rem; color:#6b7280;" x-show="s._orphan" x-text="'under ' + (s.parent_scope_code || '') + (s.parent_scope_name ? ' — ' + s.parent_scope_name : '')"></div>
+                                                                </td>
                                                                 <td style="font-size:0.78rem;" x-text="finCode(s.scope_type)"></td>
                                                                 <td style="font-size:0.78rem; color:#6b7280;" x-text="s.organization_name || 'NSS-wide only'"></td>
-                                                                <td style="font-size:0.8rem;" x-text="s.fund_count"></td>
+                                                                <td style="font-size:0.8rem;" :title="finScopeHoldsFunds(s) || s.fund_count ? '' : 'A global scope holds no funds: they are in its year sub-scopes'" x-text="finScopeHoldsFunds(s) || s.fund_count ? s.fund_count : '—'"></td>
                                                                 <td><span class="badge badge-xs" :class="finBadge(s.status)" x-text="finLabel(s.status)"></span></td>
                                                             </tr>
                                                         </template>
@@ -9050,8 +9068,9 @@
                                     <div class="data-card">
                                         <div class="data-card-header">
                                             <h2 class="data-card-title">Funds in this scope</h2>
-                                            <button class="btn-action primary" x-show="canAdministerFinance && !finFundForm.show && ['DRAFT','ACTIVE'].includes(finScope.status)" @click="finOpenFundForm()">+ New fund</button>
+                                            <button class="btn-action primary" x-show="canAdministerFinance && !finFundForm.show && ['DRAFT','ACTIVE'].includes(finScope.status) && finScopeHoldsFunds(finScope)" @click="finOpenFundForm()">+ New fund</button>
                                         </div>
+                                        <div class="alert-msg alert-info" style="margin:0.6rem 1rem 0;" x-show="!finScopeHoldsFunds(finScope) && !finScope.fund_count">This is a global scope that spans years, so it holds no funds of its own. Its funds are created in its year sub-scopes.</div>
                                         <div class="data-card-body">
                                             <div class="form-section" x-show="finFundForm.show">
                                                 <div class="form-grid-2">
@@ -9274,9 +9293,9 @@
                                             <label class="form-label">Financial scope</label>
                                             <select class="nss-select" x-model="finFundForm.financial_scope_pk">
                                                 <option value="">Select the scope this fund belongs to…</option>
-                                                <template x-for="sc in finFundScopesOpen" :key="sc.financial_scope_pk"><option :value="sc.financial_scope_pk" x-text="sc.scope_code + ' — ' + sc.scope_name + (sc.status === 'DRAFT' ? ' (draft)' : '')"></option></template>
+                                                <template x-for="sc in finFundScopesOpen" :key="sc.financial_scope_pk"><option :value="sc.financial_scope_pk" x-text="finScopeOptionLabel(sc)"></option></template>
                                             </select>
-                                            <p class="form-hint">A fund lives in exactly one scope. Only draft and active scopes can take new funds.</p>
+                                            <p class="form-hint">A fund lives in exactly one scope. Only draft and active scopes can take new funds; a global scope (one that spans years) takes none — choose its year sub-scope.</p>
                                         </div>
                                         <div>
                                             <label class="form-label">Fund code</label>

@@ -160,11 +160,12 @@ class TestTopbarLayout:
     def test_title_is_a_single_ellipsized_line(self, layout_page):
         """
         The title wrapped because its block could grow to the full text width.
-        The fix is nowrap + hidden overflow + ellipsis on .topbar-title; assert
-        the computed values rather than the stylesheet text.
+        The fix is nowrap + hidden overflow + ellipsis on the heading line; since 19-12-2026 the
+        heading beside the logo is the tab name (.topbar-heading .topbar-breadcrumb) - the Sangha's
+        name is no longer written, only the logo. Assert the computed values, not the stylesheet text.
         """
         style = layout_page.evaluate("""() => {
-            const el = document.querySelector('.topbar-title');
+            const el = document.querySelector('.topbar-heading .topbar-breadcrumb');
             if (!el) return null;
             const cs = getComputedStyle(el);
             return {
@@ -173,7 +174,7 @@ class TestTopbarLayout:
                 textOverflow: cs.textOverflow,
             };
         }""")
-        assert style, ".topbar-title is missing from the page"
+        assert style, "the heading beside the logo is missing from the page"
         assert style["whiteSpace"] == "nowrap", style
         assert style["overflow"] == "hidden", style
         assert style["textOverflow"] == "ellipsis", style
@@ -212,7 +213,7 @@ class TestTopbarLayout:
                 span.textContent = label;
                 bar.appendChild(span);
             }
-            const el = document.querySelector('.topbar-title');
+            const el = document.querySelector('.topbar-heading .topbar-breadcrumb');
             const cs = getComputedStyle(el);
             const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
             return { height: el.getBoundingClientRect().height, lineHeight: lh };

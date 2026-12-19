@@ -183,6 +183,31 @@ def sub_scope_problem(parent: dict, year_pk, organization_pk) -> str | None:
     return None
 
 
+# The year-less scope types that still hold funds themselves (owner 19-12-2026): the Sangha's own general ORGANIZATION scope keeps the everyday funds.
+FUND_HOLDING_GLOBAL_SCOPE_TYPES = ("ORGANIZATION",)
+
+
+def is_global_scope(scope: dict) -> bool:
+    """A GLOBAL scope spans years: no financial year and no parent (FIN-BR-069)."""
+    return scope.get("financial_year_pk") is None and scope.get("parent_scope_pk") is None
+
+
+def global_scope_fund_problem(scope: dict, has_sub_scopes: bool = False) -> str | None:
+    """
+    Owner 19-12-2026 ("if there is a global scope and sub scope then the funds should be created under subscope only"; "no fund for global
+    scope"): a global scope is only the umbrella over its year sub-scopes, so a fund is created in the sub-scope for its year, never in the
+    global scope - except the Sangha's own general scope (FUND_HOLDING_GLOBAL_SCOPE_TYPES), and that one too once it has sub-scopes.
+    Pure: *scope* is the scope row (scope_type, financial_year_pk, parent_scope_pk, scope_code); returns why not, or None.
+    """
+    code = scope.get("scope_code") or "This scope"
+    if has_sub_scopes:
+        return f"{code} has year sub-scopes under it: create the fund in the sub-scope for its financial year."
+    if is_global_scope(scope) and scope.get("scope_type") not in FUND_HOLDING_GLOBAL_SCOPE_TYPES:
+        return (f"{code} is a global scope that spans years: create the fund in its year sub-scope "
+                "(the one for the financial year), not in the global scope.")
+    return None
+
+
 def first_free_scope_code(cur, base: str, tries: int) -> str | None:
     """*base*, else *base*-2 .. *base*-<tries>; None when every one is taken. scope_code is unique across the whole system."""
     for n in range(1, tries + 1):

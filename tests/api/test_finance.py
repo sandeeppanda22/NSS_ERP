@@ -159,7 +159,7 @@ class TestScopes:
         # FIN-BR-069 (16-12-2026): a scope with a parent is a YEAR sub-scope under a GLOBAL scope (no year), so the child needs its year
         # (the current one - a new scope is made only there), and putting the parent under its own child is refused (the child belongs
         # to a year, so it can never be anyone's parent).
-        parent = make_scope(client, admin_h)
+        parent = make_scope(client, admin_h, financial_year_pk=None)                     # a GLOBAL scope: no year
         child = make_scope(client, admin_h, parent_scope_pk=parent["financial_scope_pk"], financial_year_pk=current_year_pk(write_conn))
         r = client.patch(f"{BASE}/scopes/{parent['financial_scope_pk']}",
                          json={"parent_scope_pk": child["financial_scope_pk"]}, headers=admin_h)
@@ -211,6 +211,58 @@ class TestFunds:
         w = make_world(client, admin_h, None)
         r = client.patch(f"{BASE}/funds/{w['fund']['fund_master_pk']}", json={"is_restricted": True}, headers=admin_h)
         assert r.status_code == 422
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Funds live in the year sub-scope, never in a global scope (owner 19-12-2026)
+# ═══════════════════════════════════════════════════════════════════════
+
+class TestFundsGoInTheYearSubScope:
+    def _fund(self, client, h, scope_pk):
+        return client.post(f"{BASE}/funds", json={"fund_name": "x", "fund_type": "GENERAL", "financial_scope_pk": scope_pk}, headers=h)
+
+    def _tree(self, client, admin_h, register_org_pk, write_conn):
+        glob = make_scope(client, admin_h, register_org_pk, scope_type="EVENT")
+        sub = make_scope(client, admin_h, register_org_pk, scope_type="EVENT", parent_scope_pk=glob["financial_scope_pk"],
+                         financial_year_pk=current_year_pk(write_conn))
+        return glob, sub
+
+    def test_a_global_scope_refuses_a_fund_and_its_sub_scope_takes_it(self, client, admin_h, register_org_pk, write_conn):
+        glob, sub = self._tree(client, admin_h, register_org_pk, write_conn)
+        r = self._fund(client, admin_h, glob["financial_scope_pk"])
+        assert r.status_code == 422 and "year sub-scope" in r.text
+        assert self._fund(client, admin_h, sub["financial_scope_pk"]).status_code == 201
+
+    @pytest.mark.parametrize("kind", ["SPECIAL_PURPOSE", "RESTRICTED_FUND"])
+    def test_other_global_scopes_hold_none_either(self, client, admin_h, register_org_pk, kind):
+        glob = make_scope(client, admin_h, register_org_pk, scope_type=kind)
+        assert self._fund(client, admin_h, glob["financial_scope_pk"]).status_code == 422
+
+    def test_the_sanghas_general_scope_keeps_its_funds(self, client, admin_h, register_org_pk):
+        general = make_scope(client, admin_h, register_org_pk)                     # ORGANIZATION, no year
+        assert self._fund(client, admin_h, general["financial_scope_pk"]).status_code == 201
+
+    def test_a_scope_with_funds_takes_no_sub_scope(self, client, admin_h, register_org_pk, write_conn):
+        general = make_scope(client, admin_h, register_org_pk)
+        assert self._fund(client, admin_h, general["financial_scope_pk"]).status_code == 201
+        r = client.post(f"{BASE}/scopes", json={"scope_name": "y", "scope_type": "ORGANIZATION", "organization_pk": str(register_org_pk),
+                                                "financial_year_pk": current_year_pk(write_conn), "parent_scope_pk": general["financial_scope_pk"]},
+                        headers=admin_h)
+        assert r.status_code == 422 and "already holds funds" in r.text
+
+    def test_a_scope_with_funds_keeps_its_year(self, client, admin_h, register_org_pk, write_conn):
+        dated = make_scope(client, admin_h, register_org_pk, scope_type="EVENT", financial_year_pk=current_year_pk(write_conn))
+        assert self._fund(client, admin_h, dated["financial_scope_pk"]).status_code == 201
+        r = client.patch(f"{BASE}/scopes/{dated['financial_scope_pk']}", json={"financial_year_pk": None}, headers=admin_h)
+        assert r.status_code == 422 and "must keep its financial year" in r.text
+
+    def test_the_list_puts_sub_scopes_under_their_global_scope(self, client, admin_h, register_org_pk, write_conn):
+        glob, sub = self._tree(client, admin_h, register_org_pk, write_conn)
+        items = client.get(f"{BASE}/scopes", params={"organization_pk": str(register_org_pk), "page_size": 100}, headers=admin_h).json()["items"]
+        pks = [i["financial_scope_pk"] for i in items]
+        assert pks.index(sub["financial_scope_pk"]) == pks.index(glob["financial_scope_pk"]) + 1
+        row = items[pks.index(glob["financial_scope_pk"])]
+        assert row["sub_scope_count"] == 1 and items[pks.index(sub["financial_scope_pk"])]["parent_scope_name"] == glob["scope_name"]
 
 
 # ═══════════════════════════════════════════════════════════════════════

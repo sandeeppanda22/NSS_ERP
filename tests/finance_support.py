@@ -211,12 +211,27 @@ def txn_body(client, headers, w, *, code=None, kind="INCOME", amount="10", fund=
     return body
 
 
+def _current_year_via_api(client, headers) -> str | None:
+    """THE current financial year as the server picks it (finance.py::pick_current_year), while it is not CLOSED - the only year a new scope may be made in."""
+    from api.routers.finance import pick_current_year
+
+    r = client.get(f"{BASE}/years", headers=headers)
+    year = pick_current_year(r.json()["items"]) if r.status_code == 200 else None
+    return str(year["financial_year_pk"]) if year and year["status"] != "CLOSED" else None
+
+
 def make_scope(client, headers, organization_pk=None, *, activate_with=None, **over) -> dict:
-    """A scope in DRAFT; pass activate_with=<approver headers> to move it to ACTIVE. A Sangha's scope also gets the head templates adopted."""
+    """
+    A scope in DRAFT; pass activate_with=<approver headers> to move it to ACTIVE. A Sangha's scope also gets the head templates adopted.
+    An NSS-wide scope (no organization) gets the current financial year unless the test says otherwise, because a GLOBAL scope - no year,
+    no parent - holds no funds (owner 19-12-2026); pass financial_year_pk=None for a global one.
+    """
     body = {"scope_code": f"FS{uuid4().hex[:8].upper()}", "scope_name": f"Test scope {uuid4().hex[:5]}",
             "scope_type": "ORGANIZATION" if organization_pk else "SPECIAL_PURPOSE"}
     if organization_pk is not None:
         body["organization_pk"] = str(organization_pk)
+    elif "financial_year_pk" not in over and "parent_scope_pk" not in over:
+        body["financial_year_pk"] = _current_year_via_api(client, headers)
     body.update(over)
     r = client.post(f"{BASE}/scopes", json=body, headers=headers)
     assert r.status_code == 201, r.text

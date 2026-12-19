@@ -29,7 +29,8 @@
             get finFundsOrgLocked() { return !!this.finSetupScopeOrg; },
 
             get finFundsPages() { return Math.max(1, Math.ceil(this.finFundsAllTotal / PAGE_SIZE)); },
-            get finFundScopesOpen() { return this.finFundScopes.filter((s) => s.status === "DRAFT" || s.status === "ACTIVE"); },
+            // Only scopes that can take a fund: draft / active, and not a global scope (owner 19-12-2026: funds go in its year sub-scopes).
+            get finFundScopesOpen() { return this.finFundScopes.filter((s) => (s.status === "DRAFT" || s.status === "ACTIVE") && this.finScopeHoldsFunds(s)); },
             // Figures for the tiles: the status split and the balance are of the funds on THIS page; the total is the server's count.
             get finFundsActiveCount() { return this.finFundsAll.filter((f) => f.status === "ACTIVE").length; },
             get finFundsRestrictedCount() { return this.finFundsAll.filter((f) => f.is_restricted).length; },

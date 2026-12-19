@@ -1006,6 +1006,12 @@ global scope, and it belongs to the same Sangha. The heads that collect for that
    global scope.
 5. Every other rule is unchanged: the active year (FIN-BR-064, the current-year rules), approvals, receipts and the
    Sangha-by-Sangha year closing.
+6. **Funds live in the year sub-scope (owner 19-12-2026):** a global scope - no financial year and no parent - holds
+   no funds of its own; a fund is created in the sub-scope for its year. The one exception is the Sangha's own general
+   ORGANIZATION scope, which keeps the everyday funds - and it too holds none once it has sub-scopes. A scope that
+   already holds funds cannot take sub-scopes, and cannot lose its year. One rule:
+   `finance_contribution.global_scope_fund_problem` (page copy `finScopeHoldsFunds` in `finance.js`). The Years & Scopes
+   list shows each global scope with its year sub-scopes indented under it (folds away).
 
 ---
 

@@ -746,7 +746,7 @@ class TestOnlyAFinanceAdministratorCreatesScopesAndFunds:
         for button in ('x-show="canAdministerFinance" @click="finOpenScopeForm()">+ New scope</button>',
                        'x-show="canAdministerFinance && !finFundForm.show" @click="finFundsOpenNew()">+ New fund</button>'):
             assert button in ADMIN_HTML
-        assert 'x-show="canAdministerFinance && !finFundForm.show && [\'DRAFT\',\'ACTIVE\'].includes(finScope.status)"' in ADMIN_HTML
+        assert 'x-show="canAdministerFinance && !finFundForm.show && [\'DRAFT\',\'ACTIVE\'].includes(finScope.status) && finScopeHoldsFunds(finScope)"' in ADMIN_HTML
         assert 'x-show="canManageFinance" @click="finOpenScopeForm()"' not in ADMIN_HTML
 
     def test_the_reference_field_exists_in_the_api(self):

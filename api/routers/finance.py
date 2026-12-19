@@ -967,8 +967,14 @@ _SCOPE_SELECT = """
            o.organization_name, fs.financial_year_pk, fy.year_code, fs.parent_scope_pk,
            ps.scope_code AS parent_scope_code, fs.status,
            (SELECT COUNT(*) FROM nss.fund_master fm WHERE fm.financial_scope_pk = fs.financial_scope_pk AND fm.is_active = TRUE) AS fund_count,
-           (SELECT COUNT(*) FROM nss.financial_transaction ft WHERE ft.financial_scope_pk = fs.financial_scope_pk AND ft.is_active = TRUE) AS transaction_count
+           (SELECT COUNT(*) FROM nss.financial_transaction ft WHERE ft.financial_scope_pk = fs.financial_scope_pk AND ft.is_active = TRUE) AS transaction_count,
+           (SELECT COUNT(*) FROM nss.financial_scope cs WHERE cs.parent_scope_pk = fs.financial_scope_pk AND cs.is_active = TRUE) AS sub_scope_count,
+           ps.scope_name AS parent_scope_name
 """ + _SCOPE_FROM
+# The list shows the hierarchy (owner 19-12-2026): each global scope, then its year sub-scopes right under it (newest year first), so a page never
+# separates a sub-scope from its parent's group.
+_SCOPE_TREE_ORDER = ("LOWER(COALESCE(ps.scope_name, fs.scope_name)), COALESCE(ps.scope_code, fs.scope_code), "
+                     "(fs.parent_scope_pk IS NOT NULL), fy.start_date DESC NULLS FIRST, fs.scope_code")
 
 
 def _scope_response(cur, scope_pk) -> dict:
@@ -982,6 +988,16 @@ def _require_active_organization(cur, organization_pk, label: str) -> None:
         raise _invalid(f"{label} not found or inactive.")
 
 
+def _has_sub_scopes(cur, scope_pk) -> bool:
+    cur.execute("SELECT 1 FROM nss.financial_scope WHERE parent_scope_pk = %s AND is_active = TRUE LIMIT 1", (str(scope_pk),))
+    return cur.fetchone() is not None
+
+
+def _has_funds(cur, scope_pk) -> bool:
+    cur.execute("SELECT 1 FROM nss.fund_master WHERE financial_scope_pk = %s AND is_active = TRUE LIMIT 1", (str(scope_pk),))
+    return cur.fetchone() is not None
+
+
 def _check_parent_scope(cur, user: UserContext, parent_pk, own_pk=None, *, year_pk, organization_pk) -> None:
     """A scope with a parent is a YEAR SUB-SCOPE (FIN-BR-069, owner 16-12-2026): under a global scope (no year) of the same Sangha, with its own year."""
     parent = _scope_row(cur, parent_pk)
@@ -989,6 +1005,8 @@ def _check_parent_scope(cur, user: UserContext, parent_pk, own_pk=None, *, year_
     problem = contribution_service.sub_scope_problem(parent, year_pk, organization_pk)
     if problem:
         raise _invalid(problem)
+    if _has_funds(cur, parent_pk):          # owner 19-12-2026: with sub-scopes, the funds live in the sub-scopes only
+        raise _invalid(f"{parent['scope_code']} already holds funds, so it cannot take year sub-scopes.")
     if own_pk is not None:
         node, hops = parent, 0
         while node is not None and hops <= _MAX_PARENT_WALK:
@@ -1026,7 +1044,7 @@ def list_scopes(
         where_sql = " AND ".join(where)
         cur.execute(f"SELECT COUNT(*) {_SCOPE_FROM} WHERE {where_sql}", params)
         total = cur.fetchone()[0]
-        cur.execute(_SCOPE_SELECT + f" WHERE {where_sql} ORDER BY LOWER(fs.scope_name), fs.scope_code LIMIT %s OFFSET %s",
+        cur.execute(_SCOPE_SELECT + f" WHERE {where_sql} ORDER BY {_SCOPE_TREE_ORDER} LIMIT %s OFFSET %s",
                     params + [page_size, (page - 1) * page_size])
         return _paged(_fetch_all(cur), total, page, page_size)
 
@@ -1111,6 +1129,12 @@ def update_scope(scope_pk: UUID, body: S.ScopeUpdate, user: UserContext = Depend
             _check_parent_scope(cur, user, parent_pk, own_pk=scope_pk, year_pk=year_pk, organization_pk=scope["organization_pk"])
         if "parent_scope_pk" in sent:
             values["parent_scope_pk"] = str(body.parent_scope_pk) if body.parent_scope_pk else None
+        if ("financial_year_pk" in sent or "parent_scope_pk" in sent) and _has_funds(cur, scope_pk):
+            # Owner 19-12-2026: a scope that holds funds may not become a global one (no year, no parent) unless its type keeps funds there.
+            after = {**scope, "financial_year_pk": values.get("financial_year_pk", scope["financial_year_pk"]),
+                     "parent_scope_pk": values.get("parent_scope_pk", scope["parent_scope_pk"])}
+            if contribution_service.global_scope_fund_problem(after):
+                raise _invalid(f"{scope['scope_code']} holds funds, so it must keep its financial year (a global scope holds no funds).")
         if values.get("financial_year_pk") and str(values["financial_year_pk"]) != str(scope["financial_year_pk"] or ""):
             # A global scope keeps no year while sub-scopes sit under it (FIN-BR-069).
             cur.execute("SELECT 1 FROM nss.financial_scope WHERE parent_scope_pk = %s AND is_active = TRUE LIMIT 1", (str(scope_pk),))
@@ -1224,6 +1248,9 @@ def create_fund(body: S.FundCreate, user: UserContext = Depends(_MANAGE), conn=D
         _require_org_access(cur, user, scope["organization_pk"], "create a fund in this financial scope")
         if scope["status"] not in ("DRAFT", "ACTIVE"):
             raise _invalid(f"A {scope['status']} financial scope cannot take new funds.")
+        problem = contribution_service.global_scope_fund_problem(scope, _has_sub_scopes(cur, body.financial_scope_pk))
+        if problem:
+            raise _invalid(problem)
         if body.fund_type == "SINKING_FUND":
             if body.organization_pk is None:
                 raise _invalid("A Sinking Fund must name the Sakha it belongs to (FIN-BR-023/024).")

@@ -174,6 +174,8 @@ class ScopeResponse(BaseModel):
     status: str
     fund_count: int = 0
     transaction_count: int = 0
+    sub_scope_count: int = 0                  # year sub-scopes under this global scope (owner 19-12-2026, hierarchy display)
+    parent_scope_name: str | None = None
 
 
 class ScopeListResponse(BaseModel):
