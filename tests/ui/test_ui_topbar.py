@@ -157,12 +157,12 @@ class TestRoleBadgeCollapsing:
 
 class TestTopbarLayout:
 
-    def test_title_is_a_single_ellipsized_line(self, layout_page):
+    def test_title_is_at_most_two_clamped_lines(self, layout_page):
         """
-        The title wrapped because its block could grow to the full text width.
-        The fix is nowrap + hidden overflow + ellipsis on the heading line; since 19-12-2026 the
-        heading beside the logo is the tab name (.topbar-heading .topbar-breadcrumb) - the Sangha's
-        name is no longer written, only the logo. Assert the computed values, not the stylesheet text.
+        The heading beside the logo is the tab name (.topbar-heading .topbar-breadcrumb) since
+        19-12-2026 - the Sangha's name is no longer written, only the logo. It may use TWO lines
+        and is then cut with an ellipsis ("tab names are big.. not everything is showing").
+        Assert the computed values, not the stylesheet text.
         """
         style = layout_page.evaluate("""() => {
             const el = document.querySelector('.topbar-heading .topbar-breadcrumb');
@@ -171,13 +171,13 @@ class TestTopbarLayout:
             return {
                 whiteSpace: cs.whiteSpace,
                 overflow: cs.overflow,
-                textOverflow: cs.textOverflow,
+                lineClamp: cs.webkitLineClamp,
             };
         }""")
         assert style, "the heading beside the logo is missing from the page"
-        assert style["whiteSpace"] == "nowrap", style
+        assert style["whiteSpace"] == "normal", style
         assert style["overflow"] == "hidden", style
-        assert style["textOverflow"] == "ellipsis", style
+        assert style["lineClamp"] == "2", style
 
     def test_heading_block_can_shrink(self, layout_page):
         """
@@ -199,10 +199,10 @@ class TestTopbarLayout:
         assert cs["flexWrap"] == "wrap", cs
         assert cs["justifyContent"] == "flex-end", cs
 
-    def test_title_stays_on_one_line_with_extra_badges(self, layout_page):
+    def test_title_stays_within_two_lines_with_extra_badges(self, layout_page):
         """
         The regression test for the reported bug: add three more long badges to
-        the identity block and the title must still occupy a single line.
+        the identity block and the tab name must still occupy at most two lines.
         """
         result = layout_page.evaluate("""() => {
             const bar = document.querySelector('.topbar-user-info');
@@ -218,8 +218,8 @@ class TestTopbarLayout:
             const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
             return { height: el.getBoundingClientRect().height, lineHeight: lh };
         }""")
-        assert result["height"] <= result["lineHeight"] * 1.6, (
-            "the topbar title grew past one line once extra badges were added: "
+        assert result["height"] <= result["lineHeight"] * 2.6, (
+            "the topbar tab name grew past two lines once extra badges were added: "
             f"{result}"
         )
 

@@ -130,8 +130,13 @@ body {
  * title got pushed onto a second line in the first place. */
 .topbar-heading { min-width: 0; }
 /* Owner 19-12-2026: the top bar shows the logo only, no "Nilachala Saraswata Sangha" text; beside the logo the current tab name is
- * the heading, styled like the desktop one (.topbar-breadcrumb-desktop). */
-.topbar-heading .topbar-breadcrumb { font-size: 1.05rem; font-weight: 600; color: #1B2A4A; }
+ * the heading - a little smaller than the desktop one and allowed TWO lines before it is cut ("tab names are big.. not everything
+ * is showing"). */
+.topbar-heading .topbar-breadcrumb {
+    font-size: 0.9rem; font-weight: 600; color: #1B2A4A; line-height: 1.2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
 /* Desktop-only stand-in for .topbar-brand (see the sidebar-brand comment
  * above) — just the current tab name, since the Sangha identity itself is
  * already permanently visible in the sidebar at these widths. */
@@ -697,8 +702,9 @@ tr.row-inactive:hover { opacity: 0.75; }
         gap: 0.5rem; padding: 0.6rem 1rem;
     }
     /* The left side never gets narrower than the menu button + the logo (32 + 12 + 32 px); the identity block may
-     * shrink and wrap its badges onto a second row instead of squeezing the logo away (owner 19-12-2026). */
-    .main-content .topbar-left { flex: 0 1 auto; min-width: 76px; }
+     * shrink and wrap its badges onto a second row instead of squeezing the logo away (owner 19-12-2026). The tab
+     * name gives way four times more slowly than the identity block, so it is not cut to a few letters. */
+    .main-content .topbar-left { flex: 0 0.25 auto; min-width: 76px; }
     .main-content .topbar-user-info { flex: 0 1 auto; justify-content: flex-end; }
 }
 

@@ -33,6 +33,12 @@ def test_the_top_bar_shows_the_logo_and_not_the_sangha_name():
 
 def test_on_a_narrow_screen_the_identity_block_gives_way_not_the_logo():
     narrow = CSS[CSS.index("@media (max-width: 768px)"):]
-    assert "min-width: 76px" in _rule(".main-content .topbar-left", narrow)
+    left = _rule(".main-content .topbar-left", narrow)
+    assert "min-width: 76px" in left and "flex: 0 0.25 auto" in left          # the tab name gives way slowly
     assert "flex: 0 1 auto" in _rule(".main-content .topbar-user-info", narrow)
     assert "flex-wrap: wrap" in _rule(".topbar-user-info")
+
+
+def test_the_tab_name_is_smaller_and_may_take_two_lines():
+    rule = _rule(".topbar-heading .topbar-breadcrumb")
+    assert "font-size: 0.9rem" in rule and "-webkit-line-clamp: 2" in rule and "white-space: normal" in rule
