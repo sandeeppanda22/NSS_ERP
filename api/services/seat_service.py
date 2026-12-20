@@ -218,3 +218,37 @@ def seated_members(cur, body_pks) -> list[tuple]:
     cur.execute(f"SELECT s.body_master_pk, s.sangha_sevi_pk, s.position_code, s.is_acting FROM ({_SITS_ON_SQL}) s "
                 "WHERE s.body_master_pk = ANY(%s::uuid[])", (pks,))
     return [(str(r[0]), str(r[1]), r[2], r[3]) for r in cur.fetchall()]
+
+
+def seats_of_person(cur, person_pk) -> list[dict]:
+    """
+    Every seat this person holds today (substantive, or a live acting cover), with what the top bar needs to name it
+    (owner 19-12-2026: show the highest governance position). Ranking is the page's (nss-layout.js), not done here.
+    """
+    if person_pk is None:
+        return []
+    cur.execute(
+        f"""
+        SELECT s.body_master_pk, bt.body_type_code, bt.body_type_name, bm.body_name, bm.organization_pk, o.organization_name,
+               s.position_code, pm.position_name, pm.display_order, s.is_acting
+          FROM (
+                SELECT a.body_master_pk, a.position_master_pk, pm.position_code, FALSE AS is_acting
+                  FROM nss.body_member_assignment a
+                  JOIN nss.position_master pm ON pm.position_master_pk = a.position_master_pk
+                 WHERE a.person_pk = %s AND {_SUBSTANTIVE_SEAT_SQL}
+                UNION
+                SELECT apa.body_master_pk, apa.position_master_pk, pm.position_code, TRUE AS is_acting
+                  FROM nss.acting_position_assignment apa
+                  JOIN nss.position_master pm ON pm.position_master_pk = apa.position_master_pk
+                 WHERE apa.person_pk = %s AND {_ACTING_SEAT_SQL}
+               ) s
+          JOIN nss.position_master pm ON pm.position_master_pk = s.position_master_pk
+          JOIN nss.body_master bm ON bm.body_master_pk = s.body_master_pk AND bm.is_active = TRUE
+          JOIN nss.body_type_master bt ON bt.body_type_master_pk = bm.body_type_master_pk
+          LEFT JOIN nss.organization o ON o.organization_pk = bm.organization_pk
+        """,
+        (str(person_pk), str(person_pk)),
+    )
+    keys = ("body_master_pk", "body_type_code", "body_type_name", "body_name", "organization_pk", "organization_name",
+            "position_code", "position_name", "position_order", "is_acting")
+    return [dict(zip(keys, row)) for row in cur.fetchall()]

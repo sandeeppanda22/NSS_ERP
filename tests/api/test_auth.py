@@ -273,6 +273,7 @@ class TestMe:
         assert "scopes" in data
         assert isinstance(data["permissions"], list)
         assert isinstance(data["scopes"], list)
+        assert isinstance(data["seats"], list)          # owner 19-12-2026: the top bar names the highest seat
 
     def test_me_without_token_fails(self, client):
         """GET /me without token returns 401."""

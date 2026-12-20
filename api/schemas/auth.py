@@ -130,6 +130,19 @@ class ScopeResponse(BaseModel):
     organization_type_code: str | None = None
 
 
+class SeatResponse(BaseModel):
+    """A governance seat the user holds today (substantive or acting) - the top bar shows the highest one (owner 19-12-2026)."""
+    body_type_code: str
+    body_type_name: str | None = None
+    body_name: str | None = None
+    organization_pk: UUID | None = None          # None = an NSS-wide body (Kendra GB, Advisory Board, central Mahila Parichalana Mandali)
+    organization_name: str | None = None
+    position_code: str
+    position_name: str | None = None
+    position_order: int = 99                     # position_master.display_order: President 1 ... Member 10
+    is_acting: bool = False
+
+
 class MeResponse(BaseModel):
     """GET /api/v1/auth/me — current user profile."""
     user_account_pk: UUID
@@ -145,6 +158,7 @@ class MeResponse(BaseModel):
     last_login_at: datetime | None = None
     permissions: list[str]
     scopes: list[ScopeResponse]
+    seats: list[SeatResponse] = []
     admin_scope_org_pks: list[UUID] | None = None
     # ^ actor_scope_org_pks() result (ADMIN-BR-076/077): the actor's full
     #   recursive subtree of organization_pks they may act within. None

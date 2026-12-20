@@ -46,6 +46,77 @@ function _loadCollapsedNavGroups() {
 }
 
 const NSSLayout = {
+    // ── Which ONE identity chip the top bar shows (owner 19-12-2026) ─────────
+    // "If a person has multiple roles, display only the highest governance position's role." One ladder for seats and roles:
+    //   1 Kendra Governing Body seat | NSS ERP Administrator, Kendra Administrator (a person never holds both)
+    //   2 Advisory Board / central Mahila Parichalana Mandali seat | their administrators
+    //   3 Anchalika / Zilla Governing Body seat | their administrators
+    //   4 Sakha Governing Body seat | Sakha Administrator
+    //   5 Sevak Sangha Executive / local Mahila Parichalana Mandali seat | their administrators (the Sakha Admin role on that wing)
+    //   6 Patha Chakra Governing Body seat | Patha Chakra Administrator
+    //   7 Attendance Marker, Auditor, Report Viewer
+    // The highest seat (level, then President before Secretary ... before Member) is compared with the highest role; on a tie the
+    // SEAT is shown ("Treasurer · Ekamra Saraswata Sangha"), because the seat is what gives the role. The Sakha Treasurer role is never
+    // a chip (it only comes with the Treasurer seat). Finance roles stand alone: the highest one is shown as a SECOND chip.
+    WING_ORG_TYPES: ["SEVAK_SANGHA", "MAHILA_SANGHA"],
+    FINANCE_ROLE_ORDER: ["NSS_ERP_KENDRA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_ADMIN", "NSS_ERP_MAHILA_FINANCE_VIEWER", "NSS_ERP_SAKHA_FINANCE_ADMIN"],
+    NEVER_A_CHIP: ["NSS_ERP_SAKHA_TREASURER"],
+
+    seatLevel(seat) {
+        switch (seat.body_type_code) {
+            case "KENDRA_GOVERNING_BODY": return 1;
+            case "ADVISORY_BOARD": return 2;
+            case "MAHILA_PARICHALANA_MANDALI": return seat.organization_pk ? 5 : 2;     // NSS-wide body = the central one
+            case "ANCHALIKA_GOVERNING_BODY":
+            case "ZILLA_GOVERNING_BODY": return 3;
+            case "SAKHA_GOVERNING_BODY": return 4;
+            case "SEVAK_SANGHA_EXECUTIVE": return 5;
+            case "PATHA_CHAKRA_GOVERNING_BODY": return 6;
+            default: return 8;
+        }
+    },
+    roleLevel(scope) {
+        switch (scope.role_code) {
+            case "NSS_ERP_ADMIN":
+            case "NSS_ERP_KENDRA_ADMIN": return 1;
+            case "NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN":
+            case "NSS_ERP_ADVISORY_BOARD_ADMIN": return 2;
+            case "NSS_ERP_ANCHALIKA_ADMIN":
+            case "NSS_ERP_ZILLA_ADMIN": return 3;
+            case "NSS_ERP_SAKHA_ADMIN": return NSSLayout.WING_ORG_TYPES.includes(scope.organization_type_code) ? 5 : 4;
+            case "NSS_ERP_PATHA_CHAKRA_ADMIN": return 6;
+            case "NSS_ERP_ATTENDANCE_MARKER":
+            case "NSS_ERP_AUDITOR":
+            case "NSS_ERP_REPORT_VIEWER": return 7;
+            default: return null;                     // finance roles, the Sakha Treasurer role: not on this ladder
+        }
+    },
+    seatLabel(seat) {
+        const place = seat.organization_name || seat.body_name || seat.body_type_name || "";
+        const title = (seat.is_acting ? "Acting " : "") + (seat.position_name || seat.position_code);
+        return place ? `${title} · ${place}` : title;
+    },
+    // The chips, in order: [the highest seat or role] + [the highest finance role], each { label, cls }. A seat chip takes the
+    // predefined governance position badge (badges.css badge-position-*, via NSS.positionBadgeClass; owner 19-12-2026: "use predefined
+    // badges for gb positions"); a role chip keeps the plain role-badge look (cls ""). Pure: no DOM, testable with node.
+    identityChips(user) {
+        const scopes = (user && user.scopes) || [];
+        const seats = (user && user.seats) || [];
+        const chips = [];
+        const seat = [...seats].sort((a, b) =>
+            (NSSLayout.seatLevel(a) - NSSLayout.seatLevel(b)) || ((a.position_order ?? 99) - (b.position_order ?? 99)))[0];
+        const role = scopes.filter((s) => NSSLayout.roleLevel(s) !== null)
+            .sort((a, b) => NSSLayout.roleLevel(a) - NSSLayout.roleLevel(b))[0];
+        if (seat && (!role || NSSLayout.seatLevel(seat) <= NSSLayout.roleLevel(role))) {
+            const cls = typeof NSS !== "undefined" && NSS.positionBadgeClass ? NSS.positionBadgeClass(seat.position_code) : "";
+            chips.push({ label: NSSLayout.seatLabel(seat), cls });
+        } else if (role) chips.push({ label: role.role_name || role.role_code, cls: "" });
+        const finance = scopes.filter((s) => NSSLayout.FINANCE_ROLE_ORDER.includes(s.role_code))
+            .sort((a, b) => NSSLayout.FINANCE_ROLE_ORDER.indexOf(a.role_code) - NSSLayout.FINANCE_ROLE_ORDER.indexOf(b.role_code))[0];
+        if (finance) chips.push({ label: finance.role_name || finance.role_code, cls: "" });
+        return chips;
+    },
+
     /**
      * Returns the shared Alpine data properties to spread into your component.
      *
@@ -133,40 +204,11 @@ const NSSLayout = {
                     html += `<span class="user-sakha-name">${this._esc(u.sakha_name)}</span>`;
                 }
 
-                // Role badges — ONE per distinct role type. A user may hold
-                // the same ORGANIZATIONAL role at several orgs (the frozen
-                // RBAC allows, e.g., Sakha Admin over three Sakhas — one
-                // user_role row each), but repeating "Sakha Administrator"
-                // three times in the topbar is noise, not information. Collapse
-                // to unique role_codes; the per-org scope is shown where it
-                // matters (the org switcher / admin tabs), not the identity bar.
-                //
-                // Also collapse SYSTEM roles that another held role already
-                // subsumes: NSS_ERP_ADMIN is a strict permission superset of
-                // NSS_ERP_AUDITOR and NSS_ERP_REPORT_VIEWER (all three are
-                // fixed scope_level='NSS-WIDE'), so badging all three said the
-                // same thing three times and pushed the bar onto a second row.
-                // The user_role rows are untouched and the Auditor / Report
-                // Viewer dashboards still get their own admin tabs — this is a
-                // display-only collapse of redundant identity badges.
-                if (u.scopes && u.scopes.length) {
-                    const seenRoles = new Set();
-                    for (const scope of u.scopes) {
-                        seenRoles.add(scope.role_code);
-                    }
-                    const suppressed = new Set();
-                    if (seenRoles.has("NSS_ERP_ADMIN")) {
-                        suppressed.add("NSS_ERP_AUDITOR");
-                        suppressed.add("NSS_ERP_REPORT_VIEWER");
-                    }
-                    const rendered = new Set();
-                    for (const scope of u.scopes) {
-                        if (rendered.has(scope.role_code)) continue;
-                        if (suppressed.has(scope.role_code)) continue;
-                        rendered.add(scope.role_code);
-                        const label = scope.role_name || scope.role_code;
-                        html += `<span class="role-badge">${this._esc(label)}</span>`;
-                    }
+                // Identity chips (owner 19-12-2026): ONE chip for the highest governance seat or role, plus the highest finance role
+                // on its own - the ladder and the rules are NSSLayout.identityChips above. Display only: the user's roles, scopes and
+                // admin tabs are untouched.
+                for (const chip of NSSLayout.identityChips(u)) {
+                    html += `<span class="role-badge${chip.cls ? " " + this._esc(chip.cls) : ""}">${this._esc(chip.label)}</span>`;
                 }
 
                 return html;

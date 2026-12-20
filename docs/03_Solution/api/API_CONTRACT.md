@@ -405,7 +405,7 @@ A4; `logout` and `DELETE /sessions/{session_pk}` revoke it); Argon2 password has
 | 67 | POST | `/change-password` | JWT | Change own password (history-checked) |
 | 68 | POST | `/forgot-password` | none | Issue a 6-digit OTP; rate-limited 3/hour, anti-enumeration generic response; `otp_debug` echoed only if `DEBUG_MODE=true` |
 | 69 | POST | `/reset-password` | OTP | Reset password with the OTP |
-| 70 | GET | `/me` | JWT | Current user, roles, permissions, admin scope |
+| 70 | GET | `/me` | JWT | Current user, roles, permissions, admin scope; `seats` (owner 19-12-2026): every governance seat held today, substantive or acting (`body_type_code`, `organization_pk`/`_name`, `position_code`/`_name`, `position_order`, `is_acting`) - the top bar shows the highest seat or role (`NSSLayout.identityChips`) |
 | 71 | PATCH | `/profile` | JWT | Update own profile fields |
 | 134 | GET | `/sessions` | JWT | List own active (non-revoked, unexpired) sessions; `is_current` marks the caller's own |
 | 135 | DELETE | `/sessions/{session_pk}` | JWT | Revoke one of own sessions (generic 404 if absent or not owned) |

@@ -41,10 +41,12 @@ from api.schemas.auth import (
     RefreshResponse,
     ResetPasswordRequest,
     ScopeResponse,
+    SeatResponse,
     SessionListResponse,
     SessionResponse,
     UpdateProfileRequest,
 )
+from api.services import seat_service
 from api.services.auth_service import (
     calculate_lockout_until,
     create_access_token,
@@ -1021,6 +1023,7 @@ def me(
     # means global reach — see schemas.auth.MeResponse.admin_scope_org_pks.
     with conn.cursor() as cur:
         admin_scope_org_pks = actor_scope_org_pks(cur, user)
+        seats = seat_service.seats_of_person(cur, user.person_pk)
 
     return MeResponse(
         user_account_pk=user.user_account_pk,
@@ -1052,6 +1055,7 @@ def me(
             )
             for s in user.scopes
         ],
+        seats=[SeatResponse(**{k: v for k, v in seat.items() if k != "body_master_pk"}) for seat in seats],
         admin_scope_org_pks=(
             [UUID(pk) for pk in sorted(admin_scope_org_pks)]
             if admin_scope_org_pks is not None else None

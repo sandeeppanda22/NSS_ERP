@@ -701,10 +701,19 @@ tr.row-inactive:hover { opacity: 0.75; }
         flex-direction: row; align-items: center;
         gap: 0.5rem; padding: 0.6rem 1rem;
     }
-    /* The left side never gets narrower than the menu button + the logo (32 + 12 + 32 px); the identity block may
-     * shrink and wrap its badges onto a second row instead of squeezing the logo away (owner 19-12-2026). The tab
-     * name gives way four times more slowly than the identity block, so it is not cut to a few letters. */
-    .main-content .topbar-left { flex: 0 0.25 auto; min-width: 76px; }
+    /* The left side never gets narrower than the menu button + the logo (32 + 12 + 32 px) - nor than the tab name's longest
+     * word (min-content), so "Attendance" is never cut to "Attenda..." (owner 19/20-12-2026); the identity block may shrink and
+     * wrap its badges onto a second row instead. The tab name gives way four times more slowly than the identity block. */
+    .main-content .topbar-left { flex: 0 0.25 auto; min-width: auto; }      /* auto = menu button + logo + the longest word, never less */
+    /* A one-word tab name ("Attendance") must never be cut to "Attenda..." (owner 20-12-2026). Nothing on the left is clipped here:
+     * the tab name wraps between words only, and with overflow visible and min-width:auto every box on the left keeps at least the
+     * width of its longest word (the flexbox automatic minimum). The identity block on the right wraps instead. */
+    .main-content .topbar-brand,
+    .main-content .topbar-heading { min-width: auto; }
+    .main-content .topbar-heading .topbar-breadcrumb {
+        display: block; overflow: visible; text-overflow: clip; white-space: normal;
+        -webkit-line-clamp: unset; line-clamp: none; overflow-wrap: normal; word-break: normal;
+    }
     .main-content .topbar-user-info { flex: 0 1 auto; justify-content: flex-end; }
 }
 

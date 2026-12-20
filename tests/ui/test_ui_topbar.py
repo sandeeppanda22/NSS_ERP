@@ -97,17 +97,17 @@ class TestRoleBadgeCollapsing:
             f"badge, got {result['badges']}"
         )
 
-    def test_read_only_system_roles_are_kept_without_an_admin_role(self, layout_page):
+    def test_read_only_system_roles_show_only_one_chip(self, layout_page):
         """
-        The suppression is conditional on NSS_ERP_ADMIN being held. A plain
-        auditor/report viewer must still see both badges — otherwise the collapse
-        would be hiding access rather than de-duplicating it.
+        Owner 19-12-2026: only the highest governance seat or role is shown (ladder in
+        NSSLayout.identityChips, DB-free tests in test_ui_identity_chip.py). Auditor and
+        Report Viewer sit on the same rung, so one chip.
         """
         result = layout_page.evaluate(_RENDER_BADGES, [
             _scope("NSS_ERP_AUDITOR", "Auditor"),
             _scope("NSS_ERP_REPORT_VIEWER", "Report Viewer"),
         ])
-        assert result["badges"] == ["Auditor", "Report Viewer"], result["badges"]
+        assert result["badges"] == ["Auditor"], result["badges"]
 
     def test_same_role_at_several_orgs_collapses_to_one_badge(self, layout_page):
         """
@@ -122,19 +122,13 @@ class TestRoleBadgeCollapsing:
         ])
         assert result["badges"] == ["Sakha Administrator"], result["badges"]
 
-    def test_organizational_roles_are_not_suppressed_by_admin(self, layout_page):
-        """
-        Only the two read-only SYSTEM roles are subsumed. An organizational role
-        held alongside NSS_ERP_ADMIN still gets its own badge — suppressing it
-        would be an interpretation of the RBAC, not a de-duplication of it.
-        """
+    def test_a_lower_organizational_role_is_not_shown_beside_the_admin(self, layout_page):
+        """Owner 19-12-2026: only the highest role is shown, so the Sakha role gives way to NSS_ERP_ADMIN."""
         result = layout_page.evaluate(_RENDER_BADGES, [
             _scope("NSS_ERP_ADMIN", "System Administrator"),
             _scope("NSS_ERP_SAKHA_ADMIN", "Sakha Administrator", "SAKHA", 11),
         ])
-        assert result["badges"] == ["System Administrator", "Sakha Administrator"], (
-            result["badges"]
-        )
+        assert result["badges"] == ["System Administrator"], result["badges"]
 
     def test_role_name_is_escaped(self, layout_page):
         """
