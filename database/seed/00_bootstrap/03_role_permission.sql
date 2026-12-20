@@ -3,6 +3,11 @@
 -- Module: Bootstrap RBAC
 -- File: 03_role_permission.sql (seed)
 -- Seed: Role-to-permission mappings (~130 rows)
+-- Version: 1.9 — owner 2026-12-20: NSS_ERP_SAKHA_ADMIN, NSS_ERP_ANCHALIKA_ADMIN and NSS_ERP_ZILLA_ADMIN get
+--          ADMIN_ROLE_MANAGE, usable only through a SEAT and bounded in api/services/role_assignment.py
+--          (Sakha: the Sakha roles, own Sakha, its home members; Anchalika / Zilla: only their own role,
+--          to members whose home Sakha is under them).
+--          Existence-gated: an existing database needs a full rebuild to get the row.
 -- Version: 1.8 — owner decisions 2026-10-30 (existing databases receive the
 --          same rows through the idempotent 04_role_permission_mahila_advisory_board_patch.sql,
 --          because this file is existence-gated and never re-runs):
@@ -172,6 +177,9 @@ mappings (role_code, permission_code) AS (
     ('NSS_ERP_ANCHALIKA_ADMIN', 'GOVERNANCE_VIEW'),
     ('NSS_ERP_ANCHALIKA_ADMIN', 'CORRESPONDENCE_VIEW'),
     ('NSS_ERP_ANCHALIKA_ADMIN', 'CORRESPONDENCE_MANAGE'),
+    -- Owner 20-12-2026: by SEAT only, assigns the Anchalika Administrator role to members whose home Sakha is under it
+    -- (api/services/role_assignment.py); an Anchalika admin given the role by hand assigns nothing.
+    ('NSS_ERP_ANCHALIKA_ADMIN', 'ADMIN_ROLE_MANAGE'),
 
     -- ── NSS_ERP_ZILLA_ADMIN (12 permissions — same as ANCHALIKA)
     ('NSS_ERP_ZILLA_ADMIN', 'BOOTSTRAP_VIEW'),
@@ -188,6 +196,8 @@ mappings (role_code, permission_code) AS (
     ('NSS_ERP_ZILLA_ADMIN', 'GOVERNANCE_VIEW'),
     ('NSS_ERP_ZILLA_ADMIN', 'CORRESPONDENCE_VIEW'),
     ('NSS_ERP_ZILLA_ADMIN', 'CORRESPONDENCE_MANAGE'),
+    -- Owner 20-12-2026: by SEAT only, assigns the Zilla Administrator role to members whose home Sakha is under it.
+    ('NSS_ERP_ZILLA_ADMIN', 'ADMIN_ROLE_MANAGE'),
 
     -- ── NSS_ERP_SAKHA_ADMIN (16 permissions)
     -- GEO_ENTRY_APPROVE added 2026-10-21 (owner-confirmed): lets this role
@@ -219,6 +229,10 @@ mappings (role_code, permission_code) AS (
     ('NSS_ERP_SAKHA_ADMIN', 'CORRESPONDENCE_VIEW'),
     ('NSS_ERP_SAKHA_ADMIN', 'CORRESPONDENCE_MANAGE'),
     ('NSS_ERP_SAKHA_ADMIN', 'GEO_ENTRY_APPROVE'),
+    -- Owner 20-12-2026 ("every sakha specific roles"; "only the person who has received the role via seat can assign"): a Sakha
+    -- Administrator BY SEAT assigns / removes the Sakha roles. The permission carries no reach by itself -
+    -- api/services/role_assignment.py limits it to the Sakha roles, his own Sakha, its home members, and to the seat.
+    ('NSS_ERP_SAKHA_ADMIN', 'ADMIN_ROLE_MANAGE'),
 
     -- ── NSS_ERP_PATHA_CHAKRA_ADMIN (12 permissions — same as SAKHA)
     ('NSS_ERP_PATHA_CHAKRA_ADMIN', 'BOOTSTRAP_VIEW'),

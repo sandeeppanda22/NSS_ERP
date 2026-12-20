@@ -101,7 +101,7 @@ from api.services.rbac_service import (
     load_composite_grants as _load_composite_grants,
     SEAT_ONLY_ROLES,
 )
-from api.services import finance_contribution, local_mahila_service, org_reparent_service
+from api.services import finance_contribution, local_mahila_service, org_reparent_service, role_assignment
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
 from api.services.person_scope import gate_aadhaar_fields
 from api.services.org_reparent_service import ALLOWED_PARENT_TYPES
@@ -2031,6 +2031,16 @@ def assign_role(
                        "(Governance > Assignments) and the role follows automatically.",
             )
 
+        # Who may assign WHICH role (owner 20-12-2026, api/services/role_assignment.py): the NSS ERP Administrator and the Kendra
+        # Administrator anything; an organization's office bearer only through the admin role his SEAT gives, only that level's roles.
+        if not role_assignment.has_full_reach(user):
+            problem = role_assignment.role_problem(
+                body.role_code, body.organization_pk, role_assignment.seat_grants(cur, user),
+                role_assignment.receiver_facts(cur, user_account_pk),
+            )
+            if problem:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=problem)
+
         # Every role has exactly one fixed scope_level of its own (SOL-ADMIN-004
         # §8.7 — e.g. NSS_ERP_ADMIN is always NSS-WIDE, NSS_ERP_SAKHA_ADMIN is
         # always SAKHA). The scope-level <select> in the Assign-Role UI lists
@@ -2198,19 +2208,30 @@ def revoke_role(
         # Validate user_role belongs to this user and is active
         cur.execute(
             """
-            SELECT ur.user_role_pk
+            SELECT ur.user_role_pk, rm.role_code, asc2.organization_pk
             FROM nss.user_role ur
+            JOIN nss.role_master rm ON rm.role_master_pk = ur.role_master_pk
+            LEFT JOIN nss.admin_scope asc2 ON asc2.user_role_pk = ur.user_role_pk AND asc2.is_active = TRUE
             WHERE ur.user_role_pk = %s
               AND ur.user_account_pk = %s
               AND ur.is_active = TRUE
             """,
             (str(user_role_pk), str(user_account_pk)),
         )
-        if cur.fetchone() is None:
+        held = cur.fetchone()
+        if held is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Active role assignment not found for this user.",
             )
+        # Same rule as assign_role (owner 20-12-2026): an office bearer removes only what his seat lets him give.
+        if not role_assignment.has_full_reach(user):
+            problem = role_assignment.role_problem(
+                held[1], held[2], role_assignment.seat_grants(cur, user),
+                role_assignment.receiver_facts(cur, user_account_pk), removing=True,
+            )
+            if problem:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=problem)
 
         actor = user.actor_pk
 

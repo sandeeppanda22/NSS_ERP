@@ -1571,7 +1571,7 @@
                                 <div class="data-card">
                                     <div class="data-card-header">
                                         <h3 class="data-card-title">Role Assignments</h3>
-                                        <button class="btn-action primary" x-show="canManageRoles"
+                                        <button class="btn-action primary" x-show="canManageRolesOf(selectedUser)"
                                                 @click="openRoleModal(selectedUser)">Assign Role</button>
                                     </div>
                                     <div class="data-card-body">
@@ -1592,7 +1592,7 @@
                                                             <th class="sortable" @click="sortUserRoles('organization_name')" :aria-sort="NSS.sortAria(rolesSortBy, rolesSortDir, 'organization_name')">Organization<span class="sort-ind" x-text="NSS.sortIcon(rolesSortBy, rolesSortDir, 'organization_name')"></span></th>
                                                             <th class="sortable" @click="sortUserRoles('is_active')" :aria-sort="NSS.sortAria(rolesSortBy, rolesSortDir, 'is_active')">Active<span class="sort-ind" x-text="NSS.sortIcon(rolesSortBy, rolesSortDir, 'is_active')"></span></th>
                                                             <th class="sortable" @click="sortUserRoles('assigned_at')" :aria-sort="NSS.sortAria(rolesSortBy, rolesSortDir, 'assigned_at')">Assigned<span class="sort-ind" x-text="NSS.sortIcon(rolesSortBy, rolesSortDir, 'assigned_at')"></span></th>
-                                                            <th x-show="canManageRoles"></th>
+                                                            <th x-show="canManageRolesOf(selectedUser)"></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -1608,9 +1608,9 @@
                                                                     <span x-show="!r.is_active" style="color: #991b1b;">&#10007;</span>
                                                                 </td>
                                                                 <td style="font-size: 0.75rem;" x-text="formatDate(r.assigned_at)"></td>
-                                                                <td x-show="canManageRoles">
+                                                                <td x-show="canManageRolesOf(selectedUser)">
                                                                     <button class="btn-action danger"
-                                                                            x-show="r.is_active && selectedUser.user_account_pk !== currentUser?.user_account_pk"
+                                                                            x-show="r.is_active && selectedUser.user_account_pk !== currentUser?.user_account_pk && canRevokeRole(selectedUser, r)"
                                                                             @click="revokeRole(selectedUser.user_account_pk, r.user_role_pk)">
                                                                         Revoke
                                                                     </button>

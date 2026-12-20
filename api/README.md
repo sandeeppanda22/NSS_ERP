@@ -483,8 +483,8 @@ exact `require_permission`/`require_any_permission` arguments in each router.
 | PATCH | `/api/v1/admin/users/{pk}/status` | any of `ADMIN_USER_MANAGE`/`PERSON_MANAGE` | Activate/suspend/deactivate; only touches `account_status` (never creates a `sangha_sevi`) — activating a `PENDING_APPROVAL` user 422s if a PENDING claim exists (use Registration Approvals) or the person has no active `sangha_sevi` |
 | DELETE | `/api/v1/admin/users/{pk}` | any of `ADMIN_USER_MANAGE`/`PERSON_MANAGE` | Soft-delete (also revokes roles + scopes) |
 | GET | `/api/v1/admin/users/{pk}/roles` | any of `ADMIN_USER_VIEW`/`ADMIN_USER_MANAGE`/`MEMBERSHIP_APPROVE` | List role assignments |
-| POST | `/api/v1/admin/users/{pk}/roles` | `ADMIN_ROLE_MANAGE` | Assign role + scope |
-| DELETE | `/api/v1/admin/users/{pk}/roles/{user_role_pk}` | `ADMIN_ROLE_MANAGE` | Revoke a role assignment |
+| POST | `/api/v1/admin/users/{pk}/roles` | `ADMIN_ROLE_MANAGE` | Assign role + scope (an office bearer: only by seat, only his level's roles and members - `services/role_assignment.py`) |
+| DELETE | `/api/v1/admin/users/{pk}/roles/{user_role_pk}` | `ADMIN_ROLE_MANAGE` | Revoke a role assignment (same bound) |
 | POST | `/api/v1/admin/persons` | `PERSON_MANAGE` | Admin creates a person directly (no account) |
 | GET | `/api/v1/admin/persons/check-contact` | any of `ADMIN_USER_MANAGE`/`PERSON_MANAGE` | Advisory duplicate lookup by mobile/email |
 | POST | `/api/v1/admin/sangha-sevi` | any of `ADMIN_USER_MANAGE`/`PERSON_MANAGE` | Create a standalone Sangha Sevi record, decoupled from user-account creation; scope-checked. Always opens the home `membership_sakha_affiliation`: `is_legacy_member` (default false) + `local_sakha_erp_id` and `credential_document_number`: legacy ⇒ both required (Patra number `<seq>/<yyyy>/<yyyy+1>`), otherwise both blank — Local number and the Anumati/Parichaya number auto-generated (GDR-009 §2A; 422 on mismatch or if the Sakha has no `short_code`; 409 if a typed number is taken) |

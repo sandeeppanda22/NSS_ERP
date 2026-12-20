@@ -621,7 +621,7 @@ All 30 permissions (28 in `01_permission_master.sql` plus `ASSET_VIEW`/`ASSET_MA
 | Permission | In plain language | Held by |
 |---|---|---|
 | `ADMIN_PERMISSION_VIEW` | See which permissions exist and which roles have them. | Auditor, Kendra, Admin |
-| `ADMIN_ROLE_MANAGE` | Give roles to users and take them away. | Kendra, Admin |
+| `ADMIN_ROLE_MANAGE` | Give roles to users and take them away. | Kendra, Admin; Sakha, Anchalika, Zilla (by seat only, their own level's roles - `role_assignment.py`) |
 | `ADMIN_SCOPE_MANAGE` | Decide which organization a role applies to (e.g. which Sakha someone administers). | Kendra, Admin |
 | `ADMIN_USER_MANAGE` | Create, deactivate, lock and unlock login accounts, and reset passwords. | Kendra, Admin |
 | `ADMIN_USER_VIEW` | See the list of login accounts and their details (no changes). | Auditor, Kendra, Admin |
@@ -651,11 +651,22 @@ All 30 permissions (28 in `01_permission_master.sql` plus `ASSET_VIEW`/`ASSET_MA
 | `PERSON_VIEW_SENSITIVE` | See sensitive identity details: `aadhaar_last4` (and `aadhaar_full_on_file`) of a person in admin scope, and the audited full-number reveal `GET /person/persons/{pk}/aadhaar` (GDR-011, Proposed). Enforced since 2026-11-04. | Kendra, Admin (the Auditor grant is soft-deleted by `seed/00_bootstrap/07_person_view_sensitive_auditor_revoke_patch.sql`) |
 | `REPORT_VIEW` | See reports and dashboards. | Viewer, Auditor, Anchalika/Zilla/Patha Chakra/Mahila, Sakha, Kendra, Admin |
 
-Only `NSS_ERP_ADMIN` and `NSS_ERP_KENDRA_ADMIN` hold `ADMIN_ROLE_MANAGE`, so only they can reach
-`POST /admin/users/{pk}/roles` (`admin.py::assign_role()`). Self-assignment is blocked (403) for
+`NSS_ERP_ADMIN` and `NSS_ERP_KENDRA_ADMIN` hold `ADMIN_ROLE_MANAGE` with full reach. Since 20-12-2026 (owner:
+"every sakha specific roles"; "only the person who has received the role via seat can assign - everywhere")
+`NSS_ERP_SAKHA_ADMIN`, `NSS_ERP_ANCHALIKA_ADMIN` and `NSS_ERP_ZILLA_ADMIN` hold it too (rows in
+`seed/00_bootstrap/03_role_permission.sql`; existence-gated, so a full rebuild or a one-row INSERT per role applies it to an
+existing database), bounded server-side by `api/services/role_assignment.py`. An office bearer assigns only through the admin
+role his SEAT gives (§63 composite grant; an admin role given by hand assigns nothing): a Sakha Governing Body seat (Sakha Sangha /
+Sakha Asana only, never a wing) -> `NSS_ERP_SAKHA_ADMIN`, `NSS_ERP_ATTENDANCE_MARKER`, `NSS_ERP_SAKHA_FINANCE_ADMIN` for that Sakha, to
+members whose home Sakha it is; an Anchalika / Zilla Governing Body seat -> only that same role, for that Anchalika / Zilla, to members
+whose home Sakha is directly under it, never a Sakha role; the central Mahila Parichalana Mandali -> `NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN`
+to women members; the Advisory Board -> `NSS_ERP_ADVISORY_BOARD_ADMIN` to any member (these two are ready on the server but carry no
+`ADMIN_ROLE_MANAGE` yet: their admins cannot open a member's account, a screen of their own is pending); a Patha Chakra -> nothing
+until Patha Chakra membership exists. 403 with the reason otherwise; seat-only roles stay unassignable by anyone.
+`GET /auth/me` marks each scope `by_seat`. Both reach `POST /admin/users/{pk}/roles` (`admin.py::assign_role()`). Self-assignment is blocked (403) for
 everyone except a Kendra Administrator (`NSS_ERP_KENDRA_ADMIN`, incl. the §63 auto-granted one) —
-owner decision 2026-10-30; this includes `NSS_ERP_ADMIN`. Still unguarded: assigning a role above
-the caller's own (a Kendra Administrator can assign `NSS_ERP_ADMIN`, to self or others).
+owner decision 2026-10-30; this includes `NSS_ERP_ADMIN`. A Kendra Administrator may assign `NSS_ERP_ADMIN`: by design, not a
+gap (owner 20-12-2026: the Kendra Administrator, held by the Kendra Governing Body members, ranks above the NSS ERP Administrator).
 Where the ladder and a role's runtime reach disagree, the seed rows above
 are the source of truth for permissions; the §63 rules are the source of truth for auto-granted roles.
 

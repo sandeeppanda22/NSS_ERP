@@ -91,6 +91,20 @@ const ROLE_GROUPS = [
     { key: "OTHER", label: "Other" },
 ];
 
+// Who may assign which role (owner 20-12-2026) - the page's copy of api/services/role_assignment.py (parity-tested):
+// these two assign anything; an organization's office bearer assigns only through the admin role his SEAT gives (scope.by_seat),
+// only that level's roles, only to that level's members (HOME = home Sakha is his Sakha, UNDER = home Sakha is under his
+// Anchalika / Zilla, WOMEN = women members, ANY = any member).
+const ROLE_FULL_MANAGERS = ["NSS_ERP_ADMIN", "NSS_ERP_KENDRA_ADMIN"];
+const SAKHA_ASSIGNABLE_ROLES = ["NSS_ERP_SAKHA_ADMIN", "NSS_ERP_ATTENDANCE_MARKER", "NSS_ERP_SAKHA_FINANCE_ADMIN"];
+const ASSIGNING_ADMIN_ROLES = {
+    NSS_ERP_SAKHA_ADMIN: { roles: SAKHA_ASSIGNABLE_ROLES, receiver: "HOME" },
+    NSS_ERP_ANCHALIKA_ADMIN: { roles: ["NSS_ERP_ANCHALIKA_ADMIN"], receiver: "UNDER" },
+    NSS_ERP_ZILLA_ADMIN: { roles: ["NSS_ERP_ZILLA_ADMIN"], receiver: "UNDER" },
+    NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN: { roles: ["NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN"], receiver: "WOMEN" },
+    NSS_ERP_ADVISORY_BOARD_ADMIN: { roles: ["NSS_ERP_ADVISORY_BOARD_ADMIN"], receiver: "ANY" },
+};
+
 // The title in the top banner for every admin-console tab (one list: it used to be written out twice in admin.html, and eighteen tabs were in neither).
 // orgDashboard is named after the organization on screen (currentTabLabel below); a tab missing here falls back to "Administration".
 const ADMIN_TAB_LABELS = {
@@ -971,9 +985,52 @@ function adminApp() {
                  this.currentUser.permissions.includes("MEMBERSHIP_APPROVE"));
         },
 
+        // Who may assign / remove which role (owner 20-12-2026; the server's rule is api/services/role_assignment.py, this is the page's
+        // copy): the NSS ERP Administrator and the Kendra Administrator anything; an office bearer only through the admin role his SEAT
+        // gives. The Sakha Admin role held on a wing (Sevak / local Mahila Sangha) does not assign roles.
+        get roleFullReach() {
+            return !!this.currentUser && (this.currentUser.scopes || []).some(s => ROLE_FULL_MANAGERS.includes(s.role_code));
+        },
+        // One entry per admin role held BY SEAT: { roles, organization_pk, receiver }.
+        get roleSeatGrants() {
+            if (!this.currentUser) return [];
+            return (this.currentUser.scopes || [])
+                .filter(s => s.by_seat && ASSIGNING_ADMIN_ROLES[s.role_code])
+                .filter(s => s.role_code !== "NSS_ERP_SAKHA_ADMIN" || NSS.SAKHA_LIKE_ORG_TYPES.includes(s.organization_type_code))
+                .map(s => ({ ...ASSIGNING_ADMIN_ROLES[s.role_code], organization_pk: s.organization_pk || null }));
+        },
+        // Whether this member may receive what a grant gives. The account detail carries the home Sakha (organization_pk); its parent
+        // comes from the loaded organizations. WOMEN / ANY are not offered on this page (those admins do not reach member accounts here).
+        _roleReceiverOk(grant, user) {
+            if (!user || !user.organization_pk) return false;
+            if (grant.receiver === "HOME") return user.organization_pk === grant.organization_pk;
+            if (grant.receiver === "UNDER") {
+                const home = (this.organizations || []).find(o => o.organization_pk === user.organization_pk);
+                return !!home && home.parent_organization_pk === grant.organization_pk;
+            }
+            return false;
+        },
+        _roleGrantsFor(user) {
+            return this.roleSeatGrants.filter(g => this._roleReceiverOk(g, user));
+        },
         get canManageRoles() {
-            return this.currentUser &&
-                (this.currentUser.permissions.includes("ADMIN_ROLE_MANAGE"));
+            return !!this.currentUser && this.currentUser.permissions.includes("ADMIN_ROLE_MANAGE") &&
+                (this.roleFullReach || this.roleSeatGrants.length > 0);
+        },
+        // The Assign Role button for THIS member.
+        canManageRolesOf(user) {
+            if (!this.canManageRoles || !user) return false;
+            return this.roleFullReach || this._roleGrantsFor(user).length > 0;
+        },
+        // The Revoke button of one held role: only what the seat lets him give, for that organization.
+        canRevokeRole(user, r) {
+            if (!this.canManageRolesOf(user) || !r) return false;
+            return this.roleFullReach ||
+                this._roleGrantsFor(user).some(g => g.roles.includes(r.role_code) && (g.organization_pk || null) === (r.organization_pk || null));
+        },
+        // The roles and organizations the popup may offer for the member it was opened on.
+        get _roleTargetGrants() {
+            return this._roleGrantsFor({ organization_pk: this.roleTargetHomeOrgPk });
         },
 
         get canManageSettings() {
@@ -1676,6 +1733,8 @@ function adminApp() {
                 // A seat-only role (the Sakha Treasurer's, the central Mahila Sangha's finance roles) comes with the office seat and is never
                 // assigned by hand (owner 2026-12-17; the server says so in GET /bootstrap/roles `assignable` and refuses it too).
                 if (role.assignable === false) return false;
+                // An office bearer gives only what his seat lets him give to this member (owner 20-12-2026).
+                if (!this.roleFullReach && !this._roleTargetGrants.some(g => g.roles.includes(role.role_code))) return false;
                 if (!heldCodes.has(role.role_code)) return true;
                 if (!this._scopeNeedsOrg(role.scope_level)) return false;
                 return this._orgsForScope(role.scope_level, role.role_code).length > 0;
@@ -1735,6 +1794,11 @@ function adminApp() {
             };
             const allowedTypes = scopeToType[level];
             if (!allowedTypes) return this.organizations;
+            // An office bearer picks only the organization his seat is for (owner 20-12-2026); the server refuses any other.
+            if (!this.roleFullReach) {
+                const own = this._roleTargetGrants.map(g => g.organization_pk).filter(Boolean);
+                return this.organizations.filter(o => own.includes(o.organization_pk) && allowedTypes.includes(o.organization_type_code));
+            }
             return this.organizations.filter(
                 o => allowedTypes.includes(o.organization_type_code)
             );

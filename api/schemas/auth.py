@@ -128,6 +128,7 @@ class ScopeResponse(BaseModel):
     organization_pk: UUID | None = None
     organization_name: str | None = None
     organization_type_code: str | None = None
+    by_seat: bool = False          # owner 20-12-2026: TRUE when the role comes from a governance seat (§63), not from an assignment
 
 
 class SeatResponse(BaseModel):

@@ -866,14 +866,67 @@ class TestUserEndpointsAdminScope:
     def test_role_assignment_requires_role_manage_not_just_scope(
         self, client, sakha_admin_headers, in_scope_member
     ):
-        """Being in scope is not enough: ADMIN_ROLE_MANAGE is a separate permission the
-        Sakha admin role does not hold."""
+        """Being in scope is not enough: a Sakha admin holds ADMIN_ROLE_MANAGE since 20-12-2026, but it assigns only through a SEAT
+        and only the Sakha roles (api/services/role_assignment.py) - never NSS_ERP_ADMIN."""
         resp = client.post(
             f"/api/v1/admin/users/{in_scope_member['user_account_pk']}/roles",
             headers=sakha_admin_headers,
             json={"role_code": "NSS_ERP_ADMIN", "scope_level": "NSS-WIDE"},
         )
         assert resp.status_code == 403
+
+
+class TestASakhaAdminAssignsTheSakhaRoles:
+    """Owner 20-12-2026: a Sakha Administrator BY SEAT (here the seated Treasurer) assigns and removes the Sakha roles (Sakha
+    Administrator, Attendance Marker, Sakha Finance Administrator) for HIS Sakha, to members whose home Sakha it is - nothing else; a
+    Sakha Administrator given the role by hand assigns nothing (api/services/role_assignment.py)."""
+
+    @pytest.fixture
+    def treasurer_h(self, client, write_conn, sakha_a):
+        from tests.finance_approval_support import login, seat_person
+        return login(client, seat_person(write_conn, sakha_a, "TREASURER", "RATR"))
+
+    def _assign(self, client, headers, member, role, org):
+        return client.post(f"/api/v1/admin/users/{member['user_account_pk']}/roles", headers=headers,
+                           json={"role_code": role, "scope_level": "SAKHA", "organization_pk": org})
+
+    @pytest.mark.parametrize("role", ["NSS_ERP_ATTENDANCE_MARKER", "NSS_ERP_SAKHA_FINANCE_ADMIN", "NSS_ERP_SAKHA_ADMIN"])
+    def test_each_sakha_role_for_his_own_member(self, client, treasurer_h, in_scope_member, sakha_a, role):
+        resp = self._assign(client, treasurer_h, in_scope_member, role, sakha_a)
+        assert resp.status_code == 201, resp.json()
+
+    def test_an_admin_given_the_role_by_hand_assigns_nothing(self, client, sakha_admin_headers, in_scope_member, sakha_a):
+        resp = self._assign(client, sakha_admin_headers, in_scope_member, "NSS_ERP_ATTENDANCE_MARKER", sakha_a)
+        assert resp.status_code == 403 and "by seat" in resp.json()["detail"]
+
+    def test_not_for_another_sakha(self, client, treasurer_h, in_scope_member, sakha_b):
+        resp = self._assign(client, treasurer_h, in_scope_member, "NSS_ERP_ATTENDANCE_MARKER", sakha_b)
+        assert resp.status_code == 403 and "your own organization" in resp.json()["detail"]
+
+    def test_not_to_a_member_of_another_sakha(self, client, treasurer_h, out_of_scope_member, sakha_a):
+        resp = self._assign(client, treasurer_h, out_of_scope_member, "NSS_ERP_ATTENDANCE_MARKER", sakha_a)
+        assert resp.status_code == 403 and "home Sakha" in resp.json()["detail"]
+
+    def test_not_a_role_above_the_sakha(self, client, treasurer_h, in_scope_member):
+        resp = client.post(f"/api/v1/admin/users/{in_scope_member['user_account_pk']}/roles", headers=treasurer_h,
+                           json={"role_code": "NSS_ERP_KENDRA_ADMIN", "scope_level": "KENDRA"})
+        assert resp.status_code == 403 and "only these roles" in resp.json()["detail"]
+
+    def test_removes_what_he_may_give_and_nothing_else(self, client, admin_headers, treasurer_h, in_scope_member, sakha_a):
+        mine = self._assign(client, treasurer_h, in_scope_member, "NSS_ERP_ATTENDANCE_MARKER", sakha_a).json()
+        above = client.post(f"/api/v1/admin/users/{in_scope_member['user_account_pk']}/roles", headers=admin_headers,
+                            json={"role_code": "NSS_ERP_REPORT_VIEWER", "scope_level": "NSS-WIDE"}).json()
+        base = f"/api/v1/admin/users/{in_scope_member['user_account_pk']}/roles"
+        assert client.delete(f"{base}/{above['user_role_pk']}", headers=treasurer_h).status_code == 403
+        assert client.delete(f"{base}/{mine['user_role_pk']}", headers=treasurer_h).status_code == 200
+
+    def test_me_marks_the_seat_role(self, client, treasurer_h):
+        scopes = client.get("/api/v1/auth/me", headers=treasurer_h).json()["scopes"]
+        assert any(s["role_code"] == "NSS_ERP_SAKHA_ADMIN" and s["by_seat"] for s in scopes)
+
+    def test_the_global_authority_is_unchanged(self, client, admin_headers, out_of_scope_member, sakha_b):
+        resp = self._assign(client, admin_headers, out_of_scope_member, "NSS_ERP_ATTENDANCE_MARKER", sakha_b)
+        assert resp.status_code == 201, resp.json()
 
 
 # ═══════════════════════════════════════════════════════════════════════

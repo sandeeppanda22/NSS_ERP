@@ -1052,6 +1052,7 @@ def me(
                     org_info.get(str(s.organization_pk), {}).get("type_code")
                     if s.organization_pk else None
                 ),
+                by_seat=s.user_role_pk is None,
             )
             for s in user.scopes
         ],
