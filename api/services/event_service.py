@@ -27,6 +27,7 @@ from typing import Any
 from fastapi import HTTPException, status
 
 from api.helpers import SAKHA_LIKE_ORG_TYPES, next_id, org_subtree_cte_sql
+from api.services import patha_chakra_service as pcs
 from api.services.rbac_service import UserContext, org_in_scope
 
 # ── Frozen vocabularies (parity-tested against the DDL CHECKs) ─────────────
@@ -655,17 +656,20 @@ def confirm_paid_registration(cur, *, scope_pk, head_pk, sangha_sevi_pk, txn_pk)
 
 ANSWERS = ("YES", "NO", "MAYBE")                       # parity-tested against chk_event_attendance_response_answer
 EXPECTED_ANSWERS = frozenset({"YES", "MAYBE"})         # §20.3: Maybe counts as expected, no reply does not
-ASK_ALL, ASK_WOMEN, ASK_SUBTREE = "ALL", "WOMEN", "SUBTREE"
+ASK_ALL, ASK_WOMEN, ASK_SUBTREE, ASK_PATHA_CHAKRA = "ALL", "WOMEN", "SUBTREE", "PATHA_CHAKRA"
 
 
 def asked_kind(organizer_type_code: str | None, organizer_parent_type_code: str | None) -> str:
     """Who the organizing body's members are (§20.2.2): the Kendra asks every member; the central Mahila Sangha (its parent is the
-    Kendra) every female member; any other organizer the members whose open Sakha affiliation - home or Darshak attendance - lies
-    in its subtree (a Sakha: its own members; an Anchalika / Zilla / Patha Chakra: the members of the Sakhas under it). Pure."""
+    Kendra) every female member; a Patha Chakra ITS OWN members (owner 20-12-2026 - no Sakha is ever under a Patha Chakra, so the
+    subtree rule asked nobody); any other organizer the members whose open Sakha affiliation - home or Darshak attendance - lies in
+    its subtree (a Sakha: its own members; an Anchalika / Zilla: the members of the Sakhas under it). Pure."""
     if organizer_type_code == "KENDRA":
         return ASK_ALL
     if organizer_type_code == "MAHILA_SANGHA" and organizer_parent_type_code == "KENDRA":
         return ASK_WOMEN
+    if organizer_type_code == "PATHA_CHAKRA":
+        return ASK_PATHA_CHAKRA
     return ASK_SUBTREE
 
 
@@ -689,14 +693,28 @@ def expected_count(yes: int, maybe: int, registered_outside: int) -> int:
 _ACTIVE_MEMBER = "ss.is_active = TRUE AND ss.is_system_account = FALSE"
 
 
+def patha_chakra_members_sql() -> str:
+    """
+    The members of a Patha Chakra (%(org)s), as ONE query (owner 20-12-2026, ORG-BR-119): its ACTIVE members who hold a valid
+    Parichaya Patra today (patha_chakra_service.VALID_PATRA_SQL, the one definition; a lapsed member is not asked even before the
+    automatic catch-up records his drop-out). Each member's membership still belongs to his Sakha (ORG-BR-110).
+    """
+    return ("SELECT m.sangha_sevi_pk FROM nss.patha_chakra_member m"
+            " JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = m.sangha_sevi_pk"
+            " WHERE m.organization_pk = %(org)s::uuid AND m.member_status = 'ACTIVE' AND m.is_active"
+            f" AND {pcs.VALID_PATRA_SQL('m.sangha_sevi_pk')} AND {_ACTIVE_MEMBER}")
+
+
 def asked_members_sql(kind: str) -> str:
-    """A query returning the sangha_sevi_pk of every member the event asks (one column). %(org)s = the organizer (SUBTREE only)."""
+    """A query returning the sangha_sevi_pk of every member the event asks (one column). %(org)s = the organizer (SUBTREE / PATHA_CHAKRA)."""
     if kind == ASK_ALL:
         return f"SELECT ss.sangha_sevi_pk FROM nss.sangha_sevi ss WHERE {_ACTIVE_MEMBER}"
     if kind == ASK_WOMEN:
         return ("SELECT ss.sangha_sevi_pk FROM nss.sangha_sevi ss JOIN nss.person p ON p.person_pk = ss.person_pk "
                 "JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk AND g.value_code = 'FEMALE' "
                 f"WHERE {_ACTIVE_MEMBER}")
+    if kind == ASK_PATHA_CHAKRA:
+        return patha_chakra_members_sql()
     # Home Sakha = sangha_sevi.organization_pk (the authoritative home, as the membership scope filter reads it); a Darshak
     # attendee is found through an OPEN affiliation at a Sakha in the subtree. Both count (§20.2.2).
     return (org_subtree_cte_sql("SELECT %(org)s::uuid", "evt_subtree")

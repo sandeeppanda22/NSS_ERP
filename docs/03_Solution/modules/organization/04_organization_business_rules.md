@@ -1702,6 +1702,92 @@ the final approval (GDR-007).
 
 ---
 
+# 37. Patha Chakra: Application, Parichalak Approval and Membership (owner 20-12-2026 — APPROVED by the owner 20-12-2026)
+
+> **Built:** database `database/ddl/02_organization/11`-`15` (20-12-2026); API `api/routers/patha_chakra.py` with the rules in
+> `api/services/patha_chakra_service.py` (21-12-2026; contract `docs/03_Solution/api/API_CONTRACT.md` §12f2); screen: the member
+> dashboard's "Patha Chakra" tab (`frontend/assets/js/patha-chakra.js`, 21-12-2026).
+
+Source: owner answers of 20-12-2026; Bye-Law REF-003-C(i)(8)(v) ("The Parichalak is competent to accord permission to start a
+'Patha Chakra' at any place after due enquiry in the prescribed manner."). The organization rules for a Patha Chakra (ORG-BR-088 parent
+= Kendra, ORG-BR-099 no premises address, ORG-BR-100 parent auto-resolved) are unchanged.
+
+## ORG-BR-110 — Membership of NSS Stays With the Sakha
+
+Membership of NSS is always through a Sakha Sangha. A Sangha Sevi's membership of a Patha Chakra is an additional association: it never
+changes his home Sakha, his Local Sakha Number, his Kendra Number or any credential.
+
+## ORG-BR-111 — Who May Be a Patha Chakra Member
+
+Only an active Sangha Sevi holding a VALID Parichaya Patra (status ACTIVE, today within its validity) may be a founder or a member —
+every member, not only the founders. A Darshaka (who holds no Parichaya Patra) therefore cannot join. A Sangha Sevi belongs to at most
+ONE Patha Chakra at a time.
+
+## ORG-BR-112 — Applying to Start a Patha Chakra
+
+A member (who himself meets ORG-BR-111) applies to start a Patha Chakra through "Apply for a Patha Chakra": its proposed name, its
+area (country / state / district, ORG-BR-099) and its members. He is a member himself and adds the others. The application needs AT
+LEAST THREE members (the applicant included), from the same Sakha or from different Sakhas; more may be added. Every member named must
+meet ORG-BR-111 when the application is sent and again when it is approved.
+
+**Each member named must ACCEPT** (owner 20-12-2026): the application goes to the Parichalak only when at least three members — the
+applicant and two or more others — have accepted. A member who declines is dropped from the list; a member who has not answered is not
+counted.
+
+An ADMINISTRATOR (one who may create organizations) may also start a Patha Chakra, by the SAME steps (owner 20-12-2026): he fills in the
+same application, the members named accept, and the Parichalak approves. No other way of creating a Patha Chakra remains.
+
+## ORG-BR-113 — Parichalak Approval
+
+An application is decided by the Parichalak — the person seated in the NSS-wide PARICHALAK position today (substantive or acting); no
+permission or administrator stands in. On approval the Patha Chakra organization is created ACTIVE with its members; on rejection a
+reason is recorded and nothing is created. "Create Organization" no longer creates a Patha Chakra directly (ORG-BR-112).
+
+**A rejected application may be changed and sent again** (owner 20-12-2026): the applicant edits it (name, area, members — members
+newly named accept again) and sends it again to the Parichalak. Every round is kept and shown in order — sent, accepted by whom,
+approved / rejected with the reason, changed, sent again — a sequential, historical view; nothing is overwritten.
+
+## ORG-BR-114 — Office Bearers Are Seated Separately
+
+Approval creates the Patha Chakra and its (empty) Governing Body; founding gives no seat. President, Secretary and Treasurer are seated
+afterwards through Governance > Assignments, from among its members, by the existing governance rules.
+
+## ORG-BR-115 — Adding Members Later
+
+After approval, the Patha Chakra's seated President or Secretary (substantive or acting) adds members, each meeting ORG-BR-111. Each
+member added accepts, as in ORG-BR-112, before he counts as a member.
+
+## ORG-BR-116 — Leaving and Removal
+
+A member may leave on his own, and the seated President may remove a member (with a reason). Membership is ended, never deleted
+(History Never Deleted).
+
+## ORG-BR-117 — Lapsed Parichaya Patra: the Member Drops Out
+
+A member whose Parichaya Patra stops being valid (lapsed, cancelled or replaced without a valid one) drops out of the Patha Chakra
+automatically from that day, recorded with the reason "Parichaya Patra no longer valid".
+
+## ORG-BR-118 — Fewer Than Three Members: the Patha Chakra Becomes Inactive
+
+When a Patha Chakra has fewer than three members it becomes INACTIVE (recorded with the date and reason). When it has three valid members
+again, it becomes ACTIVE again **only with the Parichalak's approval again** (owner 20-12-2026) — its President, Secretary or an
+administrator asks for reactivation, and the Parichalak decides as in ORG-BR-113 (the request and the decision are kept in the same
+historical view).
+
+## ORG-BR-119 — What Membership Is Used For
+
+The members of a Patha Chakra are the ones a Patha Chakra event asks (SOL-MOD21-006 §23; until this rule set is built, its Governing
+Body seat holders stand in) and the ones its office bearers, by seat, may give the Patha Chakra Administrator role to
+(`api/services/role_assignment.py`).
+
+## ORG-BR-120 — Existing Patha Chakras Record Their Members
+
+Every Patha Chakra records its members (owner 20-12-2026), including one created before these rules: its seated President or Secretary,
+or an administrator, adds its members through ORG-BR-115 (each meets ORG-BR-111). Until it has three valid members it counts as having
+fewer than three (ORG-BR-118).
+
+---
+
 # 35. Status
 
 ```text

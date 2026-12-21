@@ -17,6 +17,15 @@ Execute AFTER all Foundation DDL (`database/ddl/01_foundation/`).
 | 06 | `06_organization_reparent_request.sql` | `organization_reparent_request` | 2 | — |
 | 07 | `07_organization_reparent_step.sql` | `organization_reparent_step` | 3 | — |
 | 10 | `10_sakha_like_org_type_function.sql` | `nss.fn_is_sakha_like_org_type()` | — | the one SQL definition of Sakha-like types (SAKHA_SANGHA + SAKHA_ASANA); called by the Sakha-only membership trigger (`05_membership/14_sakha_only_membership_trigger.sql`) and the governance seat-limit triggers (`08_governance/12_governance_seat_limits.sql`); Phase 3 `run_sql` |
+| 11 | `11_patha_chakra_application.sql` | `patha_chakra_application` (FOUNDING / REACTIVATION; `PCA<n>`; rounds) | 2 | — |
+| 12 | `12_patha_chakra_application_member.sql` | `patha_chakra_application_member` (who is named, each one's answer) | 3 | — |
+| 13 | `13_patha_chakra_member.sql` | `patha_chakra_member` (membership; one Patha Chakra at a time) | 2 | — |
+| 14 | `14_patha_chakra_history.sql` | `patha_chakra_history` (the sequential view; append-only) | 3 | — |
+| 15 | `15_patha_chakra_guards.sql` | *(triggers: member needs a valid Parichaya Patra and a PATHA_CHAKRA; application / membership status moves; history append-only)* | — | Phase 11f `run_sql` |
+
+**11-15 (owner 2026-12-20, ORG-BR-110..120, `docs/03_Solution/modules/organization/04_organization_business_rules.md` section 37) run
+in Phase 11f too**, after `parichaya_patra`, `user_account` and `person`: a Patha Chakra is applied for (at least three members, each
+accepting), approved by the live Parichalak seat, and records its members; membership stays with the member's Sakha.
 
 **06/07 run in build Phase 11f, not Phase 3**: they FK `user_account`, `person`, `sangha_sevi`,
 `body_master` and `position_master`, which only exist later. They back the owner rule of 2026-10-30

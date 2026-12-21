@@ -294,6 +294,11 @@ api/
 │   │                     login-only, authority to decide = live President seat (no admin override; NSS_ERP_ADMIN and Kendra GB members re-parent directly instead); requests
 │   │                     are filed by `PATCH /admin/organizations/{pk}` (HTTP 202) — logic in
 │   │                     `services/org_reparent_service.py`, seat lookups in `services/seat_service.py`
+│   ├── patha_chakra.py   16 endpoints under /api/v1/patha-chakra (owner 2026-12-20, ORG-BR-110..120): apply for a
+│   │                     Patha Chakra (>= 3 members, each accepting), the live PARICHALAK seat approves / rejects
+│   │                     (changed and sent again, every round kept), members (invite / accept / leave / remove),
+│   │                     reactivation; login-only, every route first runs `services/patha_chakra_service.catch_up`
+│   │                     (lapsed Parichaya Patra -> drops out, under three -> INACTIVE) on the write connection
 │   ├── guide.py          1 endpoint, `GET /api/v1/guide` — in-app User Guide (login only; MEMBER topics for all, ADMIN topics
 │   │                     filtered server-side by the caller's permissions; tables `guide_topic`/`guide_step`/`guide_faq`)
 │   ├── live.py           1 endpoint, `GET /api/v1/live/changes` — live-refresh change feed: login only,

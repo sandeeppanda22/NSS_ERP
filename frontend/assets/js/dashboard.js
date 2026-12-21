@@ -164,6 +164,7 @@ const TAB_LABELS = {
     pendingItems: "Pending Items",
     pranami: "Pranami",
     events: "Events",
+    pathaChakra: "Patha Chakra",
     finApprovals: "Finance approvals",
     attendanceRegister: "Attendance Register",
     memberDirectory: "Member Directory",
@@ -395,6 +396,11 @@ const LIVE_TABLE_TABS = {
     governance_meeting_body: ["governance", "advisoryBoard"],
     governance_meeting_decision: ["governance", "advisoryBoard"],
     governance_meeting_history: ["governance", "advisoryBoard", "meetingsBadge"],
+    // Patha Chakra (owner 20-12-2026): applications, the members' answers, memberships and the history; the badge counts invitations
+    patha_chakra_application: ["pathaChakra", "pathaChakraBadge"],
+    patha_chakra_application_member: ["pathaChakra", "pathaChakraBadge"],
+    patha_chakra_member: ["pathaChakra", "pathaChakraBadge"],
+    patha_chakra_history: ["pathaChakra"],
 };
 // LIVE_TABLE_TABS:end
 
@@ -440,6 +446,9 @@ const LIVE_REFRESH_CONFIG = {
         // unsaved attendance marks are on screen. The badge (unseen notices) refreshes even when the tab is not open.
         events: { reload: (h) => h._loadEvents({ silent: true }), busy: (h) => !!h.evm.acting || (h.evrDirtyCount || 0) > 0 },
         eventsBadge: { background: true, reload: (h) => h._loadEventNoticeCount() },
+        // Patha Chakra: busy while the application form is being filled or an action is on its way
+        pathaChakra: { reload: (h) => h.pcEnter({ silent: true }), busy: (h) => h.pc.view === "apply" || !!h.pc.acting },
+        pathaChakraBadge: { background: true, reload: (h) => h.pcLoadBadge() },
 
         // ── Batch 2 ──
         // Personal: person, addresses, own membership record and family. Busy while the
@@ -491,7 +500,8 @@ function dashboardApp() {
     // meetings block of the Governance / Advisory Board tabs (governance-meetings.js, SOL-GOV-006) and NSSEventRegister.install() the
     // ONE live attendance register (event-register.js) both of them open; each mixin brings its own host hook
     // (`_evtRegisterShown` / `_gmRegisterShown`).
-    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsMember.install({
+    // NSSPathaChakra.install() adds the Patha Chakra tab (patha-chakra.js, ORG-BR-110..120).
+    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSPathaChakra.install(NSSEventsMember.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1682,6 +1692,8 @@ function dashboardApp() {
                 this._loadPendingItems();
                 // The Events tab's badge: notices not seen yet (login-only; safe for every user).
                 this._loadEventNoticeCount();
+                // The Patha Chakra tab's badge: invitations waiting for my answer (and, for the Parichalak, applications to decide).
+                this.pcLoadBadge();
 
                 // Live refresh: one /live/changes poll for this page (live-refresh.js).
                 this.liveStart();
@@ -1777,7 +1789,7 @@ function dashboardApp() {
             // Events too (owner bug report 18-12-2026: a refresh on Events showed "No events to show" until Upcoming was clicked again).
             if (this.tab === "membership") {
                 this._loadMyChangeRequests();
-            } else if (this.tab === "sendApplication" || this.tab === "events" || (typeof this.tab === "string" && this.tab.startsWith("admin_"))) {
+            } else if (this.tab === "sendApplication" || this.tab === "events" || this.tab === "pathaChakra" || (typeof this.tab === "string" && this.tab.startsWith("admin_"))) {
                 this._refreshTab(this.tab);
             }
         },
@@ -5891,6 +5903,8 @@ function dashboardApp() {
                 } else if (tab === "events") {
                     this._loadEvents();
                     this._loadEventNoticeCount();
+                } else if (tab === "pathaChakra") {
+                    this.pcEnter();
                 } else if (tab === "finApprovals") {
                     this._loadFinApprovals();
                 } else if (tab === "advisoryBoard") {
@@ -6594,5 +6608,5 @@ function dashboardApp() {
 
             return data[field] ?? "—";
         },
-    }), { host: "dashboard" }))), LIVE_REFRESH_CONFIG);
+    })), { host: "dashboard" }))), LIVE_REFRESH_CONFIG);
 }

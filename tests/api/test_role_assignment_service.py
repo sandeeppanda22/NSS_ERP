@@ -78,9 +78,16 @@ class TestTheOtherLevels:
         g = [grant("NSS_ERP_ADVISORY_BOARD_ADMIN")]
         assert RA.role_problem("NSS_ERP_ADVISORY_BOARD_ADMIN", None, g, member()) is None
 
-    def test_patha_chakra_assigns_nothing_yet(self):
-        """No Patha Chakra membership exists yet (owner 20-12-2026): its admin role is not an assigning one."""
-        assert "NSS_ERP_PATHA_CHAKRA_ADMIN" not in RA.ASSIGNING_ADMIN_ROLES
+    def test_patha_chakra_gives_its_role_to_its_own_members_only(self):
+        """Owner 20-12-2026 (ORG-BR-119): its office bearers, by seat, give its admin role to its own ACTIVE members."""
+        g = [grant("NSS_ERP_PATHA_CHAKRA_ADMIN", "pc1")]
+        assert RA.role_problem("NSS_ERP_PATHA_CHAKRA_ADMIN", "pc1", g, {**member(), "patha_chakra": "pc1"}) is None
+        assert "member of your Patha Chakra" in RA.role_problem("NSS_ERP_PATHA_CHAKRA_ADMIN", "pc1", g, {**member(), "patha_chakra": "pc2"})
+        assert "member of your Patha Chakra" in RA.role_problem("NSS_ERP_PATHA_CHAKRA_ADMIN", "pc1", g, {**member(), "patha_chakra": None})
+
+    def test_the_receiver_facts_read_the_patha_chakra_membership(self):
+        src = inspect.getsource(RA.receiver_facts)
+        assert "nss.patha_chakra_member m" in src and "VALID_PATRA_SQL('m.sangha_sevi_pk')" in src
 
     def test_no_seat_only_role_is_ever_given(self):
         assert not {r for roles, _ in RA.ASSIGNING_ADMIN_ROLES.values() for r in roles} & SEAT_ONLY_ROLES

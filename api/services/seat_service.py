@@ -202,6 +202,12 @@ _SITS_ON_SQL = f"""
 """
 
 
+def sits_on_sql() -> str:
+    """The shared "who sits on which body today" query (body_master_pk, sangha_sevi_pk, position_code, is_acting), for callers that
+    join it into their own SQL (event_service: a Patha Chakra's members, owner 20-12-2026). No parameters inside."""
+    return _SITS_ON_SQL
+
+
 def body_pks_sat_on(cur, sangha_sevi_pk) -> set[str]:
     """Every body_master_pk on which this member holds any seat today (substantive or live acting)."""
     if sangha_sevi_pk is None:

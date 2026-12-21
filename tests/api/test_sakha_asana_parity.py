@@ -58,7 +58,7 @@ ALLOW_LIST: dict[str, list[str]] = {
     #    id-sequence code generation is per stored type ──
     "api/routers/admin.py": [
         '"SAKHA_SANGHA": "SAKHA",',                                             # _TYPE_TO_SEQUENCE (code generation)
-        '"ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "SAKHA_SANGHA",',  # _STANDARD_CREATABLE_TYPES (ORG-BR-096)
+        '"ANCHALIKA_SANGHA", "ZILLA_SANGHA", "SAKHA_SANGHA",',  # _STANDARD_CREATABLE_TYPES (ORG-BR-096; Patha Chakra is applied for, ORG-BR-112)
     ],
     # ── ORG-BR-090: the Sakha's own allowed parents, keyed by stored type. The wing
     #    parents (Kumari/Sevak/local Mahila/Paribarik Asana) derive from
@@ -78,7 +78,7 @@ ALLOW_LIST: dict[str, list[str]] = {
         '{ typeCode: "SAKHA_SANGHA", label: "Sakha" },',          # DASHBOARD_LEVELS canonical Sakha level (NSS.orgLevelTypes widens it)
         '{ key: "SAKHA_SANGHA", label: "Sakha", typeCodes:',      # CORR_REGISTER_TAB_GROUPS tab key (typeCodes is the shared list)
         'orgTypeFilter: "SAKHA_SANGHA",',                         # default selection of a type dropdown
-        'const standard = ["ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "SAKHA_SANGHA"];',  # creatable types (ORG-BR-096)
+        'const standard = ["ANCHALIKA_SANGHA", "ZILLA_SANGHA", "SAKHA_SANGHA"];',  # creatable types (ORG-BR-096; Patha Chakra is applied for, ORG-BR-112)
         'organization_type_code === "SAKHA_SANGHA";',            # has_own_premises is a SAKHA_SANGHA attribute (ORG-BR-098)
         '|| "SAKHA_SANGHA" });',                                  # label fallback when the option carries no type
     ],

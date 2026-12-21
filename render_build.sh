@@ -579,12 +579,19 @@ run_ddl "attendance_review"             "attendance_review"             "${DDL_B
 run_sql "attendance_live_version_index" "${DDL_BASE}/10_attendance/05_attendance_live_version_index_patch.sql"
 
 echo ""
-echo "--- Phase 11f: Organization re-parent approval — DDL (2 tables: organization_reparent_request, organization_reparent_step) ---"
+echo "--- Phase 11f: Organization re-parent approval + Patha Chakra membership — DDL (6 tables: organization_reparent_request, organization_reparent_step, patha_chakra_application, patha_chakra_application_member, patha_chakra_member, patha_chakra_history) ---"
 run_ddl "organization_reparent_request" "organization_reparent_request" "${DDL_BASE}/02_organization/06_organization_reparent_request.sql"
 run_ddl "organization_reparent_step"    "organization_reparent_step"    "${DDL_BASE}/02_organization/07_organization_reparent_step.sql"
 # Idempotent patch (owner 2026-10-31): widens the existing organization_reparent_step CHECKs for the new SOURCE_PARENT_PRESIDENT step (step_role + step_order 1..4); the table DDL above is existence-gated.
 # membership_status_change_request (Membership module) FKs user_account (Phase 10), so it is built here, after authentication, not in the Phase 7 membership block.
 run_ddl "membership_status_change_request" "membership_status_change_request" "${DDL_BASE}/05_membership/21_membership_status_change_request.sql"
+# Patha Chakra application / Parichalak approval / membership (owner 20-12-2026, ORG-BR-110..120): 4 tables + guards.
+# They need organization, the foundation geography, sangha_sevi, parichaya_patra (guard), user_account and person.
+run_ddl "patha_chakra_application"        "patha_chakra_application"        "${DDL_BASE}/02_organization/11_patha_chakra_application.sql"
+run_ddl "patha_chakra_application_member" "patha_chakra_application_member" "${DDL_BASE}/02_organization/12_patha_chakra_application_member.sql"
+run_ddl "patha_chakra_member"             "patha_chakra_member"             "${DDL_BASE}/02_organization/13_patha_chakra_member.sql"
+run_ddl "patha_chakra_history"            "patha_chakra_history"            "${DDL_BASE}/02_organization/14_patha_chakra_history.sql"
+run_sql "patha_chakra_guards" "${DDL_BASE}/02_organization/15_patha_chakra_guards.sql"
 
 echo ""
 echo "--- Phase 11g: Assets & Property — DDL (7 tables, Module #22, Tier 6: property, asset, custodianship, property_statutory_record, maintenance_record, property_document, asset_document) ---"

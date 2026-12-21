@@ -3328,6 +3328,16 @@ def create_organization(
 
     with conn.cursor() as cur:
 
+        # ── A Patha Chakra is never created here (owner 2026-12-20, ORG-BR-112 / 113) ──
+        # It is applied for (at least three members, each accepting) and approved by the Parichalak; an administrator uses the same
+        # steps - api/routers/patha_chakra.py.
+        if body.organization_type_code == "PATHA_CHAKRA":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A Patha Chakra is started with 'Apply for a Patha Chakra' (at least three members, each accepting) "
+                       "and approved by the Parichalak - not through Create Organization.",
+            )
+
         # ── Singleton types: never created, never duplicated ────────
         # Checked BEFORE the creatable-type whitelist so a singleton gets
         # the specific "unique and already exists" answer instead of the
@@ -3356,7 +3366,7 @@ def create_organization(
         # and the 4 singleton types) is never created through this
         # endpoint — auto-created or a pre-existing singleton.
         _STANDARD_CREATABLE_TYPES = {
-            "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "SAKHA_SANGHA",
+            "ANCHALIKA_SANGHA", "ZILLA_SANGHA", "SAKHA_SANGHA",          # PATHA_CHAKRA: applied for (ORG-BR-112), refused above
         }
         if body.organization_type_code == "PARIBARIK_SANGHA":
             is_kendra_admin = any(

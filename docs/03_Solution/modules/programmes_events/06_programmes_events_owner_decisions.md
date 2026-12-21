@@ -657,3 +657,19 @@ set up only after the event exists) for a creator who is a finance administrator
 4. **One save, all or nothing:** the event, the scope(s) and the head are made together by Finance's own handlers (the
    same rules as Finance → Years & Scopes and the event's Pranami collection); a refused step leaves nothing behind.
 5. Only finance administrators make scopes (unchanged). No data change; no rebuild.
+
+---
+
+# 23. A Patha Chakra event asks its own members (owner 20-12-2026)
+
+§20.2.2 asked "the members of the Sakhas under" an Anchalika / Zilla / Patha Chakra. No Sakha is ever under a Patha Chakra
+(ORG-BR-088: its parent is the Kendra; ORG-BR-090: a Sakha's parent is an Anchalika or a Zilla), so a Patha Chakra event asked
+nobody and its Expected count stayed 0.
+
+1. **A Patha Chakra event asks the members of that Patha Chakra** (owner 20-12-2026).
+2. **Who its members are:** a Patha Chakra is founded by three Sangha Sevis (of one Sakha or several) and other Sangha Sevis may
+   join it; each member's membership still belongs to his Sakha (membership of NSS is always through a Sakha Sangha). Patha
+   Chakra membership itself is not built yet; until it is, the members are the people seated on its Governing Body (President,
+   Secretary, Treasurer - substantive or acting, the shared seat lookup).
+3. ONE definition, `event_service.patha_chakra_members_sql()`; when Patha Chakra membership is built, only that function widens.
+   Anchalika / Zilla events still ask the members of the Sakhas under them. No data change; no rebuild.

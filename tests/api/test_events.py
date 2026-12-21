@@ -851,9 +851,13 @@ class TestTheMoneySetUpWithTheEvent:
 
     def test_a_refused_pranami_writes_nothing(self, client, admin_h, register_org_pk, write_conn, today):
         ensure_open_year_covering_today(write_conn)
+        # A programme type of its own: the earlier test in this class already made this year's sub-scope for UPBS, and a second
+        # one for the same year is refused (409) BEFORE the Pranami step this test is about (order-independent since 21-12-2026).
+        own_type = _ok(client.post(f"{E}/programme-types/quick", json={"programme_type_name": f"Refusal {uuid4().hex[:6]}"},
+                                   headers=admin_h), 201)["programme_type_pk"]
         before = _ok(client.get(E, params={"page_size": 100}, headers=admin_h))["total"]
         r = client.post(E, json=self._body(client, admin_h, register_org_pk, today, create_sub_scope=True, pranami_amount="251.00",
-                                           pranami_account_pk=FAKE_UUID), headers=admin_h)
+                                           pranami_account_pk=FAKE_UUID, programme_type_pk=own_type), headers=admin_h)
         assert r.status_code in (404, 422)
         assert _ok(client.get(E, params={"page_size": 100}, headers=admin_h))["total"] == before        # all or nothing
 

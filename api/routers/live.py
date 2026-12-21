@@ -77,6 +77,8 @@ LIVE_FEED_TABLES = frozenset({
     "governance_meeting", "governance_meeting_body", "governance_meeting_decision", "governance_meeting_history",
     # Member dashboard "Pending Items"
     "organization_reparent_request", "organization_reparent_step",
+    # Patha Chakra application / membership (owner 20-12-2026, ORG-BR-110..120; the dashboard's Patha Chakra tab)
+    "patha_chakra_application", "patha_chakra_application_member", "patha_chakra_member", "patha_chakra_history",
     # Batch 2 - Users tab + user detail. user_account's routine login churn
     # (failed_login_attempts, locked_until, last_failed_login_at, last_login_at)
     # does NOT bump its marker: the SQL entry carries an ignored-column suffix

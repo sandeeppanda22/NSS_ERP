@@ -15,8 +15,9 @@ the other organisation admins, and "only the person who has received the role vi
       - central Mahila Parichalana Mandali (NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN): only that role, to women members. Not a local Mahila
         Sangha's admin role.
       - Advisory Board - President, Secretary (NSS_ERP_ADVISORY_BOARD_ADMIN): only that role, to any member.
-      - Patha Chakra: nothing yet - a Patha Chakra has no members of its own until Patha Chakra membership is built (owner 20-12-2026:
-        founded by three Sangha Sevis, others may join, their membership still belongs to a Sakha).
+      - Patha Chakra Governing Body (NSS_ERP_PATHA_CHAKRA_ADMIN): only that role, for that Patha Chakra, to its own ACTIVE members
+        (ORG-BR-119; patha_chakra_member). Server rule only for now - no ADMIN_ROLE_MANAGE grant and no screen yet, like the Mahila
+        and Advisory Board admins (none of them can open a member's account).
       - The Sakha Admin role a WING gives (Sevak Sangha / local Mahila Sangha) assigns nothing.
   * Seat-only roles (rbac_service.SEAT_ONLY_ROLES) are never assigned by hand by anyone (admin.py refuses them first); nobody assigns to
     himself (admin.py's existing guard).
@@ -41,6 +42,8 @@ ASSIGNING_ADMIN_ROLES = {
     "NSS_ERP_ZILLA_ADMIN": (("NSS_ERP_ZILLA_ADMIN",), "UNDER"),
     "NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN": (("NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN",), "WOMEN"),
     "NSS_ERP_ADVISORY_BOARD_ADMIN": (("NSS_ERP_ADVISORY_BOARD_ADMIN",), "ANY"),
+    # Owner 20-12-2026 (ORG-BR-119): the Patha Chakra's seated office bearers give its admin role to its own ACTIVE members.
+    "NSS_ERP_PATHA_CHAKRA_ADMIN": (("NSS_ERP_PATHA_CHAKRA_ADMIN",), "PC_MEMBER"),
 }
 
 
@@ -81,10 +84,15 @@ def seat_grants(cur, user) -> list[dict]:
 
 
 def receiver_facts(cur, user_account_pk) -> dict:
-    """The target account's facts the rule needs: home Sakha, that Sakha's parent, whether the person is a woman, whether a member."""
+    """The target account's facts the rule needs: home Sakha, that Sakha's parent, woman or not, member or not, and the Patha Chakra
+    he is an ACTIVE member of with a valid Parichaya Patra (patha_chakra_service.VALID_PATRA_SQL)."""
+    from api.services.patha_chakra_service import VALID_PATRA_SQL
     cur.execute(
-        """
-        SELECT ss.organization_pk, o.parent_organization_pk, (g.value_code = 'FEMALE') AS is_woman
+        f"""
+        SELECT ss.organization_pk, o.parent_organization_pk, (g.value_code = 'FEMALE') AS is_woman,
+               (SELECT m.organization_pk FROM nss.patha_chakra_member m
+                 WHERE m.sangha_sevi_pk = ss.sangha_sevi_pk AND m.member_status = 'ACTIVE' AND m.is_active
+                   AND {VALID_PATRA_SQL('m.sangha_sevi_pk')} LIMIT 1) AS patha_chakra_pk
           FROM nss.user_account ua
           JOIN nss.person p ON p.person_pk = ua.person_pk
           LEFT JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk
@@ -97,9 +105,10 @@ def receiver_facts(cur, user_account_pk) -> dict:
     )
     row = cur.fetchone()
     if not row:
-        return {"is_member": False, "home_sakha": None, "home_parent": None, "is_woman": False}
+        return {"is_member": False, "home_sakha": None, "home_parent": None, "is_woman": False, "patha_chakra": None}
     return {"is_member": row[0] is not None, "home_sakha": str(row[0]) if row[0] else None,
-            "home_parent": str(row[1]) if row[1] else None, "is_woman": bool(row[2])}
+            "home_parent": str(row[1]) if row[1] else None, "is_woman": bool(row[2]),
+            "patha_chakra": str(row[3]) if row[3] else None}
 
 
 _RECEIVER_TEXT = {
@@ -107,6 +116,7 @@ _RECEIVER_TEXT = {
     "UNDER": "a member whose home Sakha is under your organization",
     "WOMEN": "a woman member",
     "ANY": "a member",
+    "PC_MEMBER": "a member of your Patha Chakra",
 }
 
 
@@ -120,6 +130,8 @@ def _receiver_ok(grant: dict, target: dict) -> bool:
         return target.get("home_parent") == grant["organization_pk"]
     if kind == "WOMEN":
         return bool(target.get("is_woman"))
+    if kind == "PC_MEMBER":
+        return target.get("patha_chakra") is not None and target.get("patha_chakra") == grant["organization_pk"]
     return True
 
 

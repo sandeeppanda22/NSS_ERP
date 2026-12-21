@@ -475,6 +475,26 @@ Check-FkIntegrity "organization_reparent_step: step_role CHECK allows SOURCE_PAR
 Check-FkIntegrity "organization_reparent_step -> body_master" "SELECT COUNT(*) FROM nss.organization_reparent_step s LEFT JOIN nss.body_master b ON s.assigned_body_master_pk = b.body_master_pk WHERE b.body_master_pk IS NULL;"
 Write-Host ""
 
+# Patha Chakra application / membership (4 tables - existence only, no seed;
+# owner 2026-12-20, ORG-BR-110..120)
+Write-Host "--- Patha Chakra application / membership ---" -ForegroundColor Cyan
+Write-Host "  Tables (existence only - no seed data):"
+Check-TableExists "patha_chakra_application"
+Check-TableExists "patha_chakra_application_member"
+Check-TableExists "patha_chakra_member"
+Check-TableExists "patha_chakra_history"
+Write-Host "  Key columns:"
+Check-ColumnExists "patha_chakra_application" "application_status"
+Check-ColumnExists "patha_chakra_application" "round_no"
+Check-ColumnExists "patha_chakra_application_member" "answer"
+Check-ColumnExists "patha_chakra_member" "member_status"
+Check-ColumnExists "patha_chakra_history" "event_code"
+Write-Host "  FK integrity (no orphans - vacuously true until used):"
+Check-FkIntegrity "patha_chakra_member -> organization" "SELECT COUNT(*) FROM nss.patha_chakra_member m LEFT JOIN nss.organization o ON m.organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+Check-FkIntegrity "patha_chakra_application_member -> patha_chakra_application" "SELECT COUNT(*) FROM nss.patha_chakra_application_member m LEFT JOIN nss.patha_chakra_application a ON m.patha_chakra_application_pk = a.patha_chakra_application_pk WHERE a.patha_chakra_application_pk IS NULL;"
+Check-FkIntegrity "patha_chakra guards installed (15_patha_chakra_guards.sql ran)" "SELECT 3 - COUNT(*) FROM pg_trigger WHERE tgname IN ('trg_patha_chakra_member_guard', 'trg_patha_chakra_application_guard', 'trg_patha_chakra_history_append_only') AND NOT tgisinternal;"
+Write-Host ""
+
 # Assets & Property (7 tables, Module #22, Tier 6 - existence only, runtime data;
 # reference data delivered by the idempotent patches)
 Write-Host "--- Assets & Property ---" -ForegroundColor Cyan

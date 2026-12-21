@@ -27,6 +27,7 @@
     <script src="/assets/js/attendance-register.js"></script>
     <script src="/assets/js/event-register.js"></script>
     <script src="/assets/js/events-member.js"></script>
+    <script src="/assets/js/patha-chakra.js"></script>
     <script src="/assets/js/governance-meetings.js"></script>
     <script src="/assets/js/live-refresh.js"></script>
     <script src="/assets/js/org-dashboard.js"></script>
@@ -243,6 +244,23 @@
         }
 
         /* ── Member Events tab (owner 18-12-2026 redesign): tab bar with counts, event cards, grouped notices ── */
+        /* Patha Chakra tab (owner 2026-12-20, patha-chakra.js) */
+        .pc-row { padding: 0.65rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 0.6rem; margin-bottom: 0.5rem; cursor: pointer; background: #fff; }
+        .pc-row:hover { border-color: #0D7377; background: #f8fafc; }
+        .pc-chip { display: inline-block; margin-left: 0.35rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.68rem; background: #fef3c7; color: #92400e; }
+        .pc-named { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+                    padding: 0.45rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
+        .pc-named .mono { font-size: 0.72rem; color: #6b7280; }
+        .pc-answer { font-size: 0.75rem; padding: 0 0.45rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
+        .pc-answer-accepted { background: #dcfce7; color: #166534; }
+        .pc-answer-declined, .pc-answer-taken_off { background: #fee2e2; color: #991b1b; }
+        .pc-actions { margin-top: 0.75rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+        .pc-decide { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid #fde68a; background: #fffbeb; border-radius: 0.6rem; }
+        .pc-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; margin-bottom: 0.4rem; }
+        .pc-empty { font-size: 0.85rem; color: #6b7280; padding: 0.5rem 0; }
+        .pc-timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid #e5e7eb; }
+        .pc-timeline li { position: relative; padding: 0 0 0.75rem 0.5rem; font-size: 0.85rem; }
+        .pc-timeline li::before { content: ""; position: absolute; left: -1.4rem; top: 0.35rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #0D7377; }
         .evm-tabbar { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: thin; padding: 0.35rem; margin-bottom: 1rem;
                       background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; }
         .evm-tab { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; flex-shrink: 0; padding: 0.5rem 0.9rem;
@@ -1040,6 +1058,14 @@
                 </svg>
                 Events
                 <span class="count-badge" x-show="evmUnseenCount() > 0" x-text="evmUnseenCount()"></span>
+            </a>
+
+            <a class="nav-item" :class="{ active: tab === 'pathaChakra' }" @click="switchTab('pathaChakra')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+                </svg>
+                Patha Chakra
+                <span class="count-badge" x-show="pcBadgeCount > 0" x-text="pcBadgeCount"></span>
             </a>
 
             <a class="nav-item" :class="{ active: tab === 'finApprovals' }" x-show="finApprovalsCount() > 0 || tab === 'finApprovals'" @click="switchTab('finApprovals')">
@@ -5224,6 +5250,337 @@
                         </div>
                         </div>
                     </template>
+
+                    <!-- ── Patha Chakra (owner 2026-12-20, ORG-BR-110..120) ──
+                         Apply for a Patha Chakra (at least three members, each accepting), follow the application, answer invitations,
+                         see one's Patha Chakra; its office bearers invite / remove members and ask for reactivation; the Parichalak
+                         decides; the NSS ERP Administrator starts one by the same steps. Logic: patha-chakra.js. The server decides who
+                         may do what (can_* flags); this page only shows it. -->
+                    <div x-show="tab === 'pathaChakra'">
+                        <div class="alert-msg alert-error" x-show="pc.error" x-text="pc.error"></div>
+                        <div class="alert-msg alert-success" x-show="pc.notice" x-text="pc.notice"></div>
+                        <div class="flex" style="align-items:center; justify-content:center; padding:2rem;" x-show="pc.loading"><div class="spinner"></div></div>
+
+                        <!-- HOME -->
+                        <template x-if="!pc.loading && pc.view === 'home' && pc.my">
+                            <div>
+                                <!-- my Patha Chakra -->
+                                <div class="data-card" x-show="pc.my.patha_chakra">
+                                    <div class="data-card-header">
+                                        <h2 class="data-card-title">My Patha Chakra</h2>
+                                        <button class="btn-action" @click="pcOpenChakra(pc.my.patha_chakra.organization_pk)">Open</button>
+                                    </div>
+                                    <div class="data-card-body" x-show="pc.my.patha_chakra">
+                                        <div style="font-weight:600;" x-text="pc.my.patha_chakra && pc.my.patha_chakra.organization_name"></div>
+                                        <div style="font-size:0.8rem; color:#6b7280; margin-top:0.2rem;">
+                                            <span x-text="pc.my.patha_chakra && pc.my.patha_chakra.organization_code"></span> ·
+                                            <span x-text="pc.my.patha_chakra && (pc.my.patha_chakra.active_member_count + ' member(s)')"></span> ·
+                                            <span x-text="pc.my.patha_chakra && (pc.my.patha_chakra.status_code === 'ACTIVE' ? 'Active' : 'Inactive')"></span>
+                                        </div>
+                                        <p class="form-hint">Your membership of NSS stays with your Sakha; the Patha Chakra is in addition to it.</p>
+                                    </div>
+                                </div>
+
+                                <!-- invitations to join a Patha Chakra -->
+                                <template x-for="inv in (pc.my.invitations || [])" :key="inv.patha_chakra_member_pk">
+                                    <div class="data-card">
+                                        <div class="data-card-body">
+                                            <div><strong x-text="inv.organization_name"></strong> invites you to join it.</div>
+                                            <div style="display:flex; gap:0.5rem; margin-top:0.6rem;">
+                                                <button class="btn-action primary" :disabled="pc.acting" @click="pcAnswerInvitation(inv.patha_chakra_member_pk, true)">Join</button>
+                                                <button class="btn-action" :disabled="pc.acting" @click="pcAnswerInvitation(inv.patha_chakra_member_pk, false)">Decline</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- waiting for the Parichalak -->
+                                <div class="data-card" x-show="pc.my.is_parichalak">
+                                    <div class="data-card-header"><h2 class="data-card-title">Waiting for your decision (Parichalak)</h2></div>
+                                    <div class="data-card-body">
+                                        <div class="pc-empty" x-show="pcAwaitingDecision().length === 0">Nothing is waiting for you.</div>
+                                        <template x-for="a in pcAwaitingDecision()" :key="a.patha_chakra_application_pk">
+                                            <div class="pc-row" @click="pcOpenApplication(a.patha_chakra_application_pk)">
+                                                <div>
+                                                    <strong x-text="a.proposed_name"></strong>
+                                                    <span class="mono" style="font-size:0.75rem; color:#6b7280;" x-text="a.application_id"></span>
+                                                    <span class="pc-chip" x-show="a.application_kind === 'REACTIVATION'">Reactivation</span>
+                                                </div>
+                                                <div style="font-size:0.78rem; color:#6b7280;" x-text="(a.district_name || '') + (a.state_name ? ', ' + a.state_name : '') + ' · ' + a.accepted_count + ' accepted · round ' + a.round_no"></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- my applications -->
+                                <div class="data-card">
+                                    <div class="data-card-header">
+                                        <h2 class="data-card-title">Applications</h2>
+                                        <button class="btn-action primary" x-show="pc.my.can_apply || pc.my.can_start_as_admin" @click="pcStartApplication()">Apply for a Patha Chakra</button>
+                                    </div>
+                                    <div class="data-card-body">
+                                        <p class="form-hint" x-show="!pc.my.can_apply && !pc.my.can_start_as_admin && pc.my.apply_problem"
+                                           x-text="'You cannot apply for a Patha Chakra now: you ' + pc.my.apply_problem + '.'"></p>
+                                        <div class="pc-empty" x-show="(pc.my.can_start_as_admin ? pc.list : pc.my.applications).length === 0">No applications yet.</div>
+                                        <template x-for="a in (pc.my.can_start_as_admin ? pc.list : pc.my.applications)" :key="a.patha_chakra_application_pk">
+                                            <div class="pc-row" @click="pcOpenApplication(a.patha_chakra_application_pk)">
+                                                <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+                                                    <div>
+                                                        <strong x-text="a.proposed_name"></strong>
+                                                        <span class="mono" style="font-size:0.75rem; color:#6b7280;" x-text="a.application_id"></span>
+                                                    </div>
+                                                    <span class="badge badge-sm" :class="pcAppBadge(a.application_status)" x-text="pcAppStatus(a.application_status)"></span>
+                                                </div>
+                                                <div style="font-size:0.78rem; color:#6b7280;">
+                                                    <span x-text="a.accepted_count + ' accepted'"></span>
+                                                    <span class="pc-chip" x-show="a.my_answer === 'INVITED'">Please answer</span>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- THE APPLICATION FORM (new, or a change) -->
+                        <template x-if="pc.view === 'apply'">
+                            <div class="data-card">
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title" x-text="pcForm.pk ? 'Change the application' : 'Apply for a Patha Chakra'"></h2>
+                                    <button class="btn-action" @click="pcHome()">Back</button>
+                                </div>
+                                <div class="data-card-body">
+                                    <p class="form-hint">A Patha Chakra needs at least three members, from one Sakha or several. Every member needs a valid Parichaya Patra and can belong to one Patha Chakra only. Each member you name is asked to accept; once three have accepted, you send it to the Parichalak.</p>
+                                    <div class="form-grid-2">
+                                        <div style="grid-column: 1 / -1;">
+                                            <label class="form-label">Name of the Patha Chakra</label>
+                                            <input type="text" class="form-input" maxlength="200" x-model="pcForm.proposed_name" autocomplete="off">
+                                        </div>
+                                        <div>
+                                            <label class="form-label">Country</label>
+                                            <select class="nss-select" x-model="pcForm.country_pk" @change="pcCountryChanged()">
+                                                <option value="">Choose…</option>
+                                                <template x-for="c in pcCountries" :key="c.country_pk"><option :value="c.country_pk" x-text="c.country_name" :selected="c.country_pk === pcForm.country_pk"></option></template>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label">State</label>
+                                            <select class="nss-select" x-model="pcForm.state_pk" @change="pcStateChanged()" :disabled="!pcForm.country_pk">
+                                                <option value="">Choose…</option>
+                                                <template x-for="s in pcStates" :key="s.state_pk"><option :value="s.state_pk" x-text="s.state_name" :selected="s.state_pk === pcForm.state_pk"></option></template>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label">District</label>
+                                            <select class="nss-select" x-model="pcForm.district_pk" :disabled="!pcForm.state_pk">
+                                                <option value="">Choose…</option>
+                                                <template x-for="d in pcDistricts" :key="d.district_pk"><option :value="d.district_pk" x-text="d.district_name" :selected="d.district_pk === pcForm.district_pk"></option></template>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <h4 class="form-section-title" style="margin-top:1rem;">Members</h4>
+                                    <label class="pc-check" x-show="!pcForm.pk && pc.my && pc.my.can_start_as_admin">
+                                        <input type="checkbox" x-model="pcForm.include_myself"> I am one of the members
+                                    </label>
+                                    <p class="form-hint" x-show="!pcForm.pk && !(pc.my && pc.my.can_start_as_admin)">You are a member of it yourself; add at least two others.</p>
+                                    <template x-for="m in (pcForm.current || [])" :key="'c' + m.sangha_sevi_pk">
+                                        <div class="pc-named">
+                                            <span><strong x-text="m.name"></strong> <span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
+                                            <span style="display:flex; gap:0.4rem; align-items:center;">
+                                                <span style="font-size:0.75rem; color:#6b7280;" x-text="pcAnswer(m.answer)"></span>
+                                                <button type="button" class="btn-action danger" x-show="pc.app && String(m.sangha_sevi_pk) !== String(pc.app.applicant_sangha_sevi_pk || '')" @click="pcTakeOff(m.sangha_sevi_pk)">Take off</button>
+                                            </span>
+                                        </div>
+                                    </template>
+                                    <template x-for="m in pcForm.members" :key="'n' + m.sangha_sevi_pk">
+                                        <div class="pc-named">
+                                            <span><strong x-text="m.name"></strong> <span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
+                                            <button type="button" class="btn-action" @click="pcDropNamed(m.sangha_sevi_pk)">Remove</button>
+                                        </div>
+                                    </template>
+                                    <div style="display:flex; gap:0.5rem; margin-top:0.5rem; flex-wrap:wrap;">
+                                        <input type="text" class="form-input" style="max-width:14rem;" placeholder="Sangha Sevi ID, e.g. SS12" x-model="pcForm.lookup"
+                                               @keydown.enter.prevent="pcLookupMember()" autocomplete="off">
+                                        <button type="button" class="btn-action" @click="pcLookupMember()">Add member</button>
+                                    </div>
+                                    <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="pcForm.lookupError" x-text="pcForm.lookupError"></div>
+                                    <p class="form-hint" x-text="pcNamedCount + ' member(s) named' + (pcNamedCount < 3 && !pcForm.pk ? ' - at least 3 are needed' : '')"></p>
+
+                                    <div class="alert-msg alert-error" x-show="pcForm.error" x-text="pcForm.error"></div>
+                                    <div style="display:flex; gap:0.5rem; margin-top:0.75rem;">
+                                        <button class="btn-action primary" :disabled="pcForm.saving" @click="pcSubmitForm()"
+                                                x-text="pcForm.saving ? 'Saving…' : (pcForm.pk ? 'Save the change' : 'Make the application')"></button>
+                                        <button class="btn-action" :disabled="pcForm.saving" @click="pcHome()">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ONE APPLICATION -->
+                        <template x-if="pc.view === 'application' && pc.app">
+                            <div>
+                                <div class="data-card">
+                                    <div class="data-card-header">
+                                        <div>
+                                            <h2 class="data-card-title" x-text="pc.app.proposed_name"></h2>
+                                            <span class="mono" style="font-size:0.75rem; color:#6b7280;" x-text="pc.app.application_id + ' · round ' + pc.app.round_no"></span>
+                                        </div>
+                                        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                                            <span class="badge badge-sm" :class="pcAppBadge(pc.app.application_status)" x-text="pcAppStatus(pc.app.application_status)"></span>
+                                            <button class="btn-action" @click="pcHome()">Back</button>
+                                        </div>
+                                    </div>
+                                    <div class="data-card-body">
+                                        <div style="font-size:0.85rem; color:#374151;">
+                                            <span x-show="pc.app.application_kind === 'REACTIVATION'"><strong>Reactivation</strong> of an inactive Patha Chakra · </span>
+                                            <span x-text="(pc.app.district_name || '') + (pc.app.state_name ? ', ' + pc.app.state_name : '')"></span>
+                                            <span x-show="pc.app.applicant_name" x-text="' · applied by ' + pc.app.applicant_name"></span>
+                                            <span x-show="pc.app.started_by_admin && !pc.app.applicant_name"> · started by the NSS ERP Administrator</span>
+                                        </div>
+                                        <div class="alert-msg alert-error" style="margin-top:0.6rem;" x-show="pc.app.application_status === 'REJECTED' && pc.app.decision_remarks"
+                                             x-text="'The Parichalak rejected it: ' + pc.app.decision_remarks"></div>
+
+                                        <!-- what I can do now (the server says) -->
+                                        <div class="pc-actions">
+                                            <template x-if="pc.app.my_answer === 'INVITED'">
+                                                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                                                    <span>You are named as a member. Do you accept?</span>
+                                                    <button class="btn-action primary" :disabled="pc.acting" @click="pcAnswerApplication(pc.app.patha_chakra_application_pk, true)">Accept</button>
+                                                    <button class="btn-action" :disabled="pc.acting" @click="pcAnswerApplication(pc.app.patha_chakra_application_pk, false)">Decline</button>
+                                                </div>
+                                            </template>
+                                            <button class="btn-action primary" x-show="pc.app.can_send" :disabled="pc.acting" @click="pcSendApplication(pc.app.patha_chakra_application_pk)"
+                                                    x-text="pc.app.round_no > 1 ? 'Send again to the Parichalak' : 'Send to the Parichalak'"></button>
+                                            <button class="btn-action" x-show="pc.app.can_change" :disabled="pc.acting" @click="pcStartChange(pc.app)"
+                                                    x-text="pc.app.application_status === 'REJECTED' ? 'Change and send again' : 'Change'"></button>
+                                            <button class="btn-action danger" x-show="pc.app.can_withdraw" :disabled="pc.acting" @click="pcWithdrawApplication(pc.app.patha_chakra_application_pk)">Withdraw</button>
+                                            <p class="form-hint" x-show="pc.app.application_status === 'AWAITING_ACCEPTANCE' && !pc.app.can_send && pc.app.accepted_count < 3"
+                                               x-text="pc.app.accepted_count + ' of the members have accepted; it can be sent to the Parichalak once at least 3 have.'"></p>
+                                        </div>
+
+                                        <!-- the Parichalak decides -->
+                                        <template x-if="pc.app.can_decide">
+                                            <div class="pc-decide">
+                                                <label class="form-label">Your decision, Parichalak (a reason is needed to reject)</label>
+                                                <textarea class="form-input" rows="2" maxlength="2000" x-model="pc.remarks"></textarea>
+                                                <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+                                                    <button class="btn-action primary" :disabled="pc.acting" @click="pcDecide(pc.app.patha_chakra_application_pk, true)">Approve</button>
+                                                    <button class="btn-action danger" :disabled="pc.acting" @click="pcDecide(pc.app.patha_chakra_application_pk, false)">Reject</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <button class="btn-action" style="margin-top:0.6rem;" x-show="pc.app.application_status === 'APPROVED' && pc.app.organization_pk"
+                                                @click="pcOpenChakra(pc.app.organization_pk)">Open the Patha Chakra</button>
+                                    </div>
+                                </div>
+
+                                <div class="data-card" x-show="(pc.app.members || []).length">
+                                    <div class="data-card-header"><h2 class="data-card-title">Members named</h2></div>
+                                    <div class="data-card-body">
+                                        <template x-for="m in (pc.app.members || [])" :key="m.sangha_sevi_pk">
+                                            <div class="pc-named">
+                                                <span><strong x-text="m.name"></strong> <span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
+                                                <span class="pc-answer" :class="'pc-answer-' + m.answer.toLowerCase()" x-text="pcAnswer(m.answer)"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div class="data-card">
+                                    <div class="data-card-header"><h2 class="data-card-title">History</h2></div>
+                                    <div class="data-card-body">
+                                        <ol class="pc-timeline">
+                                            <template x-for="(s, i) in (pc.app.history || [])" :key="i">
+                                                <li>
+                                                    <div><strong x-text="pcStep(s.event_code)"></strong>
+                                                        <span x-show="s.member_name && s.member_name !== s.acted_by_name" x-text="' - ' + s.member_name"></span>
+                                                        <span class="pc-chip" x-show="s.round_no > 1" x-text="'round ' + s.round_no"></span></div>
+                                                    <div style="font-size:0.75rem; color:#6b7280;" x-text="pcWhen(s.event_at) + (s.acted_by_name ? ' · ' + s.acted_by_name : '')"></div>
+                                                    <div style="font-size:0.8rem;" x-show="s.remarks" x-text="s.remarks"></div>
+                                                </li>
+                                            </template>
+                                        </ol>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ONE PATHA CHAKRA -->
+                        <template x-if="pc.view === 'chakra' && pc.chakra">
+                            <div>
+                                <div class="data-card">
+                                    <div class="data-card-header">
+                                        <div>
+                                            <h2 class="data-card-title" x-text="pc.chakra.organization_name"></h2>
+                                            <span class="mono" style="font-size:0.75rem; color:#6b7280;" x-text="pc.chakra.organization_code"></span>
+                                        </div>
+                                        <div style="display:flex; gap:0.5rem; align-items:center;">
+                                            <span class="badge badge-sm" :class="pc.chakra.status_code === 'ACTIVE' ? 'badge-status-active' : 'badge-status-inactive'"
+                                                  x-text="pc.chakra.status_code === 'ACTIVE' ? 'Active' : 'Inactive'"></span>
+                                            <button class="btn-action" @click="pcHome()">Back</button>
+                                        </div>
+                                    </div>
+                                    <div class="data-card-body">
+                                        <div style="font-size:0.85rem;" x-text="pc.chakra.active_member_count + ' active member(s)'"></div>
+                                        <div class="alert-msg alert-warning" style="margin-top:0.6rem;" x-show="pc.chakra.status_code === 'INACTIVE'">
+                                            This Patha Chakra is inactive: it has fewer than three members. When it has three members with a valid Parichaya Patra again, its President or Secretary asks the Parichalak to reactivate it.
+                                        </div>
+                                        <div class="pc-actions" x-show="pc.chakra.can_add_members || pc.chakra.can_remove_members">
+                                            <label class="form-label" x-show="pc.chakra.can_remove_members">Reason (to remove a member) or a note (to ask for reactivation)</label>
+                                            <textarea class="form-input" rows="2" maxlength="2000" x-model="pc.remarks" x-show="pc.chakra.can_remove_members || pc.chakra.can_ask_reactivation"></textarea>
+                                            <div class="flex" style="gap:0.5rem; margin-top:0.5rem; flex-wrap:wrap;" x-show="pc.chakra.can_add_members">
+                                                <input type="text" class="form-input" style="max-width:14rem;" placeholder="Sangha Sevi ID, e.g. SS12" x-model="pc.addId"
+                                                       @keydown.enter.prevent="pcAddMember()" autocomplete="off">
+                                                <button class="btn-action primary" :disabled="pc.acting" @click="pcAddMember()">Invite member</button>
+                                                <button class="btn-action" x-show="pc.chakra.can_ask_reactivation" :disabled="pc.acting" @click="pcAskReactivation()">Ask the Parichalak to reactivate</button>
+                                            </div>
+                                            <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="pc.addError" x-text="pc.addError"></div>
+                                            <p class="form-hint" x-show="pc.chakra.open_reactivation_pk">A reactivation request is with the Parichalak.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="data-card">
+                                    <div class="data-card-header"><h2 class="data-card-title">Members</h2></div>
+                                    <div class="data-card-body">
+                                        <template x-for="m in pc.chakra.members" :key="m.patha_chakra_member_pk">
+                                            <div class="pc-named">
+                                                <span>
+                                                    <strong x-text="m.name"></strong> <span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span>
+                                                    <span class="badge badge-xs" :class="'badge-position-' + String(m.position_code || '').toLowerCase()" x-show="m.position_code" x-text="NSS.codeLabel(m.position_code)"></span>
+                                                </span>
+                                                <span style="display:flex; gap:0.4rem; align-items:center;">
+                                                    <span class="badge badge-xs" :class="pcMemberBadge(m.member_status)" x-text="pcMemberStatus(m.member_status)"></span>
+                                                    <span style="font-size:0.72rem; color:#6b7280;" x-show="m.end_reason" x-text="pcEndReason(m.end_reason)"></span>
+                                                    <button class="btn-action danger" x-show="pc.chakra.can_remove_members && m.member_status === 'ACTIVE' && m.sangha_sevi_pk !== (currentUser || {}).sangha_sevi_pk"
+                                                            :disabled="pc.acting" @click="pcRemoveMember(m.patha_chakra_member_pk)">Remove</button>
+                                                    <button class="btn-action" x-show="m.member_status === 'ACTIVE' && m.sangha_sevi_pk === (currentUser || {}).sangha_sevi_pk"
+                                                            :disabled="pc.acting" @click="pcLeave(m.patha_chakra_member_pk)">Leave</button>
+                                                </span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div class="data-card">
+                                    <div class="data-card-header"><h2 class="data-card-title">History</h2></div>
+                                    <div class="data-card-body">
+                                        <ol class="pc-timeline">
+                                            <template x-for="(s, i) in (pc.chakra.history || [])" :key="i">
+                                                <li>
+                                                    <div><strong x-text="pcStep(s.event_code)"></strong>
+                                                        <span x-show="s.member_name && s.member_name !== s.acted_by_name" x-text="' - ' + s.member_name"></span></div>
+                                                    <div style="font-size:0.75rem; color:#6b7280;" x-text="pcWhen(s.event_at) + (s.acted_by_name ? ' · ' + s.acted_by_name : '')"></div>
+                                                    <div style="font-size:0.8rem;" x-show="s.remarks" x-text="s.remarks"></div>
+                                                </li>
+                                            </template>
+                                        </ol>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
 
                     <!-- ── Events (Programmes & Events, Tier 8; SOL-MOD21-006) ──
                          Every published event of every Sakha, the member's own registrations, in-app notices, the events the

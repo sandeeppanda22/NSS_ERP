@@ -537,6 +537,34 @@ const NSS = {
     // "Will you attend?" (SOL-MOD21-006 §20.2; parity-tested against event_service.ANSWERS)
     EVENT_ANSWER_LABELS: { YES: "Yes", MAYBE: "Maybe", NO: "No" },
     eventAnswerLabel(answer) { return this.EVENT_ANSWER_LABELS[answer] || this.codeLabel(answer); },
+
+    // Patha Chakra (owner 2026-12-20, ORG-BR-110..120; patha-chakra.js). Badges reuse the existing badge-status-* classes (badges.css).
+    PC_APPLICATION_STATUS: {
+        AWAITING_ACCEPTANCE: { label: "Waiting for members to accept", badge: "badge-status-proposed" },
+        SENT: { label: "With the Parichalak", badge: "badge-status-lapsed" },
+        APPROVED: { label: "Approved", badge: "badge-status-active" },
+        REJECTED: { label: "Rejected - change and send again", badge: "badge-status-cancelled" },
+        WITHDRAWN: { label: "Withdrawn", badge: "badge-status-inactive" },
+    },
+    PC_MEMBER_STATUS: {
+        INVITED: { label: "Invited", badge: "badge-status-proposed" },
+        ACTIVE: { label: "Member", badge: "badge-status-active" },
+        DECLINED: { label: "Declined", badge: "badge-status-inactive" },
+        ENDED: { label: "Ended", badge: "badge-status-archived" },
+    },
+    PC_ANSWER_LABELS: { INVITED: "Not answered yet", ACCEPTED: "Accepted", DECLINED: "Declined", TAKEN_OFF: "Taken off" },
+    PC_END_REASON_LABELS: { LEFT: "Left", REMOVED: "Removed", PARICHAYA_PATRA_NOT_VALID: "Parichaya Patra no longer valid" },
+    PC_HISTORY_LABELS: {
+        APPLICATION_MADE: "Application made", MEMBER_NAMED: "Named", MEMBER_TAKEN_OFF: "Taken off the list", MEMBER_ACCEPTED: "Accepted",
+        MEMBER_DECLINED: "Declined", SENT: "Sent to the Parichalak", APPROVED: "Approved by the Parichalak",
+        REJECTED: "Rejected by the Parichalak", CHANGED: "Changed", SENT_AGAIN: "Sent again", WITHDRAWN: "Withdrawn",
+        MEMBER_INVITED: "Invited", MEMBER_JOINED: "Joined", INVITATION_DECLINED: "Declined the invitation", MEMBER_LEFT: "Left",
+        MEMBER_REMOVED: "Removed", DROPPED_PARICHAYA_PATRA_NOT_VALID: "Dropped out: Parichaya Patra no longer valid",
+        BECAME_INACTIVE: "Became inactive", REACTIVATION_ASKED: "Reactivation asked", REACTIVATED: "Reactivated by the Parichalak",
+        REACTIVATION_REJECTED: "Reactivation rejected",
+    },
+    pcLabel(map, code) { const v = (this[map] || {})[code]; return (v && v.label) || v || this.codeLabel(code); },
+    pcBadge(map, code) { const v = (this[map] || {})[code]; return (v && v.badge) || "badge-status-inactive"; },
     eventNoticeLabel(kind) { return this.EVENT_NOTICE_LABELS[kind] || this.codeLabel(kind); },
     // "10 Jan 2027" or "10 Jan 2027 – 12 Jan 2027" (a calendar date never goes through a time format).
     eventDateRange(start, end) {

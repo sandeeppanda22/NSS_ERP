@@ -263,10 +263,20 @@ class TestWhoIsExpected:
     @pytest.mark.parametrize("org_type,parent,kind", [
         ("KENDRA", None, "ALL"), ("MAHILA_SANGHA", "KENDRA", "WOMEN"), ("MAHILA_SANGHA", "SAKHA_SANGHA", "SUBTREE"),
         ("SAKHA_SANGHA", "ZILLA_SANGHA", "SUBTREE"), ("SAKHA_ASANA", "KENDRA", "SUBTREE"), ("ANCHALIKA_SANGHA", "KENDRA", "SUBTREE"),
-        ("ZILLA_SANGHA", "ANCHALIKA_SANGHA", "SUBTREE"), ("PATHA_CHAKRA", "KENDRA", "SUBTREE"),
+        ("ZILLA_SANGHA", "ANCHALIKA_SANGHA", "SUBTREE"), ("PATHA_CHAKRA", "KENDRA", "PATHA_CHAKRA"),
     ])
     def test_who_the_organizing_body_asks(self, org_type, parent, kind):
         assert ES.asked_kind(org_type, parent) == kind
+
+    def test_a_patha_chakra_asks_its_own_members(self):
+        """Owner 20-12-2026: no Sakha is ever under a Patha Chakra (ORG-BR-088 / 090), so the subtree rule asked nobody. Its members
+        are asked (ORG-BR-119): ACTIVE members holding a valid Parichaya Patra today (the one definition in patha_chakra_service)."""
+        from api.services import patha_chakra_service as pcs
+        sql = ES.asked_members_sql(ES.ASK_PATHA_CHAKRA)
+        assert sql == ES.patha_chakra_members_sql()
+        assert "nss.patha_chakra_member m" in sql and "m.organization_pk = %(org)s::uuid" in sql and "m.member_status = 'ACTIVE'" in sql
+        assert pcs.VALID_PATRA_SQL("m.sangha_sevi_pk") in sql
+        assert "ss.is_system_account = FALSE" in sql
 
     def test_the_subtree_question_reaches_home_and_darshak_affiliations_of_active_members(self):
         sql = ES.asked_members_sql(ES.ASK_SUBTREE)

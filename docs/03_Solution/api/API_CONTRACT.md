@@ -715,6 +715,37 @@ Automated tests: `tests/api/test_org_reparent.py` (60 collected; chain matrix ex
 
 ---
 
+# 12f2. Patha Chakra — application, Parichalak approval, membership
+
+**Router prefix:** `/api/v1/patha-chakra` (`api/routers/patha_chakra.py`; rules in `api/services/patha_chakra_service.py`; schemas `api/schemas/patha_chakra.py`) — 16 endpoints, written 2026-12-21. Rules: ORG-BR-110..120 (`docs/03_Solution/modules/organization/04_organization_business_rules.md` section 37, APPROVED by the owner 20-12-2026). Tables: `ddl/02_organization/11`-`15`.
+
+**Auth:** every endpoint is login-only (`get_current_user`, 401 otherwise). Authority inside is never a module permission: the member himself, the application's starter, the live **PARICHALAK** seat (substantive or acting, `seat_service`), the Patha Chakra's own Governing Body seats (President / Secretary), or the `NSS_ERP_ADMIN` super administrator where a rule names him. Who may not see an application or a Patha Chakra gets 404. **Every request first records the automatic steps** (`svc.catch_up`): an ACTIVE member whose Parichaya Patra is no longer valid is ENDED (ORG-BR-117), an ACTIVE Patha Chakra with fewer than three ACTIVE members becomes INACTIVE (ORG-BR-118) — so every route, reads included, uses the write connection.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/my` | The caller's ACTIVE membership + his Patha Chakra, open invitations, the applications he started or is named on, `is_parichalak`, `awaiting_my_decision`, `can_apply` / `apply_problem`, `can_start_as_admin` |
+| GET | `/member-lookup?sangha_sevi_id=` | Name a member by his exact Sangha Sevi ID (no browsing); `problem` says why he cannot be named (404 when none) |
+| POST | `/applications` | Start a FOUNDING application: `proposed_name`, `country_pk` / `state_pk` / `district_pk` (the area, ORG-BR-099), `member_sangha_sevi_pks` (the others), `include_myself` (an administrator only). At least 3 named (counting the applicant); every one active with a valid Parichaya Patra and in no Patha Chakra (422 naming each, ORG-BR-111). A member applies for himself (ACCEPTED at once); the NSS ERP Administrator may name himself or only others (ORG-BR-112). `PCA<n>` |
+| GET | `/applications` | The applications the caller may see (`?status=`): its starter, the members named, the Parichalak (once sent), the NSS ERP Administrator |
+| GET | `/applications/{pk}` | One, with `members` (each answer) and `history` (the sequential view) and `can_change` / `can_send` / `can_withdraw` / `can_decide` / `my_answer` |
+| PATCH | `/applications/{pk}` | The starter changes name / area, `add_member_sangha_sevi_pks`, `take_off_member_sangha_sevi_pks` — before it is sent, or after a REJECTION (then round + 1, back to AWAITING_ACCEPTANCE; acceptances kept; newly named members accept) |
+| POST | `/applications/{pk}/answer` | `{accept}` — a named member with an open invitation |
+| POST | `/applications/{pk}/send` | The starter, once at least 3 have accepted (each checked again); `SENT` (round 1) / `SENT_AGAIN` in the history |
+| POST | `/applications/{pk}/withdraw` | The starter, before a decision |
+| POST | `/applications/{pk}/decide` | `{approve, remarks}` — **only the Parichalak** (403 for everyone else, the NSS ERP Administrator included); a rejection needs `remarks`. Approving a FOUNDING one re-checks the accepted members and creates the Patha Chakra (code `PC<n>`, parent the Kendra, its area, ACTIVE) with its EMPTY Governing Body (ORG-BR-114) and the accepted as ACTIVE members; approving a REACTIVATION needs 3 valid members and makes it ACTIVE again |
+| GET | `/{org_pk}` | The Patha Chakra: status, members (with each one's seat today), `active_member_count`, `my_positions`, `can_add_members` / `can_remove_members` / `can_ask_reactivation`, `history`. Visible to its members, its seat holders, the Parichalak, the NSS ERP Administrator |
+| POST | `/{org_pk}/members` | `{sangha_sevi_pk}` — its seated President / Secretary, or the NSS ERP Administrator (ORG-BR-115 / 120), invites; the member accepts |
+| POST | `/{org_pk}/reactivation` | Same people; only while INACTIVE and with 3 valid members again; files a REACTIVATION application straight to the Parichalak (ORG-BR-118) |
+| POST | `/members/{pk}/answer` | `{accept}` — the invited member |
+| POST | `/members/{pk}/leave` | The member himself (ORG-BR-116); under three -> INACTIVE at once |
+| POST | `/members/{pk}/remove` | `{remarks}` (required) — its seated President only, never himself |
+
+**Elsewhere:** `POST /admin/organizations` refuses `PATHA_CHAKRA` (422 "A Patha Chakra is started with 'Apply for a Patha Chakra' ..."); a Patha Chakra event asks its ACTIVE members with a valid Parichaya Patra (`event_service.patha_chakra_members_sql`); its office bearers, by seat, may give the Patha Chakra Administrator role to its own members (`role_assignment.py`, server rule — no `ADMIN_ROLE_MANAGE` grant or screen yet).
+
+Automated tests: `tests/api/test_patha_chakra_service.py` (DB-free), `tests/security/test_patha_chakra_security.py` (DB-free: the route list + 401 on every route), `tests/api/test_patha_chakra.py` and `tests/db/test_patha_chakra_schema.py` (need a database) — written, not run against the project DB.
+
+---
+
 # 12g. Module #22 — Assets & Property
 
 **Router prefix:** `/api/v1/assets-property` (`api/routers/assets_property.py`, schemas in `api/schemas/assets_property.py`) — 26 endpoints. Backend implemented 2026-11-02 (uncommitted; not yet run against the project DB); admin UI (`admin.html` Properties / Assets tabs, `assets-property.js`) added 2026-11-02, never opened in a browser. Design: `docs/03_Solution/modules/assets_property/` (SOL-AP-001..005); implementation decisions: GDR-010 (`Proposed`).

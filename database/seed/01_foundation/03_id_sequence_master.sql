@@ -115,6 +115,14 @@ VALUES
     'MS',
     0,
     5
+),
+(
+    -- Owner 20-12-2026 (ORG-BR-112): a Patha Chakra application's number, PCA1, PCA2 ... (unpadded, next_id()).
+    'PATHA_CHAKRA_APPLICATION',
+    'Patha Chakra Application ID',
+    'PCA',
+    0,
+    0
 )
 ON CONFLICT (sequence_code) DO UPDATE SET
     sequence_name  = EXCLUDED.sequence_name,

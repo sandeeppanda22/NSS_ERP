@@ -638,6 +638,31 @@ check_fk_integrity "organization_reparent_step -> body_master" \
 echo ""
 
 # =====================================================
+# Patha Chakra application / membership (4 tables — existence only, no seed;
+# owner 2026-12-20, ORG-BR-110..120)
+# =====================================================
+echo -e "${CYAN}Patha Chakra application / membership${NC}"
+echo "  Tables (existence only — no seed data):"
+check_table_exists "patha_chakra_application"
+check_table_exists "patha_chakra_application_member"
+check_table_exists "patha_chakra_member"
+check_table_exists "patha_chakra_history"
+echo "  Key columns:"
+check_column_exists "patha_chakra_application" "application_status"
+check_column_exists "patha_chakra_application" "round_no"
+check_column_exists "patha_chakra_application_member" "answer"
+check_column_exists "patha_chakra_member" "member_status"
+check_column_exists "patha_chakra_history" "event_code"
+echo "  FK integrity (no orphans — vacuously true until used):"
+check_fk_integrity "patha_chakra_member -> organization" \
+    "SELECT COUNT(*) FROM nss.patha_chakra_member m LEFT JOIN nss.organization o ON m.organization_pk = o.organization_pk WHERE o.organization_pk IS NULL;"
+check_fk_integrity "patha_chakra_application_member -> patha_chakra_application" \
+    "SELECT COUNT(*) FROM nss.patha_chakra_application_member m LEFT JOIN nss.patha_chakra_application a ON m.patha_chakra_application_pk = a.patha_chakra_application_pk WHERE a.patha_chakra_application_pk IS NULL;"
+check_fk_integrity "patha_chakra guards installed (15_patha_chakra_guards.sql ran)" \
+    "SELECT 3 - COUNT(*) FROM pg_trigger WHERE tgname IN ('trg_patha_chakra_member_guard', 'trg_patha_chakra_application_guard', 'trg_patha_chakra_history_append_only') AND NOT tgisinternal;"
+echo ""
+
+# =====================================================
 # Module 10: Assets & Property (7 tables, Module #22, Tier 6 — existence only,
 # reference data delivered by the idempotent patches)
 # =====================================================

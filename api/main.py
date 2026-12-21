@@ -78,6 +78,7 @@ from api.routers import membership_status
 from api.routers import correspondence
 from api.routers import attendance
 from api.routers import org_reparent
+from api.routers import patha_chakra
 from api.routers import assets_property
 from api.routers import finance, finance_approval, finance_approval_rules, finance_audit, finance_authority, finance_budget, finance_closing, finance_receipt_pdf, finance_setup, finance_sinking, finance_upi
 from api.routers import live
@@ -342,6 +343,7 @@ app.include_router(membership_status.router)
 app.include_router(correspondence.router)
 app.include_router(attendance.router)
 app.include_router(org_reparent.router)
+app.include_router(patha_chakra.router)
 app.include_router(assets_property.router)
 app.include_router(finance.router)
 app.include_router(finance_setup.router)

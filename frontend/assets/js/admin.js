@@ -103,6 +103,7 @@ const ASSIGNING_ADMIN_ROLES = {
     NSS_ERP_ZILLA_ADMIN: { roles: ["NSS_ERP_ZILLA_ADMIN"], receiver: "UNDER" },
     NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN: { roles: ["NSS_ERP_KENDRA_MAHILA_SANGHA_ADMIN"], receiver: "WOMEN" },
     NSS_ERP_ADVISORY_BOARD_ADMIN: { roles: ["NSS_ERP_ADVISORY_BOARD_ADMIN"], receiver: "ANY" },
+    NSS_ERP_PATHA_CHAKRA_ADMIN: { roles: ["NSS_ERP_PATHA_CHAKRA_ADMIN"], receiver: "PC_MEMBER" },
 };
 
 // The title in the top banner for every admin-console tab (one list: it used to be written out twice in admin.html, and eighteen tabs were in neither).
@@ -1000,7 +1001,7 @@ function adminApp() {
                 .map(s => ({ ...ASSIGNING_ADMIN_ROLES[s.role_code], organization_pk: s.organization_pk || null }));
         },
         // Whether this member may receive what a grant gives. The account detail carries the home Sakha (organization_pk); its parent
-        // comes from the loaded organizations. WOMEN / ANY are not offered on this page (those admins do not reach member accounts here).
+        // comes from the loaded organizations. WOMEN / ANY / PC_MEMBER are not offered on this page (those admins do not reach member accounts here).
         _roleReceiverOk(grant, user) {
             if (!user || !user.organization_pk) return false;
             if (grant.receiver === "HOME") return user.organization_pk === grant.organization_pk;
@@ -3669,7 +3670,8 @@ function adminApp() {
         // Sakha; SAKHA_ASANA is not a distinct type (it is a SAKHA_SANGHA
         // with has_own_premises = FALSE, ORG-BR-098).
         get creatableOrgTypes() {
-            const standard = ["ANCHALIKA_SANGHA", "ZILLA_SANGHA", "PATHA_CHAKRA", "SAKHA_SANGHA"];
+            // PATHA_CHAKRA is not here (owner 2026-12-20, ORG-BR-112 / 113): it is applied for and approved by the Parichalak.
+            const standard = ["ANCHALIKA_SANGHA", "ZILLA_SANGHA", "SAKHA_SANGHA"];
             const allowed = this.isNssAdmin ? [...standard] : [];
             // Kumari/Sevak Sangha follow a Sakha-gated creation path
             // (ORG-BR-096, ORG-BR-101/102): offered only to NSS admins or
