@@ -1278,6 +1278,37 @@ def list_festival_calendar_dates(
         return rows_to_models(cur, FestivalCalendarDateResponse)
 
 
+@router.get("/festival-calendar/upcoming", response_model=list[FestivalCalendarDateResponse])
+def list_upcoming_festival_dates(
+    limit: int = Query(3, ge=1, le=10, description="How many upcoming festival dates to return"),
+    conn=Depends(get_connection),
+    user: UserContext = Depends(get_current_user),
+) -> list[FestivalCalendarDateResponse]:
+    """
+    The next festival dates from today, nearest first (owner request 2026-12-21: the member Home page).
+
+    Login only, like the other member-facing reads: a festival date is public to every member, and this
+    returns exactly the same row shape as the admin list, only the future ones and no filters. The admin
+    list above (FOUNDATION_VIEW) stays the way to see every year, confirmed or not.
+    """
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT fcd.festival_calendar_date_pk, fcd.festival_master_pk,
+                   fm.festival_code, fm.festival_name,
+                   fcd.calendar_year, fcd.observed_date, fcd.is_confirmed,
+                   fcd.source_reference, fcd.remarks, fcd.is_active
+            FROM   nss.festival_calendar_date fcd
+            JOIN   nss.festival_master fm
+                   ON fm.festival_master_pk = fcd.festival_master_pk
+            WHERE  fcd.is_active = TRUE
+              AND  fm.is_active = TRUE
+              AND  fcd.observed_date >= CURRENT_DATE
+            ORDER BY fcd.observed_date, fm.festival_name
+            LIMIT  %s
+        """, (limit,))
+        return rows_to_models(cur, FestivalCalendarDateResponse)
+
+
 @router.post(
     "/festivals",
     response_model=FestivalMasterResponse,

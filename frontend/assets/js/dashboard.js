@@ -154,6 +154,8 @@ const DASHBOARD_LEVELS = [
 
 /* ── Tab labels for top bar ────────────────────────────────── */
 const TAB_LABELS = {
+    home: "Home",
+    noticePost: "Post a notice",
     personal: "Personal Information",
     membership: "Membership Details",
     family: "Family",
@@ -345,7 +347,7 @@ const LIVE_TABLE_TABS = {
     correspondence: ["orgDashboard"],
     organization: ["orgDashboard", "membership", "documents", "adminStats"],
     membership_sakha_affiliation: ["orgDashboard", "membership", "documents", "adminStats"],
-    parichaya_patra: ["orgDashboard", "membership", "documents"],
+    parichaya_patra: ["orgDashboard", "membership", "documents", "home"],
     family_group: ["orgDashboard", "family", "adminStats"],
     darshak_attendance_registration: ["orgDashboard"],
     // ── Batch 2: member dashboard personal / membership / family / governance tabs ──
@@ -365,9 +367,9 @@ const LIVE_TABLE_TABS = {
     family_link: ["family"],
     family_transition_history: ["family"],
     // Finance (Tier 12): the member's own Pranami contributions and their receipts
-    financial_transaction: ["pranami", "finApprovals"],
-    upi_payment_request: ["pranami"],
-    financial_receipt: ["pranami"],
+    financial_transaction: ["pranami", "finApprovals", "home"],
+    upi_payment_request: ["pranami", "home"],
+    financial_receipt: ["pranami", "home"],
     // what a member may pay is decided by the heads (portal opened / closed, amount), the receiving account and the Sangha's scope, and a
     // multi-item payment is its request lines: a change by an admin shows on the member's Pranami tab by itself
     finance_head: ["pranami"],
@@ -381,15 +383,15 @@ const LIVE_TABLE_TABS = {
     finance_transaction_bill: ["finApprovals"],
     // Programmes & Events (Tier 8): published events, my registrations, notices (read from the history) and decisions assigned to me.
     // (event_attendance / event_attendance_marker are not on the feed: the register polls on its own, like the weekly one.)
-    event: ["events", "eventsBadge"],
-    event_history: ["events", "eventsBadge"],
-    event_registration: ["events", "eventsBadge"],
+    event: ["events", "eventsBadge", "home"],
+    event_history: ["events", "eventsBadge", "home"],
+    event_registration: ["events", "eventsBadge", "home"],
     event_day: ["events"],
     event_session: ["events"],
     event_location: ["events"],
     event_participant_type: ["events"],
     // my answer to "Will you attend?" (SOL-MOD21-006 §20.2): not an attendance mark, so on the feed
-    event_attendance_response: ["events", "eventsBadge"],
+    event_attendance_response: ["events", "eventsBadge", "home"],
     // Governance meetings (SOL-GOV-006): the Governance / Advisory Board tabs' meetings block and the notice badge. (Meeting attendance
     // and notices-seen are not on the feed: the register polls on its own.)
     governance_meeting: ["governance", "advisoryBoard", "meetingsBadge"],
@@ -399,8 +401,13 @@ const LIVE_TABLE_TABS = {
     // Patha Chakra (owner 20-12-2026): applications, the members' answers, memberships and the history; the badge counts invitations
     patha_chakra_application: ["pathaChakra", "pathaChakraBadge"],
     patha_chakra_application_member: ["pathaChakra", "pathaChakraBadge"],
-    patha_chakra_member: ["pathaChakra", "pathaChakraBadge"],
+    patha_chakra_member: ["pathaChakra", "pathaChakraBadge", "home"],
     patha_chakra_history: ["pathaChakra"],
+    // Notice board (owner request 2026-12-21): the Home page's notice card and the notices badge
+    notice: ["home", "noticesBadge", "noticePost"],
+    notice_target: ["home", "noticesBadge", "noticePost"],
+    notice_link: ["home", "noticePost"],
+    notice_attachment: ["home", "noticePost"],
 };
 // LIVE_TABLE_TABS:end
 
@@ -438,6 +445,11 @@ const LIVE_REFRESH_CONFIG = {
             busy: (h) => { const t = NSSLiveRefresh.target("orgDashboard"); return !!(t && t.liveBusy()); },
         },
 
+        // Home (owner 2026-12-21): the summary page re-reads quietly when anything it summarises changes; nothing to protect from a reload.
+        home: { reload: (h) => h.homeEnter({ silent: true }), busy: () => false },
+        // Notice board: the bell count refreshes even when Home is not open; the posting tab is held back while its form is open.
+        noticesBadge: { background: true, reload: (h) => h.ntcLoadCount() },
+        noticePost: { reload: (h) => h.ntcMgrLoad({ silent: true }), busy: (h) => h.ntcMgrBusy() },
         // Finance: the member's own Pranami (read-only, nothing to protect from a reload).
         pranami: { reload: (h) => h._loadPranami({ silent: true }), busy: () => false },
         // Finance approvals: not reloaded while a decision is being sent.
@@ -501,14 +513,14 @@ function dashboardApp() {
     // ONE live attendance register (event-register.js) both of them open; each mixin brings its own host hook
     // (`_evtRegisterShown` / `_gmRegisterShown`).
     // NSSPathaChakra.install() adds the Patha Chakra tab (patha-chakra.js, ORG-BR-110..120).
-    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSPathaChakra.install(NSSEventsMember.install({
+    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSMemberHome.install(NSSPathaChakra.install(NSSEventsMember.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
         // ── State ─────────────────────────────────────────
         loading: true,
         error: "",
-        tab: sessionStorage.getItem('nss_dashboard_tab') || "personal",
+        tab: sessionStorage.getItem('nss_dashboard_tab') || "home",
 
         // Core data
         user: {},       // from /me
@@ -1653,6 +1665,10 @@ function dashboardApp() {
                 if (this.tab === "advisoryBoard" && !this.canViewAdvisoryBoardDashboard && !this.gmOnAdvisoryBoard) {
                     this.switchTab("personal");
                 }
+                // The posting tab is restored from sessionStorage too: a member without NOTICE_MANAGE lands on Home instead of a blank page.
+                if (this.tab === "noticePost" && !this.canManageNotices) {
+                    this.switchTab("home");
+                }
 
                 // Own org dashboard link (sidebar) — non-blocking, same
                 // scope-vs-NSS-WIDE resolution as admin.js's myOrgDashboardPk.
@@ -1694,6 +1710,8 @@ function dashboardApp() {
                 this._loadEventNoticeCount();
                 // The Patha Chakra tab's badge: invitations waiting for my answer (and, for the Parichalak, applications to decide).
                 this.pcLoadBadge();
+                // The Home bell: notices addressed to me that I have not opened (login-only; 0 for anyone they do not reach).
+                this.ntcLoadCount();
 
                 // Live refresh: one /live/changes poll for this page (live-refresh.js).
                 this.liveStart();
@@ -1749,6 +1767,14 @@ function dashboardApp() {
             // Same direct-load coverage for the Attendance Register tab.
             if (this.tab === "attendanceRegister") {
                 this._initAttendanceRegister();
+            }
+
+            // Same direct-load coverage for the Home tab (the landing page).
+            if (this.tab === "home") {
+                this.homeEnter();
+            }
+            if (this.tab === "noticePost") {
+                this.ntcMgrEnter();
             }
 
             // personal is the default tab, so a direct/refreshed load lands
@@ -5866,7 +5892,11 @@ function dashboardApp() {
         _refreshTab(tab) {
             if (typeof tab !== "string") return;
             try {
-                if (tab === "membership" || tab === "documents") {
+                if (tab === "home") {
+                    this.homeEnter();
+                } else if (tab === "noticePost") {
+                    this.ntcMgrEnter();
+                } else if (tab === "membership" || tab === "documents") {
                     // Both render parichaya/anumati/affiliation/journey data,
                     // all of which _fetchMembershipDetail() populates.
                     if (this.member?.sangha_sevi_pk) this._fetchMembershipDetail();
@@ -6608,5 +6638,5 @@ function dashboardApp() {
 
             return data[field] ?? "—";
         },
-    })), { host: "dashboard" }))), LIVE_REFRESH_CONFIG);
+    }))), { host: "dashboard" })))), LIVE_REFRESH_CONFIG);
 }

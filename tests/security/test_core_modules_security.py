@@ -140,6 +140,8 @@ AUTH_ONLY = [
     ("GET", f"{O}/organizations/selectable", None),
     ("GET", f"{P}/search-selectable?q=abc", None),
     ("GET", f"{M}/directory", None),
+    # the next festival dates for the member Home (owner request 2026-12-21): any member may read them
+    ("GET", f"{F}/festival-calendar/upcoming", None),
     ("POST", f"{F}/districts/propose", _PROPOSE_DISTRICT),
     ("POST", f"{F}/postal-codes/propose", _PROPOSE_PIN),
     ("POST", f"{F}/post-offices/propose", _PROPOSE_PO),
@@ -172,7 +174,7 @@ def _ids(cases):
 
 def test_matrix_covers_every_endpoint():
     """Guard: the three tables together must list every route of the five
-    routers (33 + 12 + 9 + 9 + 16 = 79), so a new endpoint cannot ship
+    routers (33 + 12 + 9 + 9 + 16 = 79; 80 and, with the member Home's festival read, 81), so a new endpoint cannot ship
     without a gate assertion."""
     from api.main import app
 
@@ -188,7 +190,7 @@ def test_matrix_covers_every_endpoint():
         for m in r.methods
         if m != "HEAD"
     }
-    assert len(registered) == 80, f"router endpoint count changed: {len(registered)}"
+    assert len(registered) == 81, f"router endpoint count changed: {len(registered)}"
 
     def templ(path):
         return path.split("?")[0]

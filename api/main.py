@@ -84,6 +84,7 @@ from api.routers import finance, finance_approval, finance_approval_rules, finan
 from api.routers import live
 from api.routers import guide
 from api.routers import events
+from api.routers import notices
 
 _FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -359,6 +360,7 @@ app.include_router(finance_sinking.router)
 app.include_router(live.router)
 app.include_router(guide.router)
 app.include_router(events.router)
+app.include_router(notices.router)
 
 # ── Frontend ─────────────────────────────────────────────────────────────
 # Serve static assets at /assets/*, index.html at /

@@ -741,6 +741,25 @@ Check-NoDuplicates "guide_faq" "faq_code, language_code"
 Check-NoDuplicates "guide_topic" "topic_code, language_code"
 Write-Host ""
 
+# Notice board (Phase 11k, ddl/17_notices) - owner request 2026-12-21 (existence + key columns; no seed rows)
+Write-Host "--- Notice board (Phase 11k) ---" -ForegroundColor Cyan
+Write-Host "  Tables and columns:"
+Check-TableExists "notice"
+Check-TableExists "notice_target"
+Check-TableExists "notice_link"
+Check-TableExists "notice_attachment"
+Check-TableExists "notice_seen"
+Check-ColumnExists "notice" "is_pinned"
+Check-ColumnExists "notice" "notice_status"
+Check-ColumnExists "notice_target" "include_sub_organizations"
+Check-ColumnExists "notice_attachment" "file_data"
+Write-Host "  Integrity:"
+Check-FkIntegrity "notice_target -> notice" "SELECT COUNT(*) FROM nss.notice_target t LEFT JOIN nss.notice n ON t.notice_pk = n.notice_pk WHERE n.notice_pk IS NULL;"
+Check-FkIntegrity "every PUBLISHED notice has an active target" "SELECT COUNT(*) FROM nss.notice n WHERE n.notice_status = 'PUBLISHED' AND n.is_active AND NOT EXISTS (SELECT 1 FROM nss.notice_target t WHERE t.notice_pk = n.notice_pk AND t.is_active);"
+Check-FkIntegrity "notice guards installed (06_notice_guards.sql ran)" "SELECT 4 - COUNT(*) FROM pg_trigger WHERE tgname IN ('trg_notice_status_guard', 'trg_notice_content_guard') AND NOT tgisinternal AND tgrelid::regclass::text LIKE '%notice%';"
+Check-FkIntegrity "NOTICE sequence and NOTICE_MANAGE permission present (patches ran)" "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.id_sequence_master WHERE sequence_code = 'NOTICE') AND EXISTS (SELECT 1 FROM nss.permission_master WHERE permission_code = 'NOTICE_MANAGE') THEN 0 ELSE 1 END;"
+Write-Host ""
+
 # Programmes & Events (Phase 11h2, ddl/16_programmes_events + Attendance's event_attendance) - SOL-MOD21-006
 Write-Host "--- Programmes & Events (Phase 11h2) ---" -ForegroundColor Cyan
 Write-Host "  Tables and columns:"

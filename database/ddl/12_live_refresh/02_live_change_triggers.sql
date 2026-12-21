@@ -101,6 +101,8 @@ DECLARE
         'organization_reparent_request', 'organization_reparent_step',
         -- Patha Chakra application / membership (owner 20-12-2026, ORG-BR-110..120; the dashboard's Patha Chakra tab)
         'patha_chakra_application', 'patha_chakra_application_member', 'patha_chakra_member', 'patha_chakra_history',
+        -- Notice board (owner request 2026-12-21): the notices, their audience, links and files (notice_seen is not watched)
+        'notice', 'notice_target', 'notice_link', 'notice_attachment',
         -- Batch 2 - Users tab + user detail (roles, admin scope). user_account: login churn ignored.
         'user_account!failed_login_attempts,locked_until,last_failed_login_at,last_login_at,updated_at',
         'user_role', 'admin_scope', 'role_master',

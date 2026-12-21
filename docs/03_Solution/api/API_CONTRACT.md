@@ -746,6 +746,38 @@ Automated tests: `tests/api/test_patha_chakra_service.py` (DB-free), `tests/secu
 
 ---
 
+# 12f3. Notice board (owner request 2026-12-21)
+
+**Router prefix:** `/api/v1/notices` (`api/routers/notices.py`; rules in `api/services/notice_service.py`; schemas `api/schemas/notices.py`) — 16 endpoints, written 2026-12-21 (uncommitted; nothing run). Tables `ddl/17_notices/` (Phase 11k). Owner answers 2026-12-21: Kendra, Anchalika and Zilla admins post (Anchalika / Zilla for the Sakhas beneath them) and so do Sakha office bearers for their own Sakha; the poster CHOOSES the audience, inside their own reach; a notice can be pinned and never expires (it is archived); text, links and small files; a new notice raises the bell count.
+
+**Auth:** reading is login-only (`get_current_user`); a member sees a notice when one of their organizations (home Sakha + every OPEN Sakha affiliation) is a target, or lies beneath a target that includes its sub-organizations — a notice that does not reach them is a 404, the same as one that does not exist. Posting needs `NOTICE_MANAGE` (NSS_ERP_ADMIN, KENDRA, ANCHALIKA, ZILLA and SAKHA admins; a Sakha's President / Secretary hold the Sakha admin role by seat, section 63) **and** admin scope: the notice's own organization (of type KENDRA / ANCHALIKA_SANGHA / ZILLA_SANGHA / SAKHA_SANGHA / SAKHA_ASANA) and every target must be inside the poster's scope (`actor_scope_org_pks`).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | My notices, pinned first then newest; `?limit&offset`; each with `unseen`, `links`, `attachments` (details only, never bytes); returns `{items, total, unseen_count}` |
+| GET | `/unseen-count` | The bell count: notices that reach me and I have not opened |
+| POST | `/seen` | Mark every notice that reaches me as seen |
+| GET | `/{pk}` | One notice (a member it reaches, or a poster whose scope holds its organization; a poster also gets `targets`) |
+| POST | `/{pk}/seen` | I opened it |
+| GET | `/{pk}/attachments/{apk}` | Download a file (`Content-Disposition: attachment`, `nosniff`, `no-store`) |
+| GET | `/manage` | Notices of my scope, every status, with `targets`; `?status=PUBLISHED|ARCHIVED&q=` |
+| GET | `/manage/reference` | `posting_organizations` (my scope's own Kendra / Anchalika / Zilla / Sakha organizations; the Kendra for the global authority) + `limits` |
+| GET | `/manage/organizations` | Audience picker: organizations inside my scope that hold members (`?search=&limit=`) |
+| POST | `/` | `{organization_pk, title, body, targets[{organization_pk, include_sub_organizations}], links[{label, url}], is_pinned}`; `NTC<n>`; at least one target; links https only, at most 5 |
+| PATCH | `/{pk}` | Edit a PUBLISHED notice: `title`, `body`; `targets` / `links` that are sent REPLACE the old lists (old rows soft-deleted) |
+| POST | `/{pk}/pin`, `/{pk}/unpin` | Pin / unpin (PUBLISHED only) |
+| POST | `/{pk}/archive` | `{reason?}`; final; hidden from members, kept for the record; clears the pin |
+| POST | `/{pk}/attachments` | `{file_name, content_type, data_base64}`; PDF / PNG / JPEG, 1 byte - 2 MB, bytes must match the type, at most 5 per notice; kept in PostgreSQL (`notice_attachment.file_data`, redacted from the audit log) |
+| DELETE | `/{pk}/attachments/{apk}` | Take a file off a PUBLISHED notice (soft) |
+
+**Errors:** 401 no JWT; 403 no `NOTICE_MANAGE` / out of scope; 404 unknown or not reaching me; 422 validation (no target, non-https link, bad / oversized / mismatched file, archived notice).
+
+**Elsewhere:** `GET /foundation/festival-calendar/upcoming?limit=` (login only, `foundation.py`) feeds the member Home's Festivals card. Screens: the member dashboard Home card "Notice board" and the tab "Post a notice" (`notices.js`, `member-home.js`). Live feed: `notice`, `notice_target`, `notice_link`, `notice_attachment` (not `notice_seen`).
+
+Automated tests: `tests/api/test_notice_service.py` (DB-free), `tests/security/test_notices_security.py` (DB-free: the route list + 401 on every route), `tests/ui/test_ui_notices.py` and `tests/ui/test_ui_member_home.py` (DB-free + node), `tests/api/test_notices.py` and `tests/db/test_notice_schema.py` (need a database) — written, not run.
+
+---
+
 # 12g. Module #22 — Assets & Property
 
 **Router prefix:** `/api/v1/assets-property` (`api/routers/assets_property.py`, schemas in `api/schemas/assets_property.py`) — 26 endpoints. Backend implemented 2026-11-02 (uncommitted; not yet run against the project DB); admin UI (`admin.html` Properties / Assets tabs, `assets-property.js`) added 2026-11-02, never opened in a browser. Design: `docs/03_Solution/modules/assets_property/` (SOL-AP-001..005); implementation decisions: GDR-010 (`Proposed`).

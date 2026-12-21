@@ -1000,6 +1000,31 @@ check_no_duplicates "guide_topic" "topic_code, language_code"
 echo ""
 
 # =====================================================
+# Notice board (Phase 11k, ddl/17_notices) — owner request 2026-12-21 (existence + key columns; no seed rows)
+# =====================================================
+echo -e "${CYAN}--- Notice board (Phase 11k) ---${NC}"
+echo "  Tables and columns:"
+check_table_exists "notice"
+check_table_exists "notice_target"
+check_table_exists "notice_link"
+check_table_exists "notice_attachment"
+check_table_exists "notice_seen"
+check_column_exists "notice" "is_pinned"
+check_column_exists "notice" "notice_status"
+check_column_exists "notice_target" "include_sub_organizations"
+check_column_exists "notice_attachment" "file_data"
+echo "  Integrity:"
+check_fk_integrity "notice_target -> notice" \
+    "SELECT COUNT(*) FROM nss.notice_target t LEFT JOIN nss.notice n ON t.notice_pk = n.notice_pk WHERE n.notice_pk IS NULL;"
+check_fk_integrity "every PUBLISHED notice has an active target" \
+    "SELECT COUNT(*) FROM nss.notice n WHERE n.notice_status = 'PUBLISHED' AND n.is_active AND NOT EXISTS (SELECT 1 FROM nss.notice_target t WHERE t.notice_pk = n.notice_pk AND t.is_active);"
+check_fk_integrity "notice guards installed (06_notice_guards.sql ran)" \
+    "SELECT 4 - COUNT(*) FROM pg_trigger WHERE tgname IN ('trg_notice_status_guard', 'trg_notice_content_guard') AND NOT tgisinternal AND tgrelid::regclass::text LIKE '%notice%';"
+check_fk_integrity "NOTICE sequence and NOTICE_MANAGE permission present (patches ran)" \
+    "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.id_sequence_master WHERE sequence_code = 'NOTICE') AND EXISTS (SELECT 1 FROM nss.permission_master WHERE permission_code = 'NOTICE_MANAGE') THEN 0 ELSE 1 END;"
+echo ""
+
+# =====================================================
 # Programmes & Events (Phase 11h2, ddl/16_programmes_events + Attendance's event_attendance) — SOL-MOD21-006
 # =====================================================
 echo -e "${CYAN}--- Programmes & Events (Phase 11h2) ---${NC}"

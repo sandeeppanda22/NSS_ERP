@@ -28,10 +28,153 @@
     <script src="/assets/js/event-register.js"></script>
     <script src="/assets/js/events-member.js"></script>
     <script src="/assets/js/patha-chakra.js"></script>
+    <script src="/assets/js/member-home.js"></script>
+    <script src="/assets/js/notices.js"></script>
     <script src="/assets/js/governance-meetings.js"></script>
     <script src="/assets/js/live-refresh.js"></script>
     <script src="/assets/js/org-dashboard.js"></script>
     <style>
+        /* Home tab (owner 2026-12-21, member-home.js): hero banner with headline figures, then a responsive grid of coloured summary
+           cards (1 / 2 / 3 columns by screen width). Colours stay inside the dashboard's navy / teal family plus one accent per card. */
+        .home-hero { position: relative; overflow: hidden; border-radius: 14px; padding: 1.4rem 1.5rem 1.25rem; margin-bottom: 1.1rem; color: #fff;
+            background: linear-gradient(120deg, #1B2A4A 0%, #14506b 55%, #0D7377 100%); box-shadow: 0 6px 18px rgba(27, 42, 74, 0.22); }
+        .home-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255, 255, 255, 0.07); }
+        .home-hero::before { content: ""; position: absolute; right: 90px; bottom: -90px; width: 200px; height: 200px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); }
+        .home-hero-top { display: flex; align-items: center; gap: 0.9rem; position: relative; z-index: 1; flex-wrap: wrap; }
+        .home-avatar { width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); border: 2px solid rgba(255, 255, 255, 0.55);
+            display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; flex: none; }
+        .home-hero-name { margin: 0; font-size: 1.3rem; font-weight: 700; color: #fff; }
+        .home-hero-sub { font-size: 0.8rem; color: rgba(255, 255, 255, 0.82); margin-top: 0.15rem; }
+        .home-hero-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; align-items: center; }
+        .home-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; margin-top: 1.1rem; position: relative; z-index: 1; }
+        @media (min-width: 800px) { .home-kpis { grid-template-columns: repeat(4, 1fr); } }
+        .home-kpi { background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; padding: 0.7rem 0.85rem; cursor: pointer; transition: background 0.15s, transform 0.15s; }
+        .home-kpi:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
+        .home-kpi-value { font-size: 1.45rem; font-weight: 700; line-height: 1.15; color: #fff; }
+        .home-kpi-label { font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255, 255, 255, 0.78); }
+        .home-error { color: #b45309; font-size: 0.8rem; margin: 0 0 0.75rem; }
+        .home-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; grid-auto-flow: dense; align-items: start; }
+        @media (min-width: 700px) { .home-grid { grid-template-columns: repeat(2, 1fr); } .home-card-wide { grid-column: span 2; } }
+        @media (min-width: 1100px) { .home-grid { grid-template-columns: repeat(3, 1fr); } }
+        .home-card { position: relative; padding: 1rem 1.25rem 1.1rem; border-top: 4px solid var(--home-accent, #0D7377); border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); transition: box-shadow 0.15s, transform 0.15s; }
+        .home-card:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12); transform: translateY(-2px); }
+        .home-card .data-card-header { align-items: center; }
+        .home-card-title { display: flex; align-items: center; gap: 0.55rem; margin: 0; font-size: 0.95rem; font-weight: 700; color: #1B2A4A; }
+        .home-icon { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex: none;
+            color: var(--home-accent, #0D7377); background: var(--home-tint, #e6f4f4); }
+        .home-icon svg { width: 19px; height: 19px; }
+        .home-accent-amber { --home-accent: #d97706; --home-tint: #fef3c7; }
+        .home-accent-green { --home-accent: #059669; --home-tint: #d1fae5; }
+        .home-accent-blue { --home-accent: #2563eb; --home-tint: #dbeafe; }
+        .home-accent-purple { --home-accent: #7c3aed; --home-tint: #ede9fe; }
+        .home-accent-teal { --home-accent: #0D7377; --home-tint: #ccfbf1; }
+        .home-accent-rose { --home-accent: #e11d48; --home-tint: #ffe4e6; }
+        .home-accent-indigo { --home-accent: #4338ca; --home-tint: #e0e7ff; }
+        .home-figure { font-size: 1.9rem; font-weight: 800; color: var(--home-accent, #1B2A4A); line-height: 1.1; }
+        .home-figure-label { font-size: 0.75rem; color: #6b7280; margin-bottom: 0.5rem; }
+        .home-row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.55rem 0.5rem; margin: 0 -0.5rem; border-top: 1px solid #eef0f3; font-size: 0.85rem; color: #374151; cursor: pointer; border-radius: 6px; }
+        .home-row-plain { cursor: default; }
+        .home-row:not(.home-row-plain):hover { background: var(--home-tint, #f1f5f9); color: var(--home-accent, #0D7377); }
+        .home-empty { color: #9ca3af; font-size: 0.8rem; margin: 0.5rem 0; }
+        .home-ok { display: flex; align-items: center; gap: 0.5rem; color: #047857; background: #ecfdf5; border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 0.85rem; margin-top: 0.4rem; }
+        .home-foot { font-size: 0.75rem; color: #6b7280; margin-top: 0.6rem; }
+        .home-cta { margin-top: 0.75rem; }
+        /* progress bar (Pranami paid share, a family member's attendance) */
+        .home-bar { height: 8px; border-radius: 99px; background: #e5e7eb; overflow: hidden; margin: 0.35rem 0 0.2rem; }
+        .home-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #34d399, #059669); transition: width 0.5s; }
+        .home-bar-fill.home-tone-good { background: linear-gradient(90deg, #34d399, #059669); }
+        .home-bar-fill.home-tone-mid { background: linear-gradient(90deg, #fbbf24, #d97706); }
+        .home-bar-fill.home-tone-low { background: linear-gradient(90deg, #fb7185, #e11d48); }
+        .home-bar-fill.home-tone-none { background: #cbd5e1; }
+        .home-bar-caption { display: flex; justify-content: space-between; font-size: 0.72rem; color: #6b7280; }
+        /* attendance ring: a conic-gradient donut, the percentage is set through --p */
+        .home-ring-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.4rem; }
+        .home-ring { --p: 0; --c: #2563eb; width: 86px; height: 86px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+            background: conic-gradient(var(--c) calc(var(--p) * 1%), #e5e7eb 0); }
+        .home-ring.home-tone-good { --c: #059669; } .home-ring.home-tone-mid { --c: #d97706; } .home-ring.home-tone-low { --c: #e11d48; }
+        .home-ring-inner { width: 64px; height: 64px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; color: #1B2A4A; }
+        .home-fam-att { padding: 0.45rem 0; border-top: 1px solid #eef0f3; font-size: 0.8rem; color: #374151; }
+        .home-fam-att-top { display: flex; justify-content: space-between; gap: 0.5rem; }
+        .home-event { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.5rem; margin: 0 -0.5rem; border-top: 1px solid #eef0f3; cursor: pointer; flex-wrap: wrap; border-radius: 8px; }
+        .home-event:hover { background: #f5f3ff; }
+        .home-event-main { flex: 1; min-width: 10rem; }
+        .home-event-title { font-weight: 600; color: #1B2A4A; font-size: 0.9rem; }
+        .home-event-sub { font-size: 0.75rem; color: #6b7280; }
+        .home-doc { padding: 0.6rem 0.7rem; margin-top: 0.5rem; border-radius: 8px; background: #f0fdfa; border-left: 4px solid #0D7377; font-size: 0.85rem; }
+        .home-doc.home-doc-warn { background: #fffbeb; border-left-color: #d97706; }
+        .home-doc-sub { font-size: 0.75rem; color: #6b7280; margin-top: 0.1rem; }
+        .home-warn { color: #b45309; font-weight: 600; }
+        .home-pill { display: inline-flex; align-items: center; font-size: 0.7rem; font-weight: 600; border-radius: 99px; padding: 0.1rem 0.55rem; background: var(--home-tint, #e6f4f4); color: var(--home-accent, #0D7377); }
+        .home-accent-orange { --home-accent: #ea580c; --home-tint: #ffedd5; }
+        .home-accent-cyan { --home-accent: #0e7490; --home-tint: #cffafe; }
+        /* Notice board card (Home) and the posting tab (notices.js) */
+        .ntc-item { border-top: 1px solid #eef0f3; padding: 0.15rem 0; }
+        .ntc-item-pinned { background: linear-gradient(90deg, #ecfeff, transparent 60%); }
+        .ntc-item-head { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.65rem 0.4rem; cursor: pointer; border-radius: 8px; }
+        .ntc-item-head:hover { background: #f0fdff; }
+        .ntc-item-main { flex: 1; min-width: 0; }
+        .ntc-title { font-weight: 600; color: #1B2A4A; font-size: 0.92rem; }
+        .ntc-item-unseen .ntc-title { font-weight: 800; }
+        .ntc-dot { width: 9px; height: 9px; border-radius: 50%; background: #0e7490; margin-top: 0.4rem; flex: none; box-shadow: 0 0 0 3px #cffafe; }
+        .ntc-preview { font-size: 0.8rem; color: #6b7280; margin-top: 0.2rem; }
+        .ntc-caret { font-size: 0.7rem; color: #9ca3af; margin-top: 0.3rem; }
+        .ntc-body { padding: 0.2rem 0.4rem 0.8rem 1.4rem; }
+        .ntc-text { white-space: pre-wrap; font-size: 0.88rem; color: #374151; line-height: 1.5; }
+        .ntc-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+        .ntc-link, .ntc-file-btn { font-size: 0.78rem; font-weight: 600; padding: 0.3rem 0.75rem; border-radius: 99px; border: 1px solid #a5f3fc; background: #ecfeff; color: #0e7490; cursor: pointer; text-decoration: none; }
+        .ntc-link:hover, .ntc-file-btn:hover { background: #0e7490; color: #fff; }
+        .ntc-form { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1rem 1.1rem; margin: 0.75rem 0; }
+        .ntc-form-title { margin: 0 0 0.75rem; font-size: 1rem; color: #1B2A4A; }
+        .ntc-label { display: block; font-size: 0.78rem; font-weight: 600; color: #374151; margin-bottom: 0.7rem; }
+        .ntc-label .form-input { margin-top: 0.25rem; }
+        .ntc-block { margin: 0.9rem 0; }
+        .ntc-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+        .ntc-chip { display: inline-flex; align-items: center; gap: 0.5rem; background: #ecfeff; border: 1px solid #a5f3fc; color: #0e7490; border-radius: 99px; padding: 0.2rem 0.4rem 0.2rem 0.75rem; font-size: 0.78rem; font-weight: 600; }
+        .ntc-chip-sub { font-weight: 400; font-size: 0.7rem; color: #475569; display: inline-flex; align-items: center; gap: 0.25rem; }
+        .ntc-chip-x { border: none; background: transparent; cursor: pointer; font-size: 1rem; line-height: 1; color: #0e7490; padding: 0 0.3rem; }
+        .ntc-results { border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; margin-top: 0.3rem; max-height: 14rem; overflow: auto; }
+        .ntc-result { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.7rem; font-size: 0.82rem; cursor: pointer; }
+        .ntc-result:hover { background: #ecfeff; }
+        .ntc-result-type { color: #9ca3af; font-size: 0.72rem; }
+        .ntc-link-row { display: grid; grid-template-columns: 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
+        @media (min-width: 700px) { .ntc-link-row { grid-template-columns: 1fr 2fr auto; } }
+        .ntc-file { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.8rem; padding: 0.35rem 0; border-top: 1px solid #eef0f3; }
+        .ntc-file-input { font-size: 0.8rem; margin-top: 0.4rem; }
+        .ntc-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.6rem 0; }
+        .ntc-actions { display: flex; gap: 0.6rem; margin-top: 0.75rem; }
+        .ntc-filters { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin: 0.75rem 0; }
+        @media (min-width: 700px) { .ntc-filters { grid-template-columns: 12rem 1fr auto; } }
+        .ntc-mgr-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid #eef0f3; }
+        .ntc-mgr-main { flex: 1; min-width: 14rem; }
+        .ntc-mgr-actions { display: flex; gap: 0.4rem; align-items: flex-start; flex-wrap: wrap; }
+        .ntc-aud { display: inline-block; background: #f1f5f9; border-radius: 99px; padding: 0.05rem 0.6rem; margin: 0.15rem 0.3rem 0 0; font-size: 0.7rem; color: #475569; }
+        .home-sub { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6b7280; margin-bottom: 0.4rem; }
+        .home-split { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+        @media (min-width: 800px) { .home-split { grid-template-columns: 1fr 1fr; } }
+        /* quick actions: coloured pill buttons */
+        .home-quick { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+        .home-quick-btn { border: 1px solid transparent; cursor: pointer; font-size: 0.82rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 99px;
+            background: var(--home-tint, #e6f4f4); color: var(--home-accent, #0D7377); transition: background 0.15s, color 0.15s, transform 0.15s; }
+        .home-quick-btn:hover { background: var(--home-accent, #0D7377); color: #fff; transform: translateY(-1px); }
+        /* paid per financial year: vertical bars */
+        .home-bars { display: flex; align-items: flex-end; gap: 0.7rem; height: 150px; padding-top: 1.4rem; }
+        .home-bars-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+        .home-bars-bar { width: 100%; max-width: 46px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #34d399, #059669); min-height: 6px; }
+        .home-bars-value { font-size: 0.68rem; color: #374151; font-weight: 600; margin-bottom: 0.2rem; white-space: nowrap; }
+        .home-bars-year { font-size: 0.7rem; color: #6b7280; margin-top: 0.3rem; white-space: nowrap; }
+        /* last pujas: coloured dots */
+        .home-puja { margin-top: 0.7rem; }
+        .home-puja-dots { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .home-puja-dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: #cbd5e1; }
+        .home-puja-dot.home-tone-good { background: #059669; } .home-puja-dot.home-tone-low { background: #e11d48; } .home-puja-dot.home-tone-mid { background: #d97706; }
+        .home-puja-legend { display: flex; gap: 0.9rem; margin-top: 0.4rem; font-size: 0.7rem; color: #6b7280; }
+        .home-puja-legend .home-puja-dot { width: 9px; height: 9px; margin-right: 0.25rem; vertical-align: middle; }
+        .home-sakha-name { font-size: 1.05rem; font-weight: 700; color: #1B2A4A; }
+        /* journey timeline: a vertical line with dots */
+        .home-timeline { border-left: 2px solid #c7d2fe; margin-left: 0.4rem; padding-left: 0.9rem; }
+        .home-timeline-item { position: relative; padding: 0.35rem 0; font-size: 0.85rem; }
+        .home-timeline-dot { position: absolute; left: -1.38rem; top: 0.62rem; width: 10px; height: 10px; border-radius: 50%; background: #4338ca; box-shadow: 0 0 0 3px #e0e7ff; }
         /* ── NSS Dashboard Layout ────────────────────────────
          * Palette from login.html (NSS Logo):
          *   Navy:    #1B2A4A
@@ -946,6 +1089,23 @@
 
         <!-- Navigation -->
         <nav class="sidebar-nav">
+            <!-- Home (owner request 2026-12-21): the landing page, a summary of every area below. -->
+            <a class="nav-item" :class="{ active: tab === 'home' }" @click="switchTab('home')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955a1.126 1.126 0 0 1 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+                </svg>
+                Home
+                <span class="count-badge" x-show="homeAttentionTotal > 0" x-text="homeAttentionTotal"></span>
+            </a>
+
+            <!-- Post a notice (owner request 2026-12-21): only for NOTICE_MANAGE - the Kendra / Anchalika / Zilla admins and a Sakha's office bearers -->
+            <a class="nav-item" :class="{ active: tab === 'noticePost' }" x-show="canManageNotices" @click="switchTab('noticePost')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" />
+                </svg>
+                Post a notice
+            </a>
+
             <!-- Pending Items (owner request, 2026-10-25) — a dedicated,
                  always-visible aggregator of everything awaiting THIS
                  user's own decision (acting-delegation nominations +
@@ -1253,6 +1413,466 @@
             <!-- Loaded content -->
             <template x-if="!loading && !error">
                 <div>
+                    <!-- ═══ Home Tab (owner request 2026-12-21) ═══
+                         One summary card per area; each card's heading / button opens the full tab. No logic of its own:
+                         everything reads state the other tabs already keep (member-home.js). The server still decides who
+                         may do what; a card only shows what the member already has access to. -->
+                    <div x-show="tab === 'home'">
+                        <!-- ═══ Home Tab (owner request 2026-12-21) ═══
+                             A banner with the member's headline figures, then one summary card per area; each card's button
+                             opens the full tab. No logic of its own: everything reads state the other tabs already keep
+                             (member-home.js). The server still decides who may do what; a card only shows what the member
+                             already has access to. -->
+                        <div class="home-hero">
+                            <div class="home-hero-top">
+                                <div class="home-avatar" x-text="homeInitials()"></div>
+                                <div>
+                                    <h2 class="home-hero-name" x-text="'Welcome, ' + (person.display_name || user.person_name || '')"></h2>
+                                    <div class="home-hero-sub" x-show="member.organization_name" x-text="member.organization_name"></div>
+                                    <div class="home-hero-chips">
+                                        <span class="badge badge-xs badge-identity" x-text="user.sangha_sevi_id" x-show="user.sangha_sevi_id"></span>
+                                        <span class="badge badge-xs" :class="NSS.typeBadgeClass(member.membership_type_code)" x-text="NSS.typeDisplayName(member.membership_type_code, member.membership_type_name)" x-show="member.membership_type_name"></span>
+                                        <template x-for="c in homeSeats()" :key="c.label">
+                                            <span class="badge badge-xs" :class="c.cls" x-text="c.label"></span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="home-kpis">
+                                <div class="home-kpi" role="button" tabindex="0" @click="homeGo('pendingItems')" @keydown.enter="homeGo('pendingItems')">
+                                    <div class="home-kpi-value" x-text="homeAttentionTotal"></div>
+                                    <div class="home-kpi-label">Needs your attention</div>
+                                </div>
+                                <div class="home-kpi" role="button" tabindex="0" @click="homeGo('pranami')" @keydown.enter="homeGo('pranami')">
+                                    <div class="home-kpi-value" x-text="NSS.formatMoney(homeDueTotal())"></div>
+                                    <div class="home-kpi-label">Pranami due</div>
+                                </div>
+                                <div class="home-kpi" role="button" tabindex="0" @click="homeGo('attendance')" @keydown.enter="homeGo('attendance')">
+                                    <div class="home-kpi-value" x-text="homeMyAttendance()"></div>
+                                    <div class="home-kpi-label">Your attendance</div>
+                                </div>
+                                <div class="home-kpi" role="button" tabindex="0" @click="homeGo('events')" @keydown.enter="homeGo('events')">
+                                    <div class="home-kpi-value" x-text="homeNextEventText()"></div>
+                                    <div class="home-kpi-label">Next event</div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="home-error" x-show="home.error" x-text="home.error"></p>
+
+                        <!-- Quick actions: buttons that only open the screen they name -->
+                        <div class="home-quick">
+                            <template x-for="a in homeQuickActions()" :key="a.key">
+                                <button type="button" class="home-quick-btn" :class="'home-accent-' + a.tone" @click="a.run()" x-text="a.label"></button>
+                            </template>
+                        </div>
+
+                        <div class="home-grid">
+                            <!-- Needs your attention -->
+                            <div class="data-card home-card home-accent-amber">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg></span>
+                                        Needs your attention
+                                    </h2>
+                                    <span class="count-badge" x-show="homeAttentionTotal > 0" x-text="homeAttentionTotal"></span>
+                                </div>
+                                <div class="home-ok" x-show="homeAttention.length === 0">All caught up. Nothing is waiting for you.</div>
+                                <template x-for="row in homeAttention" :key="row.key">
+                                    <div class="home-row" role="button" tabindex="0" @click="homeGo(row.tab)" @keydown.enter="homeGo(row.tab)">
+                                        <span x-text="row.label"></span>
+                                        <span class="count-badge" x-text="row.count"></span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Notice board (owner request 2026-12-21): notices addressed to me, pinned first; logic notices.js -->
+                            <div class="data-card home-card home-card-wide home-accent-cyan" id="home-notice-board">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" /></svg></span>
+                                        Notice board
+                                    </h2>
+                                    <span class="count-badge" x-show="ntc.unseen > 0" x-text="ntc.unseen + ' new'"></span>
+                                    <button type="button" class="btn-action" x-show="ntc.unseen > 0" @click="ntcMarkAllSeen()">Mark all as read</button>
+                                    <button type="button" class="btn-action primary" x-show="canManageNotices" @click="homeGo('noticePost')">Post a notice</button>
+                                </div>
+                                <p class="home-error" x-show="ntc.error" x-text="ntc.error"></p>
+                                <p class="home-empty" x-show="ntc.loaded && ntc.items.length === 0">No notices for you right now.</p>
+                                <template x-for="n in ntc.items" :key="n.notice_pk">
+                                    <div class="ntc-item" :class="{ 'ntc-item-unseen': n.unseen, 'ntc-item-pinned': n.is_pinned }">
+                                        <div class="ntc-item-head" role="button" tabindex="0" @click="ntcToggle(n)" @keydown.enter="ntcToggle(n)">
+                                            <span class="ntc-dot" x-show="n.unseen"></span>
+                                            <div class="ntc-item-main">
+                                                <div class="ntc-title"><span x-show="n.is_pinned" title="Pinned">📌 </span><span x-text="n.title"></span></div>
+                                                <div class="home-doc-sub"><span x-text="n.organization_name"></span> · <span x-text="ntcWhen(n.created_at)"></span><span x-show="n.posted_by_name" x-text="' · ' + n.posted_by_name"></span></div>
+                                                <div class="ntc-preview" x-show="ntc.openPk !== n.notice_pk" x-text="ntcPreview(n.body)"></div>
+                                            </div>
+                                            <span class="ntc-caret" x-text="ntc.openPk === n.notice_pk ? '▲' : '▼'"></span>
+                                        </div>
+                                        <div class="ntc-body" x-show="ntc.openPk === n.notice_pk">
+                                            <div class="ntc-text" x-text="n.body"></div>
+                                            <div class="ntc-links" x-show="n.links.length > 0">
+                                                <template x-for="l in n.links" :key="l.notice_link_pk">
+                                                    <a class="ntc-link" :href="ntcSafeUrl(l.link_url)" target="_blank" rel="noopener noreferrer" x-show="ntcSafeUrl(l.link_url)" x-text="l.link_label"></a>
+                                                </template>
+                                            </div>
+                                            <div class="ntc-links" x-show="n.attachments.length > 0">
+                                                <template x-for="a in n.attachments" :key="a.notice_attachment_pk">
+                                                    <button type="button" class="ntc-file-btn" @click="ntcDownload(n, a)" x-text="'⬇ ' + a.file_name + ' (' + ntcSize(a.file_size_bytes) + ')'"></button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Pranami -->
+                            <div class="data-card home-card home-accent-green">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></span>
+                                        Pranami
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('pranami')">Open</button>
+                                </div>
+                                <div class="home-figure" x-text="NSS.formatMoney(homeDueTotal())"></div>
+                                <div class="home-figure-label">still due</div>
+                                <div class="home-bar" x-show="homePaidTotal() + homeDueTotal() > 0"><div class="home-bar-fill" :style="'width:' + homePaidShare() + '%'"></div></div>
+                                <div class="home-bar-caption" x-show="homePaidTotal() + homeDueTotal() > 0"><span x-text="'Paid ' + NSS.formatMoney(homePaidTotal())"></span><span x-text="homePaidShare() + '% paid'"></span></div>
+                                <template x-for="h in homeDueCards().slice(0, 3)" :key="h.finance_head_pk">
+                                    <div class="home-row home-row-plain"><span x-text="h.head_name || h.finance_head_name"></span><span class="home-pill" x-text="NSS.formatMoney(h.due_amount)"></span></div>
+                                </template>
+                                <div class="home-ok" x-show="homeDueCards().length === 0">Nothing is due.</div>
+                                <div class="home-foot" x-show="homeLastPayment()">
+                                    Last payment: <strong x-text="homeLastPayment() ? NSS.formatMoney(homeLastPayment().amount) : ''"></strong>
+                                    on <span x-text="homeLastPayment() ? homeDate(homeLastPayment().transaction_date) : ''"></span>
+                                </div>
+                                <button type="button" class="btn-action primary home-cta" x-show="homeDueCards().length > 0" @click="homeGo('pranami')">Pay now</button>
+                            </div>
+
+                            <!-- Attendance -->
+                            <div class="data-card home-card home-accent-blue">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></span>
+                                        Attendance
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('attendance')">Open</button>
+                                </div>
+                                <div class="home-ring-wrap">
+                                    <div class="home-ring" :class="homePctClass(myAttStats ? myAttStats.attendance_percentage : null)" :style="'--p:' + homeAttendancePct()">
+                                        <div class="home-ring-inner" x-text="homeMyAttendance()"></div>
+                                    </div>
+                                    <div>
+                                        <div class="home-figure-label" style="margin:0;">Your attendance</div>
+                                        <div class="home-foot" style="margin-top:0.2rem;" x-show="myAttStats" x-text="myAttStats ? (myAttStats.present_count + ' present · ' + myAttStats.absent_count + ' absent') : ''"></div>
+                                    </div>
+                                </div>
+                                <div class="home-puja" x-show="homePujaStrip().length > 0">
+                                    <div class="home-sub">Last pujas</div>
+                                    <div class="home-puja-dots">
+                                        <template x-for="p in homePujaStrip()" :key="p.key">
+                                            <span class="home-puja-dot" :class="'home-tone-' + p.tone" :title="homeDate(p.date) + ' · ' + p.label"></span>
+                                        </template>
+                                    </div>
+                                    <div class="home-puja-legend"><span><i class="home-puja-dot home-tone-good"></i> Present</span><span><i class="home-puja-dot home-tone-low"></i> Absent</span><span><i class="home-puja-dot home-tone-mid"></i> Excused</span></div>
+                                </div>
+                                <template x-for="f in homeFamilyAttendance()" :key="f.sangha_sevi_id">
+                                    <div class="home-fam-att">
+                                        <div class="home-fam-att-top">
+                                            <span x-text="f.person_name"></span>
+                                            <strong x-text="f.attendance_percentage !== null && f.attendance_percentage !== undefined ? f.attendance_percentage + '%' : '—'"></strong>
+                                        </div>
+                                        <div class="home-bar"><div class="home-bar-fill" :class="homePctClass(f.attendance_percentage)" :style="'width:' + homePct(f.attendance_percentage) + '%'"></div></div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Upcoming events -->
+                            <div class="data-card home-card home-card-wide home-accent-purple">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg></span>
+                                        Upcoming events
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('events')">All events</button>
+                                </div>
+                                <p class="home-empty" x-show="homeNextEvents().length === 0">No upcoming events.</p>
+                                <template x-for="e in homeNextEvents()" :key="e.event_pk">
+                                    <div class="home-event" role="button" tabindex="0" @click="homeOpenEvent(e.event_pk)" @keydown.enter="homeOpenEvent(e.event_pk)">
+                                        <div class="evm-date"><span class="evm-date-day" x-text="evmDay(e.start_date)"></span><span class="evm-date-month" x-text="evmMonth(e.start_date)"></span></div>
+                                        <div class="home-event-main">
+                                            <div class="home-event-title" x-text="e.event_name"></div>
+                                            <div class="home-event-sub" x-text="e.organizer_name + ' · ' + evmDates(e)"></div>
+                                        </div>
+                                        <span class="evm-chip evm-chip-ask" x-show="evmAsks(e) || home.asks.some(n => String(n.event_pk) === String(e.event_pk))">Please answer</span>
+                                        <span class="evm-chip" x-show="e.registration_open && e.status !== 'CANCELLED' && e.status !== 'COMPLETED'">Registration open</span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Documents -->
+                            <div class="data-card home-card home-accent-teal">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg></span>
+                                        Documents
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('documents')">Open</button>
+                                </div>
+                                <p class="home-empty" x-show="homeCredentials().length === 0">No active Patra on record.</p>
+                                <template x-for="c in homeCredentials()" :key="c.name">
+                                    <div class="home-doc" :class="{ 'home-doc-warn': homeExpiryWarning(c) }">
+                                        <div><strong x-text="c.name"></strong> <span class="data-kendra-no" x-text="c.number"></span></div>
+                                        <div class="home-doc-sub" :class="{ 'home-warn': homeExpiryWarning(c) }" x-text="homeExpiryText(c)"></div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Family -->
+                            <div class="data-card home-card home-accent-rose">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg></span>
+                                        Family
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('family')">Open</button>
+                                </div>
+                                <div class="home-figure" x-text="homeFamilyCount() > 0 ? homeFamilyCount() : '—'"></div>
+                                <div class="home-figure-label" x-text="homeFamilyCount() === 0 ? 'no family group on record yet' : (homeFamilyCount() === 1 ? 'family member' : 'family members')"></div>
+                                <div class="home-foot" x-show="homeFamilyHead()">Head of family: <strong x-text="homeFamilyHead()"></strong></div>
+                            </div>
+
+                            <!-- Governance: only for a member who holds a seat or sits on a body -->
+                            <div class="data-card home-card home-accent-indigo" x-show="homeBodyCount() > 0">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21" /></svg></span>
+                                        Governance
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('governance')">Open</button>
+                                </div>
+                                <div class="home-figure" x-text="homeBodyCount()"></div>
+                                <div class="home-figure-label" x-text="homeBodyCount() === 1 ? 'body you sit on' : 'bodies you sit on'"></div>
+                            </div>
+
+                            <!-- Pranami history: paid per year + the latest receipts -->
+                            <div class="data-card home-card home-card-wide home-accent-green" x-show="homeYearBars().length > 0 || homeRecentReceipts().length > 0">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg></span>
+                                        Pranami history
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('pranami')">All payments</button>
+                                </div>
+                                <div class="home-split">
+                                    <div>
+                                        <div class="home-sub">Paid each financial year</div>
+                                        <div class="home-bars">
+                                            <template x-for="b in homeYearBars()" :key="b.year">
+                                                <div class="home-bars-col">
+                                                    <div class="home-bars-value" x-text="NSS.formatMoney(b.total)"></div>
+                                                    <div class="home-bars-bar" :style="'height:' + b.share + '%'"></div>
+                                                    <div class="home-bars-year" x-text="b.year"></div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="home-sub">Recent receipts</div>
+                                        <template x-for="r in homeRecentReceipts()" :key="r.financial_receipt_pk">
+                                            <div class="home-row home-row-plain">
+                                                <span><strong x-text="r.head"></strong><br><span class="home-doc-sub" x-text="homeDate(r.receipt_date) + ' · ' + NSS.formatMoney(r.amount)"></span></span>
+                                                <button type="button" class="btn-action" @click="pranamiDownloadReceipt(r.financial_receipt_pk, r.receipt_number)">PDF</button>
+                                            </div>
+                                        </template>
+                                        <p class="home-empty" x-show="homeRecentReceipts().length === 0">No receipts yet.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- My Sakha -->
+                            <div class="data-card home-card home-accent-teal" x-show="homeSakhaName()">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955a1.126 1.126 0 0 1 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" /></svg></span>
+                                        My Sakha
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('governance')">Open</button>
+                                </div>
+                                <div class="home-sakha-name" x-text="homeSakhaName()"></div>
+                                <div class="home-foot" style="margin-top:0.1rem;" x-show="homeLocalSakhaId()">Your Sakha Sangha ID: <strong x-text="homeLocalSakhaId()"></strong></div>
+                                <template x-for="o in homeSakhaBearers()" :key="o.position_code">
+                                    <div class="home-row home-row-plain">
+                                        <span class="badge badge-sm" :class="NSS.positionBadgeClass(o.position_code)" x-text="o.position_name"></span>
+                                        <strong x-text="o.person_name"></strong>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Membership journey -->
+                            <div class="data-card home-card home-accent-indigo" x-show="homeJourney().length > 0">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></span>
+                                        My journey
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('membership')">Open</button>
+                                </div>
+                                <div class="home-foot" style="margin:0 0 0.4rem;" x-show="homeMemberSince()">Member since <strong x-text="homeMemberSince()"></strong></div>
+                                <div class="home-timeline">
+                                    <template x-for="ev in homeJourney()" :key="ev.membership_journey_event_pk">
+                                        <div class="home-timeline-item">
+                                            <span class="home-timeline-dot"></span>
+                                            <div><strong x-text="formatEventType(ev.event_type)"></strong><div class="home-doc-sub" x-text="formatDate(ev.event_date)"></div></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- My requests -->
+                            <div class="data-card home-card home-accent-amber" x-show="homeRequests().length > 0">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 6.75 12 13.5l8.25-6.75M3.75 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25h12a2.25 2.25 0 0 0 2.25-2.25V6.75"/></svg></span>
+                                        My requests
+                                    </h2>
+                                    <button type="button" class="btn-action" @click="homeGo('membership')">Open</button>
+                                </div>
+                                <template x-for="r in homeRequests()" :key="r.membership_change_request_pk">
+                                    <div class="home-row home-row-plain">
+                                        <span><strong x-text="homeRequestLabel(r)"></strong><br><span class="home-doc-sub" x-text="(r.new_organization_name || '') + ' · ' + homeDate(r.requested_date)"></span></span>
+                                        <span class="badge badge-xs" :class="NSS.changeRequestBadgeClass(r.status)" x-text="NSS.changeRequestStatusLabel(r.status)"></span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Festivals -->
+                            <div class="data-card home-card home-accent-orange" x-show="home.festivals.length > 0">
+                                <div class="data-card-header">
+                                    <h2 class="home-card-title">
+                                        <span class="home-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" /></svg></span>
+                                        Festivals
+                                    </h2>
+                                </div>
+                                <template x-for="f in home.festivals" :key="f.festival_calendar_date_pk">
+                                    <div class="home-row home-row-plain">
+                                        <span><strong x-text="f.festival_name"></strong><br><span class="home-doc-sub" x-text="homeDate(f.observed_date) + (f.is_confirmed ? '' : ' (expected)')"></span></span>
+                                        <span class="home-pill" x-text="homeFestivalWhen(f)"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ═══ Post a notice (owner request 2026-12-21) ═══
+                         NOTICE_MANAGE only (the Kendra / Anchalika / Zilla admins and a Sakha's office bearers). The server bounds the
+                         poster to their own admin scope: the organizations offered here are already inside it. Logic: notices.js. -->
+                    <div x-show="tab === 'noticePost' && canManageNotices">
+                        <div class="data-card">
+                            <div class="data-card-header">
+                                <h2 class="data-card-title">Notices you posted</h2>
+                                <button type="button" class="btn-action primary" x-show="!ntcMgr.form.show" @click="ntcFormNew()">+ New notice</button>
+                            </div>
+                            <p class="home-ok" x-show="ntcMgr.note" x-text="ntcMgr.note"></p>
+                            <p class="home-error" x-show="ntcMgr.error" x-text="ntcMgr.error"></p>
+
+                            <!-- The form: create or edit -->
+                            <div class="ntc-form" x-show="ntcMgr.form.show">
+                                <h3 class="ntc-form-title" x-text="ntcMgr.form.mode === 'create' ? 'New notice' : 'Edit notice'"></h3>
+                                <label class="ntc-label" x-show="ntcMgr.form.mode === 'create'">Posting for
+                                    <select class="form-input" x-model="ntcMgr.form.organization_pk">
+                                        <option value="">Choose…</option>
+                                        <template x-for="o in ntcPostingOrgs()" :key="o.organization_pk"><option :value="o.organization_pk" x-text="o.organization_name"></option></template>
+                                    </select>
+                                </label>
+                                <label class="ntc-label">Title
+                                    <input type="text" class="form-input" maxlength="200" x-model="ntcMgr.form.title" placeholder="A short headline">
+                                </label>
+                                <label class="ntc-label">Notice
+                                    <textarea class="form-input" rows="6" maxlength="20000" x-model="ntcMgr.form.body" placeholder="Write the notice"></textarea>
+                                </label>
+
+                                <div class="ntc-block">
+                                    <div class="home-sub">Send to</div>
+                                    <p class="home-foot" style="margin:0 0 0.4rem;">Choose who should see it. You can only choose organizations inside your own area.</p>
+                                    <div class="ntc-chips">
+                                        <template x-for="(t, i) in ntcMgr.form.targets" :key="t.organization_pk">
+                                            <span class="ntc-chip">
+                                                <span x-text="t.name"></span>
+                                                <label class="ntc-chip-sub"><input type="checkbox" x-model="t.include"> and everything beneath it</label>
+                                                <button type="button" class="ntc-chip-x" aria-label="Remove" @click="ntcRemoveTarget(i)">×</button>
+                                            </span>
+                                        </template>
+                                    </div>
+                                    <input type="text" class="form-input" x-model="ntcMgr.form.search" @input="ntcSearchOrgs()" @focus="ntcSearchOrgs()" placeholder="Search a Kendra, Anchalika, Zilla or Sakha…" autocomplete="off">
+                                    <div class="ntc-results" x-show="ntcMgr.form.results.length > 0">
+                                        <template x-for="o in ntcMgr.form.results" :key="o.organization_pk">
+                                            <div class="ntc-result" role="button" tabindex="0" @click="ntcAddTarget(o)" @keydown.enter="ntcAddTarget(o)"><span x-text="o.organization_name"></span><span class="ntc-result-type" x-text="NSS.codeLabel(o.organization_type_code)"></span></div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div class="ntc-block">
+                                    <div class="home-sub">Links (optional)</div>
+                                    <template x-for="(l, i) in ntcMgr.form.links" :key="i">
+                                        <div class="ntc-link-row">
+                                            <input type="text" class="form-input" maxlength="120" x-model="l.label" placeholder="Label">
+                                            <input type="text" class="form-input" maxlength="500" x-model="l.url" placeholder="https://…">
+                                            <button type="button" class="btn-action" @click="ntcRemoveLink(i)">Remove</button>
+                                        </div>
+                                    </template>
+                                    <button type="button" class="btn-action" x-show="ntcMgr.form.links.length < ntcLimits().max_links" @click="ntcAddLink()">+ Add a link</button>
+                                </div>
+
+                                <div class="ntc-block">
+                                    <div class="home-sub">Files (optional)</div>
+                                    <p class="home-foot" style="margin:0 0 0.4rem;">PDF, PNG or JPEG, up to 2 MB each, at most 5 files.</p>
+                                    <template x-for="a in ntcMgr.form.existingFiles" :key="a.notice_attachment_pk">
+                                        <div class="ntc-file"><span x-text="a.file_name + ' · ' + ntcSize(a.file_size_bytes)"></span><button type="button" class="btn-action" @click="ntcRemoveExistingFile(a)">Remove</button></div>
+                                    </template>
+                                    <template x-for="(a, i) in ntcMgr.form.files" :key="a.file_name + i">
+                                        <div class="ntc-file"><span x-text="a.file_name + ' · ' + ntcSize(a.size) + ' (will be attached when you save)'"></span><button type="button" class="btn-action" @click="ntcRemoveStagedFile(i)">Remove</button></div>
+                                    </template>
+                                    <input type="file" accept="application/pdf,image/png,image/jpeg" multiple class="ntc-file-input" @change="ntcPickFiles($event)">
+                                </div>
+
+                                <label class="ntc-check" x-show="ntcMgr.form.mode === 'create'"><input type="checkbox" x-model="ntcMgr.form.pinned"> Pin this notice (shown first)</label>
+
+                                <p class="home-error" x-show="ntcMgr.form.error" x-text="ntcMgr.form.error"></p>
+                                <div class="ntc-actions">
+                                    <button type="button" class="btn-action primary" :disabled="ntcMgr.form.saving" @click="ntcSave()" x-text="ntcMgr.form.saving ? 'Saving…' : (ntcMgr.form.mode === 'create' ? 'Post notice' : 'Save changes')"></button>
+                                    <button type="button" class="btn-action" :disabled="ntcMgr.form.saving" @click="ntcFormClose()">Cancel</button>
+                                </div>
+                            </div>
+
+                            <!-- The list -->
+                            <div class="ntc-filters" x-show="!ntcMgr.form.show">
+                                <select class="form-input" x-model="ntcMgr.status" @change="ntcMgrLoad()">
+                                    <option value="">All notices</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option>
+                                </select>
+                                <input type="text" class="form-input" x-model="ntcMgr.q" @keydown.enter="ntcMgrLoad()" placeholder="Search by title or number">
+                                <button type="button" class="btn-action" @click="ntcMgrLoad()">Search</button>
+                            </div>
+                            <p class="home-empty" x-show="!ntcMgr.form.show && !ntcMgr.loading && ntcMgr.items.length === 0">No notices yet.</p>
+                            <template x-for="n in (ntcMgr.form.show ? [] : ntcMgr.items)" :key="n.notice_pk">
+                                <div class="ntc-mgr-row">
+                                    <div class="ntc-mgr-main">
+                                        <div class="ntc-title"><span x-show="n.is_pinned" title="Pinned">📌 </span><span x-text="n.title"></span>
+                                            <span class="badge badge-xs" :class="n.notice_status === 'PUBLISHED' ? 'badge-fin-live' : 'badge-fin-neutral'" x-text="n.notice_status === 'PUBLISHED' ? 'Published' : 'Archived'"></span></div>
+                                        <div class="home-doc-sub"><span x-text="n.notice_id"></span> · <span x-text="n.organization_name"></span> · <span x-text="ntcWhen(n.created_at)"></span></div>
+                                        <div class="home-doc-sub"><template x-for="t in (n.targets || [])" :key="t.notice_target_pk"><span class="ntc-aud" x-text="ntcAudienceLabel(t)"></span></template></div>
+                                    </div>
+                                    <div class="ntc-mgr-actions" x-show="n.notice_status === 'PUBLISHED'">
+                                        <button type="button" class="btn-action" @click="ntcPin(n, !n.is_pinned)" x-text="n.is_pinned ? 'Unpin' : 'Pin'"></button>
+                                        <button type="button" class="btn-action" @click="ntcFormEdit(n)">Edit</button>
+                                        <button type="button" class="btn-action" @click="ntcArchive(n)">Archive</button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
                     <!-- ═══ Pending Items Tab (owner request, 2026-10-25) ═══
                          One-stop aggregator of everything awaiting THIS user's
                          own decision — same underlying data/actions as the

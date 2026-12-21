@@ -9,7 +9,7 @@
 --          row per field, for all three operations) to
 --          field_change_log — all automatically, so no
 --          application code can bypass it.
--- Version: 1.4 (GDR-011: person.aadhaar_* values redacted in both logs)
+-- Version: 1.5 (notice_attachment.file_data redacted too; 1.4: GDR-011 person.aadhaar_* values redacted in both logs)
 -- Authority: SOL-AUDIT-004
 -- Owner: NSS_ERP_ADMIN
 -- Depends: 14_system_event_log.sql, 07_field_change_log.sql
@@ -69,8 +69,12 @@ DECLARE
     -- change itself is still logged (field + action + actor + time); only the
     -- value is replaced by the marker below in field_change_log and in the
     -- system_event_log detail. Diffing still uses the raw values.
+    -- Notice board (owner 2026-12-21): the bytes of an attached file are never copied into the audit tables either - the
+    -- change (who attached what, when) is still logged through the other columns (name, type, size).
     v_redact_cols   TEXT[] := CASE WHEN TG_TABLE_NAME = 'person'
                                    THEN ARRAY['aadhaar_encrypted', 'aadhaar_hash', 'aadhaar_last4']
+                                   WHEN TG_TABLE_NAME = 'notice_attachment'
+                                   THEN ARRAY['file_data']
                                    ELSE ARRAY[]::TEXT[] END;
     v_old_log       JSONB;
     v_new_log       JSONB;

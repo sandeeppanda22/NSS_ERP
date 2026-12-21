@@ -354,6 +354,7 @@ Invoke-Sql "finance admin roles patch" "$SeedBase\00_bootstrap\11_finance_admin_
 Invoke-Sql "finance permissions revoke patch" "$SeedBase\00_bootstrap\12_finance_permissions_revoke_patch.sql"
 # Idempotent patch (2026-12-12, Programmes & Events, SOL-MOD21-006 §3): EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants.
 Invoke-Sql "event permissions patch" "$SeedBase\00_bootstrap\13_event_permissions_patch.sql"
+Invoke-Sql "notice permissions patch" "$SeedBase\00_bootstrap\14_notice_permissions_patch.sql"
 Write-Host ""
 
 # Phase 1: Foundation DDL
@@ -824,6 +825,22 @@ Invoke-Sql "guide content (en) finance a" "$SeedBase\15_guide\14_guide_content_e
 Invoke-Sql "guide content (en) finance b" "$SeedBase\15_guide\15_guide_content_en_finance_b.sql"
 Invoke-Sql "guide content (en) audit" "$SeedBase\15_guide\16_guide_content_en_audit.sql"
 Invoke-Sql "guide content (en) dashboards" "$SeedBase\15_guide\17_guide_content_en_dashboards.sql"
+Write-Host ""
+
+# -------------------------------------------------
+# Phase 11k: Notice board (5 tables, owner request 2026-12-21)
+# notice, notice_target, notice_link, notice_attachment (small files kept in PostgreSQL), notice_seen,
+# the guards (idempotent) and the NTC<n> sequence row. Before Phase 12/14 so the writer grant and the audit
+# trigger cover these tables (the trigger redacts notice_attachment.file_data, v1.5).
+# -------------------------------------------------
+Write-Host "[Phase 11k] Notice board - DDL (5 tables) + guards + sequence" -ForegroundColor Cyan
+Invoke-Ddl "notice" "notice" "$DdlBase\17_notices\01_notice.sql"
+Invoke-Ddl "notice_target" "notice_target" "$DdlBase\17_notices\02_notice_target.sql"
+Invoke-Ddl "notice_link" "notice_link" "$DdlBase\17_notices\03_notice_link.sql"
+Invoke-Ddl "notice_attachment" "notice_attachment" "$DdlBase\17_notices\04_notice_attachment.sql"
+Invoke-Ddl "notice_seen" "notice_seen" "$DdlBase\17_notices\05_notice_seen.sql"
+Invoke-Sql "notice_guards" "$DdlBase\17_notices\06_notice_guards.sql"
+Invoke-Sql "notice reference patch" "$SeedBase\17_notices\01_notice_reference_patch.sql"
 Write-Host ""
 
 # -------------------------------------------------

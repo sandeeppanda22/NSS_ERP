@@ -371,6 +371,7 @@ run_sql "finance admin roles patch" "${SEED_BASE}/00_bootstrap/11_finance_admin_
 run_sql "finance permissions revoke patch" "${SEED_BASE}/00_bootstrap/12_finance_permissions_revoke_patch.sql"
 # Idempotent patch (2026-12-12, Programmes & Events, SOL-MOD21-006 §3): EVENT_VIEW / EVENT_MANAGE / EVENT_CONFIGURE + 20 grants.
 run_sql "event permissions patch" "${SEED_BASE}/00_bootstrap/13_event_permissions_patch.sql"
+run_sql "notice permissions patch" "${SEED_BASE}/00_bootstrap/14_notice_permissions_patch.sql"
 
 echo ""
 echo "--- Phase 1: Foundation — DDL (14 tables) ---"
@@ -715,6 +716,16 @@ run_sql "guide content (en) finance a" "${SEED_BASE}/15_guide/14_guide_content_e
 run_sql "guide content (en) finance b" "${SEED_BASE}/15_guide/15_guide_content_en_finance_b.sql"
 run_sql "guide content (en) audit" "${SEED_BASE}/15_guide/16_guide_content_en_audit.sql"
 run_sql "guide content (en) dashboards" "${SEED_BASE}/15_guide/17_guide_content_en_dashboards.sql"
+
+echo ""
+echo "--- Phase 11k: Notice board (5 tables + guards + sequence, owner request 2026-12-21) ---"
+run_ddl "notice" "notice" "${DDL_BASE}/17_notices/01_notice.sql"
+run_ddl "notice_target" "notice_target" "${DDL_BASE}/17_notices/02_notice_target.sql"
+run_ddl "notice_link" "notice_link" "${DDL_BASE}/17_notices/03_notice_link.sql"
+run_ddl "notice_attachment" "notice_attachment" "${DDL_BASE}/17_notices/04_notice_attachment.sql"
+run_ddl "notice_seen" "notice_seen" "${DDL_BASE}/17_notices/05_notice_seen.sql"
+run_sql "notice_guards" "${DDL_BASE}/17_notices/06_notice_guards.sql"
+run_sql "notice reference patch" "${SEED_BASE}/17_notices/01_notice_reference_patch.sql"
 
 echo ""
 echo "--- Phase 12: Grant nss_db_writer write access ---"
