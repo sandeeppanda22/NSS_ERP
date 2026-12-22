@@ -66,8 +66,9 @@ class TestWiring:
             reg = html.index('<script src="/assets/js/event-register.js"></script>')
             gm = html.index('<script src="/assets/js/governance-meetings.js"></script>')
             assert reg < gm and html.index('<script src="/assets/js/nss-config.js"></script>') < gm
-        assert 'NSSGovMeetings.install(NSSEventsAdmin.install({' in ADMIN_JS and '}), { host: "admin" })' in ADMIN_JS
-        assert 'NSSGovMeetings.install(NSSEventsMember.install({' in DASH_JS and '}), { host: "dashboard" })' in DASH_JS
+        # installed with their host - the host option closes the mixin chain, after as many ")" as there are mixins inside it
+        assert 'NSSGovMeetings.install(' in ADMIN_JS and 'NSSEventsAdmin.install({' in ADMIN_JS and re.search(r'\}\)+, \{ host: "admin" \}\)', ADMIN_JS)
+        assert 'NSSGovMeetings.install(' in DASH_JS and 'NSSEventsMember.install({' in DASH_JS and re.search(r'\}\)+, \{ host: "dashboard" \}\)', DASH_JS)
         # finance-budget.js / finance-audit.js build their step forms with NSSGovMeetings.newLink: it must be loaded first
         assert ADMIN_HTML.index("governance-meetings.js") < ADMIN_HTML.index("finance-budget.js") < ADMIN_HTML.index("finance-audit.js")
 

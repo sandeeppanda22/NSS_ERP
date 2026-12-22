@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/assets/css/nss-layout.css">
     <link rel="stylesheet" href="/assets/css/nss-datepicker.css">
     <link rel="stylesheet" href="/assets/css/nss-combobox.css">
+    <link rel="stylesheet" href="/assets/css/nss-home.css">
     <link rel="stylesheet" href="/assets/css/nss-theme.css">
     <script src="/assets/js/nss-config.js"></script>
     <script src="/assets/js/nss-person-info.js"></script>
@@ -41,6 +42,9 @@
     <script src="/assets/js/live-refresh.js"></script>
     <script src="/assets/js/audit-diagnostics.js"></script>
     <script src="/assets/js/org-dashboard.js"></script>
+    <script src="/assets/js/member-home.js"></script>
+    <script src="/assets/js/notices.js"></script>
+    <script src="/assets/js/admin-home.js"></script>
     <style>
         /* ── NSS Admin Layout — mirrors dashboard.html ────────
          * Palette:
@@ -576,6 +580,14 @@
         </div>
 
         <nav class="sidebar-nav">
+            <!-- Home (owner request 2026-12-21): the console's landing tab, for every admin -->
+            <a class="nav-item" :class="{ active: activeTab === 'home' }" @click="adhGo('home')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955a1.126 1.126 0 0 1 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+                </svg>
+                Home
+                <span class="count-badge" x-show="adhAttentionTotal > 0" x-text="adhAttentionTotal"></span>
+            </a>
             <!-- ── Dashboards group (collapsible) ─────────────────
                  One entry per org type this admin has an in-scope org for
                  (dashboardLevels in admin.js — the six ORGANIZATIONAL roles
@@ -1237,8 +1249,9 @@
     <!-- Main -->
     <div class="main-content">
 
-        <!-- Top bar -->
-        <div class="topbar">
+        <!-- Top bar. On Home (owner 2026-12-21) the banner carries the identity, so the bar is not shown; on a phone the menu button sits in
+             the banner (.hm-menu). CSS: .topbar-home in nss-home.css. -->
+        <div class="topbar" :class="{ 'topbar-home': activeTab === 'home' }">
             <div class="topbar-left">
                 <button class="mobile-toggle" @click="sidebarOpen = !sidebarOpen">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="24" height="24">
@@ -1258,8 +1271,8 @@
             <div class="topbar-user-info" x-show="currentUser" x-html="topbarUserInfo()"></div>
         </div>
 
-        <!-- Content -->
-        <div class="content-area">
+        <!-- Content. On Home the page gets the soft background of nss-home.css (.hm-page; owner 2026-12-21, admin Home first). -->
+        <div class="content-area" :class="{ 'hm-page': activeTab === 'home' }">
 
             <!-- Auth loading -->
             <template x-if="authLoading">
@@ -1270,6 +1283,257 @@
 
             <template x-if="!authLoading && currentUser">
                 <div>
+
+                    <!-- ═══ Admin Home (owner request 2026-12-21) ═══
+                         The console's landing tab: posts + roles and four key figures in the banner, what waits for this admin, the financial
+                         year, upcoming events, an organization snapshot, the admin's dashboards and the festivals. Logic admin-home.js (reads the
+                         console's own counts and loaders), styles assets/css/nss-home.css (shared with the member Home). Every card shows only
+                         with the permission behind it; the server decides everything. -->
+                    <div x-show="activeTab === 'home'">
+                    <div class="hm">
+                        <section class="hm-hero">
+                            <button type="button" class="hm-menu" aria-label="Open the menu" @click="sidebarOpen = !sidebarOpen">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+                            </button>
+                            <div class="hm-head">
+                                <div class="hm-id">
+                                    <div class="hm-avatar" x-text="adhInitials()"></div>
+                                    <div class="hm-id-text">
+                                        <div class="hm-date" x-text="adhToday()"></div>
+                                        <h2 class="hm-greet" x-text="adhGreeting() + (adhFirstName() ? ', ' + adhFirstName() : '')"></h2>
+                                        <div class="hm-meta">
+                                            <span class="hm-meta-org">Administration</span>
+                                            <span class="hm-tag hm-tag-id" x-show="currentUser.sangha_sevi_id" x-text="currentUser.sangha_sevi_id"></span>
+                                        </div>
+                                        <div class="hm-posts" x-show="adhPosts().length > 0">
+                                            <template x-for="c in adhPosts()" :key="c.kind + c.label">
+                                                <span class="hm-tag" :class="'hm-tag-' + c.kind" x-text="c.label"></span>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="hm-kpis">
+                                <template x-for="k in adhKpis()" :key="k.key">
+                                    <button type="button" class="hm-kpi" :class="{ 'hm-kpi-static': !k.go }" @click="adhKpiGo(k)">
+                                        <span class="hm-kpi-ico" :class="'hm-tone-' + k.tone">
+                                            <template x-if="k.icon === 'clock'"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></template>
+                                            <template x-if="k.icon === 'users'"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg></template>
+                                            <template x-if="k.icon === 'building'"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21" /></svg></template>
+                                            <template x-if="k.icon === 'check'"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></template>
+                                            <template x-if="k.icon === 'rupee'"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" /></svg></template>
+                                            <template x-if="k.icon === 'calendar'"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg></template>
+                                        </span>
+                                        <span class="hm-kpi-text">
+                                            <span class="hm-kpi-label" x-text="k.label"></span>
+                                            <span class="hm-kpi-value" x-text="k.value"></span>
+                                            <span class="hm-kpi-sub" x-text="k.sub"></span>
+                                        </span>
+                                    </button>
+                                </template>
+                            </div>
+                        </section>
+
+                        <!-- Quick actions: each opens a screen this admin can use -->
+                        <div class="hm-quick" x-show="adhQuickActions().length > 0">
+                            <template x-for="a in adhQuickActions()" :key="a.key">
+                                <button type="button" class="hm-pill" :class="'hm-tone-' + a.tone" @click="a.run()" x-text="a.label"></button>
+                            </template>
+                        </div>
+
+                        <div class="hm-body">
+                            <!-- ── Main column ── -->
+                            <div class="hm-col">
+                                <div class="hm-clear" x-show="adhAttention.length === 0">
+                                    <svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                                    <span><strong>You are all caught up.</strong> Nothing is waiting for your approval.</span>
+                                </div>
+                                <section class="hm-card hm-tone-amber" x-show="adhAttention.length > 0">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-amber"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg></span>Needs your attention
+                                            <span class="hm-badge hm-tone-amber" x-text="adhAttentionTotal"></span></div>
+                                    </header>
+                                    <div class="hm-list">
+                                        <template x-for="row in adhAttention" :key="row.key">
+                                            <button type="button" class="hm-row" @click="adhGo(row.tab)">
+                                                <span class="hm-dot" :class="'hm-tone-' + row.tone"></span>
+                                                <span class="hm-row-main" x-text="row.label"></span>
+                                                <span class="hm-count" :class="'hm-tone-' + row.tone" x-text="row.count"></span>
+                                                <svg class="hm-chev" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </section>
+
+                                <!-- Financial year (FINANCE_VIEW): the current year, what it means, money in and out, what waits for approval -->
+                                <section class="hm-card hm-tone-green" x-show="canViewFinance">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-green"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></span>Financial year</div>
+                                        <button type="button" class="hm-link" @click="adhGo('finOverview')">Finance overview</button>
+                                    </header>
+                                    <div class="hm-card-body">
+                                        <div class="hm-empty" style="padding:0;" x-show="!adhYear()">No financial year has been created yet.</div>
+                                        <div x-show="adhYear()">
+                                            <div class="hm-due">
+                                                <div>
+                                                    <div class="hm-label">Current year</div>
+                                                    <div class="hm-big" x-text="adhYear() ? adhYear().year_code : ''"></div>
+                                                    <div class="hm-muted" x-text="adhYearMeaning()"></div>
+                                                </div>
+                                                <span class="badge badge-sm" :class="adhYear() ? finBadge(adhYear().status) : ''" x-text="adhYear() ? finLabel(adhYear().status) : ''"></span>
+                                            </div>
+                                            <div class="hm-money">
+                                                <div class="hm-money-row">
+                                                    <span class="hm-money-k">Income</span>
+                                                    <div class="hm-bar"><div class="hm-bar-fill hm-fill-good" :style="'width:' + adhMoneyShare(adhIncome()) + '%'"></div></div>
+                                                    <strong class="hm-text-green" x-text="NSS.formatMoney(adhIncome())"></strong>
+                                                </div>
+                                                <div class="hm-money-row">
+                                                    <span class="hm-money-k">Spending</span>
+                                                    <div class="hm-bar"><div class="hm-bar-fill hm-fill-low" :style="'width:' + adhMoneyShare(adhExpense()) + '%'"></div></div>
+                                                    <strong class="hm-text-rose" x-text="NSS.formatMoney(adhExpense())"></strong>
+                                                </div>
+                                                <div class="hm-line"><span class="hm-muted">Net for the year</span><strong :class="adhNet() >= 0 ? 'hm-text-green' : 'hm-text-rose'" x-text="NSS.formatMoney(adhNet())"></strong></div>
+                                                <div class="hm-line" x-show="finSummary"><span class="hm-muted">Waiting for approval</span>
+                                                    <button type="button" class="hm-link" @click="adhGo('finTransactions')" x-text="(finPending || 0) + ' entr' + ((finPending || 0) === 1 ? 'y' : 'ies')"></button></div>
+                                                <div class="hm-line" x-show="finSummary && finSummary.draft_transactions > 0"><span class="hm-muted">Drafts not yet sent</span><strong x-text="finSummary ? finSummary.draft_transactions : 0"></strong></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- Upcoming events in this admin's area (EVENT_VIEW), drafts included -->
+                                <section class="hm-card hm-tone-violet" x-show="canViewEvents">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-violet"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg></span>Upcoming events</div>
+                                        <button type="button" class="hm-link" @click="adhGo('evtEvents')">All events</button>
+                                    </header>
+                                    <div class="hm-empty" x-show="adh.events.length === 0">No upcoming events in your area.</div>
+                                    <div class="hm-list">
+                                        <template x-for="e in adh.events" :key="e.event_pk">
+                                            <button type="button" class="hm-row hm-row-tall" @click="adhOpenEvent(e.event_pk)">
+                                                <span class="hm-cal"><span class="hm-cal-m" x-text="adhMonth(e.start_date)"></span><span class="hm-cal-d" x-text="adhDay(e.start_date)"></span></span>
+                                                <span class="hm-row-main">
+                                                    <span class="hm-row-title" x-text="e.event_name"></span>
+                                                    <span class="hm-row-sub" x-text="e.organizer_name + ' · ' + NSS.eventDateRange(e.start_date, e.end_date) + (e.registered_count ? ' · ' + e.registered_count + ' registered' : '')"></span>
+                                                </span>
+                                                <span class="badge badge-xs" :class="NSS.eventStatusBadgeClass(e.status)" x-text="NSS.eventStatusLabel(e.status)"></span>
+                                                <svg class="hm-chev" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </section>
+
+                                <!-- Notice board (notices.js, shared with the member dashboard): the latest notices addressed to this admin as a member,
+                                     pinned first; posting lives on the dashboard's "Post a notice" tab (one place). -->
+                                <section class="hm-card hm-tone-cyan" x-show="currentUser.sangha_sevi_id">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-cyan"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" /></svg></span>Notice board
+                                            <span class="hm-badge hm-tone-cyan" x-show="ntc.unseen > 0" x-text="ntc.unseen + ' new'"></span></div>
+                                        <div class="hm-head-actions">
+                                            <button type="button" class="hm-link" x-show="ntc.unseen > 0" @click="ntcMarkAllSeen()">Mark all read</button>
+                                            <button type="button" class="hm-link hm-link-strong" x-show="canManageNotices" @click="adhPostNotice()">+ Post a notice</button>
+                                        </div>
+                                    </header>
+                                    <p class="hm-error hm-pad" x-show="ntc.error" x-text="ntc.error"></p>
+                                    <div class="hm-empty" x-show="ntc.loaded && ntc.items.length === 0 && !ntc.error">No notices right now.</div>
+                                    <div class="hm-list">
+                                        <template x-for="n in ntc.items.slice(0, 5)" :key="n.notice_pk">
+                                            <div class="hm-notice" :class="{ 'hm-notice-unseen': n.unseen }">
+                                                <button type="button" class="hm-notice-head" @click="ntcToggle(n)">
+                                                    <span class="hm-unseen-dot" :class="{ 'hm-unseen-on': n.unseen }"></span>
+                                                    <span class="hm-notice-main">
+                                                        <span class="hm-notice-title"><span class="hm-pin" x-show="n.is_pinned">Pinned</span><span x-text="n.title"></span></span>
+                                                        <span class="hm-notice-meta" x-text="n.organization_name + ' · ' + ntcWhen(n.created_at)"></span>
+                                                        <span class="hm-notice-preview" x-show="ntc.openPk !== n.notice_pk" x-text="ntcPreview(n.body)"></span>
+                                                    </span>
+                                                    <svg class="hm-chev" :class="{ 'hm-chev-down': ntc.openPk === n.notice_pk }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                                                </button>
+                                                <div class="hm-notice-body" x-show="ntc.openPk === n.notice_pk">
+                                                    <div class="hm-notice-text" x-text="n.body"></div>
+                                                    <div class="hm-chips" x-show="n.links.length > 0 || n.attachments.length > 0">
+                                                        <template x-for="l in n.links" :key="l.notice_link_pk">
+                                                            <a class="hm-chip" :href="ntcSafeUrl(l.link_url)" target="_blank" rel="noopener noreferrer" x-show="ntcSafeUrl(l.link_url)" x-text="l.link_label + ' ↗'"></a>
+                                                        </template>
+                                                        <template x-for="a in n.attachments" :key="a.notice_attachment_pk">
+                                                            <button type="button" class="hm-chip" @click="ntcDownload(n, a)" x-text="'⬇ ' + a.file_name + ' · ' + ntcSize(a.file_size_bytes)"></button>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <!-- ── Side column ── -->
+                            <div class="hm-col">
+                                <!-- Organization snapshot (GET /admin/dashboard-stats, the admin's own area) -->
+                                <section class="hm-card hm-tone-teal" x-show="hasGeneralAdminAccess">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-teal"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg></span>Your area at a glance</div>
+                                        <button type="button" class="hm-link" @click="adhGo('organizations')">Organizations</button>
+                                    </header>
+                                    <p class="hm-error hm-pad" x-show="adh.statsError" x-text="adh.statsError"></p>
+                                    <div class="hm-card-body">
+                                        <div class="hm-stats">
+                                            <template x-for="t in adhStatTiles()" :key="t.key">
+                                                <div class="hm-stat" :class="'hm-tone-' + t.tone">
+                                                    <span class="hm-stat-v" x-text="Number(t.value || 0).toLocaleString('en-IN')"></span>
+                                                    <span class="hm-stat-k" x-text="t.label"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <div class="hm-sub" x-show="adh.stats">
+                                            <div class="hm-line hm-line-tight"><span class="hm-muted">Puja attendance</span><strong x-text="adhAttendance()"></strong></div>
+                                            <div class="hm-bar hm-bar-thin" x-show="adh.stats && adh.stats.attendance_pct !== null && adh.stats.attendance_pct !== undefined">
+                                                <div class="hm-bar-fill hm-fill-good" :style="'width:' + Math.min(100, Number((adh.stats && adh.stats.attendance_pct) || 0)) + '%'"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- The admin's own dashboards (one per level in scope, as in the sidebar) -->
+                                <section class="hm-card hm-tone-blue" x-show="dashboardLevels.length > 0">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-blue"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21" /></svg></span>Your dashboards</div>
+                                    </header>
+                                    <div class="hm-list">
+                                        <template x-for="lvl in dashboardLevels" :key="lvl.typeCode">
+                                            <button type="button" class="hm-row" @click="openOrgDashboard(lvl.orgs[0].organization_pk)">
+                                                <span class="hm-row-main">
+                                                    <span class="hm-row-title" x-text="lvl.label"></span>
+                                                    <span class="hm-row-sub" x-text="lvl.orgs.length === 1 ? lvl.orgs[0].organization_name : lvl.orgs.length + ' organizations'"></span>
+                                                </span>
+                                                <svg class="hm-chev" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </section>
+
+                                <!-- Festivals -->
+                                <section class="hm-card hm-tone-orange" x-show="adh.festivals.length > 0">
+                                    <header class="hm-card-head">
+                                        <div class="hm-card-title"><span class="hm-ico hm-tone-orange"><svg class="hm-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" /></svg></span>Festivals</div>
+                                    </header>
+                                    <div class="hm-list">
+                                        <template x-for="f in adh.festivals" :key="f.festival_calendar_date_pk">
+                                            <div class="hm-row hm-row-static">
+                                                <span class="hm-cal hm-cal-orange"><span class="hm-cal-m" x-text="adhMonth(f.observed_date)"></span><span class="hm-cal-d" x-text="adhDay(f.observed_date)"></span></span>
+                                                <span class="hm-row-main">
+                                                    <span class="hm-row-title" x-text="f.festival_name"></span>
+                                                    <span class="hm-row-sub" x-text="NSS.formatDate(f.observed_date) + (f.is_confirmed ? '' : ' · expected')"></span>
+                                                </span>
+                                                <span class="hm-badge hm-tone-orange" x-text="adhWhen(f.observed_date)"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+                    <!-- ═══ /Admin Home ═══ -->
 
                     <!-- ═══════════════════════════════════════════
                          VIEW: Users List
@@ -1353,7 +1617,7 @@
                                                                 </template>
                                                             </td>
                                                             <td style="font-family: ui-monospace, monospace; font-size: 0.75rem;">
-                                                                <span x-text="u.local_sakha_erp_id || '—'"></span>
+                                                                <span class="data-erp-no" x-text="u.local_sakha_erp_id || '—'"></span>
                                                                 <template x-if="u.home_membership_type_code === 'PROBATIONARY'">
                                                                     <span style="font-size: 0.6rem; color: #1d4ed8; font-style: italic;"> (Darshak)</span>
                                                                 </template>
@@ -1471,7 +1735,7 @@
                                             <div class="data-row">
                                                 <span class="data-label" x-text="selectedUser.home_membership_type_code === 'PROBATIONARY' ? 'Local Sakha No. (Darshak)' : 'Local Sakha No.'"></span>
                                                 <span class="data-value mono">
-                                                    <span x-text="selectedUser.local_sakha_erp_id || '—'"></span>
+                                                    <span class="data-erp-no" x-text="selectedUser.local_sakha_erp_id || '—'"></span>
                                                     <template x-if="selectedUser.local_sakha_erp_id && !selectedUser.sangha_sevi_id && selectedUser.account_status === 'PENDING_APPROVAL'">
                                                         <span style="font-size: 0.75rem; color: #92400e; font-style: italic;"> (Claimed)</span>
                                                     </template>
@@ -2949,7 +3213,7 @@
                                                                           :class="c.claimed_membership_type === 'Darshaka' ? 'badge-type-probationary' : 'badge-type-regular'"
                                                                           x-text="c.claimed_membership_type"></span>
                                                                 </td>
-                                                                <td style="font-family: ui-monospace, monospace; font-size: 0.75rem;" x-text="c.claimed_local_sakha_number || (c.is_legacy_member ? '—' : 'To be generated')"></td>
+                                                                <td class="data-erp-no" style="font-size: 0.75rem;" x-text="c.claimed_local_sakha_number || (c.is_legacy_member ? '—' : 'To be generated')"></td>
                                                                 <td style="font-size: 0.75rem;" x-text="formatDate(c.created_at)"></td>
                                                                 <td>
                                                                     <button class="btn-action" style="font-size: 0.7rem;" @click.stop="viewClaim(c.registration_claim_pk)">View →</button>
@@ -3015,11 +3279,11 @@
                                                 </div>
                                                 <div class="detail-item">
                                                     <div class="label">Local Sakha Number</div>
-                                                    <div class="value" style="font-family: monospace;" x-text="selectedClaim?.claimed_local_sakha_number || (selectedClaim?.is_legacy_member ? '(missing — correct before approving)' : '(will be generated on approval)')"></div>
+                                                    <div class="value data-erp-no" x-text="selectedClaim?.claimed_local_sakha_number || (selectedClaim?.is_legacy_member ? '(missing — correct before approving)' : '(will be generated on approval)')"></div>
                                                 </div>
                                                 <div class="detail-item">
                                                     <div class="label" x-text="selectedClaim?.claimed_membership_type === 'Darshaka' ? 'Anumati Patra Number' : 'Parichaya Patra Number'"></div>
-                                                    <div class="value" style="font-family: monospace;" x-text="selectedClaim?.claimed_credential_document_number || (selectedClaim?.is_legacy_member ? '(missing — correct before approving)' : '(will be generated on approval)')"></div>
+                                                    <div class="value data-kendra-no" x-text="selectedClaim?.claimed_credential_document_number || (selectedClaim?.is_legacy_member ? '(missing — correct before approving)' : '(will be generated on approval)')"></div>
                                                 </div>
                                             </div>
                                             <div class="detail-grid cols-3">
@@ -3050,7 +3314,7 @@
                                                     </div>
                                                     <div class="detail-item">
                                                         <div class="label">Local Sakha Number (Darshak Sakha)</div>
-                                                        <div class="value" style="font-family: monospace;" x-text="selectedClaim?.darshak_local_sakha_number || (selectedClaim?.darshak_is_legacy_member ? '(missing — correct before approving)' : '(will be generated on approval)')"></div>
+                                                        <div class="value data-erp-no" x-text="selectedClaim?.darshak_local_sakha_number || (selectedClaim?.darshak_is_legacy_member ? '(missing — correct before approving)' : '(will be generated on approval)')"></div>
                                                     </div>
                                                 </div>
                                             </template>
@@ -3561,7 +3825,7 @@
                                                             <td x-text="m.membership_type_name"></td>
                                                             <td x-text="m.organization_name || '—'"></td>
                                                             <td x-text="m.expected_card_type === 'ANUMATI_PATRA' ? 'Anumati Patra' : 'Parichaya Patra'"></td>
-                                                            <td style="font-family: ui-monospace, monospace; font-size: 0.75rem;" x-text="m.credential_document_number || '—'"></td>
+                                                            <td class="data-kendra-no" style="font-size: 0.75rem;" x-text="m.credential_document_number || '—'"></td>
                                                             <td style="font-size: 0.75rem;" x-text="formatDate(m.credential_valid_to)"></td>
                                                             <td><span class="badge badge-xs" :class="NSS.credentialStateBadgeClass(m.credential_state)" x-text="m.credential_state"></span></td>
                                                             <td>
@@ -3863,7 +4127,7 @@
                                                     <div class="dir-c" data-label="Type" x-text="m.membership_type_name || '—'"></div>
                                                     <div class="dir-c" data-label="Membership Status"><span class="badge badge-xs" :class="NSS.statusBadgeClass(m.status_code)" x-text="m.status_name"></span></div>
                                                     <div class="dir-c" data-label="Sakha" x-text="m.organization_name || '—'"></div>
-                                                    <div class="dir-c mono" data-label="Sakha No." x-text="m.local_sakha_erp_id || '—'"></div>
+                                                    <div class="dir-c data-erp-no" data-label="Sakha No." x-text="m.local_sakha_erp_id || '—'"></div>
                                                     <div class="dir-c mono" data-label="Mobile" x-text="m.mobile_number ? ((m.country_phone_code || '') + ' ' + m.mobile_number) : '—'"></div>
                                                     <div class="dir-c" data-label="Joined" x-text="m.joining_date ? (NSS.formatDate ? NSS.formatDate(m.joining_date) : m.joining_date) : '—'"></div>
                                                 </div>
@@ -3896,7 +4160,7 @@
                                                                 <div class="data-row"><span class="data-label">Type</span><span class="data-value" x-text="mdSelected && mdSelected.membership_type_name"></span></div>
                                                                 <div class="data-row"><span class="data-label">Membership Status</span><span class="data-value" x-text="mdSelected && mdSelected.status_name"></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.organization_name"><span class="data-label">Organization</span><span class="data-value" x-text="mdSelected && mdSelected.organization_name"></span></div>
-                                                                <div class="data-row" x-show="mdSelected && mdSelected.local_sakha_erp_id"><span class="data-label">Local Sakha No.</span><span class="data-value mono" x-text="mdSelected && mdSelected.local_sakha_erp_id"></span></div>
+                                                                <div class="data-row" x-show="mdSelected && mdSelected.local_sakha_erp_id"><span class="data-label">Local Sakha No.</span><span class="data-value data-erp-no" x-text="mdSelected && mdSelected.local_sakha_erp_id"></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.mobile_number"><span class="data-label">Mobile</span><span class="data-value mono" x-text="mdSelected ? ((mdSelected.country_phone_code || '') + ' ' + (mdSelected.mobile_number || '')) : ''"></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.email"><span class="data-label">Email</span><span class="data-value" x-text="mdSelected && mdSelected.email"></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.joining_date"><span class="data-label">Sangha Joining Date</span><span class="data-value" x-text="mdSelected && NSS.formatDate ? NSS.formatDate(mdSelected.joining_date) : (mdSelected && mdSelected.joining_date)"></span></div>
@@ -3990,7 +4254,7 @@
                                                                                 <span style="font-weight: 600;" x-text="a.organization_name"></span>
                                                                                 <span class="badge badge-xs" :class="NSS.affBadgeClass(a.affiliation_status)" x-text="a.affiliation_status"></span>
                                                                             </div>
-                                                                            <div class="mono" style="color:#64748b;" x-text="a.local_sakha_erp_id"></div>
+                                                                            <div class="data-erp-no" x-text="a.local_sakha_erp_id"></div>
                                                                             <div style="color:#64748b;" x-text="'From ' + a.effective_from + (a.effective_to ? ' to ' + a.effective_to : ' (current)')"></div>
                                                                         </div>
                                                                     </div>
@@ -4006,7 +4270,7 @@
                                                                     <div class="data-card" style="margin-bottom: 0.5rem;">
                                                                         <div class="data-card-body" style="padding: 0.6rem 0.9rem; font-size: 0.8rem;">
                                                                             <div style="display: flex; justify-content: space-between; align-items: center;">
-                                                                                <span class="mono" style="font-weight: 600;" x-text="p.document_number"></span>
+                                                                                <span class="data-kendra-no" x-text="p.document_number"></span>
                                                                                 <div style="display: flex; align-items: center; gap: 0.4rem;">
                                                                                     <span class="badge badge-xs" :class="NSS.statusBadgeClass(p.status)" x-text="p.status"></span>
                                                                                     <button type="button" class="btn-action" style="font-size: 0.7rem;" title="Correct number (admin)"
@@ -4046,7 +4310,7 @@
                                                                     <div class="data-card" style="margin-bottom: 0.5rem;">
                                                                         <div class="data-card-body" style="padding: 0.6rem 0.9rem; font-size: 0.8rem;">
                                                                             <div style="display: flex; justify-content: space-between; align-items: center;">
-                                                                                <span class="mono" style="font-weight: 600;" x-text="p.document_number"></span>
+                                                                                <span class="data-kendra-no" x-text="p.document_number"></span>
                                                                                 <div style="display: flex; align-items: center; gap: 0.4rem;">
                                                                                     <span class="badge badge-xs" :class="NSS.statusBadgeClass(p.status)" x-text="p.status"></span>
                                                                                     <button type="button" class="btn-action" style="font-size: 0.7rem;" title="Correct number (admin)"
@@ -6528,7 +6792,7 @@
                                                             <div class="att-search-info">
                                                                 <div class="att-search-name" x-text="[m.first_name, m.middle_name, m.last_name].filter(Boolean).join(' ')"></div>
                                                                 <div class="att-search-meta">
-                                                                    <span x-text="m.sangha_sevi_id + (m.local_sakha_erp_id ? ' / ' + m.local_sakha_erp_id : '')"></span>
+                                                                    <span class="data-sevi-id" x-text="m.sangha_sevi_id"></span><template x-if="m.local_sakha_erp_id"><span> / <span class="data-erp-no" x-text="m.local_sakha_erp_id"></span></span></template>
                                                                     <span x-show="attMarkPuja && m.organization_pk !== attMarkPuja.sakha_pk" x-text="' · Darshak from ' + m.organization_name"></span>
                                                                 </div>
                                                             </div>
@@ -6550,7 +6814,7 @@
                                                         <template x-for="row in attMarkHomeRows()" :key="row.sangha_sevi_pk">
                                                             <tr :class="{ 'att-row-flash': row.flash, 'att-row-stale': attRowStale(row) }">
                                                                 <td class="font-mono text-sm" x-text="row.sangha_sevi_id"></td>
-                                                                <td class="font-mono text-sm" x-text="row.local_sakha_erp_id || '—'"></td>
+                                                                <td class="data-erp-no text-sm" x-text="row.local_sakha_erp_id || '—'"></td>
                                                                 <td class="font-medium">
                                                                     <span x-text="row.person_name"></span>
                                                                     <div class="att-mark-meta" x-text="attRowMeta(row)"></div>
@@ -7649,7 +7913,7 @@
                                         </div>
                                         <div class="detail-item" x-show="corrSelected?.sender_sakha_erp_id_snapshot">
                                             <div class="label">Sender Local Sakha No. (at time of filing)</div>
-                                            <div class="value mono" x-text="corrSelected?.sender_sakha_erp_id_snapshot"></div>
+                                            <div class="value data-erp-no" x-text="corrSelected?.sender_sakha_erp_id_snapshot"></div>
                                         </div>
                                         <div class="detail-item">
                                             <div class="label">Recipient</div>
@@ -13338,7 +13602,7 @@
                                         <tbody>
                                             <template x-for="m in attFullFilteredMembers()" :key="m.sangha_sevi_pk">
                                                 <tr>
-                                                    <td class="font-mono text-sm" x-text="m.sangha_sevi_id + '/' + (m.local_sakha_erp_id || '—')"></td>
+                                                    <td class="text-sm"><span class="data-sevi-id" x-text="m.sangha_sevi_id"></span>/<span class="data-erp-no" x-text="m.local_sakha_erp_id || '—'"></span></td>
                                                     <td class="font-medium" x-text="m.person_name"></td>
                                                     <td><span class="badge badge-sm" :class="NSS.typeBadgeClass(m.membership_type_code)" x-text="NSS.typeDisplayName(m.membership_type_code, m.membership_type_code)"></span></td>
                                                     <td>
@@ -13465,7 +13729,7 @@
                                                                 <td class="font-medium" x-text="d.person_name"></td>
                                                                 <td><span class="badge badge-xs" :class="darshakTypeBadgeClass(d.darshak_type)" x-text="darshakTypeLabel(d.darshak_type)"></span></td>
                                                                 <td x-text="d.home_organization_name"></td>
-                                                                <td class="font-mono text-xs" x-text="d.sangha_sevi_id + '/' + (d.local_sakha_erp_id || '—')"></td>
+                                                                <td class="text-xs"><span class="data-sevi-id" x-text="d.sangha_sevi_id"></span>/<span class="data-erp-no" x-text="d.local_sakha_erp_id || '—'"></span></td>
                                                             </tr>
                                                         </template>
                                                     </tbody>
@@ -13502,7 +13766,7 @@
                                                     <template x-for="(m, idx) in attendanceTopMembers" :key="m.sangha_sevi_pk">
                                                         <tr>
                                                             <td x-text="idx + 1"></td>
-                                                            <td class="font-mono text-xs" x-text="m.sangha_sevi_id + '/' + (m.local_sakha_erp_id || '—')"></td>
+                                                            <td class="text-xs"><span class="data-sevi-id" x-text="m.sangha_sevi_id"></span>/<span class="data-erp-no" x-text="m.local_sakha_erp_id || '—'"></span></td>
                                                             <td class="font-medium" x-text="m.person_name"></td>
                                                             <td><span class="badge badge-sm" :class="NSS.typeBadgeClass(m.membership_type_code)" x-text="NSS.typeDisplayName(m.membership_type_code, m.membership_type_code)"></span></td>
                                                             <td>
@@ -14195,9 +14459,18 @@
             </template>
         </div>
 
-        <!-- Footer -->
-        <footer style="text-align: center; font-size: 0.7rem; color: #9ca3af; padding: 1.5rem 0;">
-            &copy; 2026 Nilachala Saraswata Sangha. All rights reserved.
+        <!-- Footer (owner 2026-12-21: "change footer"): logo, name, User Guide link and copyright (the current year). On Home it continues the
+             page's deep background (.app-footer-home, nss-home.css); elsewhere it is the light version (.app-footer, nss-layout.css). -->
+        <footer class="app-footer" :class="{ 'app-footer-home': activeTab === 'home' }">
+            <div class="app-footer-brand">
+                <img src="/assets/img/nss-logo.png" alt="" class="app-footer-logo">
+                <span class="app-footer-name">Nilachala Saraswata Sangha</span>
+            </div>
+            <nav class="app-footer-links" aria-label="Footer">
+                <a href="/guide">User Guide</a>
+                <a href="/dashboard">My dashboard</a>
+            </nav>
+            <div class="app-footer-copy">&copy; <span x-text="new Date().getFullYear()">2026</span> Nilachala Saraswata Sangha. All rights reserved.</div>
         </footer>
     </div>
 
@@ -14323,14 +14596,14 @@
                                         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                                             <div>
                                                 <div style="font-weight: 600;" x-text="(e.card_type === 'ANUMATI_PATRA' ? 'Anumati Patra' : 'Parichaya Patra')"></div>
-                                                <div class="mono" style="font-size: 0.8rem; color: #475569;" x-text="e.document_number"></div>
+                                                <div class="data-kendra-no" style="font-size: 0.8rem;" x-text="e.document_number"></div>
                                             </div>
                                             <span class="badge badge-xs" :class="NSS.credentialStatusBadgeClass(e.status)" x-text="e.status"></span>
                                         </div>
                                         <div style="font-size: 0.78rem; color: #64748b; margin-top: 0.35rem;">
                                             Issued <span x-text="formatDate(e.issue_date)"></span> ·
                                             Valid <span x-text="formatDate(e.valid_from)"></span> – <span x-text="formatDate(e.valid_to)"></span>
-                                            <span x-show="e.local_sakha_erp_id"> · Sakha No. <span class="mono" x-text="e.local_sakha_erp_id"></span></span>
+                                            <span x-show="e.local_sakha_erp_id"> · Sakha No. <span class="data-erp-no" x-text="e.local_sakha_erp_id"></span></span>
                                         </div>
                                         <div style="margin-top: 0.5rem;" x-show="e.history && e.history.length">
                                             <template x-for="h in e.history" :key="h.change_date + h.change_type">

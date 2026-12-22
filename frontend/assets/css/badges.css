@@ -322,6 +322,11 @@
 .data-sevi-id             { font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 600; color: oklch(var(--p)); }     /* DaisyUI primary — matches text-primary  */
 .data-erp-no              { font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 600; color: oklch(var(--s)); }     /* DaisyUI secondary — matches text-secondary */
 .data-kendra-no           { font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 600; color: oklch(var(--a)); }     /* DaisyUI accent — distinct from sevi/erp */
+/* Where a page's own `.data-value { color: ... }` (same strength, loaded later) sits on the same element - the Membership Snapshot rows -
+   the identity colour must still win (owner 2026-12-21: "use the same color everywhere"). Two classes = stronger, order no longer matters. */
+.data-value.data-sevi-id   { color: oklch(var(--p)); }
+.data-value.data-erp-no    { color: oklch(var(--s)); }
+.data-value.data-kendra-no { color: oklch(var(--a)); }
 
 /* Contextual identifiers */
 .data-sakha-name          { font-weight: 500; color: #374151; }                                                                    /* gray-700 — organization     */

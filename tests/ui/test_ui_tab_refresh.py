@@ -53,7 +53,11 @@ def test_the_hash_is_written_before_a_restricted_admin_can_return_from_init():
 
 def test_a_restricted_admins_refresh_honours_the_tab_in_the_address():
     init = ADMIN_JS.split("        async init() {", 1)[1]
-    branch = init.split("if (!this.hasGeneralAdminAccess) {", 1)[1].split("return;", 1)[0]
+    branch = init.split("if (!this.hasGeneralAdminAccess) {", 1)[1]
+    # 2026-12-21: no tab in the address (or #home) lands on the Home first; every OTHER address still goes through the tab loader
+    home, rest = branch.split("return;", 1)
+    assert 'if (!govHash || govHash === "home") {' in home and 'this.activeTab = "home";' in home
+    branch = rest.split("return;", 1)[0]
     assert "this._restrictedTabLoader(govHash)" in branch and "this.activeTab = govHash;" in branch
     assert init.index("this._restrictedTabLoader(govHash)") < init.index("const financeLanding")      # the old landing logic stays as the fallback, after it
 

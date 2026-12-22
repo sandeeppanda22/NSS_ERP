@@ -18,6 +18,7 @@ Posting (NOTICE_MANAGE + admin scope on the notice's organization; the audience 
   POST   /api/v1/notices/{pk}/attachments      attach a small file (PDF / PNG / JPEG, base64, at most 2 MB)
   DELETE /api/v1/notices/{pk}/attachments/{apk} take a file off a published notice
 """
+import dataclasses
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -38,7 +39,36 @@ from api.services.rbac_service import (
 
 router = APIRouter(prefix="/api/v1/notices", tags=["Notice board"])
 
-_MANAGE = require_permission("NOTICE_MANAGE")
+_NEEDS_MANAGE = require_permission("NOTICE_MANAGE")
+
+
+def _narrow(cur, user: UserContext) -> UserContext:
+    """The caller with their admin reach narrowed to the roles that carry NOTICE_MANAGE (see _poster)."""
+    cur.execute(
+        """
+        SELECT DISTINCT rm.role_code
+        FROM nss.role_master rm
+        JOIN nss.role_permission rp ON rp.role_master_pk = rm.role_master_pk AND rp.is_active = TRUE
+        JOIN nss.permission_master pm ON pm.permission_master_pk = rp.permission_master_pk AND pm.is_active = TRUE
+        WHERE pm.permission_code = 'NOTICE_MANAGE'
+        """
+    )
+    posting_roles = {r[0] for r in cur.fetchall()}
+    return dataclasses.replace(user, scopes=[s for s in user.scopes if s.role_code in posting_roles])
+
+
+def _poster(user: UserContext = Depends(_NEEDS_MANAGE), conn=Depends(get_connection)) -> UserContext:
+    """
+    The caller, with their admin reach narrowed to the roles that actually carry NOTICE_MANAGE (owner 2026-12-22: "a member cannot post a
+    notice, only an admin, and only for the organization he is admin of"). Permissions are a union across roles and so are scopes, so
+    without this a Sakha admin who also holds a Finance role over the Kendra could post for the Kendra. Every scope check below
+    (require_org_in_scope, actor_scope_org_pks ...) then sees only the notice-posting roles' organizations.
+    """
+    with conn.cursor() as cur:
+        return _narrow(cur, user)
+
+
+_MANAGE = _poster
 
 
 def _audit(cur, user: UserContext, action: str, pk, summary: str, detail: dict | None = None) -> None:
@@ -122,6 +152,7 @@ def _require_poster(cur, user: UserContext, notice: dict) -> None:
 
 
 def _can_manage(cur, user: UserContext, notice: dict) -> bool:
+    user = _narrow(cur, user)
     return user.has_permission("NOTICE_MANAGE") and org_in_scope(cur, user, notice["organization_pk"])
 
 

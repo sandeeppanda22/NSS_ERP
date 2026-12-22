@@ -281,7 +281,9 @@ class TestMemberPranamiTab:
 
     def test_live_refresh_covers_the_tab(self):
         block = DASH_JS.split("// LIVE_TABLE_TABS:begin")[1].split("// LIVE_TABLE_TABS:end")[0]
-        assert 'financial_transaction: ["pranami", "finApprovals"]' in block and 'financial_receipt: ["pranami"]' in block
+        # (the Home also listens to these since 2026-12-21: the check is that the Pranami tab is among the listeners, not the exact list)
+        assert re.search(r'financial_transaction: \[[^\]]*"pranami"[^\]]*"finApprovals"', block)
+        assert re.search(r'financial_receipt: \[[^\]]*"pranami"', block)
         assert 'finance_approval_step: ["finApprovals"]' in block and 'finance_transaction_bill: ["finApprovals"]' in block
         assert re.search(r"finApprovals: \{ reload: \(h\) => h\._loadFinApprovals\(\{ silent: true \}\)", DASH_JS)
         assert re.search(r"pranami: \{ reload: \(h\) => h\._loadPranami\(\{ silent: true \}\)", DASH_JS)

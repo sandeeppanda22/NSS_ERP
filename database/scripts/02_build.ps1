@@ -160,10 +160,15 @@ $ErrorActionPreference = "Stop"
 
 # Prompt for password once; export so all psql calls reuse it.
 if (-not $env:PGPASSWORD) {
-    $securePass = Read-Host "Password for ${DbUser}@${DbHost}:${DbPort}/${DbName}" -AsSecureString
-    $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePass)
-    )
+    # Typing is hidden by default; SHOW_DB_PASSWORD=1 shows it (to see what you type; keep it off on a shared screen).
+    if (@("1", "true", "yes", "on") -contains "$($env:SHOW_DB_PASSWORD)".ToLower()) {
+        $env:PGPASSWORD = Read-Host "Password for ${DbUser}@${DbHost}:${DbPort}/${DbName} (visible)"
+    } else {
+        $securePass = Read-Host "Password for ${DbUser}@${DbHost}:${DbPort}/${DbName}" -AsSecureString
+        $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+            [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePass)
+        )
+    }
 }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path

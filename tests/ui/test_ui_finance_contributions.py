@@ -467,7 +467,7 @@ class TestARequestMadeForAMemberShowsInTheirPranamiTab:
         pay = _between(DASH_JS, "pranamiPayRequested(r) {", "async _loadPranami(opts")
         assert "_pranamiStartClock()" in pay and "_pranamiPayPoll(" in pay
         block = DASH_JS.split("// LIVE_TABLE_TABS:begin")[1].split("// LIVE_TABLE_TABS:end")[0]
-        assert 'upi_payment_request: ["pranami"]' in block
+        assert re.search(r'upi_payment_request: \[[^\]]*"pranami"', block)     # the Home listens too since 2026-12-21
         assert "this._loadPranamiRequests();" in _between(DASH_JS, "async _loadPranamiPayHeads() {", "async _loadPranamiRequests()")
 
     def test_the_server_lists_only_the_callers_own_open_requests(self):

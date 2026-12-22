@@ -174,6 +174,8 @@ body {
 .topbar-user-info .user-sakha-id {
     font-size: 0.7rem; color: #6b7280; font-family: ui-monospace, monospace;
 }
+/* The Sakha number takes the one shared Sakha-number colour (badges.css .data-erp-no), as on every other screen (owner 21-12-2026). */
+.topbar-user-info .user-sakha-id.data-erp-no { color: oklch(var(--s)); font-weight: 600; }
 .topbar-user-info .user-sakha-name {
     font-size: 0.7rem; color: #0D7377;
 }
@@ -1042,4 +1044,22 @@ tr.row-inactive:hover { opacity: 0.75; }
 .pw-reveal-btn svg {
     width: 1.2rem;
     height: 1.2rem;
+}
+
+/* ── Page footer (owner 2026-12-21: "change footer"; admin.html first) ──────────────────────────────────────────────
+ * Logo + name on the left, a couple of links, the copyright on the right; wraps to centred lines on a phone. The Home variant
+ * (.app-footer-home, in nss-home.css) continues the deep Home background. */
+.app-footer {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem;
+    padding: 1rem 1.5rem; border-top: 1px solid #e5e7eb; background: #ffffff;
+    font-size: 0.75rem; color: #6b7280;
+}
+.app-footer-brand { display: flex; align-items: center; gap: 0.5rem; }
+.app-footer-logo { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.app-footer-name { font-weight: 600; color: #1B2A4A; font-size: 0.8rem; }
+.app-footer-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.app-footer-links a { color: #0D7377; font-weight: 600; text-decoration: none; }
+.app-footer-links a:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+    .app-footer { flex-direction: column; text-align: center; padding: 1rem; }
 }

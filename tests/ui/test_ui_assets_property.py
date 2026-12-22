@@ -72,7 +72,8 @@ class TestWiring:
         assert "?v=" not in ADMIN_HTML[mixin:mixin + 80], "never hand-maintain ?v="
 
     def test_mixin_is_installed_into_the_admin_component(self):
-        assert "NSSAssetsProperty.install(NSSAttendanceRegister.install({" in ADMIN_JS
+        # installed into the chain of mixins (checked as a call, not as one exact neighbour: the chain grows with every new mixin)
+        assert "NSSAssetsProperty.install(" in ADMIN_JS and "NSSAttendanceRegister.install(" in ADMIN_JS
         # the chain's closing parens grow with every mixin installed around it (Audit, Finance, ...)
         assert re.search(r"\}\)+, LIVE_REFRESH_CONFIG\);\n\}$", ADMIN_JS.rstrip())
         assert "window.NSSAssetsProperty" in AP_JS
@@ -115,8 +116,9 @@ class TestGating:
         assert 'govHash === "assets" || govHash === "properties"' in limited
         assert "!this.canViewGovernance && this.canViewAssets" in limited
         assert "await this.apEnterTab()" in limited
-        # two early returns - the refresh on a tab named in the address (2026-11-21) and the landing - both before any general reference loader runs
-        assert limited.count("return;") == 2
+        # four early returns, all before any general reference loader runs: the Home landing (no tab in the address, 2026-12-21), the
+        # refresh on a tab named in the address (2026-11-21), the events-only landing and the restricted landing itself
+        assert limited.count("return;") == 4
         assert "fetchUsers" not in limited and "fetchAvailableRoles" not in limited
 
     def test_general_unrelated_sections_stay_hidden_for_limited_admins(self):
@@ -127,8 +129,8 @@ class TestGating:
         loaders = ADMIN_JS.split("_tabLoaders() {")[1].split("_tabArea(tab) {")[0]
         assert "properties: () => this.canViewAssets && this.apEnterTab()" in loaders
         assert "assets: () => this.canViewAssets && this.apEnterTab()" in loaders
-        # the hash IS the tab key, so #assets / #properties open the matching tab
-        assert "_initialTab" in ADMIN_JS and "(_initialHash || \"users\")" in ADMIN_JS
+        # the hash IS the tab key, so #assets / #properties open the matching tab (no hash = the Home, owner 2026-12-21)
+        assert "_initialTab" in ADMIN_JS and "(_initialHash || \"home\")" in ADMIN_JS
 
     def test_every_write_control_is_permission_gated(self):
         lines = _panel().splitlines()

@@ -81,6 +81,14 @@
             .filter(Boolean).map((m) => ({ position_code: m.position_code, position_name: m.position_name, person_name: m.person_name }));
     }
 
+    // Today as YYYY-MM-DD in the browser's OWN time zone (toISOString() is UTC: after midnight IST it would still say yesterday).
+    function todayIso(now) {
+        const d = now || new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    // "Good morning" / "Good afternoon" / "Good evening" by the hour.
+    function greeting(hour) { return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"; }
+
     function memberHomeMixin() {
         return {
             // events: the next few published events; asks: "Will you attend?" questions; loaded: first load finished
@@ -90,14 +98,14 @@
             // Needs your attention: one line per kind of thing waiting, only the ones above zero.
             get homeAttention() {
                 const rows = [];
-                const add = (key, label, count, tab) => { if (count > 0) rows.push({ key, label, count, tab }); };
-                add("pending", "Pending items waiting for your decision", this.myTotalPendingItemsCount(), "pendingItems");
-                add("notices", "New notices on the notice board", (this.ntc && this.ntc.unseen) || 0, "_notices");
-                add("ask", "Event questions: Will you attend?", this.home.asks.length, "events");
-                add("notices", "New event notifications", this.evmUnseenCount(), "events");
-                add("pc", "Patha Chakra invitations and decisions", this.pcBadgeCount || 0, "pathaChakra");
-                add("fin", "Finance approvals waiting for you", this.finApprovalsCount(), "finApprovals");
-                add("apps", "Applications waiting for your decision", this.myPendingApplicationApprovalsCount(), "sendApplication");
+                const add = (key, label, count, tab, tone) => { if (count > 0) rows.push({ key, label, count, tab, tone }); };
+                add("pending", "Pending items waiting for your decision", this.myTotalPendingItemsCount(), "pendingItems", "amber");
+                add("notices", "New notices on the notice board", (this.ntc && this.ntc.unseen) || 0, "_notices", "cyan");
+                add("ask", "Events asking: will you attend?", this.home.asks.length, "events", "violet");
+                add("evnotices", "New event notifications", this.evmUnseenCount(), "events", "blue");
+                add("pc", "Patha Chakra invitations and decisions", this.pcBadgeCount || 0, "pathaChakra", "teal");
+                add("fin", "Finance approvals waiting for you", this.finApprovalsCount(), "finApprovals", "green");
+                add("apps", "Applications waiting for your decision", this.myPendingApplicationApprovalsCount(), "sendApplication", "rose");
                 return rows;
             },
             get homeAttentionTotal() { return this.homeAttention.reduce((s, r) => s + r.count, 0); },
@@ -110,7 +118,7 @@
 
             // The Patras that apply to this member, and the one ending first.
             homeCredentials() {
-                const today = new Date().toISOString().slice(0, 10);
+                const today = todayIso();
                 const rows = [];
                 const pp = soonestExpiry(this.parichayaPatras, today);
                 if (pp) rows.push({ name: "Parichaya Patra", number: pp.record.document_number, valid_to: pp.record.valid_to, days: pp.days });
@@ -133,7 +141,10 @@
                 const h = (this.familyMembers || []).find((m) => m.is_head);
                 return h ? NSS.formatName(h) : "";
             },
-            homeSeats() { return NSSLayout.identityChips(this.user); },
+            // The banner's tags (owner 21-12-2026: "always show the governing body posts a member holds"): every post held today, highest
+            // first, then every role assigned by hand - roles that come from a seat are not repeated. ONE rule with the admin Home
+            // (NSSLayout.postTags). { label, kind } - kind picks the tag colour (seat / acting / role / finance).
+            homeSeats() { return NSSLayout.postTags(this.user); },
             homeBodyCount() { return (this.myGovPositions || []).length; },
             homeMyAttendance() { return this.myAttStats && this.myAttStats.attendance_percentage !== null && this.myAttStats.attendance_percentage !== undefined ? this.myAttStats.attendance_percentage + "%" : "—"; },
             // The other members of the member's own family group: name and percentage (the weekly list is on the Attendance tab).
@@ -144,8 +155,8 @@
             // Attendance as a number for the ring (0 when there is none yet).
             homeAttendancePct() { const p = this.myAttStats && this.myAttStats.attendance_percentage; return p === null || p === undefined ? 0 : Math.max(0, Math.min(100, Number(p))); },
             homePct(p) { return p === null || p === undefined ? 0 : Math.max(0, Math.min(100, Number(p))); },
-            // Colour of an attendance figure: green from 75, amber from 50, red below.
-            homePctClass(p) { return p === null || p === undefined ? "home-tone-none" : p >= 75 ? "home-tone-good" : p >= 50 ? "home-tone-mid" : "home-tone-low"; },
+            // The tone of an attendance figure: good from 75, mid from 50, low below, none when there is no figure (CSS hm-*-good / -mid ...).
+            homePctClass(p) { return p === null || p === undefined ? "none" : p >= 75 ? "good" : p >= 50 ? "mid" : "low"; },
             // What the member paid in the latest year with a payment, to draw paid against still due.
             homePaidTotal() {
                 const items = (this.pranami.data || {}).items || [];
@@ -158,10 +169,60 @@
             homeNextEventText() {
                 const e = this.home.events[0];
                 if (!e) return "None planned";
-                const days = daysUntil(e.start_date, new Date().toISOString().slice(0, 10));
+                const days = daysUntil(e.start_date, todayIso());
                 return days === null ? "" : days < 0 ? "Ongoing" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
             },
             homeInitials() { return this.initials || ""; },
+
+            // ── The page header and the four key figures (owner 2026-12-21 redesign) ──
+            homeGreeting() { return greeting(new Date().getHours()); },
+            homeFirstName() {
+                const first = (this.person && this.person.first_name) || String(this.user.person_name || "").trim().split(/\s+/)[0];
+                return first || "";
+            },
+            // "Monday, 21 Dec 2026": the weekday from the local date + the app's one date format (NSS.formatDate, which carries the year).
+            homeToday() {
+                const iso = todayIso();
+                const weekday = new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
+                return `${weekday}, ${NSS.formatDate(iso)}`;
+            },
+            homeMembershipType() {
+                return this.member.membership_type_name ? NSS.typeDisplayName(this.member.membership_type_code, this.member.membership_type_name) : "";
+            },
+            // The small line under each figure.
+            homeAttentionSub() {
+                const n = this.homeAttentionTotal;
+                return n === 0 ? "Nothing is waiting for you" : `${n} item${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} your action`;
+            },
+            homePranamiSub() {
+                const due = this.homeDueCards().length, last = this.homeLastPayment();
+                if (due > 0) return `${due} contribution${due === 1 ? "" : "s"} due`;
+                if (last) return `Last paid ${NSS.formatMoney(last.amount)} on ${NSS.formatDate(last.transaction_date)}`;
+                return "Nothing is due";
+            },
+            homeAttendanceCounts() {
+                const s = this.myAttStats || {};
+                const present = Number(s.present_count || 0), absent = Number(s.absent_count || 0), excused = Number(s.excused_count || 0);
+                return { present, absent, excused, total: present + absent + excused };
+            },
+            homeAttendanceSub() {
+                const c = this.homeAttendanceCounts();
+                return c.total ? `${c.present} present of ${c.total} puja${c.total === 1 ? "" : "s"}` : "No pujas marked yet";
+            },
+            // The fourth figure: the next event, else the next festival, else "None planned".
+            homeNextUp() {
+                const e = this.home.events[0];
+                if (e) return { label: "Next event", value: this.homeNextEventText(), sub: e.event_name, eventPk: e.event_pk };
+                const f = this.home.festivals[0];
+                if (f) return { label: "Next festival", value: this.homeFestivalWhen(f), sub: `${f.festival_name} · ${NSS.formatDate(f.observed_date)}`, eventPk: null };
+                return { label: "Next event", value: "None planned", sub: "Nothing on the calendar yet", eventPk: null };
+            },
+            homeOpenNextUp() {
+                const n = this.homeNextUp();
+                if (n.eventPk) this.homeOpenEvent(n.eventPk); else this.homeGo("events");
+            },
+            // Is there anything at all to show in the Pranami card beyond its headline?
+            homeHasPranamiHistory() { return this.homeYearBars().length > 0 || this.homeRecentReceipts().length > 0; },
 
             // ── 1. Quick actions ──
             // One row of buttons that open the screens a member uses most. Nothing is done from here: a button only opens its tab.
@@ -215,7 +276,7 @@
 
             // ── 8. Festivals ──
             homeFestivalWhen(f) {
-                const days = daysUntil(f.observed_date, new Date().toISOString().slice(0, 10));
+                const days = daysUntil(f.observed_date, todayIso());
                 return days === null ? "" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
             },
 
@@ -283,7 +344,7 @@
 
     window.NSSMemberHome = {
         // exposed for the node-run tests
-        daysUntil, dueTotal, lastPayment, soonestExpiry, flattenReceipts, attendanceTone, yearBars, sakhaBearers,
+        daysUntil, dueTotal, lastPayment, soonestExpiry, flattenReceipts, attendanceTone, yearBars, sakhaBearers, todayIso, greeting,
         install(target) {
             const descriptors = Object.getOwnPropertyDescriptors(memberHomeMixin());
             for (const key of Object.keys(descriptors)) {

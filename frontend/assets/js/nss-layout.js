@@ -96,24 +96,55 @@ const NSSLayout = {
         const title = (seat.is_acting ? "Acting " : "") + (seat.position_name || seat.position_code);
         return place ? `${title} · ${place}` : title;
     },
+    // EVERY governance post the person holds today (owner 21-12-2026: "always show the governing body posts a member holds"), on the same
+    // ladder as the top bar (level, then President before Secretary ... before Member), one { label, code, acting } each. The top bar still
+    // shows only the highest (identityChips below); the member Home lists them all. Pure: no DOM, testable with node.
+    sortedSeats(user) {
+        const seats = (user && user.seats) || [];
+        return [...seats].sort((a, b) =>
+            (NSSLayout.seatLevel(a) - NSSLayout.seatLevel(b)) || ((a.position_order ?? 99) - (b.position_order ?? 99))
+            || NSSLayout.seatLabel(a).localeCompare(NSSLayout.seatLabel(b)));
+    },
+    seatChips(user) {
+        return NSSLayout.sortedSeats(user).map((s) => ({ label: NSSLayout.seatLabel(s), code: s.position_code, acting: !!s.is_acting }));
+    },
+    // The tags of a Home banner (member AND admin, owner 2026-12-21): every post held today (seatChips), then every role ASSIGNED by hand
+    // ("Role · where"). A role that comes from a seat (§63, scope.by_seat - e.g. Sakha Administrator / Sakha Finance Administrator for a
+    // Sakha President) is not listed: the post that gives it is already shown. kind = seat | acting | role | finance (the tag colour).
+    postTags(user) {
+        const out = NSSLayout.seatChips(user).map((s) => ({ label: s.label, kind: s.acting ? "acting" : "seat" }));
+        const seen = new Set();
+        for (const s of (user && user.scopes) || []) {
+            if (s.by_seat || NSSLayout.NEVER_A_CHIP.includes(s.role_code)) continue;
+            const label = (s.role_name || s.role_code) + (s.organization_name ? ` · ${s.organization_name}` : "");
+            if (seen.has(label)) continue;
+            seen.add(label);
+            out.push({ label, kind: NSSLayout.FINANCE_ROLE_ORDER.includes(s.role_code) ? "finance" : "role" });
+        }
+        return out;
+    },
+    // The highest finance role, or null (shared by the top bar's second chip and the member Home).
+    financeChip(user) {
+        const scopes = (user && user.scopes) || [];
+        const finance = scopes.filter((s) => NSSLayout.FINANCE_ROLE_ORDER.includes(s.role_code))
+            .sort((a, b) => NSSLayout.FINANCE_ROLE_ORDER.indexOf(a.role_code) - NSSLayout.FINANCE_ROLE_ORDER.indexOf(b.role_code))[0];
+        return finance ? { label: finance.role_name || finance.role_code, cls: "" } : null;
+    },
     // The chips, in order: [the highest seat or role] + [the highest finance role], each { label, cls }. A seat chip takes the
     // predefined governance position badge (badges.css badge-position-*, via NSS.positionBadgeClass; owner 19-12-2026: "use predefined
     // badges for gb positions"); a role chip keeps the plain role-badge look (cls ""). Pure: no DOM, testable with node.
     identityChips(user) {
         const scopes = (user && user.scopes) || [];
-        const seats = (user && user.seats) || [];
         const chips = [];
-        const seat = [...seats].sort((a, b) =>
-            (NSSLayout.seatLevel(a) - NSSLayout.seatLevel(b)) || ((a.position_order ?? 99) - (b.position_order ?? 99)))[0];
+        const seat = NSSLayout.sortedSeats(user)[0];
         const role = scopes.filter((s) => NSSLayout.roleLevel(s) !== null)
             .sort((a, b) => NSSLayout.roleLevel(a) - NSSLayout.roleLevel(b))[0];
         if (seat && (!role || NSSLayout.seatLevel(seat) <= NSSLayout.roleLevel(role))) {
             const cls = typeof NSS !== "undefined" && NSS.positionBadgeClass ? NSS.positionBadgeClass(seat.position_code) : "";
             chips.push({ label: NSSLayout.seatLabel(seat), cls });
         } else if (role) chips.push({ label: role.role_name || role.role_code, cls: "" });
-        const finance = scopes.filter((s) => NSSLayout.FINANCE_ROLE_ORDER.includes(s.role_code))
-            .sort((a, b) => NSSLayout.FINANCE_ROLE_ORDER.indexOf(a.role_code) - NSSLayout.FINANCE_ROLE_ORDER.indexOf(b.role_code))[0];
-        if (finance) chips.push({ label: finance.role_name || finance.role_code, cls: "" });
+        const finance = NSSLayout.financeChip(user);
+        if (finance) chips.push(finance);
         return chips;
     },
 
@@ -196,7 +227,7 @@ const NSSLayout = {
 
                 // Sakha ERP ID (e.g. ESS123)
                 if (u.local_sakha_erp_id) {
-                    html += `<span class="user-sakha-id">${this._esc(u.local_sakha_erp_id)}</span>`;
+                    html += `<span class="user-sakha-id data-erp-no">${this._esc(u.local_sakha_erp_id)}</span>`;
                 }
 
                 // Sakha name

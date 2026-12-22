@@ -161,8 +161,9 @@ def test_register_script_loads_before_the_pages_that_install_it(admin_html: str,
 
 
 def test_both_hosts_install_the_shared_register_once(admin_js: str, dashboard_js: str):
+    # once per host; it wraps the rest of the mixin chain, so it is followed by another install( rather than the object literal
     for js in (admin_js, dashboard_js):
-        assert len(re.findall(r"NSSAttendanceRegister\.install\(\{", js)) == 1
+        assert len(re.findall(r"NSSAttendanceRegister\.install\((?!\))", js)) == 1      # a real call, not the comment's "install()"
 
 
 def test_hosts_own_their_after_save_hook(admin_js: str, dashboard_js: str, register_js: str):

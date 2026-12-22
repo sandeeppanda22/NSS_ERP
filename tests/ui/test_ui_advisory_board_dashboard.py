@@ -41,5 +41,7 @@ def test_panel_shows_roster_vacancies_office_bearers_acting_cover_and_links():
         'href="/admin#govAssignments"', 'href="/admin#correspondence"',
     ):
         assert needle in panel, needle
-    # Meetings / decisions are not modelled: nothing may be rendered for them.
-    assert "meeting" not in panel.lower().replace("meetings and decisions", "")
+    # The panel itself renders no meetings / decisions: since SOL-GOV-006 (14-12-2026) they are the separate Governance meetings block
+    # (governance-meetings.js), which the intro line only mentions for an Advisory Board MEMBER.
+    text = panel.lower().replace("meetings and decisions", "").replace("your board\\'s meetings and the decisions assigned to you", "")
+    assert "meeting" not in text

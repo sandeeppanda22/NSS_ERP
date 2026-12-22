@@ -81,7 +81,8 @@ def test_permission_is_audit_view(mixin):
 def test_hash_routes_and_landing_for_audit_only_users(admin_js):
     assert 'auditEvents: () => this.canViewAudit && this.auditEventsEnter()' in admin_js
     assert 'liveMarkers: () => this.canViewAudit && this.liveMarkersEnter()' in admin_js
-    assert "!this.canViewAssets && !this.canViewAudit) {" in admin_js
+    # the entry guard admits an AUDIT_VIEW-only user (the list of areas grew: events after audit, 2026-12-13)
+    assert re.search(r"if \(!this\.canViewFinance && [^)]*!this\.canViewAudit[^)]*\) \{", admin_js)
 
 
 def test_endpoints_used(mixin):

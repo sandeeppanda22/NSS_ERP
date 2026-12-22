@@ -109,6 +109,7 @@ const ASSIGNING_ADMIN_ROLES = {
 // The title in the top banner for every admin-console tab (one list: it used to be written out twice in admin.html, and eighteen tabs were in neither).
 // orgDashboard is named after the organization on screen (currentTabLabel below); a tab missing here falls back to "Administration".
 const ADMIN_TAB_LABELS = {
+    home: "Home",
     users: "User Accounts", detail: "User Detail", create: "Create Person & Account", createSS: "Create Sangha Sevi", password: "Change Password",
     organizations: "Organizations", createOrg: "Create Organization", claims: "Registration Approvals", changeRequests: "Sakha Transfer / Darshak",
     personDir: "Person Directory", memberDir: "Member Directory", orgHierarchy: "Organization Hierarchy", assignSakha: "Assign Sakhas to Anchalika/Zilla",
@@ -140,7 +141,7 @@ const LIVE_TABLE_TABS = {
     // Governance catalogue tab (body types / positions)
     body_type_master: ["govCatalog"],
     position_master: ["govCatalog"],
-    organization: ["orgDashboard", "organizations", "orgHierarchy", "users", "detail", "memberDir", "create"],
+    organization: ["home", "orgDashboard", "organizations", "orgHierarchy", "users", "detail", "memberDir", "create"],
     membership_sakha_affiliation: ["orgDashboard", "users", "detail", "memberDir", "credentials"],
     parichaya_patra: ["orgDashboard", "memberDir", "credentials", "credentialsBadge"],
     family_group: ["orgDashboard"],
@@ -154,13 +155,13 @@ const LIVE_TABLE_TABS = {
     asset_document: ["assets"],
     // Finance (Tier 12)
     // (the financial year strip is on every Finance section, so every section follows a year's status)
-    financial_year: ["finOverview", "finStructure", "finFunds", "finBudget", "finAudit", "finRules", "finSinking", "finTransactions", "finTransfers", "finSetup", "finCollections"],
+    financial_year: ["home", "finOverview", "finStructure", "finFunds", "finBudget", "finAudit", "finRules", "finSinking", "finTransactions", "finTransfers", "finSetup", "finCollections"],
     financial_scope: ["finOverview", "finStructure", "finFunds", "finTransactions", "finTransfers"],
     fund_master: ["finOverview", "finStructure", "finFunds", "finTransactions", "finTransfers"],
-    financial_transaction: ["finOverview", "finTransactions", "finSinking", "finStructure"],
+    financial_transaction: ["home", "finOverview", "finTransactions", "finSinking", "finStructure"],
     financial_receipt: ["finTransactions"],
     financial_payment: ["finTransactions"],
-    financial_transfer: ["finOverview", "finTransfers", "finStructure"],
+    financial_transfer: ["home", "finOverview", "finTransfers", "finStructure"],
     // Customization + UPI collection: heads and accounts shape the transaction forms; requests move the overview figures.
     finance_head: ["finSetup", "finTransactions", "finCollections", "finBudget"],
     finance_budget: ["finBudget"],
@@ -183,7 +184,7 @@ const LIVE_TABLE_TABS = {
     // Programmes & Events (Tier 8). Event ATTENDANCE stays off the feed (like the weekly puja): the register polls its own endpoint.
     programme_type: ["evtTypes", "evtEvents"],
     event_location: ["evtVenues", "evtEvents"],
-    event: ["evtEvents", "evtTypes", "evtVenues"],
+    event: ["home", "evtEvents", "evtTypes", "evtVenues"],
     event_participant_type: ["evtEvents"],
     event_day: ["evtEvents"],
     event_session: ["evtEvents"],
@@ -200,7 +201,7 @@ const LIVE_TABLE_TABS = {
     role_master: ["detail"],
     person: ["users", "detail", "personDir", "memberDir", "credentials", "create"],
     person_address: ["personDir"],
-    sangha_sevi: ["orgDashboard", "users", "detail", "personDir", "memberDir", "credentials", "credentialsBadge"],
+    sangha_sevi: ["home", "orgDashboard", "users", "detail", "personDir", "memberDir", "credentials", "credentialsBadge"],
     anumati_patra: ["memberDir", "credentials", "credentialsBadge"],
     membership_journey_event: ["memberDir"],
     // Reference data / geography / location approvals / settings
@@ -215,7 +216,12 @@ const LIVE_TABLE_TABS = {
     post_office: ["geography", "geoApprovals", "geoApprovalsBadge"],
     system_setting: ["sysSettings"],
     festival_master: ["sysSettings"],
-    festival_calendar_date: ["sysSettings"],
+    festival_calendar_date: ["home", "sysSettings"],
+    // Notice board (owner 2026-12-21): the Home's notice card (notices.js); notice_seen is not on the feed
+    notice: ["home"],
+    notice_target: ["home"],
+    notice_link: ["home"],
+    notice_attachment: ["home"],
     // Governance meetings (SOL-GOV-006, governance-meetings.js). Meeting attendance and notices-seen are not on the feed (the register
     // polls on its own, like the event and weekly registers).
     governance_meeting: ["govMeetings"],
@@ -236,6 +242,8 @@ const LIVE_REFRESH_CONFIG = {
     tableTabs: LIVE_TABLE_TABS,
     activeTab: (h) => h.activeTab,
     tabs: {
+        // Home (owner 2026-12-21): re-reads its own figures quietly; its "waiting" list is the badge counts, which refresh on their own.
+        home: { reload: (h) => h.adhEnter({ silent: true }), busy: () => false },
         claims: {
             // The list AND, when a claim is open, that claim's detail (so a status change by
             // another admin shows up without leaving the page). busy (below) already holds
@@ -361,7 +369,7 @@ function adminApp() {
     const _initialHash = window.location.hash.replace("#", "");
     const _initialTab = _initialHash.startsWith("detail/") ? "detail"
         : _initialHash.startsWith("orgDashboard/") ? "orgDashboard"
-        : (_initialHash || "users");
+        : (_initialHash || "home");
 
     // NSSAttendanceRegister.install() adds the shared attendance-register
     // members (permission getters, roster rows, tallies, filter,
@@ -390,7 +398,7 @@ function adminApp() {
     // Meetings (governance-meetings.js, SOL-GOV-006; also the meeting link of the Finance budget / audit steps); NSSEventRegister.install()
     // the ONE live attendance register (event-register.js) both open, also used by the member dashboard. Each mixin brings its own host
     // hook (`_evtRegisterShown` / `_gmRegisterShown`).
-    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsAdmin.install({
+    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSAdminHome.install(NSSEventsAdmin.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1812,6 +1820,7 @@ function adminApp() {
         // finance, audit) return the loader's promise (or false when the permission is missing) so init() can await them.
         _tabLoaders() {
             return {
+                    home: () => this.adhEnter(),
                     organizations: () => this.loadOrganizations(),
                     createOrg: () => this.loadCreateOrgData(),
                     claims: () => { this.loadClaims(); this.loadClaimsPendingCount(); },
@@ -1913,6 +1922,12 @@ function adminApp() {
             // Assignments tab (or the Bodies tab if the URL names it).
             if (!this.hasGeneralAdminAccess) {
                 const govHash = window.location.hash.replace("#", "");
+                // Home (owner 2026-12-21) is every admin's landing tab, a restricted one's too: its cards show only what this admin may see.
+                if (!govHash || govHash === "home") {
+                    this.activeTab = "home";
+                    await this.adhEnter();
+                    return;
+                }
                 // A refresh stays on the tab in the address when it belongs to an area this admin can view (finance, governance, assets, audit ...).
                 const restrictedLoader = this._restrictedTabLoader(govHash);
                 if (restrictedLoader) {
@@ -2005,6 +2020,9 @@ function adminApp() {
             } else if (hash) {
                 const loader = this._tabLoaders()[hash];
                 if (loader) loader();
+            } else {
+                // No tab in the address: the landing tab is Home (owner 2026-12-21).
+                this.adhEnter();
             }
 
         },
@@ -9811,5 +9829,5 @@ function adminApp() {
                 f.saving = false;
             }
         },
-    }), { host: "admin" }))))))))))))), LIVE_REFRESH_CONFIG);
+    }), { host: "admin" }))))))))))))))), LIVE_REFRESH_CONFIG);
 }

@@ -88,7 +88,7 @@ ADMIN_HAS_A_TOPIC = {
 # Screens whose guide topics are still to be written. Remove a key from here when its topic is added.
 # Programmes & Events (Tier 8, 13-12-2026): screens built; the guide topics are still to be written.
 MEMBER_STILL_TO_WRITE = {"events", "pathaChakra", "home", "noticePost"}              # pathaChakra: owner 2026-12-20; home / noticePost: owner 2026-12-21; no guide text yet
-ADMIN_STILL_TO_WRITE = {"evtEvents", "evtVenues", "evtTypes", "govMeetings"}    # govMeetings: Governance > Meetings (SOL-GOV-006), no guide text yet
+ADMIN_STILL_TO_WRITE = {"evtEvents", "evtVenues", "evtTypes", "govMeetings", "home"}    # govMeetings: Governance > Meetings (SOL-GOV-006); home: the admin Home (owner 2026-12-21); no guide text yet
 
 
 def _label_keys(js_file, const_name):

@@ -192,8 +192,12 @@ echo ""
 
 # Prompt for password once; export so all psql calls reuse it.
 if [ -z "${PGPASSWORD:-}" ]; then
-    read -rsp "Password for ${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}: " PGPASSWORD
-    echo ""
+    # Typing is hidden by default; SHOW_DB_PASSWORD=1 shows it (to see what you type; keep it off on a shared screen).
+    case "$(printf '%s' "${SHOW_DB_PASSWORD:-}" | tr '[:upper:]' '[:lower:]')" in
+        1|true|yes|on) read -rp "Password for ${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME} (visible): " PGPASSWORD ;;
+        *) read -rsp "Password for ${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}: " PGPASSWORD
+           echo "" ;;
+    esac
     export PGPASSWORD
 fi
 

@@ -73,8 +73,11 @@ class TestWiring:
 
     def test_the_register_serves_events_and_meetings_through_one_hook_per_kind(self):
         # One register (event-register.js), two kinds: each mixin brings its own "is it on screen" hook, the register dispatches.
-        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsAdmin.install({" in ADMIN_JS
-        assert "NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSEventsMember.install({" in DASH_JS
+        # (Checked mixin by mixin, not as one exact chain: the chain grows whenever a page gains a mixin - the Homes, 2026-12-21.)
+        for mixin in ("NSSAttendanceRegister.install(", "NSSEventRegister.install(", "NSSGovMeetings.install(", "NSSEventsAdmin.install({"):
+            assert mixin in ADMIN_JS, mixin
+        for mixin in ("NSSAttendanceRegister.install(", "NSSEventRegister.install(", "NSSGovMeetings.install(", "NSSEventsMember.install({"):
+            assert mixin in DASH_JS, mixin
         for js, name in ((EVT_ADMIN, "admin"), (EVT_MEMBER, "member")):
             assert "_evtRegisterShown()" in js and "_evrShown()" not in js, name
         shown = _between(EVT_REG, "_evrShown() {", "},")
