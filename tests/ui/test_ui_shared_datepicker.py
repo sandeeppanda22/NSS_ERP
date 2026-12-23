@@ -243,12 +243,18 @@ class TestSharedMarkupInjection:
         _assert_all_rendered_pickers_complete(admin_page, "admin")
 
     def test_dashboard_profile_dob_built(self, admin_page: Page, base_url):
-        """The edit-profile DOB picker, revealed by clicking Edit."""
+        """The edit-profile DOB picker, revealed by clicking Edit on the Personal tab."""
         admin_page.goto(f"{base_url}/dashboard")
         wait_for_alpine(admin_page)
         admin_page.wait_for_timeout(1500)
 
-        edit_btn = admin_page.locator("button:has-text('Edit')").first
+        # The dashboard lands on Home (owner 2026-12-21), so open the Personal tab first; and take the Edit of the
+        # "Personal Information" card itself - the page's first "Edit" is now a Notice board button.
+        click_nav_item(admin_page, "Personal")
+        admin_page.wait_for_timeout(600)
+        card = admin_page.locator(".data-card:visible").filter(
+            has=admin_page.locator("h2", has_text="Personal Information")).first
+        edit_btn = card.get_by_role("button", name="Edit", exact=True)
         if edit_btn.count() == 0:
             pytest.skip("Edit profile button not available")
         edit_btn.click()

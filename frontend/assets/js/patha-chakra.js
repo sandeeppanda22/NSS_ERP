@@ -119,7 +119,7 @@
             _pcLocation() {
                 if (!this._pcLoc) {
                     // The public registration lists: every member can read them (the Foundation ones need a permission).
-                    this._pcLoc = NSSLocation.create({ fetchFn: NSSAuth.apiFetch, basePath: "/api/v1/register",
+                    this._pcLoc = NSSLocation.create({ fetchFn: (...args) => NSSAuth.apiFetch(...args), basePath: "/api/v1/register",
                                                        arrays: { countries: "pcCountries", states: "pcStates", districts: "pcDistricts" },
                                                        form: "pcForm" });
                 }
