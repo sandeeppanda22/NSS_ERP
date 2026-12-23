@@ -42,8 +42,8 @@
                 return `${new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}, ${NSS.formatDate(iso)}`;
             },
             adhInitials() {
-                const parts = String((this.currentUser && this.currentUser.person_name) || "").trim().split(/\s+/).filter(Boolean);
-                return ((parts[0] || "")[0] || "").concat((parts.length > 1 ? parts[parts.length - 1][0] : "") || "").toUpperCase();
+                const name = this.currentUser && this.currentUser.person_name;
+                return name ? NSS.initials(name) : "";             // the one initials rule (nss-config.js)
             },
             // The banner's tags: every post, then every role assigned by hand - ONE rule shared with the member Home (NSSLayout.postTags).
             adhPosts() { return NSSLayout.postTags(this.currentUser); },

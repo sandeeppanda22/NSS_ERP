@@ -203,16 +203,9 @@ const NSSLayout = {
                 if (!u) return "";
                 let html = "";
 
-                // Avatar initials — same first+last-initial convention as
-                // the Personal tab's identity strip (dashboard.js
-                // _computeInitials), kept here too since this function is
-                // shared across pages that don't have that helper.
+                // Avatar initials: NSS.initials (nss-config.js), the ONE rule - the sidebar's user box and the member pages use it too
                 if (u.person_name) {
-                    const parts = u.person_name.trim().split(/\s+/);
-                    const initials = parts.length >= 2
-                        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-                        : parts[0].substring(0, 2).toUpperCase();
-                    html += `<span class="user-avatar">${this._esc(initials)}</span>`;
+                    html += `<span class="user-avatar">${this._esc(NSS.initials(u.person_name))}</span>`;
                 }
 
                 // Person name
@@ -252,7 +245,8 @@ const NSSLayout = {
             sidebarFooterInfo() {
                 const u = this.currentUser;
                 if (!u) return "";
-                const initials = (u.person_name || "U").substring(0, 2).toUpperCase();
+                // owner 2026-12-23 audit: this box showed "SA" (the first two letters) for Sandeep Kumar Panda while the top bar showed "SP"
+                const initials = this._esc(u.person_name ? NSS.initials(u.person_name) : "U");
                 const name = this._esc(u.person_name || "Loading...");
                 const ssId = this._esc(u.sangha_sevi_id || "");
 

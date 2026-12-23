@@ -491,6 +491,55 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'advisoryBoard'"] .btn-outline { color: #e6f1f5; border-color: rgba(255, 255, 255, 0.45); background: transparent; }
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'advisoryBoard'"] .btn-outline:hover { color: #0b1d33; background: #e6f1f5; border-color: #e6f1f5; }
 
+/* Text-colour audit (owner 2026-12-23, "check everything ... don't assume": measured in a real browser with sample data) ───────────────
+   Every rule below fixes a pair the audit measured under the 4.5:1 reading contrast, or a white box that should be glass. */
+
+/* sidebar: the section labels and the version were 3.0 and 2.2 : 1 on the navy sidebar */
+body.nss-theme .sidebar .nav-section-label { color: rgba(255, 255, 255, 0.62); }
+body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
+
+/* white-on-teal controls: the gradient started at a light teal (2.5 : 1); start from a deeper one */
+.hm-pill.is-on, .content-area.hm-page.hm-page .evm-tab.is-active { background: linear-gradient(135deg, #0b8a7d, #0D7377); color: #ffffff; }
+.hm-btn-primary { background: linear-gradient(135deg, #0b8a7d, #0D7377); }
+.hm-avatar { background: linear-gradient(135deg, #14a393, #0D7377); }
+.hm-link-strong { background: linear-gradient(135deg, var(--t-fg), color-mix(in oklch, var(--t-fg) 70%, black)); }
+
+/* the muted greys on white and pastel cards (#9ca3af / #94a3b8 = 2.3-2.5 : 1) */
+.content-area.hm-page :is(.data-card, .card, .placeholder-card, .hm-card) :is(.data-rows > p, .data-card-subtitle, .att-tile__hint, .hm-label, .hm-muted, .hm-empty) { color: #5b6574; }
+.content-area.hm-page :is(.data-card, .card) :is([style*="9ca3af" i], [style*="94a3b8" i]):not(.family-grid *) { color: #5b6574 !important; }
+.content-area.hm-page .card :is(.text-base-content\/50, .text-base-content\/60) { color: #5b6574; }
+.content-area.hm-page .data-card .data-row > .data-value:not(.data-sevi-id, .data-erp-no, .data-kendra-no, .badge) { color: #1f2937; }
+/* the Patra number colour is a light teal (made for the dark banner); on a light card it is 1.8 : 1 - the same hue, darker */
+.content-area.hm-page .data-card .data-value.data-kendra-no:not(.fam-panel--side *) { color: color-mix(in oklch, oklch(var(--a)) 55%, black); }
+/* pop-up (white) close buttons and hints */
+.nss-modal__close, .nss-modal__panel [style*="94a3b8" i] { color: #64748b !important; }
+
+/* the Advisory Board's "no body yet" line sits on the dark page (template-rendered, so not a direct child) */
+.content-area.hm-page.hm-page div[x-show^="tab === 'advisoryBoard'"] p.text-base-content\/60:not(.card *, .data-card *) { color: #cfe3ea; }
+
+/* WHITE -> GLASS (owner 2026-12-23: "change the white background to glass where you see fit"): the empty-state panels, which hold only an icon,
+   a heading and a line, become dark glass with light text like Pending items' "All caught up" */
+/* (five classes: the card rule further down counts :is(.card.bg-base-100) as two and comes later, so four lost the tie) */
+.content-area.hm-page.hm-page .placeholder-card.placeholder-card {
+    background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); color: #ffffff;
+}
+.content-area.hm-page.hm-page .placeholder-card h3 { color: #ffffff; }
+.content-area.hm-page.hm-page .placeholder-card p { color: #cfe3ea; }
+.content-area.hm-page.hm-page .placeholder-card svg { color: #5eead4; }
+
+/* a card whose body is ONLY an empty-state line ("No Sakha affiliations on record", "No Parichaya Patra records" ...) is glass too, until it
+   has rows to show (then it is the white card again). The card knows by what is visible inside it: Alpine hides the other body with
+   an inline display:none. */
+.content-area.hm-page.hm-page .data-card.data-card:has(> .data-rows:not([style*="display: none"]) > p:only-child) {
+    background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.content-area.hm-page.hm-page .data-card.data-card:has(> .data-rows:not([style*="display: none"]) > p:only-child) > .data-card-header { background: transparent; border-bottom-color: rgba(255, 255, 255, 0.14); }
+.content-area.hm-page.hm-page .data-card.data-card:has(> .data-rows:not([style*="display: none"]) > p:only-child) :is(.data-card-title, h2) { color: #ffffff; }
+.content-area.hm-page.hm-page .data-card.data-card:has(> .data-rows:not([style*="display: none"]) > p:only-child) > .data-rows > p { color: #cfe3ea !important; }
+.content-area.hm-page.hm-page .data-card.data-card:has(> .data-rows:not([style*="display: none"]) > p:only-child) :is(.badge, .badge-muted, .badge-xs) { background: rgba(255, 255, 255, 0.14) !important; color: #e6f1f5 !important; border-color: rgba(255, 255, 255, 0.3) !important; }
+
 /* Governance (owner 2026-12-22, "remove the white sheet"): the Governance tab and the meetings block (shared with the Advisory Board tab)
    drop their sheet and sit on the deep page. Their cards stay white; the loose headings and lines of text they hold go light. */
 .content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'governance'"], div[x-show="gmTabShown"]) { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
