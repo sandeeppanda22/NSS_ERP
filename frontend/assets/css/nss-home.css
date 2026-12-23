@@ -553,6 +553,81 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] > .flex:not(.spinner),
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] > div[class~="flex"] { color: #e6f1f5; }
 
+/* ══ Glass KPI tiles, everywhere on the member dashboard (owner 2026-12-23: "for all KPI make it glass like Pranami, no matter where it is") ══
+   The Pranami strip's look - a dark glass tile, a coloured top edge, white figures - for every key-figure tile the dashboard has: the
+   Administration tabs' tiles, the Attendance figures, the payment-history totals and the organization dashboards' counters. A tile that sits
+   inside a white card gets a deeper glass so it still reads as glass there. */
+.content-area.hm-page.hm-page :is(.kpi-tile, .att-tile, .hist-tile) {
+    background: rgba(255, 255, 255, 0.08); background-image: none; border: 1px solid rgba(255, 255, 255, 0.16); border-top: 4px solid var(--kpi, #17b26a);
+    border-radius: 14px; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); color: #ffffff;
+}
+.content-area.hm-page.hm-page :is(.data-card, .card) :is(.kpi-tile, .att-tile, .hist-tile) {
+    background: linear-gradient(135deg, rgba(23, 55, 84, 0.96), rgba(13, 42, 68, 0.96)); border-color: rgba(255, 255, 255, 0.14); border-top-color: var(--kpi, #17b26a);
+}
+.content-area.hm-page.hm-page :is(.kpi-tile__value, .att-tile__value, .hist-tile__value) { color: #ffffff; }
+.content-area.hm-page.hm-page :is(.kpi-tile__label, .att-tile__label, .att-tile__hint, .hist-tile__label) { color: rgba(255, 255, 255, 0.72); }
+.content-area.hm-page.hm-page :is(.data-card, .card, .placeholder-card, .hm-card) .att-tile .att-tile__hint { color: rgba(255, 255, 255, 0.72); }   /* out-ranks the muted-grey rule for cards */
+.content-area.hm-page.hm-page .att-tile--main { --kpi: #14a393; } .content-area.hm-page.hm-page .att-tile--present { --kpi: #17b26a; }
+.content-area.hm-page.hm-page .att-tile--absent { --kpi: #f04438; } .content-area.hm-page.hm-page .att-tile--excused { --kpi: #f79009; }
+.content-area.hm-page.hm-page .hist-tile { --kpi: #17b26a; }
+/* My Attendance (owner 2026-12-23 screenshot: dark tiles in a white card, the fifth alone on a second row): the card holding the figures is
+   glass too, like the Pranami strip, and the five tiles share one row (two rows only on a phone) */
+.content-area.hm-page.hm-page .att-page > .data-card:first-child {
+    background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.content-area.hm-page.hm-page .att-page > .data-card:first-child > .data-card-header { background: transparent; border-bottom-color: rgba(255, 255, 255, 0.14); }
+.content-area.hm-page.hm-page .att-page > .data-card:first-child .data-card-title { color: #ffffff; }
+.content-area.hm-page.hm-page .att-page > .data-card:first-child .data-card-subtitle { color: #cfe3ea; }
+.content-area.hm-page.hm-page .att-page > .data-card:first-child .att-tile { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); border-top-color: var(--kpi, #17b26a); }
+.content-area.hm-page.hm-page .att-page > .data-card:first-child .att-bar { background: rgba(255, 255, 255, 0.16); }
+.content-area.hm-page.hm-page .att-page .att-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.content-area.hm-page.hm-page .att-page .att-tile { padding: 0.7rem 0.75rem; min-width: 0; }
+.content-area.hm-page.hm-page .att-page .att-tile__label { font-size: 0.62rem; letter-spacing: 0.03em; overflow-wrap: normal; word-break: normal; }
+@media (max-width: 560px) { .content-area.hm-page.hm-page .att-page .att-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* the organization dashboards' counters: the DaisyUI .stat tiles and the centred "number over a label" tiles */
+.content-area.hm-page.hm-page :is(.stat[class*="bg-"], div[class*="bg-"][class*="-50"].rounded-xl:has(> .text-2xl.font-bold)) {
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-top: 4px solid var(--kpi, #17b26a);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.content-area.hm-page.hm-page :is(.stat[class*="bg-"] .stat-value, .rounded-xl > .text-2xl.font-bold) { color: #ffffff; }
+.content-area.hm-page.hm-page :is(.stat[class*="bg-"] .stat-title, .rounded-xl.text-center > .text-xs) { color: rgba(255, 255, 255, 0.72); }
+.content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="indigo"] { --kpi: #7a5af8; }   .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="cyan"] { --kpi: #06aed4; }
+.content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="violet"] { --kpi: #9b6cf7; }  .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="green"] { --kpi: #17b26a; }
+.content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="orange"] { --kpi: #fb6514; }  .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="amber"] { --kpi: #f79009; }
+.content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="rose"] { --kpi: #f63d68; }    .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="teal"] { --kpi: #14a393; }
+.content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="lime"] { --kpi: #84cc16; }    .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="fuchsia"] { --kpi: #d946ef; }
+.content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="pink"] { --kpi: #ec4899; }    .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="sky"] { --kpi: #0ba5ec; }
+
+/* Administration tabs (owner 2026-12-23: "tabs under Administration in the member dashboard are not changed"): no sheet; the header card is
+   glass with light text, the cards under it stay white */
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"]::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"] > .data-card:first-child {
+    background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-top: 3px solid #C8960C;
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"] > .data-card:first-child h2 { color: #ffffff !important; }
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"] > .data-card:first-child p { color: #cfe3ea !important; }
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"] > .data-card:first-child [style*="f9fafb" i] { background: rgba(255, 255, 255, 0.12) !important; }
+.content-area.hm-page.hm-page > div > div[x-show="tab === at.key"] > .data-card:first-child [style*="6b7280" i] { color: #cfe3ea !important; }
+/* Quick actions on the Administration tabs (owner 2026-12-23: "remove the 'Quick Actions' word, keep only the buttons; use colour for the
+   buttons, same button same colour"): no card, no heading - a row of solid colour pills on the deep page. Each KIND of button has ONE colour
+   on every tab: the admin console = teal, transfers / Darshak = blue, families = orange, the system shortcuts = violet. */
+.adm-quick { margin-top: 1rem; }
+.adm-quick__row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.adm-qa { --qa: #0D7377; --qa-hi: #14a393;
+    display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; padding: 0.55rem 1.05rem; border-radius: 999px; border: 0; cursor: pointer;
+    font: inherit; font-size: 0.82rem; font-weight: 600; color: #ffffff; text-decoration: none;
+    background: linear-gradient(135deg, var(--qa-hi), var(--qa)); box-shadow: 0 8px 18px -10px var(--qa); transition: transform 0.15s, box-shadow 0.15s, filter 0.15s; }
+.adm-qa:hover { color: #ffffff; text-decoration: none; transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 10px 22px -10px var(--qa); }
+.adm-qa svg { flex: none; }
+.adm-qa--panel     { --qa: #0D7377; --qa-hi: #0b8a7d; }
+.adm-qa--transfers { --qa: #1849a9; --qa-hi: #2563eb; }
+.adm-qa--families  { --qa: #b93815; --qa-hi: #d4461b; }
+.adm-qa--shortcut  { --qa: #5925dc; --qa-hi: #6d3be6; }
+.adm-qa__count { min-width: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.9); color: var(--qa); font-size: 0.72rem; font-weight: 700; line-height: 1.35rem; text-align: center; }
+
 /* the cards inside a sheet: rounded, a coloured top band and a tinted header in the tab's colour, a deeper shadow */
 /* (no overflow:hidden here - a card holds drop-downs, date pickers and type-ahead lists that must open past its edge; the band and the
    header round their own top corners instead) */
