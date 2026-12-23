@@ -46,8 +46,8 @@ class TestWiring:
         assert 'class="hm-menu"' in HTML
 
     def test_the_footer_and_its_home_variant(self):
-        # owner 2026-12-21: "change footer" - logo, name, links, copyright; on Home it continues the deep page background
-        assert "<footer class=\"app-footer\" :class=\"{ 'app-footer-home': activeTab === 'home' }\">" in HTML
+        # owner 2026-12-21: "change footer" - logo, name, links, copyright; it continues the deep page background (every tab since 2026-12-23)
+        assert '<footer class="app-footer app-footer-home">' in HTML
         assert '<a href="/guide">User Guide</a>' in HTML and 'x-text="new Date().getFullYear()"' in HTML
         assert "style=\"text-align: center; font-size: 0.7rem; color: #9ca3af;" not in HTML
         assert ".app-footer {" in (ROOT / "frontend" / "assets" / "css" / "nss-layout.css").read_text(encoding="utf-8")
@@ -62,7 +62,8 @@ class TestWiring:
 
     def test_the_home_page_has_its_soft_background(self):
         # owner 2026-12-21: "change background of the app ... update the home page first (admin.html)"
-        assert "<div class=\"content-area\" :class=\"{ 'hm-page': activeTab === 'home' }\">" in HTML
+        # owner 2026-12-23: "update the admin page like this" - every admin tab is on the deep page now, not only Home
+        assert '<div class="content-area hm-page">' in HTML
         css = (ROOT / "frontend" / "assets" / "css" / "nss-home.css").read_text(encoding="utf-8")
         assert ".content-area.hm-page {" in css and "background-attachment: fixed;" in css
         assert "@media (max-width: 768px) {\n    .content-area.hm-page { background-attachment: scroll; }" in css

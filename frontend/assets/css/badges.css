@@ -65,6 +65,14 @@
     display: none !important;
 }
 
+/* A badge with NO colour of its own (just "badge" + a size, colour not set by Alpine or inline) - e.g. an audit action, a geography
+   entry status, an election result: the white text above sat on DaisyUI's white badge and could not be read (contrast check
+   2026-12-23). It gets a neutral slate, the colour of the "inactive" status. A badge with any colour class, :class or inline background
+   keeps its own. */
+.badge:is([class="badge"], [class="badge badge-xs"], [class="badge badge-sm"], [class="badge badge-md"], [class="badge badge-lg"]):not([style*="background"]) {
+    background-color: #64748b !important;
+}
+
 .badge-xs { padding: 2px 8px !important;  font-size: 11px !important; }  /* preview: tables  */
 .badge-sm { padding: 3px 10px !important; font-size: 12px !important; }  /* preview: cards   */
 .badge-md { padding: 4px 14px !important; font-size: 13px !important; }  /* preview: default */
@@ -297,7 +305,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 .badge-role-viewer        { background-color: #6366f1 !important; color: #fff !important; }  /* indigo-500 — YOU    */
-.badge-role-head          { background-color: #f59e0b !important; color: #fff !important; }  /* amber-500  — HEAD   */
+.badge-role-head          { background-color: #f59e0b !important; color: #451a03 !important; }  /* amber-500  — HEAD (dark text: white was 2.2:1, contrast check 2026-12-23) */
 .badge-role-admin         { background-color: #7c3aed !important; color: #fff !important; }  /* violet-600 — ADMIN  */
 
 /* ══════════════════════════════════════════════════════════════

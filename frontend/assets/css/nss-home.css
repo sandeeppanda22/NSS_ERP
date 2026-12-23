@@ -47,7 +47,7 @@
 }
 .hm-id { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .hm-avatar { width: 56px; height: 56px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 1.1rem; color: #fff; background: linear-gradient(135deg, #2dd4bf, #0D7377);
+    font-weight: 700; font-size: 1.1rem; color: #fff; background: linear-gradient(135deg, #14a393, #0D7377);
     border: 3px solid rgba(255, 255, 255, 0.35); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); }
 .hm-id-text { min-width: 0; }
 .hm-date { font-size: 0.75rem; color: rgba(255, 255, 255, 0.7); font-weight: 500; letter-spacing: 0.02em; }
@@ -75,7 +75,7 @@
 .hm-btn { height: 36px; padding: 0 0.9rem; border-radius: 8px; border: 1px solid var(--hm-border); background: #fff; color: var(--hm-text-2);
     font-size: 0.8rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); transition: background 0.15s, border-color 0.15s, color 0.15s; white-space: nowrap; }
 .hm-btn:hover { background: #f9fafb; border-color: #d0d5dd; color: var(--hm-text); }
-.hm-btn-primary { background: linear-gradient(135deg, #15b79e, #0D7377); border-color: #0D7377; color: #fff; }
+.hm-btn-primary { background: linear-gradient(135deg, #0b8a7d, #0D7377); border-color: #0D7377; color: #fff; }
 .hm-btn-primary:hover { background: #0a5f62; border-color: #0a5f62; color: #fff; }
 
 /* key figures: glass tiles inside the banner, each with its own bright icon */
@@ -99,7 +99,7 @@
 .hm-pill { height: 34px; padding: 0 1rem; border-radius: 99px; border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 600;
     background: var(--t-bg); color: var(--t-fg); transition: background 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s; }
 .hm-pill:hover { background: linear-gradient(135deg, var(--t-hi), var(--t-fg)); color: #fff; transform: translateY(-1px); box-shadow: 0 6px 14px -6px var(--t-hi); }
-.hm-pill.is-on { background: linear-gradient(135deg, var(--t-hi), var(--t-fg)); color: #fff; }
+.hm-pill.is-on { background: linear-gradient(135deg, #0b8a7d, #0D7377); color: #fff; }   /* deep teal: white text on the light end was 2.5:1 */
 
 /* Pranami top strip (owner 2026-12-22): three dark glass tiles above the two view pills */
 .pr-strip { display: grid; grid-template-columns: 1fr; gap: 0.85rem; margin-bottom: 1rem; }
@@ -137,7 +137,7 @@
 .hm-head-actions { display: flex; gap: 0.9rem; align-items: center; }
 .hm-link { border: none; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--t-fg, var(--hm-brand)); white-space: nowrap; }
 .hm-link:hover { text-decoration: underline; }
-.hm-link-strong { color: #fff; background: linear-gradient(135deg, var(--t-hi), var(--t-fg)); padding: 0.32rem 0.75rem; border-radius: 7px; }
+.hm-link-strong { color: #fff; background: linear-gradient(135deg, var(--t-fg), color-mix(in oklch, var(--t-fg) 70%, black)); padding: 0.32rem 0.75rem; border-radius: 7px; }   /* from the tone's deep end: white on its light end was 2.6:1 */
 .hm-link-strong:hover { color: #fff; text-decoration: none; filter: brightness(1.05); }
 .hm-card-body { padding: 1rem 1.1rem 1.1rem; }
 .hm-pad { padding: 0.75rem 1.1rem 0; }
@@ -338,7 +338,7 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
 .hm-page .hm-hero { background: linear-gradient(125deg, rgba(20, 33, 61, 0.78) 0%, rgba(20, 80, 107, 0.62) 60%, rgba(13, 115, 119, 0.6) 100%);
     border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(10px); box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.6); }
 .hm-page .hm-pill { box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35); border-color: rgba(255, 255, 255, 0.6); }
-.hm-page .hm-error { color: #fecaca; }
+.hm-page .hm-error:not(.hm-card *) { color: #fecaca; }   /* light pink on the dark page only; inside a white card it keeps .hm-error's red (code check 2026-12-23) */
 .hm-page .hm-clear { background: linear-gradient(90deg, rgba(209, 250, 223, 0.95) 0%, rgba(236, 253, 243, 0.95) 60%, rgba(246, 254, 249, 0.9) 100%); }
 
 /* ── Admin Home (admin-home.js) ── */
@@ -448,8 +448,10 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
 .content-area.hm-page.hm-page .evm-tab { color: rgba(255, 255, 255, 0.85); }
 .content-area.hm-page.hm-page .evm-tab:hover { background: rgba(255, 255, 255, 0.12); }
 .content-area.hm-page.hm-page .evm-tab-count { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
-.content-area.hm-page.hm-page .evm-tab.is-active { background: linear-gradient(135deg, #15b79e, #0D7377); color: #ffffff; }
-.content-area.hm-page.hm-page > div > div[x-show^="tab === 'events'"] .evm-empty { color: #cfe3ea; }
+.content-area.hm-page.hm-page .evm-tab.is-active { background: linear-gradient(135deg, #0b8a7d, #0D7377); color: #ffffff; }
+/* the "No events to show." line sits on the dark page only when it is not inside a white card (owner 2026-12-23 code check: inside a
+   card it was light-on-white) */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'events'"] .evm-empty:not(.data-card *, .evm-panel *) { color: #cfe3ea; }
 
 /* Pending items (owner 2026-12-22, "remove blank space, rearrange boxes"): no sheet; every pending box sits on the deep page in a responsive
    grid, so short boxes share a row instead of each taking a full-width strip. The empty-state card spans the row. */
@@ -482,8 +484,10 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
 /* the organization dashboard's own headings and lines (Kendra Dashboard, Constituent Bodies, Membership and Renewal, Governance and the other
    tiers): they sit directly on the dark page, so they go light. Anything inside a white card keeps its own dark text (owner 2026-12-22,
    screenshot: the Kendra headings were still dark). */
-.content-area.hm-page.hm-page div[x-data^="orgDashboardTab"] :is(h1, h2):not(.data-card-title, .data-card-title *, .card *, .data-card *, .placeholder-card *) { color: #ffffff; }
-.content-area.hm-page.hm-page div[x-data^="orgDashboardTab"] p.text-base-content\/60:not(.data-card *, .card *) { color: #cfe3ea; }
+.content-area.hm-page.hm-page div[x-data^="orgDashboardTab"] :is(h1, h2):not(.data-card-title, .data-card-title *, .card *, .data-card *, .placeholder-card *, .ofb-panel *) { color: #ffffff; }
+/* any muted text line of the organization dashboard that sits on the dark page (the explanatory "Total Members = ..." note, "Anchalika/Zilla:"
+   ...), whatever its opacity step - the code check found /50 and spans the /60-only rule missed */
+.content-area.hm-page.hm-page div[x-data^="orgDashboardTab"] :is(p, span, div)[class*="text-base-content"]:not(.data-card *, .card *, .placeholder-card *, .ofb-panel *, .ofb-card *, .rounded-xl *, table *, .overflow-x-auto *) { color: #cfe3ea; }
 
 /* Text-colour audit (owner 2026-12-22, "check the text colours"): the loose text left on the dark page in the sheetless tabs -
    the event's title and the Advisory Board's outline button (a white panel / fact tile keeps its own dark text) */
@@ -498,19 +502,22 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
 body.nss-theme .sidebar .nav-section-label { color: rgba(255, 255, 255, 0.62); }
 body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 
-/* white-on-teal controls: the gradient started at a light teal (2.5 : 1); start from a deeper one */
-.hm-pill.is-on, .content-area.hm-page.hm-page .evm-tab.is-active { background: linear-gradient(135deg, #0b8a7d, #0D7377); color: #ffffff; }
-.hm-btn-primary { background: linear-gradient(135deg, #0b8a7d, #0D7377); }
-.hm-avatar { background: linear-gradient(135deg, #14a393, #0D7377); }
-.hm-link-strong { background: linear-gradient(135deg, var(--t-fg), color-mix(in oklch, var(--t-fg) 70%, black)); }
-
-/* the muted greys on white and pastel cards (#9ca3af / #94a3b8 = 2.3-2.5 : 1) */
-.content-area.hm-page :is(.data-card, .card, .placeholder-card, .hm-card) :is(.data-rows > p, .data-card-subtitle, .att-tile__hint, .hm-label, .hm-muted, .hm-empty) { color: #5b6574; }
-.content-area.hm-page :is(.data-card, .card) :is([style*="9ca3af" i], [style*="94a3b8" i]):not(.family-grid *) { color: #5b6574 !important; }
+/* the muted greys on white and pastel surfaces (#9ca3af / #94a3b8 / #98a2b3 = 2.3-2.6 : 1). ONE list of the white surfaces and ONE list of
+   the grey text classes (owner 2026-12-23 code check: every grey the contrast check found on a white card, pop-up or menu) */
+.content-area.hm-page :is(.data-card, .card, .placeholder-card, .hm-card, .modal-card, .nss-modal__panel, .ofb-panel, .ofb-card, .typeahead-menu, .ntc-results)
+    :is(.data-rows > p, .data-card-subtitle, .att-tile__hint, .hm-label, .hm-muted, .hm-empty, .sortbar-label, .optional, .meta, .att-search-hint,
+        .subject, .corr-timeline-meta, .corr-flow-label, .field-resolved-label, .ofb-empty, .ofb-step-type, .ofb-card-meta, .ntc-result-type,
+        .evm-notice-group-label, .evm-notice-when, .dir-sub, .text-base-content\/40) { color: #5b6574; }
+.content-area.hm-page :is(.data-card, .card, .modal-card, .nss-modal__panel, .ofb-panel) :is([style*="9ca3af" i], [style*="94a3b8" i]):not([x-show^="tab === 'family'"] .family-grid *) { color: #5b6574 !important; }
 .content-area.hm-page .card :is(.text-base-content\/50, .text-base-content\/60) { color: #5b6574; }
+/* the family layout's muted text reads a variable (#94a3b8 by default); on a white surface it is the darker grey. The member Family tab's
+   dark panels set their own light value on .fam-panel--side / .tree-canvas, which wins as the closer declaration */
+.content-area.hm-page :is(.data-card, .card, .ofb-panel, .modal-card, .nss-modal__panel) { --nss-text-muted: #5b6574; }
 .content-area.hm-page .data-card .data-row > .data-value:not(.data-sevi-id, .data-erp-no, .data-kendra-no, .badge) { color: #1f2937; }
-/* the Patra number colour is a light teal (made for the dark banner); on a light card it is 1.8 : 1 - the same hue, darker */
-.content-area.hm-page .data-card .data-value.data-kendra-no:not(.fam-panel--side *) { color: color-mix(in oklch, oklch(var(--a)) 55%, black); }
+/* the Patra number (light teal) and the Sakha number (magenta) were made for the dark banner; on a light card they were 1.6-2.9 : 1 -
+   the SAME hue, darker, wherever they sit on a light surface (the dark family panel keeps the light tints) */
+.content-area.hm-page :is(.data-card, .card, .hm-card, .modal-card, .nss-modal__panel) .data-kendra-no:not(.fam-panel--side *) { color: color-mix(in oklch, oklch(var(--a)) 55%, black); }
+.content-area.hm-page :is(.data-card, .card, .hm-card, .modal-card, .nss-modal__panel) .data-erp-no:not(.fam-panel--side *) { color: color-mix(in oklch, oklch(var(--s)) 78%, black); }
 /* pop-up (white) close buttons and hints */
 .nss-modal__close, .nss-modal__panel [style*="94a3b8" i] { color: #64748b !important; }
 
@@ -585,13 +592,21 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 .content-area.hm-page.hm-page .att-page .att-tile { padding: 0.7rem 0.75rem; min-width: 0; }
 .content-area.hm-page.hm-page .att-page .att-tile__label { font-size: 0.62rem; letter-spacing: 0.03em; overflow-wrap: normal; word-break: normal; }
 @media (max-width: 560px) { .content-area.hm-page.hm-page .att-page .att-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* the organization dashboards' counters: the DaisyUI .stat tiles and the centred "number over a label" tiles */
-.content-area.hm-page.hm-page :is(.stat[class*="bg-"], div[class*="bg-"][class*="-50"].rounded-xl:has(> .text-2xl.font-bold)) {
+/* the organization dashboards' counters and the Finance overview's figures: the DaisyUI .stat tiles and the centred "number over a label"
+   tiles (bg-<colour>-50 rounded-xl, a bold number of ANY size over a small label).
+   ONE tile selector drives the background, the number and the label together (owner 2026-12-23, "do a thorough code check": the number
+   rule and the background rule had drifted apart - text-3xl tiles got white labels on a pastel tile, and .stat tiles inside a white card
+   got white text on white). On the deep page a tile is glass; INSIDE a white card it is a solid dark tile, so its white text always has
+   a dark background behind it. */
+.content-area.hm-page.hm-page :is(.stat[class*="bg-"], div.rounded-xl[class*="bg-"][class*="-50"]:has(> .font-bold)) {
     background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-top: 4px solid var(--kpi, #17b26a);
     box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
 }
-.content-area.hm-page.hm-page :is(.stat[class*="bg-"] .stat-value, .rounded-xl > .text-2xl.font-bold) { color: #ffffff; }
-.content-area.hm-page.hm-page :is(.stat[class*="bg-"] .stat-title, .rounded-xl.text-center > .text-xs) { color: rgba(255, 255, 255, 0.72); }
+.content-area.hm-page.hm-page :is(.data-card, .card, .hm-card, .nss-modal__panel, .modal-card) :is(.stat[class*="bg-"], div.rounded-xl[class*="bg-"][class*="-50"]:has(> .font-bold)) {
+    background: linear-gradient(135deg, rgba(23, 55, 84, 0.97), rgba(13, 42, 68, 0.97)); border-color: rgba(255, 255, 255, 0.14); border-top-color: var(--kpi, #17b26a);
+}
+.content-area.hm-page.hm-page :is(.stat[class*="bg-"] .stat-value, div.rounded-xl[class*="bg-"][class*="-50"]:has(> .font-bold) > .font-bold) { color: #ffffff; }
+.content-area.hm-page.hm-page :is(.stat[class*="bg-"] :is(.stat-title, .stat-desc), div.rounded-xl[class*="bg-"][class*="-50"]:has(> .font-bold) > :not(.font-bold)) { color: rgba(255, 255, 255, 0.75); }
 .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="indigo"] { --kpi: #7a5af8; }   .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="cyan"] { --kpi: #06aed4; }
 .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="violet"] { --kpi: #9b6cf7; }  .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="green"] { --kpi: #17b26a; }
 .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="orange"] { --kpi: #fb6514; }  .content-area.hm-page.hm-page :is(.stat, div.rounded-xl)[class*="amber"] { --kpi: #f79009; }
@@ -627,6 +642,57 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 .adm-qa--families  { --qa: #b93815; --qa-hi: #d4461b; }
 .adm-qa--shortcut  { --qa: #5925dc; --qa-hi: #6d3be6; }
 .adm-qa__count { min-width: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.9); color: var(--qa); font-size: 0.72rem; font-weight: 700; line-height: 1.35rem; text-align: center; }
+
+/* ══ The admin console on the deep page (owner 2026-12-23: "update the admin.html page like this") ════════════════════════════════════
+   admin.html now puts .hm-page on .content-area for EVERY tab (not only Home), so the deep page, the dark-glass top bar and the dark footer
+   are the same as on the member dashboard. Its tabs hold cards (white, with the coloured band from the card rule above); what sat straight
+   on the old light page goes glass / light here: */
+/* the financial-year strip at the top of every Finance section: a glass KPI strip */
+.content-area.hm-page.hm-page .fin-year-strip {
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-left: 4px solid #14a393;
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); color: #ffffff;
+}
+.content-area.hm-page.hm-page .fin-year-strip :is(.fin-year-strip__label, .fin-year-strip__dates, .fin-year-strip__meaning, .fin-year-strip__other) { color: rgba(255, 255, 255, 0.75); }
+.content-area.hm-page.hm-page .fin-year-strip .fin-year-strip__year { color: #ffffff; }
+/* the count tiles (member / fund / credential counts, they double as filters) and the audit tiles: glass KPI tiles like everywhere else */
+.content-area.hm-page.hm-page :is(.count-tile, .audit-tile) {
+    background: linear-gradient(135deg, rgba(23, 55, 84, 0.96), rgba(13, 42, 68, 0.96)); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top: 4px solid var(--kpi, #94a3b8); border-radius: 14px; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); color: #ffffff;
+}
+.content-area.hm-page.hm-page .count-tile:hover { background: linear-gradient(135deg, rgba(30, 68, 102, 0.98), rgba(17, 52, 82, 0.98)); }
+.content-area.hm-page.hm-page .count-tile.active { box-shadow: 0 0 0 2px #5eead4, 0 14px 30px -18px rgba(0, 0, 0, 0.6); }
+.content-area.hm-page.hm-page :is(.count-tile__value, .audit-tile .value) { color: #ffffff; }
+.content-area.hm-page.hm-page :is(.count-tile__label, .audit-tile .label) { color: rgba(255, 255, 255, 0.72); }
+.content-area.hm-page.hm-page .count-tile--total { --kpi: #14a393; }   .content-area.hm-page.hm-page .count-tile--active { --kpi: #17b26a; }
+.content-area.hm-page.hm-page .count-tile--suspended { --kpi: #f79009; } .content-area.hm-page.hm-page .count-tile--lapsed { --kpi: #98a2b3; }
+.content-area.hm-page.hm-page .count-tile--expelled { --kpi: #f04438; }  .content-area.hm-page.hm-page .count-tile--deceased { --kpi: #667085; }
+.content-area.hm-page.hm-page .audit-tile { --kpi: #06aed4; }
+/* the status pills above a list (Pending / Approved / Rejected ...) when they sit on the dark page */
+.content-area.hm-page.hm-page .tab-pills:not(.data-card *, .card *) .tab-pill:not(.active) { color: rgba(255, 255, 255, 0.8); }
+.content-area.hm-page.hm-page .tab-pills:not(.data-card *, .card *) .tab-pill:not(.active):hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.content-area.hm-page.hm-page .tab-pills:not(.data-card *, .card *) .tab-pill.active { background: linear-gradient(135deg, #0b8a7d, #0D7377); color: #ffffff; }
+
+/* ── What sits STRAIGHT on the deep page in the admin console (owner 2026-12-23 code check: dark text on the dark page) ──────────────── */
+/* "← Back to list" (a direct child of an admin tab) and the text-link buttons in a loose line straight under a tab - only THERE, where they
+   sit on the dark page; inside any card, panel, pop-up or tile they keep their own teal (a broader rule lit them up on white) */
+.content-area.hm-page.hm-page > div > div[x-show] > .back-link,
+.content-area.hm-page.hm-page > div > div[x-show] > div[x-show] > .back-link,
+.content-area.hm-page.hm-page > div > div[x-show] > p > .link-action,
+.content-area.hm-page.hm-page > div > div[x-show] > div:not([class]) > p > .link-action { color: #99f6e4; }
+/* an event's title above its tab bar (the member side's .evm-detail-title is set further up) */
+.content-area.hm-page.hm-page .evt-detail-title { color: #ffffff; }
+/* the admin event page's Registrations / Markers / Attendance / History sections put their lists, forms and tables straight in the
+   section - on the old white page that was fine, on the deep page it was dark text on dark: each section is a white panel, like the
+   Overview's own panels */
+.content-area.hm-page.hm-page .evt-detail-content div[x-show^="evtSection === '"]:not([x-show*="'overview'"]) {
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.1rem; margin-bottom: 1rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55);
+}
+/* the organization Family Register's own heading row (Family Register + Close) */
+.content-area.hm-page.hm-page .ofb-header .ofb-title { color: #ffffff; }
+/* the organization dashboard's quick-action tiles (btn-ghost on a -50 pastel): disabled ones ("Coming soon") lost the pastel and showed
+   dark text on the dark page - every one keeps a solid light tile */
+.content-area.hm-page.hm-page .btn.btn-ghost[class*="bg-"][class*="-50"]:disabled { background-color: #eef2f6; color: #334155; }
 
 /* the cards inside a sheet: rounded, a coloured top band and a tinted header in the tab's colour, a deeper shadow */
 /* (no overflow:hidden here - a card holds drop-downs, date pickers and type-ahead lists that must open past its edge; the band and the
@@ -701,17 +767,17 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
     padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0;
 }
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'family'"]::before { content: none; display: none; }
-.hm-page .family-grid { align-items: start; }
-.hm-page .family-grid > .fam-panel:first-child { background: none; border: 0; box-shadow: none; padding: 0.25rem 0.5rem; }
-.hm-page .family-grid > .fam-panel:first-child .fam-label { color: #ffffff; font-size: 0.8rem; }
-.hm-page .family-grid > .fam-panel:first-child .fam-name { font-size: 0.8rem; color: rgba(255, 255, 255, 0.78); }
-.hm-page .tree-canvas {
+.hm-page [x-show^="tab === 'family'"] .family-grid { align-items: start; }
+.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel:first-child { background: none; border: 0; box-shadow: none; padding: 0.25rem 0.5rem; }
+.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel:first-child .fam-label { color: #ffffff; font-size: 0.8rem; }
+.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel:first-child .fam-name { font-size: 0.8rem; color: rgba(255, 255, 255, 0.78); }
+.hm-page [x-show^="tab === 'family'"] .tree-canvas {
     background: none; border: 0; padding: 1rem 0.5rem 1.5rem; min-height: 0;
     --nss-text-primary: #ffffff; --nss-text-secondary: rgba(255, 255, 255, 0.78); --nss-text-muted: rgba(255, 255, 255, 0.6);
     --nss-text-accent: #a5b4fc; --conn-color: #5eead4;
 }
-.hm-page .tree-canvas .couple-group { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.4); }
-.hm-page .tree-canvas .gen-divider-line { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent); }
+.hm-page [x-show^="tab === 'family'"] .tree-canvas .couple-group { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.4); }
+.hm-page [x-show^="tab === 'family'"] .tree-canvas .gen-divider-line { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent); }
 
 /* ── Family tab, part 2 (owner 2026-12-22: "show the details horizontally below the tree instead of at the side, and no white background") ──
    The grid is ONE column: the tree, then the details as a ROW of separate dark glass cards (Family Info, the selected member, Members,
@@ -719,10 +785,10 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
    inside them and a blur would trap their position:fixed. Text goes light through the variables the markup already uses; the few inline
    dark greys are turned light by attribute selectors (an inline style can only be out-ranked with !important). The pop-ups, the menu
    and the pink spouse chip are excluded, so they keep their own dark-on-light colours. */
-.hm-page .family-grid { grid-template-columns: 1fr; }
+.hm-page [x-show^="tab === 'family'"] .family-grid { grid-template-columns: 1fr; }
 /* (four classes: nss-theme.css loads LAST and gives .fam-panel a white background and .fam-panel--side a flex column at three, so a
-   plain .hm-page .fam-panel--side lost the tie - the white panel and the single column came back) */
-.content-area.hm-page .family-grid > .fam-panel--side {
+   plain .hm-page [x-show^="tab === 'family'"] .fam-panel--side lost the tie - the white panel and the single column came back) */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side {
     background: none; border: 0; box-shadow: none; padding: 0.25rem 0.5rem;
     /* owner 2026-12-22: "instead of stretching the box, bring Members below Family Info and keep Head History below Members" - the three
        small cards stack in ONE column at their natural heights (nothing is stretched); with a member selected, that member's card is the wide
@@ -730,43 +796,43 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start;
     --nss-text-primary: #ffffff; --nss-text-secondary: rgba(255, 255, 255, 0.78); --nss-text-muted: rgba(255, 255, 255, 0.62); --nss-text-accent: #a5b4fc;
 }
-.content-area.hm-page .family-grid > .fam-panel--side > div:first-child { grid-column: 1; grid-row: 1; }            /* Family Info  */
-.content-area.hm-page .family-grid > .fam-panel--side > div:last-child { grid-column: 1; grid-row: 2; }             /* Head History */
-.content-area.hm-page .family-grid > .fam-panel--side > div:nth-last-child(2) { grid-column: 2; grid-row: 1 / span 2; }   /* Members */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side > div:first-child { grid-column: 1; grid-row: 1; }            /* Family Info  */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side > div:last-child { grid-column: 1; grid-row: 2; }             /* Head History */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side > div:nth-last-child(2) { grid-column: 2; grid-row: 1 / span 2; }   /* Members */
 /* rows auto / auto / 1fr: the tall member card spans all three, and the LAST row (Head History) takes the extra height - otherwise the
    spare height was spread over the three rows and opened large gaps between Family Info, Members and Head History (owner screenshot 2026-12-22) */
-.content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: auto auto minmax(0, 1fr); }
-.content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) > div:first-child { grid-column: 1; grid-row: 1; }              /* Family Info  */
-.content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) > div:nth-last-child(2) { grid-column: 1; grid-row: 2; }      /* Members      */
-.content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) > div:last-child { grid-column: 1; grid-row: 3; }              /* Head History */
-.content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) > .detail-card { grid-column: 2; grid-row: 1 / span 3; }       /* the selected member */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: auto auto minmax(0, 1fr); }
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) > div:first-child { grid-column: 1; grid-row: 1; }              /* Family Info  */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) > div:nth-last-child(2) { grid-column: 1; grid-row: 2; }      /* Members      */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) > div:last-child { grid-column: 1; grid-row: 3; }              /* Head History */
+.content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) > .detail-card { grid-column: 2; grid-row: 1 / span 3; }       /* the selected member */
 @media (max-width: 1100px) {
-    .content-area.hm-page .family-grid > .fam-panel--side,
-    .content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) { grid-template-columns: minmax(0, 1fr); }
-    .content-area.hm-page .family-grid > .fam-panel--side > *,
-    .content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) > * { grid-column: 1; grid-row: auto; }
+    .content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side,
+    .content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) { grid-template-columns: minmax(0, 1fr); }
+    .content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side > *,
+    .content-area.hm-page [x-show^="tab === 'family'"] .family-grid > .fam-panel--side:has(> .detail-card) > * { grid-column: 1; grid-row: auto; }
 }
-.hm-page .fam-panel--side > div:not(.nss-modal), .hm-page .fam-panel--side > .detail-card {
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side > div:not(.nss-modal), .hm-page [x-show^="tab === 'family'"] .fam-panel--side > .detail-card {
     background: rgba(11, 31, 58, 0.62); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 14px; padding: 1rem 1.1rem;
     color: #ffffff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), 0 16px 34px -18px rgba(0, 0, 0, 0.6);
 }
-.hm-page .fam-panel--side .fam-label { color: rgba(255, 255, 255, 0.9); }
-.hm-page .fam-panel--side .detail-section { border-top-color: rgba(255, 255, 255, 0.16); }
-.hm-page .fam-panel--side :is(.data-family-id, .data-sakha-name, .text-gray-700) { color: #ffffff; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .fam-label { color: rgba(255, 255, 255, 0.9); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .detail-section { border-top-color: rgba(255, 255, 255, 0.16); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side :is(.data-family-id, .data-sakha-name, .text-gray-700) { color: #ffffff; }
 /* the identity numbers keep their hues but lighter, as on the Home banner: the full-strength indigo of the Sangha Sevi ID vanishes on dark glass */
-.hm-page .fam-panel--side .data-sevi-id { color: #c7d2fe; color: color-mix(in oklch, oklch(var(--p)) 40%, white); }
-.hm-page .fam-panel--side .data-erp-no { color: #f3a6dc; color: color-mix(in oklch, oklch(var(--s)) 45%, white); }
-.hm-page .fam-panel--side .data-kendra-no { color: #7ee8d6; color: color-mix(in oklch, oklch(var(--a)) 45%, white); }
-.hm-page .fam-panel--side .text-gray-400 { color: rgba(255, 255, 255, 0.62); }
-.hm-page .fam-panel--side .hover\:bg-gray-50:hover { background: rgba(255, 255, 255, 0.1); }
-.hm-page .fam-panel--side .bg-indigo-50 { background: rgba(129, 140, 248, 0.3); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .data-sevi-id { color: #c7d2fe; color: color-mix(in oklch, oklch(var(--p)) 40%, white); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .data-erp-no { color: #f3a6dc; color: color-mix(in oklch, oklch(var(--s)) 45%, white); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .data-kendra-no { color: #7ee8d6; color: color-mix(in oklch, oklch(var(--a)) 45%, white); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .text-gray-400 { color: rgba(255, 255, 255, 0.62); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .hover\:bg-gray-50:hover { background: rgba(255, 255, 255, 0.1); }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .bg-indigo-50 { background: rgba(129, 140, 248, 0.3); }
 /* inline dark colours inside the cards (not in a pop-up, a menu or the spouse chip) -> light */
-.hm-page .fam-panel--side :is([style*="#1b2a4a" i], [style*="#1e293b" i], [style*="#374151" i], [style*="#4b5563" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { color: #ffffff !important; }
-.hm-page .fam-panel--side :is([style*="#64748b" i], [style*="#6b7280" i], [style*="#94a3b8" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { color: rgba(255, 255, 255, 0.72) !important; }
-.hm-page .fam-panel--side [style*="#4f46e5" i]:not(.nss-modal *, .dropdown-content *, .spouse-card *) { color: #a5b4fc !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side :is([style*="#1b2a4a" i], [style*="#1e293b" i], [style*="#374151" i], [style*="#4b5563" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { color: #ffffff !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side :is([style*="#64748b" i], [style*="#6b7280" i], [style*="#94a3b8" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { color: rgba(255, 255, 255, 0.72) !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side [style*="#4f46e5" i]:not(.nss-modal *, .dropdown-content *, .spouse-card *) { color: #a5b4fc !important; }
 /* light inline BACKGROUNDS inside the cards (the Head History rows, the relationship band) -> dark glass, so their now-light text is readable */
-.hm-page .fam-panel--side :is([style*="background:#f8fafc" i], [style*="background: #f8fafc" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { background: rgba(255, 255, 255, 0.1) !important; }
-.hm-page .fam-panel--side :is([style*="background:#eef2ff" i], [style*="background: #eef2ff" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { background: rgba(129, 140, 248, 0.28) !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side :is([style*="background:#f8fafc" i], [style*="background: #f8fafc" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { background: rgba(255, 255, 255, 0.1) !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side :is([style*="background:#eef2ff" i], [style*="background: #eef2ff" i]):not(.nss-modal *, .dropdown-content *, .spouse-card *) { background: rgba(129, 140, 248, 0.28) !important; }
 
 /* two details side by side in a member's card: "Sakha / name" | "Sakha Sangha ID / number" (one column when the card is very narrow) */
 /* (owner 2026-12-22: all four of a member's Sangha membership details in ONE row - the cells share the width and wrap only when the card is narrow) */
@@ -774,8 +840,8 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 
 /* The member action menu (Make Head / Assign Admin / Revoke / Remove) opens over the dark family cards: it is a white menu, so its text
    must stay dark and its background solid (owner screenshot 2026-12-22: "Assign Admin" was white on light grey). */
-.hm-page .fam-panel--side .dropdown-content { background: #ffffff !important; color: #1e293b; }
-.hm-page .fam-panel--side .dropdown-content a { color: #1e293b !important; }
-.hm-page .fam-panel--side .dropdown-content a.text-error { color: #dc2626 !important; }
-.hm-page .fam-panel--side .dropdown-content a:hover { background: #eef2ff; color: #3730a3 !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .dropdown-content { background: #ffffff !important; color: #1e293b; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .dropdown-content a { color: #1e293b !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .dropdown-content a.text-error { color: #dc2626 !important; }
+.hm-page [x-show^="tab === 'family'"] .fam-panel--side .dropdown-content a:hover { background: #eef2ff; color: #3730a3 !important; }
 

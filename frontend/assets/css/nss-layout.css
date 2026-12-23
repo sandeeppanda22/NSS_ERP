@@ -326,8 +326,8 @@ body {
 .btn-action.blue:hover { background: #1d4ed8; }
 .btn-action.pink { background: #db2777; color: #fff; border-color: #db2777; }  /* pink-600/700  — MAHILA_PARICHALANA_MANDALI (was rose until 2026-10-24: owner asked for "pinkish") */
 .btn-action.pink:hover { background: #be185d; }
-.btn-action.yellow { background: #ca8a04; color: #fff; border-color: #ca8a04; } /* yellow-600/700 — SAKHA_GOVERNING_BODY (was amber until 2026-10-24: owner asked for "slightly less shade of yellow" — amber reads orange-leaning, true yellow is softer) */
-.btn-action.yellow:hover { background: #a16207; }
+.btn-action.yellow { background: #ca8a04; color: #2b1d02; border-color: #ca8a04; } /* yellow-600/700 — SAKHA_GOVERNING_BODY (was amber until 2026-10-24: owner asked for "slightly less shade of yellow" — amber reads orange-leaning, true yellow is softer). Dark text, not white: white on this yellow was 2.9:1 (contrast check 2026-12-23) */
+.btn-action.yellow:hover { background: #a16207; color: #ffffff; }
 .btn-action.teal { background: #0d9488; color: #fff; border-color: #0d9488; }  /* teal-600/700  — SEVAK_SANGHA_EXECUTIVE */
 .btn-action.teal:hover { background: #0f766e; }
 .btn-action.green { background: #16a34a; color: #fff; border-color: #16a34a; } /* green-600/700 — ANCHALIKA/ZILLA/PATHA_CHAKRA */
@@ -654,7 +654,7 @@ tr.row-inactive:hover { opacity: 0.75; }
 .detail-grid.cols-1 { grid-template-columns: 1fr; }
 
 /* ── Count badge ─────────────────────────────────── */
-.count-badge { background: #C8960C; color: #fff; font-size: 0.65rem; padding: 0.1rem 0.4rem; border-radius: 9999px; margin-left: 0.35rem; }
+.count-badge { background: #C8960C; color: #2b1d02; font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 9999px; margin-left: 0.35rem; }   /* the gold stays; dark text (white was 2.7:1) */
 
 /* ── Empty state (list/table placeholder) ─────────── */
 .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary); }

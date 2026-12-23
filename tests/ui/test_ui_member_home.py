@@ -149,14 +149,14 @@ class TestTheCards:
 
     def test_the_family_details_are_a_dark_glass_row_below_the_tree(self):
         # owner 2026-12-22: "show the details horizontally below the tree instead of side, and no white background"
-        assert ".hm-page .family-grid { grid-template-columns: 1fr; }" in CSS
+        assert ".hm-page [x-show^=\"tab === 'family'\"] .family-grid { grid-template-columns: 1fr; }" in CSS
         # four classes: nss-theme.css loads last and gives .fam-panel its white background / .fam-panel--side its flex column at three
-        side = CSS.split(".content-area.hm-page .family-grid > .fam-panel--side {", 1)[1].split("}", 1)[0]
+        side = CSS.split(".content-area.hm-page [x-show^=\"tab === 'family'\"] .family-grid > .fam-panel--side {", 1)[1].split("}", 1)[0]
         assert "display: grid;" in side and "repeat(2, minmax(0, 1fr))" in side and "background: none;" in side
         # owner 2026-12-22: Family Info, Members and Head History stack in ONE column at their natural heights (nothing stretched), the selected
         # member's card is the wide column beside them; with nobody selected: Family Info over Head History | Members
         assert "align-items: start;" in side and "align-items: stretch" not in side
-        has = ".content-area.hm-page .family-grid > .fam-panel--side:has(> .detail-card) > "
+        has = ".content-area.hm-page [x-show^=\"tab === 'family'\"] .family-grid > .fam-panel--side:has(> .detail-card) > "
         for rule in (".fam-panel--side > div:first-child { grid-column: 1; grid-row: 1; }",
                      ".fam-panel--side > div:last-child { grid-column: 1; grid-row: 2; }",
                      ".fam-panel--side > div:nth-last-child(2) { grid-column: 2; grid-row: 1 / span 2; }",
@@ -177,11 +177,11 @@ class TestTheCards:
         side_html = HTML.split('class="fam-panel fam-panel--side"', 1)[1].split("<!-- Members compact list -->", 1)[0]
         assert side_html.index("<!-- Family Info -->") < side_html.index("<!-- Selected Person Detail Card -->")
         assert HTML.index("<!-- Members compact list -->") < HTML.index("<!-- Head History -->")
-        assert ".hm-page .fam-panel--side .data-sevi-id { color: #c7d2fe;" in CSS
-        assert "box-shadow: none;" in side and "\n.hm-page .family-grid > .fam-panel--side {" not in CSS      # no halo round the transparent panel
+        assert ".hm-page [x-show^=\"tab === 'family'\"] .fam-panel--side .data-sevi-id { color: #c7d2fe;" in CSS
+        assert "box-shadow: none;" in side and "\n.hm-page [x-show^=\"tab === 'family'\"] .family-grid > .fam-panel--side {" not in CSS      # no halo round the transparent panel
         # the light inline backgrounds (Head History rows, the relationship band) go dark so their light text stays readable
         assert 'background:#f8fafc' in CSS and 'background:#eef2ff' in CSS
-        card = CSS.split(".hm-page .fam-panel--side > div:not(.nss-modal), .hm-page .fam-panel--side > .detail-card {", 1)[1].split("}", 1)[0]
+        card = CSS.split(".hm-page [x-show^=\"tab === 'family'\"] .fam-panel--side > div:not(.nss-modal), .hm-page [x-show^=\"tab === 'family'\"] .fam-panel--side > .detail-card {", 1)[1].split("}", 1)[0]
         assert "rgba(11, 31, 58" in card and "#ffffff" not in card.split("color: #ffffff")[0]        # a dark card, light text
         # the pop-ups, menus and the spouse chip keep their own colours: excluded from every inline-colour override, and no blur anywhere here
         overrides = [l for l in CSS.split("\n") if "[style*=" in l and ".fam-panel--side" in l]
@@ -191,16 +191,16 @@ class TestTheCards:
 
     def test_the_member_action_menu_stays_readable_on_the_dark_cards(self):
         # owner screenshot 2026-12-22: "Assign Admin" was white text on a light menu - the menu keeps dark text on a solid white background
-        assert ".hm-page .fam-panel--side .dropdown-content { background: #ffffff !important; color: #1e293b; }" in CSS
-        assert ".hm-page .fam-panel--side .dropdown-content a { color: #1e293b !important; }" in CSS
-        assert ".hm-page .fam-panel--side .dropdown-content a.text-error { color: #dc2626 !important; }" in CSS
+        assert ".hm-page [x-show^=\"tab === 'family'\"] .fam-panel--side .dropdown-content { background: #ffffff !important; color: #1e293b; }" in CSS
+        assert ".hm-page [x-show^=\"tab === 'family'\"] .fam-panel--side .dropdown-content a { color: #1e293b !important; }" in CSS
+        assert ".hm-page [x-show^=\"tab === 'family'\"] .fam-panel--side .dropdown-content a.text-error { color: #dc2626 !important; }" in CSS
 
     def test_the_family_tree_is_drawn_straight_on_the_deep_page(self):
         # owner 2026-12-22: "white space below the family tree - show the family tree directly on the coloured background, no white"
         sheet = ".content-area.hm-page.hm-page > div > div[x-show^=\"tab === 'family'\"] {"
         assert sheet in CSS and "background: none;" in CSS.split(sheet, 1)[1].split("}", 1)[0]
-        assert ".hm-page .family-grid > .fam-panel:first-child { background: none; border: 0; box-shadow: none;" in CSS
-        canvas = CSS.split(".hm-page .tree-canvas {", 1)[1].split("}", 1)[0]
+        assert ".hm-page [x-show^=\"tab === 'family'\"] .family-grid > .fam-panel:first-child { background: none; border: 0; box-shadow: none;" in CSS
+        canvas = CSS.split(".hm-page [x-show^=\"tab === 'family'\"] .tree-canvas {", 1)[1].split("}", 1)[0]
         assert "background: none;" in canvas and "min-height: 0;" in canvas
         for var in ("--nss-text-primary: #ffffff", "--nss-text-secondary:", "--nss-text-muted:", "--conn-color:"):
             assert var in canvas, var                              # the tree's own text / lines go light, the white details panel keeps its dark text

@@ -1271,8 +1271,8 @@
             <div class="topbar-user-info" x-show="currentUser" x-html="topbarUserInfo()"></div>
         </div>
 
-        <!-- Content. On Home the page gets the soft background of nss-home.css (.hm-page; owner 2026-12-21, admin Home first). -->
-        <div class="content-area" :class="{ 'hm-page': activeTab === 'home' }">
+        <!-- Content. Every tab sits on the deep page of nss-home.css (.hm-page; owner 2026-12-21 Home first, 2026-12-23 every admin tab). -->
+        <div class="content-area hm-page">
 
             <!-- Auth loading -->
             <template x-if="authLoading">
@@ -1634,8 +1634,8 @@
                                                                       x-text="u.account_status"></span>
                                                             </td>
                                                             <td style="text-align: center;">
-                                                                <span x-show="u.force_password_change" style="color: #C8960C; font-weight: 600;">Yes</span>
-                                                                <span x-show="!u.force_password_change" style="color: #d1d5db;">No</span>
+                                                                <span x-show="u.force_password_change" style="color: #a16207; font-weight: 600;">Yes</span>
+                                                                <span x-show="!u.force_password_change" style="color: #6b7280;">No</span>
                                                             </td>
                                                             <td style="font-size: 0.75rem;" x-text="formatDate(u.last_login_at)"></td>
                                                             <td style="font-size: 0.75rem;" x-text="formatDate(u.created_at)"></td>
@@ -3822,7 +3822,7 @@
                                                         <tr class="clickable-row" @click="openCredentialTimeline(m)" title="Click to view credential timeline">
                                                             <td style="font-family: ui-monospace, monospace; font-size: 0.75rem;" x-text="m.sangha_sevi_id"></td>
                                                             <td x-text="m.person_name || '—'"></td>
-                                                            <td x-text="m.membership_type_name"></td>
+                                                            <td><span class="badge badge-xs" :class="NSS.typeBadgeClass(m.membership_type_code)" x-text="m.membership_type_name"></span></td>
                                                             <td x-text="m.organization_name || '—'"></td>
                                                             <td x-text="m.expected_card_type === 'ANUMATI_PATRA' ? 'Anumati Patra' : 'Parichaya Patra'"></td>
                                                             <td class="data-kendra-no" style="font-size: 0.75rem;" x-text="m.credential_document_number || '—'"></td>
@@ -4124,7 +4124,7 @@
                                                             <span class="dir-sub mono" x-text="m.sangha_sevi_id"></span>
                                                         </span>
                                                     </div>
-                                                    <div class="dir-c" data-label="Type" x-text="m.membership_type_name || '—'"></div>
+                                                    <div class="dir-c" data-label="Type"><span class="badge badge-xs" x-show="m.membership_type_name" :class="NSS.typeBadgeClass(m.membership_type_code)" x-text="m.membership_type_name"></span><span x-show="!m.membership_type_name">—</span></div>
                                                     <div class="dir-c" data-label="Membership Status"><span class="badge badge-xs" :class="NSS.statusBadgeClass(m.status_code)" x-text="m.status_name"></span></div>
                                                     <div class="dir-c" data-label="Sakha" x-text="m.organization_name || '—'"></div>
                                                     <div class="dir-c data-erp-no" data-label="Sakha No." x-text="m.local_sakha_erp_id || '—'"></div>
@@ -4142,7 +4142,7 @@
                                                                 <div class="md-head__meta">
                                                                     <span class="mono" x-text="mdSelected && mdSelected.sangha_sevi_id"></span>
                                                                     <span class="badge badge-xs" :class="NSS.statusBadgeClass(mdSelected && mdSelected.status_code)" x-text="mdSelected && mdSelected.status_name"></span>
-                                                                    <span class="md-head__type" x-text="mdSelected && mdSelected.membership_type_name"></span>
+                                                                    <span class="badge badge-xs md-head__type" :class="NSS.typeBadgeClass(mdSelected && mdSelected.membership_type_code)" x-text="mdSelected && mdSelected.membership_type_name"></span>
                                                                     <div class="spinner-sm" x-show="mdDetailLoading"></div>
                                                                 </div>
                                                             </div>
@@ -4157,8 +4157,8 @@
                                                             <div class="data-rows md-facts">
                                                                 <div class="data-row"><span class="data-label">Sangha Sevi ID</span><span class="data-value mono" x-text="mdSelected && mdSelected.sangha_sevi_id"></span></div>
                                                                 <div class="data-row"><span class="data-label">Person ID</span><span class="data-value mono" x-text="mdSelected && mdSelected.person_id"></span></div>
-                                                                <div class="data-row"><span class="data-label">Type</span><span class="data-value" x-text="mdSelected && mdSelected.membership_type_name"></span></div>
-                                                                <div class="data-row"><span class="data-label">Membership Status</span><span class="data-value" x-text="mdSelected && mdSelected.status_name"></span></div>
+                                                                <div class="data-row"><span class="data-label">Type</span><span class="data-value"><span class="badge badge-xs" :class="NSS.typeBadgeClass(mdSelected && mdSelected.membership_type_code)" x-text="mdSelected && mdSelected.membership_type_name"></span></span></div>
+                                                                <div class="data-row"><span class="data-label">Membership Status</span><span class="data-value"><span class="badge badge-xs" :class="NSS.statusBadgeClass(mdSelected && mdSelected.status_code)" x-text="mdSelected && mdSelected.status_name"></span></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.organization_name"><span class="data-label">Organization</span><span class="data-value" x-text="mdSelected && mdSelected.organization_name"></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.local_sakha_erp_id"><span class="data-label">Local Sakha No.</span><span class="data-value data-erp-no" x-text="mdSelected && mdSelected.local_sakha_erp_id"></span></div>
                                                                 <div class="data-row" x-show="mdSelected && mdSelected.mobile_number"><span class="data-label">Mobile</span><span class="data-value mono" x-text="mdSelected ? ((mdSelected.country_phone_code || '') + ' ' + (mdSelected.mobile_number || '')) : ''"></span></div>
@@ -4429,7 +4429,7 @@
                                                             <span class="badge badge-xs" :class="NSS.typeBadgeClass(n.organization_type_code)" x-text="n.organization_type_name"></span>
                                                             <span class="badge badge-xs" :class="NSS.statusBadgeClass(n.status_code)" x-text="n.status_name"></span>
                                                         </div>
-                                                        <span x-show="orgHasChildren(n)" style="font-size: 0.78rem; color: #C8960C; font-weight: 600; white-space: nowrap;"
+                                                        <span x-show="orgHasChildren(n)" style="font-size: 0.78rem; color: #a16207; font-weight: 600; white-space: nowrap;"
                                                               x-text="orgChildCount(n) + ' inside →'"></span>
                                                     </div>
                                                 </template>
@@ -4703,7 +4703,7 @@
                                                 <span style="display: inline-flex; align-items: center; gap: 0.35rem;">
                                                     <span style="color: #cbd5e1;">›</span>
                                                     <span class="mono" x-text="'PIN ' + geoScopeLabel('pin')" style="background: #e0f2fe; color: #0369a1; padding: 0.1rem 0.45rem; border-radius: 0.5rem;"></span>
-                                                    <a href="#" @click.prevent="geoSelectPostalCode('')" style="color: #0ea5e9; text-decoration: underline;">clear</a>
+                                                    <a href="#" @click.prevent="geoSelectPostalCode('')" style="color: #0369a1; text-decoration: underline;">clear</a>
                                                 </span>
                                             </template>
                                         </div>
@@ -4730,7 +4730,7 @@
                                                     <div>
                                                         <div style="padding: 0.4rem 0.1rem; font-size: 0.72rem; color: #0369a1; display: flex; align-items: center; gap: 0.4rem;">
                                                             <span x-text="'Names under PIN ' + geoScopeLabel('pin') + ' — ' + geoUniqueNames().length + ' unique'"></span>
-                                                            <a href="#" @click.prevent="geoSelectPostalCode('')" style="color: #0ea5e9; text-decoration: underline;">Clear PIN</a>
+                                                            <a href="#" @click.prevent="geoSelectPostalCode('')" style="color: #0369a1; text-decoration: underline;">Clear PIN</a>
                                                         </div>
                                                         <div x-show="geoPostOfficesLoading" style="padding: 0.5rem 0.1rem; font-size: 0.78rem; color: #94a3b8;">Loading…</div>
                                                         <template x-if="!geoPostOfficesLoading">
@@ -4790,7 +4790,7 @@
                                                     <span x-show="!geoPostalCodePk">Click a PIN to narrow the other panels.</span>
                                                     <span class="inline-flex" x-show="geoPostalCodePk" style="align-items: center; gap: 0.4rem;">
                                                         <span>Narrowing Cities/Villages &amp; Sakha Branches to this PIN.</span>
-                                                        <a href="#" @click.prevent="geoSelectPostalCode('')" style="color: #0ea5e9; text-decoration: underline;">Clear</a>
+                                                        <a href="#" @click.prevent="geoSelectPostalCode('')" style="color: #0369a1; text-decoration: underline;">Clear</a>
                                                     </span>
                                                 </div>
                                                 <div class="data-rows" style="max-height: 420px; overflow-y: auto;">
@@ -5397,7 +5397,7 @@
                                     </div>
                                     <div class="flex" x-show="!govMissingNominationsLoading && govMissingNominations.length > 0" style="flex-wrap:wrap; gap:0.4rem;">
                                         <template x-for="s in govMissingNominations" :key="s.organization_pk">
-                                            <span class="badge badge-xs" style="background:#fed7aa; color:#9a3412;"
+                                            <span class="badge badge-xs" style="background:#fed7aa; color:#9a3412 !important;"
                                                   :title="s.organization_code"
                                                   x-text="s.organization_name"></span>
                                         </template>
@@ -14461,7 +14461,7 @@
 
         <!-- Footer (owner 2026-12-21: "change footer"): logo, name, User Guide link and copyright (the current year). On Home it continues the
              page's deep background (.app-footer-home, nss-home.css); elsewhere it is the light version (.app-footer, nss-layout.css). -->
-        <footer class="app-footer" :class="{ 'app-footer-home': activeTab === 'home' }">
+        <footer class="app-footer app-footer-home">
             <div class="app-footer-brand">
                 <img src="/assets/img/nss-logo.png" alt="" class="app-footer-logo">
                 <span class="app-footer-name">Nilachala Saraswata Sangha</span>
