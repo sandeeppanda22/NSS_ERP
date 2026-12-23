@@ -317,6 +317,28 @@
         .pc-named { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;
                     padding: 0.45rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
         .pc-named .mono { font-size: 0.72rem; color: #6b7280; }
+        /* the member rows of the application form (owner 2026-12-23): a soft teal chip per person with a round initials badge, the same
+           look as the identity badges, so the list reads as people rather than as a ruled table */
+        .pc-members { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.4rem; }
+        .pc-member { gap: 0.75rem; flex-wrap: nowrap; padding: 0.6rem 0.8rem; border: 1px solid #cfe8e6; border-radius: 0.8rem;
+                     background: linear-gradient(135deg, #f0faf9, #e6f4f3); }
+        .pc-member--me { border-color: #5fc6bd; background: linear-gradient(135deg, #e3f6f3, #d3efec); }
+        .pc-av { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+                 font-weight: 700; font-size: 0.8rem; color: #ffffff; background: linear-gradient(135deg, #14a393, #0D7377); }
+        .pc-member__main { flex: 1; min-width: 0; display: block; line-height: 1.35; }
+        .pc-member__sub { display: block; font-size: 0.75rem; color: #5b6574; }
+        .pc-chip--you { margin-left: 0.35rem; background: #0D7377; color: #ffffff; }
+        /* the member search: type a name, pick from the list (name + Sakha Sangha) */
+        .pc-search { margin-top: 0.7rem; max-width: 34rem; }
+        .pc-search__input { flex: 1 1 16rem; min-width: 0; }
+        .pc-results { margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem; border: 1px solid #cfe8e6; border-radius: 0.8rem; background: #f6fbfa; }
+        .pc-result { display: flex; align-items: center; gap: 0.7rem; width: 100%; text-align: left; padding: 0.5rem 0.65rem; border: 1px solid transparent;
+                     border-radius: 0.65rem; background: #ffffff; cursor: pointer; font: inherit; }
+        .pc-result:hover { border-color: #0D7377; background: #eef8f7; }
+        .pc-result.is-blocked { opacity: 0.7; cursor: not-allowed; background: #f3f4f6; }
+        .pc-result__add { flex: none; font-size: 0.75rem; font-weight: 700; color: #ffffff; background: #0D7377; border-radius: 999px; padding: 0.15rem 0.7rem; }
+        .pc-result__why { display: block; font-size: 0.72rem; color: #b42318; }
+        .pc-results__note { font-size: 0.8rem; color: #5b6574; padding: 0.35rem 0.5rem; }
         .pc-answer { font-size: 0.75rem; padding: 0 0.45rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
         .pc-answer-accepted { background: #dcfce7; color: #166534; }
         .pc-answer-declined, .pc-answer-taken_off { background: #fee2e2; color: #991b1b; }
@@ -5981,29 +6003,64 @@
                                     </div>
 
                                     <h4 class="form-section-title" style="margin-top:1rem;">Members</h4>
-                                    <label class="pc-check" x-show="!pcForm.pk && pc.my && pc.my.can_start_as_admin">
-                                        <input type="checkbox" x-model="pcForm.include_myself"> I am one of the members
-                                    </label>
                                     <p class="form-hint" x-show="!pcForm.pk && !(pc.my && pc.my.can_start_as_admin)">You are a member of it yourself; add at least two others.</p>
-                                    <template x-for="m in (pcForm.current || [])" :key="'c' + m.sangha_sevi_pk">
-                                        <div class="pc-named">
-                                            <span><strong x-text="m.name"></strong> <span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
-                                            <span style="display:flex; gap:0.4rem; align-items:center;">
-                                                <span style="font-size:0.75rem; color:#6b7280;" x-text="pcAnswer(m.answer)"></span>
-                                                <button type="button" class="btn-action danger" x-show="pc.app && String(m.sangha_sevi_pk) !== String(pc.app.applicant_sangha_sevi_pk || '')" @click="pcTakeOff(m.sangha_sevi_pk)">Take off</button>
+                                    <p class="form-hint" x-show="!pcForm.pk && (pc.my && pc.my.can_start_as_admin) && pc.my.can_apply">You can leave yourself out, or put yourself back with "Add myself".</p>
+                                    <p class="form-hint" x-show="!pcForm.pk && (pc.my && pc.my.can_start_as_admin) && !pc.my.can_apply">You are starting this as the NSS ERP Administrator, who is not a member; name at least three members.</p>
+                                    <div class="pc-members">
+                                        <!-- the applicant: on the list from the start (owner 2026-12-23); only an administrator may take himself off -->
+                                        <div class="pc-named pc-member pc-member--me" x-show="!pcForm.pk && pcForm.include_myself">
+                                            <span class="pc-av" x-text="NSS.initials((currentUser || {}).person_name)"></span>
+                                            <span class="pc-member__main">
+                                                <strong x-text="(currentUser || {}).person_name"></strong> <span class="pc-chip pc-chip--you">You</span>
+                                                <span class="pc-member__sub"><span class="mono" x-text="(currentUser || {}).sangha_sevi_id"></span> · <span x-text="(currentUser || {}).sakha_name || ''"></span></span>
                                             </span>
+                                            <button type="button" class="btn-action" x-show="pc.my && pc.my.can_start_as_admin" @click="pcForm.include_myself = false">Remove</button>
                                         </div>
-                                    </template>
-                                    <template x-for="m in pcForm.members" :key="'n' + m.sangha_sevi_pk">
-                                        <div class="pc-named">
-                                            <span><strong x-text="m.name"></strong> <span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
-                                            <button type="button" class="btn-action" @click="pcDropNamed(m.sangha_sevi_pk)">Remove</button>
+                                        <template x-for="m in (pcForm.current || [])" :key="'c' + m.sangha_sevi_pk">
+                                            <div class="pc-named pc-member">
+                                                <span class="pc-av" x-text="NSS.initials(m.name)"></span>
+                                                <span class="pc-member__main">
+                                                    <strong x-text="m.name"></strong>
+                                                    <span class="pc-member__sub"><span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
+                                                </span>
+                                                <span style="display:flex; gap:0.4rem; align-items:center;">
+                                                    <span class="pc-answer" :class="'pc-answer-' + String(m.answer || '').toLowerCase()" x-text="pcAnswer(m.answer)"></span>
+                                                    <button type="button" class="btn-action danger" x-show="pc.app && String(m.sangha_sevi_pk) !== String(pc.app.applicant_sangha_sevi_pk || '')" @click="pcTakeOff(m.sangha_sevi_pk)">Take off</button>
+                                                </span>
+                                            </div>
+                                        </template>
+                                        <template x-for="m in pcForm.members" :key="'n' + m.sangha_sevi_pk">
+                                            <div class="pc-named pc-member">
+                                                <span class="pc-av" x-text="NSS.initials(m.name)"></span>
+                                                <span class="pc-member__main">
+                                                    <strong x-text="m.name"></strong>
+                                                    <span class="pc-member__sub"><span class="mono" x-text="m.sangha_sevi_id"></span> · <span x-text="m.sakha_name || ''"></span></span>
+                                                </span>
+                                                <button type="button" class="btn-action" @click="pcDropNamed(m.sangha_sevi_pk)">Remove</button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div class="pc-search">
+                                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                                            <input type="text" class="form-input pc-search__input" placeholder="Search a member by name (or Sangha Sevi ID)" x-model="pcForm.lookup"
+                                                   @input="pcSearchInput()" @keydown.enter.prevent="pcLookupMember()" autocomplete="off">
+                                            <button type="button" class="btn-action primary" x-show="!pcForm.pk && !pcForm.include_myself && pc.my && pc.my.can_apply" @click="pcForm.include_myself = true">+ Add myself</button>
                                         </div>
-                                    </template>
-                                    <div style="display:flex; gap:0.5rem; margin-top:0.5rem; flex-wrap:wrap;">
-                                        <input type="text" class="form-input" style="max-width:14rem;" placeholder="Sangha Sevi ID, e.g. SS12" x-model="pcForm.lookup"
-                                               @keydown.enter.prevent="pcLookupMember()" autocomplete="off">
-                                        <button type="button" class="btn-action" @click="pcLookupMember()">Add member</button>
+                                        <div class="pc-results" x-show="pcForm.searching || pcForm.searched || pcForm.results.length">
+                                            <div class="pc-results__note" x-show="pcForm.searching">Searching…</div>
+                                            <template x-for="r in pcForm.results" :key="r.sangha_sevi_pk">
+                                                <button type="button" class="pc-result" :class="{ 'is-blocked': r.problem }" @click="pcPickMember(r)">
+                                                    <span class="pc-av" x-text="NSS.initials(r.name)"></span>
+                                                    <span class="pc-member__main">
+                                                        <strong x-text="r.name"></strong>
+                                                        <span class="pc-member__sub" x-text="r.sakha_name || '—'"></span>
+                                                        <span class="pc-result__why" x-show="r.problem" x-text="'Cannot be named: ' + r.problem"></span>
+                                                    </span>
+                                                    <span class="pc-result__add" x-show="!r.problem">Add</span>
+                                                </button>
+                                            </template>
+                                            <div class="pc-results__note" x-show="pcForm.searched && !pcForm.searching && pcForm.results.length === 0">No member found with that name.</div>
+                                        </div>
                                     </div>
                                     <div class="alert-msg alert-error" style="margin-top:0.5rem;" x-show="pcForm.lookupError" x-text="pcForm.lookupError"></div>
                                     <p class="form-hint" x-text="pcNamedCount + ' member(s) named' + (pcNamedCount < 3 && !pcForm.pk ? ' - at least 3 are needed' : '')"></p>

@@ -30,6 +30,31 @@ class TestWhoMayBeAMember:
         assert "pp.status = 'ACTIVE'" in sql and "pp.valid_from <=" in sql and "pp.valid_to >=" in sql and "Asia/Kolkata" in sql
 
 
+class TestNamingAMemberByName:
+    """owner 2026-12-23: a member is found by NAME (3+ letters), the list is capped, and each entry says why he cannot be named."""
+
+    def test_a_short_text_finds_nobody_and_asks_the_database_nothing(self):
+        class NoCursor:
+            def execute(self, *a, **k):
+                raise AssertionError("a short text must not reach the database")
+        assert svc.search_by_name(NoCursor(), "Sa") == []
+        assert svc.search_by_name(NoCursor(), "  ") == []
+
+    def test_the_limits_and_the_endpoint(self):
+        assert svc.SEARCH_MIN_LETTERS == 3 and svc.SEARCH_LIMIT == 10
+        src = inspect.getsource(R.member_search)
+        assert "min_length=3" in src and "svc.search_by_name" in src
+        assert any(r.path.endswith("/member-search") for r in R.router.routes)
+
+    def test_the_search_route_is_registered_before_the_catch_all_org_route(self):
+        paths = [r.path for r in R.router.routes]
+        assert paths.index("/api/v1/patha-chakra/member-search") < paths.index("/api/v1/patha-chakra/{organization_pk}")
+
+    def test_the_text_is_matched_safely_and_the_problem_comes_from_the_one_rule(self):
+        src = inspect.getsource(svc.search_by_name)
+        assert "ILIKE %s" in src and "replace(\"%\", \"\\\\%\")" in src and "member_problem(" in src and "is_system_account = FALSE" in src
+
+
 class TestTheApplication:
     def test_three_accepted_before_sending(self):
         assert svc.MIN_MEMBERS == 3

@@ -10,7 +10,7 @@ from api.main import app
 B = "/api/v1/patha-chakra"
 U = "00000000-0000-0000-0000-000000000001"
 ROUTES = [
-    ("GET", f"{B}/my"), ("GET", f"{B}/member-lookup?sangha_sevi_id=SS1"),
+    ("GET", f"{B}/my"), ("GET", f"{B}/member-lookup?sangha_sevi_id=SS1"), ("GET", f"{B}/member-search?q=Sam"),
     ("POST", f"{B}/applications"), ("GET", f"{B}/applications"), ("GET", f"{B}/applications/{U}"),
     ("PATCH", f"{B}/applications/{U}"), ("POST", f"{B}/applications/{U}/answer"), ("POST", f"{B}/applications/{U}/send"),
     ("POST", f"{B}/applications/{U}/withdraw"), ("POST", f"{B}/applications/{U}/decide"),
@@ -21,7 +21,7 @@ ROUTES = [
 
 def test_the_route_list_is_the_documented_one():
     registered = {(m, r.path) for r in app.routes if getattr(r, "methods", None) and r.path.startswith(B) for m in r.methods if m != "HEAD"}
-    assert len(registered) == len(ROUTES) == 16
+    assert len(registered) == len(ROUTES) == 17
 
 
 @pytest.mark.parametrize("method,path", ROUTES)

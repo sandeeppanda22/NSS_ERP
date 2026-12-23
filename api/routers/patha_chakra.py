@@ -226,6 +226,17 @@ def member_lookup(sangha_sevi_id: str = Query(..., min_length=1, max_length=30),
         return found
 
 
+@router.get("/member-search", response_model=list[S.MemberLookup])
+def member_search(q: str = Query(..., min_length=3, max_length=60), user: UserContext = Depends(get_current_user),
+                  conn=Depends(get_write_connection)):
+    """Find members to name by NAME (owner 2026-12-23): at least 3 letters, at most 10 results, each with his Sakha and - if he cannot
+    be named - why. A Sangha Sevi ID typed here still finds that one member."""
+    if not user.sangha_sevi_pk and not svc.can_start_as_admin(user):
+        raise _forbidden("Only a Sangha Sevi, or the NSS ERP Administrator, can name members.")
+    with conn.cursor() as cur:
+        svc.catch_up(cur)
+        return svc.search_by_name(cur, q)
+
 # ═══════════════════════════════════════════════════════════════════════
 # Applications
 # ═══════════════════════════════════════════════════════════════════════

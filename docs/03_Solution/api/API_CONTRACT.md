@@ -717,7 +717,7 @@ Automated tests: `tests/api/test_org_reparent.py` (60 collected; chain matrix ex
 
 # 12f2. Patha Chakra — application, Parichalak approval, membership
 
-**Router prefix:** `/api/v1/patha-chakra` (`api/routers/patha_chakra.py`; rules in `api/services/patha_chakra_service.py`; schemas `api/schemas/patha_chakra.py`) — 16 endpoints, written 2026-12-21. Rules: ORG-BR-110..120 (`docs/03_Solution/modules/organization/04_organization_business_rules.md` section 37, APPROVED by the owner 20-12-2026). Tables: `ddl/02_organization/11`-`15`.
+**Router prefix:** `/api/v1/patha-chakra` (`api/routers/patha_chakra.py`; rules in `api/services/patha_chakra_service.py`; schemas `api/schemas/patha_chakra.py`) — 17 endpoints (member-search added 2026-12-23), written 2026-12-21. Rules: ORG-BR-110..120 (`docs/03_Solution/modules/organization/04_organization_business_rules.md` section 37, APPROVED by the owner 20-12-2026). Tables: `ddl/02_organization/11`-`15`.
 
 **Auth:** every endpoint is login-only (`get_current_user`, 401 otherwise). Authority inside is never a module permission: the member himself, the application's starter, the live **PARICHALAK** seat (substantive or acting, `seat_service`), the Patha Chakra's own Governing Body seats (President / Secretary), or the `NSS_ERP_ADMIN` super administrator where a rule names him. Who may not see an application or a Patha Chakra gets 404. **Every request first records the automatic steps** (`svc.catch_up`): an ACTIVE member whose Parichaya Patra is no longer valid is ENDED (ORG-BR-117), an ACTIVE Patha Chakra with fewer than three ACTIVE members becomes INACTIVE (ORG-BR-118) — so every route, reads included, uses the write connection.
 
@@ -725,6 +725,7 @@ Automated tests: `tests/api/test_org_reparent.py` (60 collected; chain matrix ex
 |---|---|---|
 | GET | `/my` | The caller's ACTIVE membership + his Patha Chakra, open invitations, the applications he started or is named on, `is_parichalak`, `awaiting_my_decision`, `can_apply` / `apply_problem`, `can_start_as_admin` |
 | GET | `/member-lookup?sangha_sevi_id=` | Name a member by his exact Sangha Sevi ID (no browsing); `problem` says why he cannot be named (404 when none) |
+| GET | `/member-search?q=` | Find members to name by NAME (owner 2026-12-23): at least 3 letters (422 below), at most 10 results ordered by name, each `{sangha_sevi_pk, sangha_sevi_id, name, sakha_name, problem}`; an exact Sangha Sevi ID also matches; login only (a Sangha Sevi, or the NSS ERP Administrator) |
 | POST | `/applications` | Start a FOUNDING application: `proposed_name`, `country_pk` / `state_pk` / `district_pk` (the area, ORG-BR-099), `member_sangha_sevi_pks` (the others), `include_myself` (an administrator only). At least 3 named (counting the applicant); every one active with a valid Parichaya Patra and in no Patha Chakra (422 naming each, ORG-BR-111). A member applies for himself (ACCEPTED at once); the NSS ERP Administrator may name himself or only others (ORG-BR-112). `PCA<n>` |
 | GET | `/applications` | The applications the caller may see (`?status=`): its starter, the members named, the Parichalak (once sent), the NSS ERP Administrator |
 | GET | `/applications/{pk}` | One, with `members` (each answer) and `history` (the sequential view) and `can_change` / `can_send` / `can_withdraw` / `can_decide` / `my_answer` |

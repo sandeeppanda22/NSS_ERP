@@ -15,7 +15,7 @@
     const B = "/api/v1/patha-chakra";
 
     const newForm = () => ({ pk: null, proposed_name: "", country_pk: "", state_pk: "", district_pk: "", include_myself: true,
-                             members: [], lookup: "", lookupError: "", saving: false, error: "" });
+                             members: [], lookup: "", lookupError: "", results: [], searching: false, searched: false, saving: false, error: "" });
 
     function pathaChakraMixin() {
         return {
@@ -127,6 +127,9 @@
             },
             async pcStartApplication() {
                 this.pcForm = newForm();
+                // Only someone who can himself be named is on the list at the start: the NSS ERP Administrator's own account is no
+                // Sangha Sevi member (owner 2026-12-23 screenshot: "NSS Admin is not an active Sangha Sevi" yet "Add myself" worked)
+                this.pcForm.include_myself = !!(this.pc.my && this.pc.my.can_apply);
                 this.pc.view = "apply"; this.pc.notice = ""; this.pc.error = "";
                 await this._pcLocation().loadCountries(this);
             },
@@ -149,15 +152,23 @@
                 const id = (f.lookup || "").trim();
                 f.lookupError = "";
                 if (!id) return;
+                // Enter on a NAME picks the only match; on an ID (SS12) it looks that member up
+                if (!/^[A-Za-z]{1,4}\d+$/.test(id)) {
+                    const usable = (f.results || []).filter((r) => !r.problem);
+                    if (usable.length === 1) this.pcPickMember(usable[0]);
+                    else if (!(f.results || []).length && id.length >= 3) f.lookupError = "Pick a member from the list below the box.";
+                    return;
+                }
                 try {
                     const found = await this._pcGet(`/member-lookup?sangha_sevi_id=${encodeURIComponent(id)}`);
                     if (found.problem) { f.lookupError = `${found.name} ${found.problem}.`; return; }
                     const named = [...f.members, ...(f.current || [])].some((m) => m.sangha_sevi_pk === found.sangha_sevi_pk);
                     if (named) { f.lookupError = `${found.name} is already on the list.`; return; }
                     const isMe = found.sangha_sevi_pk === (this.currentUser || {}).sangha_sevi_pk;
-                    const adminLeftOut = !!(this.pc.my && this.pc.my.can_start_as_admin && !f.include_myself);
-                    if (isMe && !f.pk && !adminLeftOut) {
-                        f.lookupError = "You are a member of it yourself already; add the others."; return;
+                    // Typing my own ID is "Add myself" (owner 2026-12-23): it puts me back on the list, it does not name me twice
+                    if (isMe && !f.pk) {
+                        if (f.include_myself) { f.lookupError = "You are on the list already; add the others."; return; }
+                        f.include_myself = true; f.lookup = ""; return;
                     }
                     f.members = [...f.members, found];
                     f.lookup = "";
@@ -166,6 +177,39 @@
                 }
             },
             pcDropNamed(pk) { this.pcForm.members = this.pcForm.members.filter((m) => m.sangha_sevi_pk !== pk); },
+            // Name a member by NAME (owner 2026-12-23): type 3+ letters, pick from the list (name + his Sakha). A Sangha Sevi ID still works.
+            pcSearchInput() {
+                const f = this.pcForm;
+                clearTimeout(this._pcSearchTimer);
+                f.lookupError = "";
+                const q = (f.lookup || "").trim();
+                if (q.length < 3) { f.results = []; f.searching = false; f.searched = false; return; }
+                f.searching = true;
+                this._pcSearchTimer = setTimeout(async () => {
+                    try {
+                        const found = await this._pcGet(`/member-search?q=${encodeURIComponent(q)}`);
+                        if ((this.pcForm.lookup || "").trim() === q) { this.pcForm.results = found; this.pcForm.searched = true; }
+                    } catch (err) {
+                        this.pcForm.results = []; this.pcForm.lookupError = err.message || "Could not search.";
+                    } finally {
+                        this.pcForm.searching = false;
+                    }
+                }, 250);
+            },
+            pcPickMember(found) {
+                const f = this.pcForm;
+                f.lookupError = "";
+                if (found.problem) { f.lookupError = `${found.name} ${found.problem}.`; return; }
+                const named = [...f.members, ...(f.current || [])].some((m) => m.sangha_sevi_pk === found.sangha_sevi_pk);
+                if (named) { f.lookupError = `${found.name} is already on the list.`; return; }
+                if (found.sangha_sevi_pk === (this.currentUser || {}).sangha_sevi_pk && !f.pk) {
+                    if (f.include_myself) { f.lookupError = "You are on the list already; add the others."; return; }
+                    f.include_myself = true;
+                } else {
+                    f.members = [...f.members, found];
+                }
+                f.lookup = ""; f.results = []; f.searched = false;
+            },
             pcTakeOff(pk) {
                 const f = this.pcForm;
                 f.take_off = [...(f.take_off || []), pk];

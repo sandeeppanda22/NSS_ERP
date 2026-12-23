@@ -157,6 +157,35 @@ def find_by_sangha_sevi_id(cur, sangha_sevi_id: str) -> dict | None:
     return {**facts, "problem": member_problem(facts)}
 
 
+SEARCH_MIN_LETTERS = 3
+SEARCH_LIMIT = 10
+
+
+def search_by_name(cur, text: str, limit: int = SEARCH_LIMIT) -> list[dict]:
+    """Members whose name contains the text (or whose Sangha Sevi ID is it), for naming them (owner 2026-12-23). A short text finds nobody;
+    the list is capped, ordered by name, and each entry says why he cannot be named, if so (member_problem - one definition)."""
+    text = (text or "").strip()
+    if len(text) < SEARCH_MIN_LETTERS:
+        return []
+    like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    cur.execute(
+        """
+        SELECT ss.sangha_sevi_pk
+          FROM nss.sangha_sevi ss
+          JOIN nss.person p ON p.person_pk = ss.person_pk
+         WHERE ss.is_active = TRUE AND ss.is_system_account = FALSE
+           AND (concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE %s OR upper(ss.sangha_sevi_id) = upper(%s))
+         ORDER BY p.first_name, p.last_name
+         LIMIT %s
+        """,
+        (like, text, int(limit)),
+    )
+    pks = [r[0] for r in cur.fetchall()]
+    facts = member_facts(cur, pks)
+    out = [{**facts[str(pk)], "problem": member_problem(facts[str(pk)])} for pk in pks if str(pk) in facts]
+    return out
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # History (the sequential view)
 # ═══════════════════════════════════════════════════════════════════════
