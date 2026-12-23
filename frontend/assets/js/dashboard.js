@@ -1174,6 +1174,13 @@ function dashboardApp() {
         pranamiTotal() {
             return this.pranamiFiltered().reduce((sum, i) => sum + Number(i.amount), 0);
         },
+        // the top strip of the Pranami tab (owner 2026-12-22): what is due now across the member's cards, and how many cards that is
+        pranamiDueCards() {
+            return ((this.pranamiPay || {}).heads || []).filter((h) => h.state !== "PAID" && Number(h.due_amount) > 0);
+        },
+        pranamiDueNow() {
+            return this.pranamiDueCards().reduce((sum, h) => sum + Number(h.due_amount), 0);
+        },
         // ── Pay Pranami by UPI (Finance, Tier 12) ────────────────────────────
         // GET /finance/my-pranami/heads lists what the member's own Sakha and the Kendra can collect by UPI; POST /finance/my-pranami/pay
         // starts a payment of THEIR OWN Pranami (the payer is the token). This page never marks anything paid: the gateway's

@@ -1818,12 +1818,12 @@
                          original tab. -->
                     <div x-show="tab === 'pendingItems'">
                         <template x-if="myTotalPendingItemsCount() === 0">
-                            <div class="data-card" style="padding: 2rem; text-align: center;">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#0D7377" width="40" height="40" style="margin: 0 auto 0.75rem;">
+                            <div class="data-card pi-empty" style="padding: 2rem; text-align: center;">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#5eead4" width="40" height="40" style="margin: 0 auto 0.75rem;">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                                 </svg>
-                                <h3 style="color:#1B2A4A;margin:0 0 0.35rem;font-size:1rem;">All caught up</h3>
-                                <p style="color:#6b7280;font-size:0.8rem;margin:0;">Nothing is waiting on your decision right now.</p>
+                                <h3 style="color:#ffffff;margin:0 0 0.35rem;font-size:1rem;">All caught up</h3>
+                                <p style="color:#cfe3ea;font-size:0.8rem;margin:0;">Nothing is waiting on your decision right now.</p>
                             </div>
                         </template>
 
@@ -4187,7 +4187,7 @@
                             </div>
                         </template>
                         <template x-if="member && member.sangha_sevi_pk">
-                            <div>
+                            <div class="att-page">
                                 <div class="data-card" style="margin-bottom:1rem;">
                                     <div class="data-card-header">
                                         <div>
@@ -6540,11 +6540,27 @@
                          no id parameter). Read-only. Logic: dashboard.js (_loadPranami). -->
                     <div x-show="tab === 'pranami'">
                         <!-- Two views: what to pay now, and the history of past payments with their PDF receipts -->
-                        <div class="data-card">
-                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0.75rem 1.25rem;">
-                                <button class="btn-action" :class="{ primary: pranami.view === 'pay' }" @click="pranami.view = 'pay'">Pay Pranami</button>
-                                <button class="btn-action" :class="{ primary: pranami.view === 'history' }" @click="pranami.view = 'history'">History</button>
+                        <!-- Top strip (owner 2026-12-22): what is due, what is paid, what is asked of you, and the two views as pills -->
+                        <div class="pr-strip">
+                            <div class="pr-tile pr-tile--due">
+                                <div class="pr-tile__label">Due now</div>
+                                <div class="pr-tile__value" x-text="NSS.formatMoney(pranamiDueNow())"></div>
+                                <div class="pr-tile__sub" x-text="pranamiDueCards().length ? pranamiDueCards().length + ' Pranami to pay' : 'Nothing due'"></div>
                             </div>
+                            <div class="pr-tile pr-tile--paid">
+                                <div class="pr-tile__label">Paid so far</div>
+                                <div class="pr-tile__value" x-text="NSS.formatMoney(pranamiTotal())"></div>
+                                <div class="pr-tile__sub" x-text="pranamiLatestDate() ? 'Last on ' + formatDate(pranamiLatestDate()) : 'No payment yet'"></div>
+                            </div>
+                            <div class="pr-tile pr-tile--ask">
+                                <div class="pr-tile__label">Asked of you</div>
+                                <div class="pr-tile__value" x-text="(pranamiPay.requests || []).length"></div>
+                                <div class="pr-tile__sub">Payment requests waiting</div>
+                            </div>
+                        </div>
+                        <div class="hm-quick">
+                            <button class="hm-pill" :class="{ 'is-on': pranami.view === 'pay' }" @click="pranami.view = 'pay'">Pay Pranami</button>
+                            <button class="hm-pill" :class="{ 'is-on': pranami.view === 'history' }" @click="pranami.view = 'history'">History</button>
                         </div>
 
                         <div class="data-card" x-show="pranami.view === 'history'">

@@ -230,9 +230,13 @@ class TestTheCards:
     def test_the_personal_tab_has_no_sheet_its_cards_sit_on_the_page(self):
         # owner 2026-12-21: "what if we remove the bigger white background - do it in personal information" (a trial; opt-in per tab)
         sel = '.content-area.hm-page.hm-page > div > div[x-show^="tab === \'personal\'"]'      # repeats .hm-page: it must out-rank the sheet rule
-        rule = CSS.split(sel + " {", 1)[1].split("}", 1)[0]
+        rule = CSS.split(sel + ",", 1)[1].split("}", 1)[0]          # shared with Post a notice (owner 2026-12-22)
         assert "background: none;" in rule and "box-shadow: none;" in rule and "padding: 0;" in rule
-        assert sel + "::before { content: none; display: none; }" in CSS
+        assert "::before,\n" in CSS and "{ content: none; display: none; }" in CSS
+        # the other card-only tabs share one rule (owner 2026-12-22)
+        shared = CSS.split("More tabs without a sheet", 1)[1]
+        for t in ("membership", "pranami", "finApprovals", "sendApplication", "findOrg", "memberDirectory", "documents"):
+            assert f"tab === '{t}'" in shared.split("}", 1)[0], t
         # everything in the tab is a card (loose text would be dark on the dark page)
         block = HTML.split("<div x-show=\"tab === 'personal'\">", 1)[1].split("<div x-show=\"tab === 'membership'\">", 1)[0]
         assert block.lstrip().startswith('<div class="personal-grid">')

@@ -99,6 +99,17 @@
 .hm-pill { height: 34px; padding: 0 1rem; border-radius: 99px; border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 600;
     background: var(--t-bg); color: var(--t-fg); transition: background 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s; }
 .hm-pill:hover { background: linear-gradient(135deg, var(--t-hi), var(--t-fg)); color: #fff; transform: translateY(-1px); box-shadow: 0 6px 14px -6px var(--t-hi); }
+.hm-pill.is-on { background: linear-gradient(135deg, var(--t-hi), var(--t-fg)); color: #fff; }
+
+/* Pranami top strip (owner 2026-12-22): three dark glass tiles above the two view pills */
+.pr-strip { display: grid; grid-template-columns: 1fr; gap: 0.85rem; margin-bottom: 1rem; }
+@media (min-width: 760px) { .pr-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pr-tile { padding: 0.95rem 1.1rem; border-radius: 14px; color: #fff; border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08); border-top: 4px solid var(--pr, #17b26a); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); }
+.pr-tile--due { --pr: #f79009; } .pr-tile--paid { --pr: #17b26a; } .pr-tile--ask { --pr: #7a5af8; }
+.pr-tile__label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255, 255, 255, 0.72); }
+.pr-tile__value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; margin: 0.15rem 0; }
+.pr-tile__sub { font-size: 0.76rem; color: rgba(255, 255, 255, 0.72); }
 
 /* body: two independent columns */
 .hm-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
@@ -388,6 +399,110 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'noticePost'"]::before { content: none; display: none; }
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'personal'"] .data-card,
 .content-area.hm-page.hm-page > div > div[x-show^="tab === 'noticePost'"] .data-card { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55); }
+
+/* the cards inside a sheet: rounded, a coloured top band and a tinted header in the tab's colour, a deeper shadow */
+/* ── More tabs without a sheet (owner 2026-12-22, "redo all the pages": both - drop the white sheet AND re-lay-out) ───────────────
+   Membership, Pranami, Finance approvals, Send an application, Find a Sangha, Member directory and Documents hold only cards (plus
+   buttons, spinners and alerts), so they sit straight on the deep page like Personal. Attendance register and Advisory Board start with
+   a loose heading and a line of text: those two go light so they read on the dark page. Governance, Events, Patha Chakra, Pending
+   items and Attendance still hold loose text deeper inside and keep their sheet until each is re-laid-out. */
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'membership'"], div[x-show^="tab === 'pranami'"], div[x-show^="tab === 'finApprovals'"],
+        div[x-show^="tab === 'sendApplication'"], div[x-show^="tab === 'findOrg'"], div[x-show^="tab === 'memberDirectory'"],
+        div[x-show^="tab === 'documents'"], div[x-show^="tab === 'attendanceRegister'"], div[x-show^="tab === 'advisoryBoard'"]) {
+    padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0;
+}
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'membership'"], div[x-show^="tab === 'pranami'"], div[x-show^="tab === 'finApprovals'"],
+        div[x-show^="tab === 'sendApplication'"], div[x-show^="tab === 'findOrg'"], div[x-show^="tab === 'memberDirectory'"],
+        div[x-show^="tab === 'documents'"], div[x-show^="tab === 'attendanceRegister'"], div[x-show^="tab === 'advisoryBoard'"])::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'membership'"], div[x-show^="tab === 'pranami'"], div[x-show^="tab === 'finApprovals'"],
+        div[x-show^="tab === 'sendApplication'"], div[x-show^="tab === 'findOrg'"], div[x-show^="tab === 'memberDirectory'"],
+        div[x-show^="tab === 'documents'"], div[x-show^="tab === 'attendanceRegister'"], div[x-show^="tab === 'advisoryBoard'"]) .data-card {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55);
+}
+/* the loose heading and line of text at the top of those two tabs */
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'attendanceRegister'"], div[x-show^="tab === 'advisoryBoard'"]) > :is(h1, h2, p) { color: #e6f1f5; }
+
+/* Attendance (owner 2026-12-22): no sheet; the figures card across the top, then Puja history | the family's attendance side by side */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'attendance'"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'attendance'"]::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'attendance'"] .data-card,
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'attendance'"] .placeholder-card { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55); }
+.content-area.hm-page .att-page { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; align-items: stretch; }
+.content-area.hm-page .att-page > .data-card { margin: 0 !important; }                 /* the cards carry inline margins from the stacked layout */
+/* rearranged (owner 2026-12-22, "remove blank space, rearrange boxes"): on a wide screen the figures and Puja History stack in the left
+   column and the family's attendance takes the whole right column, so both columns end together; the cards stretch to the row's height */
+@media (min-width: 1000px) {
+    .content-area.hm-page .att-page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .content-area.hm-page .att-page > .data-card:nth-child(1) { grid-column: 1; grid-row: 1; }
+    .content-area.hm-page .att-page > .data-card:nth-child(2) { grid-column: 1; grid-row: 2; }
+    .content-area.hm-page .att-page > .data-card:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+    .content-area.hm-page .att-page .att-tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'attendanceRegister'"], div[x-show^="tab === 'advisoryBoard'"]) > p { color: #a9c3cf; }
+
+/* Events (owner 2026-12-22, "remove blank space, rearrange boxes", applied to the tabs still on the white sheet): no sheet; the tab bar is
+   dark glass and the event cards stay white cards on the deep page, the same as the other redone tabs */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'events'"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'events'"]::before { content: none; display: none; }
+.content-area.hm-page.hm-page .evm-tabbar { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); }
+.content-area.hm-page.hm-page .evm-tab { color: rgba(255, 255, 255, 0.85); }
+.content-area.hm-page.hm-page .evm-tab:hover { background: rgba(255, 255, 255, 0.12); }
+.content-area.hm-page.hm-page .evm-tab-count { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+.content-area.hm-page.hm-page .evm-tab.is-active { background: linear-gradient(135deg, #15b79e, #0D7377); color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'events'"] .evm-empty { color: #cfe3ea; }
+
+/* Pending items (owner 2026-12-22, "remove blank space, rearrange boxes"): no sheet; every pending box sits on the deep page in a responsive
+   grid, so short boxes share a row instead of each taking a full-width strip. The empty-state card spans the row. */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"]::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"] {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 1rem; align-items: start;
+}
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"] > * { margin: 0 !important; min-width: 0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"] > .data-card[style*="text-align: center"] { grid-column: 1 / -1; }
+/* the empty state is dark glass, not a white card (owner 2026-12-22 screenshot "remove the white sheet") */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"] > .pi-empty {
+    background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pendingItems'"] .data-card { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55); }
+
+/* Patha Chakra (owner 2026-12-22): all cards, so no sheet - they sit straight on the deep page like Personal */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pathaChakra'"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pathaChakra'"]::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'pathaChakra'"] .data-card { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55); }
+
+/* Organization dashboard (owner 2026-12-22, "do 1"): the org view a member opens from the tabs (the shared org-dashboard.js component) drops
+   its sheet too. Its cards stay white; the loose attendance-page heading and line go light. */
+.content-area.hm-page.hm-page > div > div[x-data^="orgDashboardTab"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-data^="orgDashboardTab"]::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > div[x-data^="orgDashboardTab"] .data-card { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55); }
+.content-area.hm-page.hm-page .att-fullpage-title h2 { color: #ffffff; }
+.content-area.hm-page.hm-page .att-fullpage-title p { color: #cfe3ea; }
+/* the organization dashboard's own headings and lines (Kendra Dashboard, Constituent Bodies, Membership and Renewal, Governance and the other
+   tiers): they sit directly on the dark page, so they go light. Anything inside a white card keeps its own dark text (owner 2026-12-22,
+   screenshot: the Kendra headings were still dark). */
+.content-area.hm-page.hm-page div[x-data^="orgDashboardTab"] :is(h1, h2):not(.data-card-title, .data-card-title *, .card *, .data-card *, .placeholder-card *) { color: #ffffff; }
+.content-area.hm-page.hm-page div[x-data^="orgDashboardTab"] p.text-base-content\/60:not(.data-card *, .card *) { color: #cfe3ea; }
+
+/* Text-colour audit (owner 2026-12-22, "check the text colours"): the loose text left on the dark page in the sheetless tabs -
+   the event's title and the Advisory Board's outline button (a white panel / fact tile keeps its own dark text) */
+.content-area.hm-page.hm-page .evm-detail-title { color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'advisoryBoard'"] .btn-outline { color: #e6f1f5; border-color: rgba(255, 255, 255, 0.45); background: transparent; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'advisoryBoard'"] .btn-outline:hover { color: #0b1d33; background: #e6f1f5; border-color: #e6f1f5; }
+
+/* Governance (owner 2026-12-22, "remove the white sheet"): the Governance tab and the meetings block (shared with the Advisory Board tab)
+   drop their sheet and sit on the deep page. Their cards stay white; the loose headings and lines of text they hold go light. */
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'governance'"], div[x-show="gmTabShown"]) { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'governance'"], div[x-show="gmTabShown"])::before { content: none; display: none; }
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'governance'"], div[x-show="gmTabShown"]) .data-card,
+.content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'governance'"], div[x-show="gmTabShown"]) .card.bg-base-100 { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.55); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] > h1 { color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] > p { color: #cfe3ea; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] .mb-8 > :is(h2, h3, p) { color: #ffffff; }    /* section headings at any depth ("Open Elections", the body-group labels) */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] .mb-8 > p { color: #cfe3ea; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] > .flex:not(.spinner),
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'governance'"] > div[class~="flex"] { color: #e6f1f5; }
 
 /* the cards inside a sheet: rounded, a coloured top band and a tinted header in the tab's colour, a deeper shadow */
 /* (no overflow:hidden here - a card holds drop-downs, date pickers and type-ahead lists that must open past its edge; the band and the
