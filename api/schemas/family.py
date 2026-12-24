@@ -310,6 +310,19 @@ class CreateFamilyRequest(BaseModel):
     remarks: str | None = Field(None, max_length=500)
 
 
+class UpdateFamilyRequest(BaseModel):
+    """
+    Edit a family's own details (FAM-048: "Edit family details (family name, remarks)").
+
+    Only the two fields the rule names. A field left out is unchanged; ``remarks`` sent as an empty
+    string (or only spaces) clears it. The Sakha is not editable here - it is derived from the members
+    (FAM-036) - and the status / formed date follow the family lifecycle, not this edit.
+    """
+
+    family_name: str | None = Field(None, max_length=200, description="New name of the family")
+    remarks: str | None = Field(None, max_length=500, description="New remarks; empty clears them")
+
+
 # ── Family Admin models (FAM-045–FAM-052) ─────────────────────────────
 
 class FamilyAdminResponse(BaseModel):

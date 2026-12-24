@@ -851,8 +851,9 @@ def search_persons_selectable(
     Gated on authentication only, so a family head without PERSON_VIEW can
     still find the person to add. Returns the same PersonSummaryResponse
     (name/id/gender/DOB/mobile/status) the add-member picker displays.
+    The reserved system account (NSS Admin) is never offered.
     """
-    return _run_person_search(conn, q, limit, offset)
+    return _run_person_search(conn, q, limit, offset, exclude_system_account=True)
 
 
 # Shared person-search predicate: used by /search, /search-selectable and the Person Directory's
@@ -885,11 +886,21 @@ def _person_search_params(q: str) -> tuple[str, tuple]:
                     prefix_pattern, prefix_pattern, prefix_pattern)
 
 
-def _run_person_search(conn, q: str, limit: int, offset: int) -> PersonListResponse:
+# The reserved system account (sangha_sevi.is_system_account, MBR-038A - "NSS Admin", P1) is not a real
+# person: a picker that adds people to something (a family) must never offer it.
+_NOT_THE_SYSTEM_ACCOUNT_SQL = """
+    AND NOT EXISTS (SELECT 1 FROM nss.sangha_sevi sys
+                     WHERE sys.person_pk = p.person_pk AND sys.is_system_account = TRUE)
+"""
+
+
+def _run_person_search(conn, q: str, limit: int, offset: int, *, exclude_system_account: bool = False) -> PersonListResponse:
     """Shared trigram person-search behind /search and /search-selectable."""
     name_q, match_params = _person_search_params(q)
 
     where = " WHERE p.is_active = TRUE AND " + _PERSON_SEARCH_PREDICATE_SQL
+    if exclude_system_account:
+        where += _NOT_THE_SYSTEM_ACCOUNT_SQL
     sql = (
         _PERSON_SUMMARY_SELECT
         + where

@@ -1,7 +1,7 @@
 """
 NSS ERP — Auth/RBAC gating matrix for the five core read/write modules:
 foundation (33 endpoints), organization (12), person (8), membership (9)
-and family (16).
+and family (17).
 
 Until now only a handful of these endpoints had a 401/403 assertion
 (organization stats, one admin-org list). This file closes that by driving
@@ -165,6 +165,7 @@ FAMILY_SCOPED = [
     ("POST", f"{FAM}/families/{U}/admins", _FAM_BODY),
     ("DELETE", f"{FAM}/families/{U}/admins", _FAM_BODY),
     ("POST", f"{FAM}/families/{U}/transfer-head", _FAM_BODY),
+    ("PATCH", f"{FAM}/families/{U}", {"family_name": "x"}),              # edit family details (FAM-048, 2026-12-23)
 ]
 
 
@@ -174,7 +175,7 @@ def _ids(cases):
 
 def test_matrix_covers_every_endpoint():
     """Guard: the three tables together must list every route of the five
-    routers (33 + 12 + 9 + 9 + 16 = 79; 80 and, with the member Home's festival read, 81), so a new endpoint cannot ship
+    routers (33 + 12 + 9 + 9 + 16 = 79; 80 and, with the member Home's festival read, 81; 82 with the family edit), so a new endpoint cannot ship
     without a gate assertion."""
     from api.main import app
 
@@ -190,7 +191,7 @@ def test_matrix_covers_every_endpoint():
         for m in r.methods
         if m != "HEAD"
     }
-    assert len(registered) == 81, f"router endpoint count changed: {len(registered)}"
+    assert len(registered) == 82, f"router endpoint count changed: {len(registered)}"
 
     def templ(path):
         return path.split("?")[0]
@@ -472,3 +473,35 @@ class TestScopedAdminFamilyOverride:
         out = scope_world["outside"]
         r = client.get(f"{FAM}/families/{out['family_pk']}", headers=out["headers"])
         assert r.status_code == 200, r.text
+
+    # ── Edit family details (FAM-048; owner 2026-12-23: "no option for admin to edit the family details ... it is scope based") ──
+    def test_admin_edits_a_family_in_his_area(self, client, scope_world):
+        fam = scope_world["inside"]["family_pk"]
+        r = client.patch(f"{FAM}/families/{fam}", json={"family_name": "  Renamed Paribara  ", "remarks": "Edited by the admin"},
+                         headers=scope_world["headers"])
+        assert r.status_code == 200, r.text
+        assert r.json()["family_name"] == "Renamed Paribara" and r.json()["remarks"] == "Edited by the admin"
+        # empty remarks clear them; a field left out is not touched
+        r = client.patch(f"{FAM}/families/{fam}", json={"remarks": "   "}, headers=scope_world["headers"])
+        assert r.status_code == 200, r.text
+        assert r.json()["remarks"] is None and r.json()["family_name"] == "Renamed Paribara"
+
+    def test_admin_cannot_edit_a_family_outside_his_area(self, client, scope_world):
+        fam = scope_world["outside"]["family_pk"]
+        r = client.patch(f"{FAM}/families/{fam}", json={"family_name": "Not mine"}, headers=scope_world["headers"])
+        assert r.status_code == 403, r.text
+
+    def test_the_head_edits_his_own_family_whatever_the_scope(self, client, scope_world):
+        out = scope_world["outside"]
+        r = client.patch(f"{FAM}/families/{out['family_pk']}", json={"family_name": "Our Paribara"}, headers=out["headers"])
+        assert r.status_code == 200, r.text
+        assert r.json()["family_name"] == "Our Paribara"
+
+    def test_a_blank_name_or_an_empty_edit_is_refused(self, client, scope_world):
+        fam = scope_world["inside"]["family_pk"]
+        assert client.patch(f"{FAM}/families/{fam}", json={"family_name": "   "}, headers=scope_world["headers"]).status_code == 422
+        assert client.patch(f"{FAM}/families/{fam}", json={}, headers=scope_world["headers"]).status_code == 422
+
+    def test_an_unknown_family_is_404_before_any_rule(self, client, scope_world):
+        r = client.patch(f"{FAM}/families/{U}", json={"family_name": "X"}, headers=scope_world["headers"])
+        assert r.status_code == 404, r.text

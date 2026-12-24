@@ -112,7 +112,7 @@ const ADMIN_TAB_LABELS = {
     home: "Home",
     users: "User Accounts", detail: "User Detail", create: "Create Person & Account", createSS: "Create Sangha Sevi", password: "Change Password",
     organizations: "Organizations", createOrg: "Create Organization", claims: "Registration Approvals", changeRequests: "Sakha Transfer / Darshak",
-    personDir: "Person Directory", memberDir: "Member Directory", orgHierarchy: "Organization Hierarchy", assignSakha: "Assign Sakhas to Anchalika/Zilla",
+    personDir: "Person Directory", memberDir: "Member Directory", famDir: "Family Directory", orgHierarchy: "Organization Hierarchy", assignSakha: "Assign Sakhas to Anchalika/Zilla",
     refData: "Reference Data", geography: "Geography", geoApprovals: "Location Approvals", sysSettings: "System Settings", credentials: "Member Credentials",
     correspondence: "Correspondence",
     govBodies: "Governance Bodies", govAssignments: "Governance Assignments", govElections: "Elections", govMeetings: "Meetings", govCatalog: "Body Types & Positions",
@@ -144,7 +144,8 @@ const LIVE_TABLE_TABS = {
     organization: ["home", "orgDashboard", "organizations", "orgHierarchy", "users", "detail", "memberDir", "create"],
     membership_sakha_affiliation: ["orgDashboard", "users", "detail", "memberDir", "credentials"],
     parichaya_patra: ["orgDashboard", "memberDir", "credentials", "credentialsBadge"],
-    family_group: ["orgDashboard"],
+    family_group: ["orgDashboard", "famDir"],
+    family_relationship: ["famDir"], family_head_history: ["famDir"], family_admin: ["famDir"],
     darshak_attendance_registration: ["orgDashboard"],
     property: ["properties"],
     asset: ["assets"],
@@ -321,6 +322,8 @@ const LIVE_REFRESH_CONFIG = {
             busy: (h) => !!(h.editingOrgPk || h.editOrgDetailPk || h.savingOrgDetail || h.savingShortCode),
         },
         orgHierarchy: { reload: (h) => h.loadOrgHierarchy({ silent: true }) },
+        // Family Directory: the open family and its list are re-read; not while a pop-up, the add form or an action is open
+        famDir: { reload: (h) => h.fdLoad({ silent: true }), busy: (h) => !!(h.famEdit.open || h.fd.add.open || h.fd.busy) },
         // Create Person & Account is a data-entry form, so nothing here touches typed input: the
         // dropdown lists reload in place and the last person search is re-run only while no person
         // is selected and the new-person form is closed. No busy hook for that reason.
@@ -398,7 +401,7 @@ function adminApp() {
     // Meetings (governance-meetings.js, SOL-GOV-006; also the meeting link of the Finance budget / audit steps); NSSEventRegister.install()
     // the ONE live attendance register (event-register.js) both open, also used by the member dashboard. Each mixin brings its own host
     // hook (`_evtRegisterShown` / `_gmRegisterShown`).
-    return NSSLiveRefresh.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSAdminHome.install(NSSEventsAdmin.install({
+    return NSSLiveRefresh.install(NSSFamilyDirectory.install(NSSFamilyEdit.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSAdminHome.install(NSSEventsAdmin.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1826,6 +1829,7 @@ function adminApp() {
                     claims: () => { this.loadClaims(); this.loadClaimsPendingCount(); },
                     personDir: () => this.loadPersonDirectory(),
                     memberDir: () => this.loadMemberDirectory(),
+                    famDir: () => this.fdEnter(),
                     orgHierarchy: () => this.loadOrgHierarchy(),
                     assignSakha: () => this.loadAssignSakhaData(),
                     refData: () => this.loadReferenceData(),
@@ -9829,5 +9833,5 @@ function adminApp() {
                 f.saving = false;
             }
         },
-    }), { host: "admin" }))))))))))))))), LIVE_REFRESH_CONFIG);
+    }), { host: "admin" }))))))))))))))))), LIVE_REFRESH_CONFIG);
 }

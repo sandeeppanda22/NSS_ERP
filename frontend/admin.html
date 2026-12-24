@@ -44,6 +44,7 @@
     <script src="/assets/js/org-dashboard.js"></script>
     <script src="/assets/js/member-home.js"></script>
     <script src="/assets/js/notices.js"></script>
+    <script src="/assets/js/family-manage.js"></script>
     <script src="/assets/js/admin-home.js"></script>
     <style>
         /* ── NSS Admin Layout — mirrors dashboard.html ────────
@@ -565,6 +566,16 @@
 
 
         @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Family Directory - add a member: new member / relation / existing member (owner 2026-12-24) */
+        .fd-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem 1rem; align-items: start; }
+        .fd-add-grid .typeahead-menu { position: relative; }
+        .fd-add-picked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; min-height: 2.5rem; padding: 0.5rem 0.75rem;
+                         border: 1px solid #cbd5e1; border-radius: 0.5rem; background: #f8fafc; color: #0f172a; }
+        .fd-add-picked .mono { font-size: 0.75rem; color: #475569; }
+        .fd-add-sentence { margin: 0.25rem 0 0.75rem; padding: 0.55rem 0.8rem; border-radius: 0.5rem; background: #ecfdf5;
+                           color: #065f46; font-size: 0.85rem; font-weight: 600; }
+        @media (max-width: 768px) { .fd-add-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body class="nss-theme" x-data="adminApp()">
@@ -768,6 +779,14 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
                                 </svg>
                                 Member Directory
+                            </a>
+
+                            <a class="nav-item" :class="{ active: activeTab === 'famDir' }" x-show="fdCanView"
+                               @click="activeTab = 'famDir'; fdEnter()">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955a1.126 1.126 0 0 1 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+                                </svg>
+                                Family Directory
                             </a>
 
                             <a class="nav-item" :class="{ active: activeTab === 'orgHierarchy' }"
@@ -4367,6 +4386,209 @@
                                             </div>
                                         </template>
                                         <div style="text-align: center; font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;" x-show="mdMembers.length && !mdSelected">Select a member to expand full details</div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
+                         VIEW: Family Directory (owner 2026-12-23: "there is no option for admin to edit the family details ... it is scope
+                         based" - "yes everything"). Every family in the admin's area (GET /family/families is scope-filtered), one family
+                         opened below its row: its members, head history and family admins, and - with FAMILY_MANAGE - edit details, add /
+                         remove a member, make a member the head, appoint / revoke a family admin. The server checks the area on every
+                         action (api/routers/family.py::_require_family_manage). Logic: family-manage.js (NSSFamilyDirectory); the edit
+                         pop-up is the shared FAMILY_EDIT block at the end of this page.
+                         ═══════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+                    <div x-show="activeTab === 'famDir'" x-cloak>
+                        <div class="data-card">
+                            <div class="data-card-header">
+                                <h2 class="data-card-title">Family Directory</h2>
+                                <span class="count-chip" x-text="fd.list.length + (fd.list.length >= fd.limit ? ' shown — refine the search to see the rest' : ' shown')"></span>
+                            </div>
+                            <div class="data-card-body">
+                                <div class="alert-msg alert-success" x-show="fd.note" x-text="fd.note"></div>
+                                <div class="search-bar dir-toolbar">
+                                    <div class="form-group dir-search">
+                                        <label class="form-label">Search</label>
+                                        <input type="search" class="form-input" x-model="fd.search" placeholder="Family name or Family ID"
+                                               @input="fdSearchInput()" @keyup.enter="fdLoad()" autocomplete="off">
+                                    </div>
+                                    <div class="form-group" style="margin: 0; min-width: 200px;">
+                                        <label class="form-label">Status</label>
+                                        <select class="nss-select" x-model="fd.status" @change="fdLoad()">
+                                            <option value="">All</option>
+                                            <option value="ACTIVE">Active</option>
+                                            <option value="INACTIVE">Inactive</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="margin: 0;">
+                                        <button class="btn-action btn-filter" @click="fdClearFilters()" :disabled="!fdFiltersActive">Clear</button>
+                                    </div>
+                                </div>
+
+                                <div class="dir-head" role="row" style="--dir-cols: 4;">
+                                    <span class="dir-c dir-c-main" role="columnheader">Family</span>
+                                    <span class="dir-c" role="columnheader">Status</span>
+                                    <span class="dir-c" role="columnheader">Sakha</span>
+                                    <span class="dir-c" role="columnheader">Formed</span>
+                                    <span class="dir-c" role="columnheader">Remarks</span>
+                                </div>
+
+                                <div class="flex" style="align-items: center; justify-content: center; padding: 2rem;" x-show="fd.loading"><div class="spinner"></div></div>
+                                <div class="alert-msg alert-error" x-show="fd.error" x-text="fd.error"></div>
+
+                                <template x-if="!fd.loading && !fd.error">
+                                    <div class="dir-list" style="--dir-cols: 4;">
+                                        <div class="dir-empty" x-show="fd.list.length === 0">No families found in your area.</div>
+                                        <template x-for="f in fd.list" :key="f.family_group_pk">
+                                            <div>
+                                                <div class="nss-dir-row dir-row" role="row" style="--dir-cols: 4;"
+                                                     :class="fd.selected && fd.selected.family_group_pk === f.family_group_pk ? 'is-selected' : ''"
+                                                     @click="fdSelect(f)">
+                                                    <div class="dir-c dir-c-main">
+                                                        <span class="dir-avatar" aria-hidden="true" x-text="NSS.initials(f.family_name)"></span>
+                                                        <span class="dir-id">
+                                                            <span class="dir-name" x-text="f.family_name"></span>
+                                                            <span class="dir-sub mono" x-text="f.family_id"></span>
+                                                        </span>
+                                                    </div>
+                                                    <div class="dir-c" data-label="Status"><span class="badge badge-xs" :class="f.is_active ? 'badge-status-active' : 'badge-status-inactive'" x-text="f.status_name"></span></div>
+                                                    <div class="dir-c" data-label="Sakha" x-text="f.sakha_name || '—'"></div>
+                                                    <div class="dir-c" data-label="Formed" x-text="f.formed_date ? NSS.formatDate(f.formed_date) : '—'"></div>
+                                                    <div class="dir-c" data-label="Remarks" x-text="f.remarks || '—'"></div>
+                                                </div>
+
+                                                <!-- The family, opened directly below its row -->
+                                                <div x-show="fd.selected && fd.selected.family_group_pk === f.family_group_pk" style="margin: 0.25rem 0 1.25rem 0;">
+                                                    <div class="data-card">
+                                                        <div class="md-head">
+                                                            <span class="dir-avatar md-head__avatar" aria-hidden="true" x-text="NSS.initials(f.family_name)"></span>
+                                                            <div class="md-head__id">
+                                                                <h3 class="md-head__name" x-text="f.family_name"></h3>
+                                                                <div class="md-head__meta">
+                                                                    <span class="mono" x-text="f.family_id"></span>
+                                                                    <span class="badge badge-xs" :class="f.is_active ? 'badge-status-active' : 'badge-status-inactive'" x-text="f.status_name"></span>
+                                                                    <div class="spinner-sm" x-show="fd.detailLoading"></div>
+                                                                </div>
+                                                            </div>
+                                                            <div class="md-head__actions">
+                                                                <button class="btn-action" x-show="fdCanManage" @click="famEditOpen(f)">Edit details</button>
+                                                                <button class="btn-action primary" x-show="fdCanManage" @click="fdAddOpen()">+ Add member</button>
+                                                            </div>
+                                                        </div>
+                                                        <div class="data-card-body md-body">
+                                                            <div class="alert-msg alert-error" x-show="fd.detailError" x-text="fd.detailError"></div>
+                                                            <div class="data-rows md-facts">
+                                                                <div class="data-row"><span class="data-label">Sakha</span><span class="data-value" x-text="f.sakha_name || '—'"></span></div>
+                                                                <div class="data-row"><span class="data-label">Formed</span><span class="data-value" x-text="f.formed_date ? NSS.formatDate(f.formed_date) : '—'"></span></div>
+                                                                <div class="data-row"><span class="data-label">Head</span><span class="data-value" x-text="fdHeadName()"></span></div>
+                                                                <div class="data-row"><span class="data-label">Members</span><span class="data-value" x-text="fdCurrentMembers().length"></span></div>
+                                                                <div class="data-row" x-show="f.remarks" style="grid-column: 1 / -1;"><span class="data-label">Remarks</span><span class="data-value" style="white-space: pre-line;" x-text="f.remarks"></span></div>
+                                                            </div>
+
+                                                            <!-- Add a member (owner 2026-12-24): three things - the new member, the relation, an existing member
+                                                                 ("Sushree - Wife of - Sandeep"); the server works out every other relation from the family tree -->
+                                                            <div class="ms-panel" x-show="fd.add.open" style="margin-top: 1rem;">
+                                                                <div class="ms-panel__head"><strong>Add a member to this family</strong></div>
+                                                                <div class="alert-msg alert-error" x-show="fd.add.error" x-text="fd.add.error"></div>
+                                                                <div class="fd-add-grid">
+                                                                    <div class="form-group">
+                                                                        <label class="form-label">1. New member <span style="color:#dc2626;">*</span></label>
+                                                                        <div x-show="!fd.add.person">
+                                                                            <input type="search" class="form-input" x-model="fd.add.q" @input="fdAddSearch()" autocomplete="off" placeholder="Name, Person ID or mobile (2+ letters)">
+                                                                            <div class="form-hint" x-show="fd.add.searching">Searching…</div>
+                                                                            <div class="typeahead-menu" x-show="fd.add.results.length">
+                                                                                <template x-for="p in fd.add.results" :key="p.person_pk">
+                                                                                    <div class="typeahead-item" @click="fdAddPick(p)">
+                                                                                        <span x-text="[p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ')"></span>
+                                                                                        <span class="meta mono" x-text="p.person_id"></span>
+                                                                                    </div>
+                                                                                </template>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div class="fd-add-picked" x-show="fd.add.person">
+                                                                            <strong x-text="fdAddPersonName()"></strong>
+                                                                            <span class="mono" x-text="fd.add.person && fd.add.person.person_id"></span>
+                                                                            <button type="button" class="link-action" @click="fd.add.person = null; fd.add.relation = ''">change</button>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="form-group">
+                                                                        <label class="form-label">2. Relation <span style="color:#dc2626;">*</span></label>
+                                                                        <select class="nss-select" x-model="fd.add.relation" :disabled="!fd.add.person" @change="fd.add.error = ''">
+                                                                            <option value="">— Select —</option>
+                                                                            <template x-for="r in fdRelationChoices()" :key="r.code"><option :value="r.code" x-text="r.name + ' of'"></option></template>
+                                                                        </select>
+                                                                    </div>
+                                                                    <div class="form-group">
+                                                                        <label class="form-label">3. Existing member <span style="color:#dc2626;">*</span></label>
+                                                                        <select class="nss-select" x-model="fd.add.memberPk" @change="fdAddMemberChosen()">
+                                                                            <option value="">— Select —</option>
+                                                                            <template x-for="m in fdCurrentMembers()" :key="m.person_pk"><option :value="m.person_pk" x-text="fdMemberName(m) + (m.is_head ? ' (head)' : '')"></option></template>
+                                                                        </select>
+                                                                    </div>
+                                                                </div>
+                                                                <p class="fd-add-sentence" x-show="fdAddSentence()" x-text="fdAddSentence() + ' Every other relation in the family is worked out from this.'"></p>
+                                                                <div class="form-group" style="max-width: 32rem;">
+                                                                    <label class="form-label">Remarks <span class="optional">(optional)</span></label>
+                                                                    <input type="text" class="form-input" maxlength="500" x-model="fd.add.remarks">
+                                                                </div>
+                                                                <div style="display: flex; gap: 0.5rem; margin-top: 0.6rem;">
+                                                                    <button class="btn-action primary" :disabled="fd.add.saving" @click="fdAddSave()" x-text="fd.add.saving ? 'Adding…' : 'Add member'"></button>
+                                                                    <button class="btn-action" :disabled="fd.add.saving" @click="fdAddClose()">Cancel</button>
+                                                                </div>
+                                                            </div>
+
+                                                            <h4 class="form-section-title" style="margin-top: 1.1rem;">Members</h4>
+                                                            <div style="overflow-x: auto;">
+                                                                <table class="table table-sm">
+                                                                    <thead><tr><th>Name</th><th>Person ID</th><th>Relationship</th><th>Since</th><th>Role</th><th x-show="fdCanManage"></th></tr></thead>
+                                                                    <tbody>
+                                                                        <tr x-show="fdCurrentMembers().length === 0"><td colspan="6" style="text-align: center; padding: 1rem;">No current members.</td></tr>
+                                                                        <template x-for="m in fdCurrentMembers()" :key="m.family_relationship_pk">
+                                                                            <tr>
+                                                                                <td><strong x-text="fdMemberName(m)"></strong></td>
+                                                                                <td class="mono" x-text="m.person_id"></td>
+                                                                                <td x-text="fdRelationLabel(m)"></td>
+                                                                                <td x-text="m.effective_from ? NSS.formatDate(m.effective_from) : '—'"></td>
+                                                                                <td>
+                                                                                    <span class="badge badge-xs badge-role-head" x-show="m.is_head">Head</span>
+                                                                                    <span class="badge badge-xs badge-status-active" x-show="fdIsFamilyAdmin(m.person_pk)">Family admin</span>
+                                                                                </td>
+                                                                                <td x-show="fdCanManage" style="white-space: nowrap; text-align: right;">
+                                                                                    <button class="btn-action" x-show="!m.is_head" :disabled="fd.busy" @click="fdMakeHead(m)">Make head</button>
+                                                                                    <button class="btn-action" :disabled="fd.busy" @click="fdToggleAdmin(m)" x-text="fdIsFamilyAdmin(m.person_pk) ? 'Revoke admin' : 'Make admin'"></button>
+                                                                                    <button class="btn-action danger" x-show="!m.is_head" :disabled="fd.busy" @click="fdRemoveMember(m)">Remove</button>
+                                                                                </td>
+                                                                            </tr>
+                                                                        </template>
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                            <p class="form-hint" x-show="fdCanManage">The head cannot be removed: make another member the head first.</p>
+
+                                                            <h4 class="form-section-title" style="margin-top: 1.1rem;">Head history</h4>
+                                                            <div class="dir-empty" x-show="fd.heads.length === 0">No head recorded.</div>
+                                                            <div style="overflow-x: auto;" x-show="fd.heads.length">
+                                                                <table class="table table-sm">
+                                                                    <thead><tr><th>Head</th><th>From</th><th>To</th><th>Note</th></tr></thead>
+                                                                    <tbody>
+                                                                        <template x-for="h in fd.heads" :key="h.family_head_history_pk">
+                                                                            <tr>
+                                                                                <td x-text="fdMemberName(h)"></td>
+                                                                                <td x-text="NSS.formatDate(h.effective_from)"></td>
+                                                                                <td x-text="h.effective_to ? NSS.formatDate(h.effective_to) : 'Current'"></td>
+                                                                                <td x-text="h.remarks || '—'"></td>
+                                                                            </tr>
+                                                                        </template>
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                             </div>
@@ -14713,6 +14935,41 @@
             </div>
         </div>
     </template>
+
+    <!-- Edit family details (FAM-048): ONE pop-up for the Family Directory here and the member dashboard (family-manage.js, NSSFamilyEdit).
+         The block between FAMILY_EDIT:begin and FAMILY_EDIT:end is the SAME in dashboard.html (test-enforced). -->
+    <!-- FAMILY_EDIT:begin -->
+    <template x-if="famEdit.open">
+        <div class="nss-modal">
+            <div class="nss-modal__backdrop" @click="famEditClose()"></div>
+            <div class="nss-modal__panel" style="max-width:460px;">
+                <div class="nss-modal__head">
+                    <div class="nss-modal__titles">
+                        <h3 class="nss-modal__title">Edit family details</h3>
+                        <p class="form-hint" style="margin:0.2rem 0 0;" x-text="famEdit.family_id"></p>
+                    </div>
+                    <button type="button" class="nss-modal__close" @click="famEditClose()" aria-label="Close">✕</button>
+                </div>
+                <div class="nss-modal__body">
+                    <div class="alert-msg alert-error" x-show="famEdit.error" x-text="famEdit.error"></div>
+                    <div class="form-group">
+                        <label class="form-label">Family name <span style="color:#dc2626;">*</span></label>
+                        <input type="text" class="form-input" maxlength="200" x-model="famEdit.name" autocomplete="off" @keydown.enter.prevent="famEditSave()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Remarks <span class="optional">(optional)</span></label>
+                        <textarea class="form-input" rows="3" maxlength="500" x-model="famEdit.remarks"></textarea>
+                    </div>
+                    <p class="form-hint">The Sakha is not changed here: it follows where most of the family's members belong.</p>
+                </div>
+                <div class="nss-modal__foot">
+                    <button type="button" class="btn-action" :disabled="famEdit.saving" @click="famEditClose()">Cancel</button>
+                    <button type="button" class="btn-action primary" :disabled="famEdit.saving" @click="famEditSave()" x-text="famEdit.saving ? 'Saving…' : 'Save'"></button>
+                </div>
+            </div>
+        </div>
+    </template>
+    <!-- FAMILY_EDIT:end -->
 
     <!-- Aadhaar reveal (GDR-011): the value exists only while this template is rendered
          (x-if) and aadhaarReveal.value is blanked on close. -->

@@ -417,6 +417,20 @@ class TestMembershipWritesRequireHeadOrAdmin:
         )
         assert resp.status_code == 403, resp.text
 
+    def test_plain_member_cannot_edit_the_family_details(self, added_member, family_of_head):
+        """FAM-048 / FAM-055: editing the name and remarks is the head's or a family admin's, not every member's."""
+        resp = added_member["client"].patch(
+            f"/api/v1/family/families/{family_of_head['family_pk']}", json={"family_name": "Not allowed"},
+        )
+        assert resp.status_code == 403, resp.text
+
+    def test_head_can_edit_the_family_details(self, family_of_head):
+        resp = family_of_head["head"]["client"].patch(
+            f"/api/v1/family/families/{family_of_head['family_pk']}", json={"remarks": "Our family"},
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["remarks"] == "Our family"
+
     def test_outsider_cannot_add_a_member(
         self, family_of_head, make_roleless_member, sakha_pk
     ):
@@ -429,6 +443,7 @@ class TestMembershipWritesRequireHeadOrAdmin:
             },
         )
         assert resp.status_code == 403, resp.text
+
 
 
 # ── 5. Head-only actions ───────────────────────────────────────────────────
@@ -496,6 +511,16 @@ class TestHeadOnlyActions:
             "Appointing family admins is head-only. "
             f"Got {resp.status_code}: {resp.text}"
         )
+
+    def test_family_admin_can_edit_the_family_details(self, family_with_admin):
+        """FAM-048: a family admin may edit the family's name and remarks (role-less: ownership, not a permission)."""
+        resp = family_with_admin["admin"]["client"].patch(
+            f"/api/v1/family/families/{family_with_admin['family_pk']}",
+            json={"family_name": "Edited By The Family Admin", "remarks": "Moved to the new house"},
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["family_name"] == "Edited By The Family Admin"
+        assert resp.json()["remarks"] == "Moved to the new house"
 
     def test_family_admin_cannot_transfer_headship(self, family_with_admin):
         resp = family_with_admin["admin"]["client"].post(

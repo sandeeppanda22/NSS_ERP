@@ -61,6 +61,7 @@ from api.schemas.family import (
     RevokeFamilyAdminRequest,
     SakhaAffiliationCount,
     TransferHeadRequest,
+    UpdateFamilyRequest,
 )
 from api.services.family_graph import Step, build_family_graph
 from api.services.family_majority import family_majority_cte, sakha_majority_sort_key
@@ -399,6 +400,10 @@ def list_families(
     status_code: str | None = Query(
         None, description="Filter by status value_code"
     ),
+    q: str | None = Query(
+        None, max_length=100,
+        description="Search: part of the family name, or the Family ID (owner 2026-12-23, the admin console's Family Directory)",
+    ),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="Max rows"),
     offset: int = Query(0, ge=0, description="Rows to skip"),
     conn=Depends(get_connection),
@@ -430,6 +435,11 @@ def list_families(
     if status_code is not None:
         sql += " AND st.value_code = %s"
         params.append(status_code)
+    if q and q.strip():
+        text = q.strip()
+        like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        sql += " AND (fg.family_name ILIKE %s OR upper(fg.family_id) = upper(%s))"
+        params.extend([like, text])
 
     with conn.cursor() as cur:
         # Restrict to the admin's scope subtree. None → NSS-WIDE / super
@@ -477,6 +487,74 @@ def get_family(
         if result is None:
             raise HTTPException(status_code=404, detail="Family not found")
         return result
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 1a. EDIT FAMILY DETAILS (FAM-048; owner 2026-12-23: "no option for admin to edit the family details ... it is scope based")
+# ═══════════════════════════════════════════════════════════════════════════
+
+def family_update_values(body: UpdateFamilyRequest) -> dict:
+    """
+    The column changes a PATCH asks for (pure: DB-free tests call it). Only the fields sent; a name is
+    trimmed and may not be blank (422); remarks are trimmed and an empty value clears them (NULL).
+    Nothing to change is a 422 too, so a no-op PATCH is never audited as an edit.
+    """
+    sent = body.model_dump(exclude_unset=True)
+    out: dict = {}
+    if "family_name" in sent:
+        name = (sent["family_name"] or "").strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="The family name cannot be empty.")
+        out["family_name"] = name
+    if "remarks" in sent:
+        out["remarks"] = (sent["remarks"] or "").strip() or None
+    if not out:
+        raise HTTPException(status_code=422, detail="Nothing to change: send the family name and / or the remarks.")
+    return out
+
+
+@router.patch(
+    "/families/{family_group_pk}",
+    response_model=FamilyGroupResponse,
+)
+def update_family(
+    family_group_pk: UUID,
+    body: UpdateFamilyRequest,
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_write_connection),
+) -> FamilyGroupResponse:
+    """
+    Edit a family's name and remarks (FAM-048).
+
+    Authorization (FAM-055, the same as adding / removing members): the family's current Head or a
+    Family Admin, or an administrator holding FAMILY_MANAGE whose admin scope covers the family's
+    effective Sakha (FAM-054, ADMIN-BR-076 - `_require_family_manage`). Everyone else: 403.
+    """
+    _require_family_manage(conn, family_group_pk, user,       # 404 for an unknown family first, then 403
+                           detail="Only the family head, a family admin, or an administrator whose area covers this family can edit its details.")
+    changes = family_update_values(body)
+
+    fg_str = str(family_group_pk)
+    with conn.cursor() as cur:
+        cur.execute("SELECT family_name, remarks FROM nss.family_group WHERE family_group_pk = %s AND is_active = TRUE FOR UPDATE",
+                    (fg_str,))
+        row = cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Family not found")
+        before = {"family_name": row[0], "remarks": row[1]}
+        sets = ", ".join(f"{col} = %s" for col in changes)
+        cur.execute(
+            f"UPDATE nss.family_group SET {sets}, updated_at = CURRENT_TIMESTAMP, updated_by_sangha_sevi_pk = %s "
+            "WHERE family_group_pk = %s",
+            (*changes.values(), user.actor_pk, fg_str),
+        )
+        log_audit(cur, action="UPDATE", table_name="family_group", record_pk=fg_str,
+                  actor_pk=user.actor_pk, actor_user_account_pk=str(user.user_account_pk), module="family",
+                  summary="Edited family details",
+                  detail={"before": {k: before[k] for k in changes}, "after": changes})
+
+        cur.execute(_family_select(_FAMILY_ONE) + " WHERE fg.family_group_pk = %s AND fg.is_active = TRUE", (fg_str, fg_str))
+        return row_to_model(cur, FamilyGroupResponse)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1620,6 +1698,7 @@ def insert_family_link_edge(
               actor_pk=actor_pk, actor_user_account_pk=actor_user_account_pk,
               module="family", summary=f"Created {link_type} family link in family {family_group_pk}")
     return str(fl_pk)
+
 
 
 # ═══════════════════════════════════════════════════════════════════════════

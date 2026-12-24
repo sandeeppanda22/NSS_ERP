@@ -513,7 +513,7 @@ function dashboardApp() {
     // ONE live attendance register (event-register.js) both of them open; each mixin brings its own host hook
     // (`_evtRegisterShown` / `_gmRegisterShown`).
     // NSSPathaChakra.install() adds the Patha Chakra tab (patha-chakra.js, ORG-BR-110..120).
-    return NSSLiveRefresh.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSMemberHome.install(NSSPathaChakra.install(NSSEventsMember.install({
+    return NSSLiveRefresh.install(NSSFamilyEdit.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSMemberHome.install(NSSPathaChakra.install(NSSEventsMember.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -2611,271 +2611,14 @@ function dashboardApp() {
                 return;
             }
 
-            const relType = this.addMemberRelType;
-            const graph = this.graphMembers;
-            const viewerPk = this.viewerPersonPk;
-
-            // Helper: find existing members by their relationship label from graph
-            const findByRelLabel = (label) => {
-                return graph.filter(g => g.relationship_label === label);
-            };
-
-            const inferred = [];
-
-            // ── FATHER / MOTHER ──────────────────────────────
-            // Main link: new parent PARENT_OF viewer
-            // Inferred: SPOUSE_OF with existing opposite parent
-            // Inferred: PARENT_OF each sibling
-            if (relType === "FATHER" || relType === "MOTHER") {
-                this.addMemberLinkType = "PARENT_OF";
-                this.addMemberLinkTarget = viewerPk;
-
-                // Spouse with existing opposite parent
-                const oppositeLabel = relType === "FATHER" ? "Mother" : "Father";
-                const existingOpposite = findByRelLabel(oppositeLabel);
-                if (existingOpposite.length > 0) {
-                    inferred.push({
-                        type: "SPOUSE_OF",
-                        description: `Spouse of ${this.formatFamilyName(existingOpposite[0])} (${oppositeLabel})`,
-                        person_a_pk: null, // will be new person
-                        person_b_pk: existingOpposite[0].person_pk,
-                    });
-                }
-
-                // PARENT_OF viewer's siblings (new parent is their parent too)
-                const siblings = findByRelLabel("Brother").concat(findByRelLabel("Sister"));
-                for (const sib of siblings) {
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `Parent of ${this.formatFamilyName(sib)} (${sib.relationship_label})`,
-                        person_a_pk: null, // will be new person
-                        person_b_pk: sib.person_pk,
-                    });
-                }
-
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── SPOUSE ───────────────────────────────────────
-            // Main link: new person SPOUSE_OF viewer
-            if (relType === "SPOUSE") {
-                this.addMemberLinkType = "SPOUSE_OF";
-                this.addMemberLinkTarget = viewerPk;
-                // Re-trigger search with spouse filter
-                this.searchPersonForAdd();
-            }
-
-            // ── BROTHER / SISTER ─────────────────────────────
-            // A sibling shares the same parents as the viewer.
-            // If the viewer already has a parent on file: keep the
-            // existing (working) behaviour — infer PARENT_OF links from
-            // each existing parent to the new sibling (new person is
-            // person_b — child).
-            // If the viewer has NO parent on file (owner decision,
-            // 2026-10-22): there's nothing to anchor a PARENT_OF link
-            // to, so send a direct SIBLING_OF link between the viewer
-            // and the new person instead — the backend now supports
-            // this (api/routers/family.py insert_family_link_edge /
-            // SIBLING_OF link_type). This is what previously left
-            // `inferred` empty and made the sibling invisible in the
-            // tree view.
-            if (relType === "BROTHER" || relType === "SISTER") {
-                const fathers = findByRelLabel("Father");
-                const mothers = findByRelLabel("Mother");
-                const parents = [...fathers, ...mothers];
-
-                if (parents.length > 0) {
-                    // Use first parent as the main link
-                    this.addMemberLinkType = "PARENT_OF";
-                    // Direction: person_a (new member) is parent of person_b (target)
-                    // BUT siblings are CHILDREN of the parent, not parents themselves.
-                    // The main link creates: new_person PARENT_OF target — wrong direction!
-                    // We need: parent PARENT_OF new_sibling
-                    // So DON'T use the main link — use inferred links for all parents.
-                    this.addMemberLinkType = "";
-                    this.addMemberLinkTarget = "";
-
-                    for (const parent of parents) {
-                        inferred.push({
-                            type: "PARENT_OF",
-                            description: `${this.formatFamilyName(parent)} (${parent.relationship_label}) is parent of new ${relType.toLowerCase()}`,
-                            person_a_pk: parent.person_pk, // existing parent
-                            person_b_pk: null, // will be new person
-                        });
-                    }
-                } else {
-                    // No parent in the graph yet — create a direct
-                    // SIBLING_OF edge between the viewer and the new
-                    // person so they're still visible in the tree.
-                    // SIBLING_OF is symmetric (like SPOUSE_OF), so it
-                    // can use the main link_type/link_target_person_pk
-                    // fields rather than the inferred-links array.
-                    this.addMemberLinkType = "SIBLING_OF";
-                    this.addMemberLinkTarget = viewerPk;
-                }
-
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── SON / DAUGHTER ────────────────────────────────
-            // Inferred: viewer PARENT_OF new child
-            // Inferred: viewer's spouse PARENT_OF new child (if spouse exists)
-            if (relType === "SON" || relType === "DAUGHTER") {
-                // Can't use main link (it puts new member as person_a = parent, wrong direction)
-                // Use inferred links instead
-                inferred.push({
-                    type: "PARENT_OF",
-                    description: `You are parent of new ${relType.toLowerCase()}`,
-                    person_a_pk: viewerPk, // viewer is parent
-                    person_b_pk: null, // will be new person
-                });
-
-                // If viewer has a spouse, they're also a parent
-                const spouseLabels = findByRelLabel("Wife").concat(findByRelLabel("Husband"));
-                if (spouseLabels.length > 0) {
-                    const spouse = spouseLabels[0];
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `${this.formatFamilyName(spouse)} (${spouse.relationship_label}) is also parent`,
-                        person_a_pk: spouse.person_pk,
-                        person_b_pk: null, // will be new person
-                    });
-                }
-
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── GRANDFATHER / GRANDMOTHER ────────────────────
-            // Main link: new grandparent PARENT_OF existing parent
-            // Inferred: SPOUSE_OF existing opposite grandparent
-            if (relType === "GRANDFATHER" || relType === "GRANDMOTHER") {
-                const fathers = findByRelLabel("Father");
-                const mothers = findByRelLabel("Mother");
-                const parents = [...fathers, ...mothers];
-                if (parents.length > 0) {
-                    this.addMemberLinkType = "PARENT_OF";
-                    this.addMemberLinkTarget = parents[0].person_pk;
-
-                    const oppositeGrandLabel = relType === "GRANDFATHER" ? "Grandmother" : "Grandfather";
-                    const existingGrand = findByRelLabel(oppositeGrandLabel);
-                    if (existingGrand.length > 0) {
-                        inferred.push({
-                            type: "SPOUSE_OF",
-                            description: `Spouse of ${this.formatFamilyName(existingGrand[0])} (${oppositeGrandLabel})`,
-                            person_a_pk: null,
-                            person_b_pk: existingGrand[0].person_pk,
-                        });
-                    }
-                    this.addMemberInferredLinks = inferred;
-                }
-            }
-
-            // ── GRANDSON / GRANDDAUGHTER ─────────────────────
-            // Inferred: viewer's child PARENT_OF new grandchild
-            if (relType === "GRANDSON" || relType === "GRANDDAUGHTER") {
-                const sons = findByRelLabel("Son");
-                const daughters = findByRelLabel("Daughter");
-                const children = [...sons, ...daughters];
-                if (children.length > 0) {
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `${this.formatFamilyName(children[0])} (${children[0].relationship_label}) is parent of new ${relType.toLowerCase()}`,
-                        person_a_pk: children[0].person_pk,
-                        person_b_pk: null,
-                    });
-                    this.addMemberInferredLinks = inferred;
-                }
-            }
-
-            // ── In-law types are now handled by onInlawSpouseChange() ──
-            // (FATHER_IN_LAW, MOTHER_IN_LAW, SON_IN_LAW, DAUGHTER_IN_LAW,
-            //  BROTHER_IN_LAW, SISTER_IN_LAW — all deferred to spouse selector)
-
-            // ── STEP-FATHER / STEP-MOTHER ────────────────────
-            // Parent's new spouse. Link: SPOUSE_OF existing parent
-            if (relType === "STEP_FATHER" || relType === "STEP_MOTHER") {
-                const targetLabel = relType === "STEP_FATHER" ? "Mother" : "Father";
-                const existing = findByRelLabel(targetLabel);
-                if (existing.length > 0) {
-                    this.addMemberLinkType = "SPOUSE_OF";
-                    this.addMemberLinkTarget = existing[0].person_pk;
-                }
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── STEP-SON / STEP-DAUGHTER ─────────────────────
-            // Spouse's child from another relationship. Link: spouse PARENT_OF new child
-            if (relType === "STEP_SON" || relType === "STEP_DAUGHTER") {
-                const spouses = findByRelLabel("Wife").concat(findByRelLabel("Husband"));
-                if (spouses.length > 0) {
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `${this.formatFamilyName(spouses[0])} (${spouses[0].relationship_label}) is parent`,
-                        person_a_pk: spouses[0].person_pk,
-                        person_b_pk: null,
-                    });
-                }
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── UNCLE / AUNT ─────────────────────────────────
-            // Parent's sibling. Link: grandparent PARENT_OF new uncle/aunt
-            if (relType === "UNCLE" || relType === "AUNT") {
-                const grandfathers = findByRelLabel("Grandfather");
-                const grandmothers = findByRelLabel("Grandmother");
-                const grandparents = [...grandfathers, ...grandmothers];
-                for (const gp of grandparents) {
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `${this.formatFamilyName(gp)} (${gp.relationship_label}) is parent of new ${relType.toLowerCase()}`,
-                        person_a_pk: gp.person_pk,
-                        person_b_pk: null,
-                    });
-                }
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── NEPHEW / NIECE ───────────────────────────────
-            // Sibling's child. Link: existing sibling PARENT_OF new nephew/niece
-            if (relType === "NEPHEW" || relType === "NIECE") {
-                const brothers = findByRelLabel("Brother");
-                const sisters = findByRelLabel("Sister");
-                const siblings = [...brothers, ...sisters];
-                if (siblings.length > 0) {
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `${this.formatFamilyName(siblings[0])} (${siblings[0].relationship_label}) is parent of new ${relType.toLowerCase()}`,
-                        person_a_pk: siblings[0].person_pk,
-                        person_b_pk: null,
-                    });
-                }
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── COUSIN ───────────────────────────────────────
-            // Parent's sibling's child. Link: existing uncle/aunt PARENT_OF new cousin
-            if (relType === "COUSIN") {
-                const uncles = findByRelLabel("Uncle");
-                const aunts = findByRelLabel("Aunt");
-                const unclesAunts = [...uncles, ...aunts];
-                if (unclesAunts.length > 0) {
-                    inferred.push({
-                        type: "PARENT_OF",
-                        description: `${this.formatFamilyName(unclesAunts[0])} (${unclesAunts[0].relationship_label}) is parent of new cousin`,
-                        person_a_pk: unclesAunts[0].person_pk,
-                        person_b_pk: null,
-                    });
-                }
-                this.addMemberInferredLinks = inferred;
-            }
-
-            // ── GUARDIAN / WARD / OTHER ──────────────────────
-            // No automatic graph links — these are non-standard.
-            // User must manually set tree link if desired.
-            if (relType === "GUARDIAN" || relType === "WARD" || relType === "OTHER") {
-                // No inferred links
-                this.addMemberInferredLinks = [];
-            }
+            // the links themselves are worked out by the shared rules (family-manage.js, NSSFamilyLinks.inferLinks)
+            const links = NSSFamilyLinks.inferLinks(this.addMemberRelType, this.graphMembers, this.viewerPersonPk,
+                                                    (m) => this.formatFamilyName(m));
+            this.addMemberLinkType = links.linkType;
+            this.addMemberLinkTarget = links.linkTarget;
+            this.addMemberInferredLinks = links.inferred;
+            // Re-trigger search with spouse filter
+            if (this.addMemberRelType === "SPOUSE") this.searchPersonForAdd();
         },
 
         // Enhancement 4: Filter search results for spouse eligibility
@@ -2939,29 +2682,9 @@ function dashboardApp() {
                     throw new Error(NSS.errorMessage(err, res.status));
                 }
 
-                // Step 2: Auto-create inferred links
-                if (this.addMemberInferredLinks.length > 0) {
-                    const newPersonPk = this.addMemberSelected.person_pk;
-                    for (const link of this.addMemberInferredLinks) {
-                        try {
-                            const linkPayload = {
-                                person_a_pk: link.person_a_pk || newPersonPk,
-                                person_b_pk: link.person_b_pk || newPersonPk,
-                                link_type: link.type,
-                            };
-                            await NSSAuth.apiFetch(
-                                `/api/v1/family/families/${this.family.family_group_pk}/links`,
-                                {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify(linkPayload),
-                                }
-                            );
-                        } catch (linkErr) {
-                            console.warn("[Dashboard] Failed to create inferred link:", link, linkErr);
-                        }
-                    }
-                }
+                // Step 2: Auto-create inferred links (shared: NSSFamilyLinks.createInferredLinks)
+                await NSSFamilyLinks.createInferredLinks(this.family.family_group_pk, this.addMemberSelected.person_pk,
+                                                         this.addMemberInferredLinks);
 
                 // Refresh family data
                 this.closeAddMemberModal();
@@ -3007,6 +2730,16 @@ function dashboardApp() {
          */
         canManageMembers() {
             return this.isCurrentHead() || this.isCurrentAdmin();
+        },
+
+        // ── Edit family details (FAM-048; owner 2026-12-23) ─────────────
+        // The pop-up and its save are the ONE shared NSSFamilyEdit (family-manage.js, also used by the admin console's Family
+        // Directory); this page only shows the saved values wherever this family is on screen.
+        _famEditSaved(data) {
+            const pk = data.family_group_pk;
+            if (this.family && this.family.family_group_pk === pk) this.family = { ...this.family, ...data };
+            if (this.orgSelectedFamily && this.orgSelectedFamily.family_group_pk === pk) this.orgSelectedFamily = { ...this.orgSelectedFamily, ...data };
+            this.orgFamilies = (this.orgFamilies || []).map((x) => (x.family_group_pk === pk ? { ...x, ...data } : x));
         },
 
         // ── Transfer Head (FAM-049) ─────────────────────
@@ -6642,5 +6375,5 @@ function dashboardApp() {
 
             return data[field] ?? "—";
         },
-    }))), { host: "dashboard" })))), LIVE_REFRESH_CONFIG);
+    }))), { host: "dashboard" }))))), LIVE_REFRESH_CONFIG);
 }
