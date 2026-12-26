@@ -21,6 +21,8 @@ CSP_EXEMPT_PATHS: tuple[str, ...] = ("/docs", "/redoc", "/openapi.json")
 # The single external origin the frontend actually loads: Alpine.js is served
 # from jsDelivr with an SRI integrity hash on every page.
 _ALPINE_CDN = "https://cdn.jsdelivr.net"
+# Google Identity Services (feature/sso-signin): only added to the policy when GOOGLE_CLIENT_ID is set.
+_GOOGLE_ACCOUNTS = "https://accounts.google.com"
 
 
 def build_csp() -> str:
@@ -53,6 +55,17 @@ def build_csp() -> str:
     """
     script_src = ["'self'", "'unsafe-eval'", _ALPINE_CDN, *settings.CSP_SCRIPT_SRC_EXTRA]
     style_src = ["'self'", "'unsafe-inline'", *settings.CSP_STYLE_SRC_EXTRA]
+    connect_src = ["'self'"]
+    frame_src = []
+
+    # Google sign-in (feature/sso-signin): the Identity Services script, its button frame and
+    # its calls go to accounts.google.com. Granted ONLY when GOOGLE_CLIENT_ID is set, so an
+    # install without Google keeps the strict policy.
+    if settings.GOOGLE_CLIENT_ID:
+        script_src.append(_GOOGLE_ACCOUNTS)
+        style_src.append(_GOOGLE_ACCOUNTS)   # GIS loads https://accounts.google.com/gsi/style
+        connect_src.append(_GOOGLE_ACCOUNTS)
+        frame_src.append(_GOOGLE_ACCOUNTS)
 
     directives = [
         "default-src 'self'",
@@ -60,13 +73,16 @@ def build_csp() -> str:
         f"style-src {' '.join(style_src)}",
         "img-src 'self' data:",
         "font-src 'self'",
-        "connect-src 'self'",
+        f"connect-src {' '.join(connect_src)}",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'",
     ]
+    if frame_src:
+        directives.append(f"frame-src {' '.join(frame_src)}")
     return "; ".join(directives)
+
 
 
 async def add_security_headers(request: Request, call_next) -> Response:

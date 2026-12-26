@@ -229,8 +229,36 @@ def login(
             detail="Invalid credentials.",
         )
 
+    return complete_sign_in(
+        conn, request,
+        user_account_pk=user_account_pk,
+        person_pk=person_pk,
+        sangha_sevi_id=resolved_sevi_id,
+        password_expires_at=password_expires_at,
+        force_pw_change=force_pw_change,
+    )
+
+
+def complete_sign_in(
+    conn,
+    request: Request,
+    *,
+    user_account_pk,
+    person_pk,
+    sangha_sevi_id: str | None,
+    password_expires_at,
+    force_pw_change: bool,
+) -> LoginResponse:
+    """
+    The one way a sign-in that has ALREADY proven identity becomes a session.
+
+    Shared by the password login (POST /auth/login) and Google sign-in
+    (api/routers/google_auth.py) so both get the same membership bar, audit,
+    session row, tokens and password-expiry warning. Callers must have checked
+    the account status and the lockout themselves.
+    """
     # A suspended or expelled member may not log in (owner 2026-11-18). Checked only after the
-    # password is right, so the response never reveals a member's status to a stranger.
+    # identity is proven, so the response never reveals a member's status to a stranger.
     with conn.cursor() as cur:
         barred = member_login_barred_status(cur, person_pk)
         if barred:
@@ -293,7 +321,7 @@ def login(
     access_token = create_access_token(
         user_account_pk=user_account_pk,
         person_pk=person_pk,
-        sangha_sevi_id=resolved_sevi_id or "",
+        sangha_sevi_id=sangha_sevi_id or "",
         session_start=session_start,
         session_pk=session_pk,
     )

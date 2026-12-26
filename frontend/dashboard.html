@@ -2060,6 +2060,36 @@
                         <div class="personal-grid">
                             <!-- Left column: profile details + address -->
                             <div class="personal-col">
+                            <!-- Google sign-in (feature/sso-signin): link a Google account to this login -->
+                            <div class="data-card" x-data="googleLinkCard()"
+                                 @nss-google-credential.window="linkWith($event.detail)"
+                                 x-show="status === null || status.enabled" x-cloak>
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title">Google sign-in</h2>
+                                </div>
+                                <div class="data-card-body" style="padding: 0.75rem 1.25rem;">
+                                    <p class="text-sm text-base-content/70" x-show="status && status.linked">
+                                        Linked to <strong x-text="status.google_email || 'your Google account'"></strong>.
+                                        You can sign in with Google as well as with your ID and password.
+                                    </p>
+                                    <p class="text-sm text-base-content/70" x-show="status && !status.linked">
+                                        Link your Google account once, then you can sign in with Google.
+                                        Your ID and password keep working. Type your current password, then press the Google button.
+                                    </p>
+                                    <div class="form-group" x-show="!status || !status.linked" style="margin-top: 0.75rem;">
+                                        <label class="text-xs">Current password</label>
+                                        <input type="password" x-model="password" autocomplete="current-password"
+                                               class="input input-bordered input-sm w-full" :disabled="busy">
+                                    </div>
+                                    <div id="google-link-button" x-show="!status || !status.linked"
+                                         style="margin-top: 0.75rem;"></div>
+                                    <button class="btn-action" x-show="status && status.linked" :disabled="busy" @click="unlink()"
+                                            style="margin-top: 0.75rem;">Unlink Google</button>
+                                    <p class="text-sm text-error mt-2" x-show="error" x-text="error"></p>
+                                    <p class="text-sm text-success mt-2" x-show="message" x-text="message"></p>
+                                </div>
+                            </div>
+
                             <!-- Personal Information -->
                             <div class="data-card">
                                 <div class="data-card-header">
@@ -8631,5 +8661,7 @@
     </div>
 
     <script src="/assets/js/dashboard.js"></script>
+    <script src="/assets/js/google-link.js"></script>
+    <script src="/assets/js/google-sign-in.js"></script>
 </body>
 </html>

@@ -17,6 +17,7 @@ function loginApp() {
 
         // Force password change state
         showChangePassword: false,
+        needsCurrentPassword: false,  // true after Google sign-in: the change card asks for the current password
         currentPassword: "",
         newPassword: "",
         confirmPassword: "",
@@ -55,6 +56,63 @@ function loginApp() {
             }
         },
 
+        // Shared by the password login and Google sign-in: store the session, then the
+        // force-change / expiry / dashboard steps. Google passes no password, so a forced
+        // change asks for the current one on the card instead.
+        async finishSignIn(data, loginId, password) {
+            // Store tokens; "Remember me" decides whether they outlast the browser and whether the ID is filled in next time
+            NSSAuth.startSession(this.remember, loginId);
+            NSSAuth.setTokens(data.access_token, data.refresh_token);
+            this.needsCurrentPassword = !password;
+
+            if (data.force_password_change) {
+                this.currentPassword = password || "";
+                this.showChangePassword = true;
+                return;
+            }
+
+            if (data.password_expiry_warning) {
+                const changeNow = await NSSDialog.confirm(
+                    "Your password will expire soon. Would you like to change it now?",
+                    { title: "Password Expiry", confirmText: "Change Now", cancelText: "Skip" }
+                );
+                if (!changeNow) {
+                    window.location.href = "/dashboard";
+                    return;
+                }
+                this.currentPassword = password || "";
+                this.showChangePassword = true;
+                return;
+            }
+
+            window.location.href = "/dashboard";
+        },
+
+        // "Sign in with Google": the ID token from google-sign-in.js goes to the server, which
+        // accepts it only for a Google account already linked to a login (no account is created).
+        async signInWithGoogle(credential) {
+            this.error = "";
+            this.loading = true;
+            try {
+                const res = await fetch("/api/v1/auth/google/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ credential: credential }),
+                });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    this.error = NSS.errorMessage(data, res.status);
+                    return;
+                }
+                const data = await res.json();
+                await this.finishSignIn(data, "", "");
+            } catch (err) {
+                this.error = "Unable to connect to server.";
+            } finally {
+                this.loading = false;
+            }
+        },
+
         async login() {
             this.error = "";
             this.loading = true;
@@ -81,36 +139,7 @@ function loginApp() {
                 }
 
                 const data = await res.json();
-
-                // Store tokens; "Remember me" decides whether they outlast the browser and whether the ID is filled in next time
-                NSSAuth.startSession(this.remember, this.login_id.trim());
-                NSSAuth.setTokens(data.access_token, data.refresh_token);
-
-                // Check force_password_change
-                if (data.force_password_change) {
-                    this.currentPassword = this.password;
-                    this.showChangePassword = true;
-                    return;
-                }
-
-                // Password expiry warning
-                if (data.password_expiry_warning) {
-                    // Show warning but still proceed
-                    const changeNow = await NSSDialog.confirm(
-                        "Your password will expire soon. Would you like to change it now?",
-                        { title: "Password Expiry", confirmText: "Change Now", cancelText: "Skip" }
-                    );
-                    if (!changeNow) {
-                        window.location.href = "/dashboard";
-                        return;
-                    }
-                    this.currentPassword = this.password;
-                    this.showChangePassword = true;
-                    return;
-                }
-
-                // All clear — redirect to dashboard
-                window.location.href = "/dashboard";
+                await this.finishSignIn(data, this.login_id.trim(), this.password);
 
             } catch (err) {
                 this.error = "Unable to connect to server.";

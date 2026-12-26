@@ -588,6 +588,7 @@ run_ddl "registration_claim"     "registration_claim"   "${DDL_BASE}/06_authenti
 # Idempotent patch (GDR-009, owner 2026-11-01): the legacy-vs-new Local Sakha Number flags (is_legacy_member / darshak_is_legacy_member + agreement CHECKs) for a registration_claim table that already exists (03_ is existence-gated); existing claims default to legacy iff they already carry a number.
 run_ddl "password_reset_token"   "password_reset_token" "${DDL_BASE}/06_authentication/04_password_reset_token.sql"
 run_ddl "user_session"           "user_session"         "${DDL_BASE}/06_authentication/05_user_session.sql"
+run_ddl "user_google_link"       "user_google_link"     "${DDL_BASE}/06_authentication/06_user_google_link.sql"
 echo ""
 
 # -------------------------------------------------

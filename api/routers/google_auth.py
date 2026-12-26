@@ -1,0 +1,293 @@
+"""
+NSS ERP — Google sign-in router (feature/sso-signin, owner 2026-12-26, option A).
+
+  GET    /api/v1/auth/google/config  — public: is Google sign-in on, and the Client ID
+  POST   /api/v1/auth/google/login   — public: sign in with a linked Google account
+  GET    /api/v1/auth/google/link    — login: my linked Google account, if any
+  POST   /api/v1/auth/google/link    — login + current password: link a Google account
+  DELETE /api/v1/auth/google/link    — login: unlink my Google account
+
+Rules (option A — login only):
+  - Google never creates an account. A Google sign-in works only for a Google
+    account that a member has linked to an EXISTING, ACTIVE login, and only
+    after that member signed in with a password once and linked it.
+  - The password stays a working way to sign in.
+  - Everything after identity is proven (membership bar, lockout reset, audit,
+    session row, tokens) is the SAME code as the password login: complete_sign_in().
+
+The whole router answers 404 while GOOGLE_CLIENT_ID is not set, so an install
+without Google behaves as it did before.
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+
+from api.config import settings
+from api.database import get_connection
+from api.dependencies.auth import get_current_user, get_write_connection
+from api.helpers import log_audit
+from api.rate_limit import limiter
+from api.routers.auth import complete_sign_in
+from api.schemas.auth import LoginResponse
+from api.schemas.google_auth import (
+    GoogleConfigResponse,
+    GoogleLinkDoneResponse,
+    GoogleLinkRequest,
+    GoogleLinkStatusResponse,
+    GoogleSignInRequest,
+)
+from api.services import google_sign_in
+from api.services.auth_service import is_account_locked, verify_password
+from api.services.google_sign_in import GoogleTokenError
+from api.services.rbac_service import UserContext
+
+router = APIRouter(prefix="/api/v1/auth/google", tags=["auth"])
+
+_NOT_LINKED = (
+    "This Google account is not linked to an NSS ERP login. Sign in with your "
+    "ID and password, then link Google from your profile."
+)
+_UNVERIFIED = "Google sign-in could not be verified. Please try again."
+
+
+def _require_enabled() -> None:
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+
+def _verify(credential: str):
+    """Check the ID token; any refusal is one clear 401 (no detail on why)."""
+    try:
+        return google_sign_in.verify_credential(credential)
+    except GoogleTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_UNVERIFIED)
+
+
+# ── GET /config ─────────────────────────────────────────────────────────
+
+@router.get("/config", response_model=GoogleConfigResponse)
+def google_config() -> GoogleConfigResponse:
+    """Public. The Client ID is not secret; the browser needs it to draw the button."""
+    enabled = bool(settings.GOOGLE_CLIENT_ID)
+    return GoogleConfigResponse(enabled=enabled, client_id=settings.GOOGLE_CLIENT_ID or None)
+
+
+# ── POST /login ─────────────────────────────────────────────────────────
+
+@router.post("/login", response_model=LoginResponse)
+@limiter.limit(settings.GOOGLE_LOGIN_RATE_LIMIT)
+def google_login(
+    body: GoogleSignInRequest,
+    request: Request,
+    conn=Depends(get_write_connection),
+) -> LoginResponse:
+    """Sign in with a Google account that is linked to an existing login."""
+    _require_enabled()
+    identity = _verify(body.credential)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT ugl.user_google_link_pk,
+                   ugl.user_account_pk,
+                   ua.person_pk,
+                   ua.account_status,
+                   ua.failed_login_attempts,
+                   ua.locked_until,
+                   ua.force_password_change,
+                   ua.password_expires_at
+            FROM nss.user_google_link ugl
+            JOIN nss.user_account ua
+              ON ua.user_account_pk = ugl.user_account_pk
+            WHERE ugl.google_subject = %s
+              AND ugl.is_active = TRUE
+              AND ua.is_active = TRUE
+            """,
+            (identity.subject,),
+        )
+        row = cur.fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_NOT_LINKED)
+
+    (link_pk, user_account_pk, person_pk, account_status,
+     failed_attempts, locked_until, force_pw_change, password_expires_at) = row
+
+    # The same status and lockout rules as the password login (api/routers/auth.py::login).
+    if account_status == "PENDING_APPROVAL":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your registration is pending approval by a Sakha administrator. Please wait for approval before logging in.",
+        )
+    if account_status != "ACTIVE":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_NOT_LINKED)
+    if is_account_locked(failed_attempts, locked_until):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account is temporarily locked. Please try again later.",
+        )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT ss.sangha_sevi_id
+            FROM nss.sangha_sevi ss
+            WHERE ss.person_pk = %s
+              AND ss.is_active = TRUE
+            """,
+            (str(person_pk),),
+        )
+        sevi_row = cur.fetchone()
+    if sevi_row is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No Sangha Sevi membership found. Only registered Sangha Sevis can login.",
+        )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE nss.user_google_link SET last_used_at = NOW() WHERE user_google_link_pk = %s",
+            (str(link_pk),),
+        )
+
+    return complete_sign_in(
+        conn, request,
+        user_account_pk=user_account_pk,
+        person_pk=person_pk,
+        sangha_sevi_id=sevi_row[0],
+        password_expires_at=password_expires_at,
+        force_pw_change=force_pw_change,
+    )
+
+
+# ── GET /link ───────────────────────────────────────────────────────────
+
+@router.get("/link", response_model=GoogleLinkStatusResponse)
+def my_google_link(
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_connection),
+) -> GoogleLinkStatusResponse:
+    """The caller's own Google link (never anyone else's)."""
+    enabled = bool(settings.GOOGLE_CLIENT_ID)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT google_email, linked_at, last_used_at
+            FROM nss.user_google_link
+            WHERE user_account_pk = %s
+              AND is_active = TRUE
+            """,
+            (str(user.user_account_pk),),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return GoogleLinkStatusResponse(enabled=enabled, linked=False)
+    return GoogleLinkStatusResponse(
+        enabled=enabled, linked=True,
+        google_email=row[0], linked_at=row[1], last_used_at=row[2],
+    )
+
+
+# ── POST /link ──────────────────────────────────────────────────────────
+
+@router.post("/link", response_model=GoogleLinkDoneResponse, status_code=status.HTTP_201_CREATED)
+def link_google(
+    body: GoogleLinkRequest,
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_write_connection),
+) -> GoogleLinkDoneResponse:
+    """Link a Google account to MY login. Needs my current password."""
+    _require_enabled()
+    identity = _verify(body.credential)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT password_hash FROM nss.user_account WHERE user_account_pk = %s AND is_active = TRUE",
+            (str(user.user_account_pk),),
+        )
+        ua_row = cur.fetchone()
+    if ua_row is None or not verify_password(ua_row[0], body.password):
+        # 403, not 401: a 401 on an authenticated call would look like an expired session.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your password is not correct.")
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT 1 FROM nss.user_google_link
+            WHERE user_account_pk = %s AND is_active = TRUE
+            """,
+            (str(user.user_account_pk),),
+        )
+        if cur.fetchone() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This login already has a Google account linked. Unlink it first.",
+            )
+        cur.execute(
+            """
+            SELECT 1 FROM nss.user_google_link
+            WHERE google_subject = %s AND is_active = TRUE
+            """,
+            (identity.subject,),
+        )
+        if cur.fetchone() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This Google account is already linked to another NSS ERP login.",
+            )
+        cur.execute(
+            """
+            INSERT INTO nss.user_google_link (
+                user_account_pk, google_subject, google_email,
+                created_by_sangha_sevi_pk
+            ) VALUES (%s, %s, %s, %s)
+            RETURNING user_google_link_pk
+            """,
+            (
+                str(user.user_account_pk), identity.subject, identity.email,
+                str(user.sangha_sevi_pk) if user.sangha_sevi_pk else None,
+            ),
+        )
+        link_pk = cur.fetchone()[0]
+        log_audit(cur, action="GOOGLE_LINK", table_name="user_google_link", record_pk=str(link_pk),
+                  actor_user_account_pk=str(user.user_account_pk), module="auth",
+                  summary="Google account linked to this login")
+
+    return GoogleLinkDoneResponse(
+        linked=True,
+        google_email=identity.email,
+        message="Google account linked. You can now sign in with Google.",
+    )
+
+
+# ── DELETE /link ────────────────────────────────────────────────────────
+
+@router.delete("/link", response_model=GoogleLinkStatusResponse)
+def unlink_google(
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_write_connection),
+) -> GoogleLinkStatusResponse:
+    """Unlink my Google account. Soft delete: the row stays for the history."""
+    enabled = bool(settings.GOOGLE_CLIENT_ID)
+    actor = str(user.sangha_sevi_pk) if user.sangha_sevi_pk else None
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE nss.user_google_link
+            SET is_active = FALSE,
+                deleted_at = NOW(),
+                deleted_by_sangha_sevi_pk = %s,
+                updated_at = NOW(),
+                updated_by_sangha_sevi_pk = %s
+            WHERE user_account_pk = %s
+              AND is_active = TRUE
+            RETURNING user_google_link_pk
+            """,
+            (actor, actor, str(user.user_account_pk)),
+        )
+        row = cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No Google account is linked.")
+        log_audit(cur, action="GOOGLE_UNLINK", table_name="user_google_link", record_pk=str(row[0]),
+                  actor_user_account_pk=str(user.user_account_pk), module="auth",
+                  summary="Google account unlinked from this login")
+    return GoogleLinkStatusResponse(enabled=enabled, linked=False)

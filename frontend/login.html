@@ -102,7 +102,7 @@
         </ul>
     </aside>
 
-    <div x-data="loginApp()" @keydown.window="handleKeydown($event)" class="login-pane">
+    <div x-data="loginApp()" @keydown.window="handleKeydown($event)" @nss-google-credential.window="signInWithGoogle($event.detail)" class="login-pane">
 
         <!-- Login Card -->
         <div class="login-card" x-show="!showChangePassword && !showForgotPassword && !showResetPassword">
@@ -164,6 +164,12 @@
                 <span x-text="loading ? 'Signing in...' : 'Sign In'"></span>
             </button>
 
+            <!-- Google sign-in: drawn by google-sign-in.js only when the server has GOOGLE_CLIENT_ID.
+                 The outer div centres it; the inner one carries `hidden` (no inline display, or `hidden` would not hide it). -->
+            <div style="text-align: center; margin-top: 0.75rem;">
+                <div id="google-signin-button" hidden></div>
+            </div>
+
             <hr class="login-divider">
 
             <p class="auth-muted" style="text-align: center; font-size: 0.85rem; margin: 0 0 0.75rem;">
@@ -197,6 +203,17 @@
                     <span x-text="changeSuccess"></span>
                 </div>
             </template>
+
+            <!-- Current password: asked only after a Google sign-in (the password was not typed) -->
+            <div class="form-group" x-show="needsCurrentPassword">
+                <label class="login-label">Current Password</label>
+                <input type="password" x-pw-reveal
+                           x-model="currentPassword"
+                           placeholder="Your current password"
+                           class="login-input"
+                           :disabled="changeLoading"
+                           autocomplete="current-password">
+            </div>
 
             <!-- New password -->
             <div class="form-group">
@@ -381,5 +398,6 @@
     </main>
 
     <script src="/assets/js/login.js"></script>
+    <script src="/assets/js/google-sign-in.js"></script>
 </body>
 </html>

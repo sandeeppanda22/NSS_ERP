@@ -90,6 +90,15 @@ class Settings:
     AADHAAR_HASH_PEPPER: str = os.environ.get("AADHAAR_HASH_PEPPER", "")
     AADHAAR_REVEAL_RATE_LIMIT: str = os.environ.get("AADHAAR_REVEAL_RATE_LIMIT", "10/minute")
 
+    # ── Google sign-in (feature/sso-signin, owner 2026-12-26, option A) ──
+    # GOOGLE_CLIENT_ID — the OAuth "Web application" Client ID from Google Cloud
+    #   Console (public, not a secret). EMPTY (the default) = the Google button
+    #   is hidden and the Google endpoints answer 404, so an install without it
+    #   behaves exactly as before. The ID token's audience must equal this value.
+    # GOOGLE_LOGIN_RATE_LIMIT — per-IP limit on the unauthenticated Google sign-in.
+    GOOGLE_CLIENT_ID: str = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    GOOGLE_LOGIN_RATE_LIMIT: str = os.environ.get("GOOGLE_LOGIN_RATE_LIMIT", "20/minute")
+
     # ── UPI collection through a payment gateway (Finance, Tier 12) ──────
     # UPI_GATEWAY_ENABLED_PROVIDERS — comma-separated adapters this server may
     #   use: MOCK (development / demo / tests: signs and "pays" its own
