@@ -56,8 +56,8 @@ class TestWiring:
     def test_no_white_shows_when_the_page_bounces_past_the_footer(self):
         # owner 2026-12-21: the macOS / iOS elastic scroll showed the white page base below the footer
         css = (ROOT / "frontend" / "assets" / "css" / "nss-home.css").read_text(encoding="utf-8")
-        assert "html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {" in css
-        rule = css.split("html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {", 1)[1].split("}", 1)[0]
+        assert "html:has(.content-area.hm-page), html:has(.content-area.hm-page) body, html:has(body.hm-page-bg) {" in css
+        rule = css.split("html:has(.content-area.hm-page), html:has(.content-area.hm-page) body, html:has(body.hm-page-bg) {", 1)[1].split("}", 1)[0]
         assert "overscroll-behavior-y: none;" in rule and "background-color: #0b1f3a;" in rule
 
     def test_the_home_page_has_its_soft_background(self):
@@ -66,7 +66,7 @@ class TestWiring:
         assert '<div class="content-area hm-page">' in HTML
         css = (ROOT / "frontend" / "assets" / "css" / "nss-home.css").read_text(encoding="utf-8")
         assert ".content-area.hm-page {" in css and "background-attachment: fixed;" in css
-        assert "@media (max-width: 768px) {\n    .content-area.hm-page { background-attachment: scroll; }" in css
+        assert "@media (max-width: 768px) {\n    .content-area.hm-page, body.hm-page-bg { background-attachment: scroll; }" in css
 
     def test_the_live_feed_refreshes_home(self):
         assert "home: { reload: (h) => h.adhEnter({ silent: true }), busy: () => false }," in ADMIN_JS

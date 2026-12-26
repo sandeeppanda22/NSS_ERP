@@ -12,282 +12,56 @@
 
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/nss-layout.css">
+    <link rel="stylesheet" href="/assets/css/nss-home.css">
+    <link rel="stylesheet" href="/assets/css/nss-auth.css">
     <script src="/assets/js/nss-config.js"></script>
     <script src="/assets/js/nss-dialog.js"></script>
     <script src="/assets/js/auth.js"></script>
     <script src="/assets/js/nss-password.js"></script>
     <style>
-        /* ── NSS Logo Palette ──────────────────────────────
-         * Navy blue:   #1B2A4A  (logo band)
-         * Teal:        #0D7377  (logo arc)
-         * Gold:        #C8960C  (sun rays)
-         * Saffron:     #DC7831  (warmth)
-         * Lotus pink:  #D64A6A  (accent)
-         * Maroon dots: #8B2E2E
-         * ────────────────────────────────────────────── */
+        /* The look shared with register.html (the deep page, the brand, the glass card, the dark input boxes, the teal
+           button, the light links) is in /assets/css/nss-auth.css. Only this page's own layout and sizes are here. */
 
-        body.login-bg {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-            margin: 0;
-            background: #ffffff;
-            position: relative;
-            overflow: hidden;
-        }
-
-        /* Reserved for future background image */
-        body.login-bg::before {
-            content: none;
-        }
-
-        body.login-bg::after {
-            content: none;
-        }
-
-        .login-card {
-            background: #ffffff;
-            border-radius: 1rem;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
-            width: 100%;
-            max-width: 24rem;
-            padding: 2rem 1.75rem;
+        /* the split layout (owner 2026-12-25): the brand beside the card, stacked on a phone */
+        .login-shell {
             position: relative;
             z-index: 1;
-        }
-
-        /* Gold top accent bar */
-        .login-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 1.5rem;
-            right: 1.5rem;
-            height: 4px;
-            background: linear-gradient(90deg, #C8960C, #DC7831, #C8960C);
-            border-radius: 0 0 4px 4px;
-        }
-
-        .login-card .logo-img {
-            width: 80px;
-            height: 80px;
-            object-fit: contain;
-            margin: 0 auto 0.75rem;
-            display: block;
-            filter: drop-shadow(0 2px 8px rgba(0,0,0,0.1));
-        }
-
-        .login-card h1 {
-            font-size: 1.35rem;
-            font-weight: 700;
-            color: #1B2A4A;
-            margin: 0 0 0.25rem;
-        }
-
-        .login-card .subtitle {
-            font-size: 0.85rem;
-            color: #6b7280;
-            margin: 0;
-        }
-
-        .login-divider {
-            border: none;
-            border-top: 1px solid #e5e7eb;
-            margin: 1rem 0;
-        }
-
-        .login-label {
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: #374151;
-            margin-bottom: 0.35rem;
-            display: block;
-        }
-
-        .login-input {
             width: 100%;
-            padding: 0.65rem 0.85rem;
-            border: 1.5px solid #d1d5db;
-            border-radius: 0.5rem;
-            font-size: 0.9rem;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            background: #fff;
-            color: #1f2937;
-            box-sizing: border-box;
-        }
-
-        .login-input:focus {
-            border-color: #C8960C;
-            box-shadow: 0 0 0 3px rgba(200, 150, 12, 0.15);
-        }
-
-        .login-input::placeholder {
-            color: #9ca3af;
-        }
-
-        .login-input:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-
-        .row-between {
-            display: flex;
+            max-width: 62rem;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
             align-items: center;
-            justify-content: space-between;
+            justify-items: center;
+        }
+        .login-pane { width: 100%; display: flex; justify-content: center; }
+
+        .login-card { max-width: 24rem; padding: 2rem 1.75rem; }
+        @media (min-width: 900px) {
+            .login-shell { grid-template-columns: minmax(0, 1fr) 26rem; gap: 4rem; justify-items: stretch; }
+            .login-pane { justify-content: flex-end; }
+            .login-card { max-width: 26rem; padding: 2.5rem 2.25rem; }
         }
 
-        .forgot-link {
-            font-size: 0.85rem;
-            color: #0D7377;
-            text-decoration: none;
-            font-weight: 500;
-        }
+        .login-card h1 { font-size: 1.35rem; font-weight: 700; margin: 0 0 0.25rem; }
+        .login-card .subtitle { font-size: 0.85rem; margin: 0; }
+        .login-divider { margin: 1rem 0; }
+        .login-label { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.35rem; display: block; }
+        .login-input { width: 100%; padding: 0.75rem 0.9rem; border-radius: 0.6rem; font-size: 0.95rem; }
 
-        .forgot-link:hover {
-            text-decoration: underline;
-        }
-
-        .btn-gold {
-            width: 100%;
-            padding: 0.7rem;
-            border: none;
-            border-radius: 0.5rem;
-            font-size: 0.95rem;
-            font-weight: 700;
-            color: #fff;
-            cursor: pointer;
-            background: linear-gradient(135deg, #C8960C 0%, #DC7831 100%);
-            transition: opacity 0.2s, transform 0.1s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-        }
-
-        .btn-gold:hover {
-            opacity: 0.9;
-            transform: translateY(-1px);
-        }
-
-        .btn-gold:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .login-footer {
-            text-align: center;
-            font-size: 0.7rem;
-            color: #9ca3af;
-            margin: 0;
-        }
+        .row-between { display: flex; align-items: center; justify-content: space-between; }
+        .forgot-link { font-size: 0.85rem; }
+        .btn-gold { width: 100%; padding: 0.7rem; border-radius: 0.5rem; font-size: 0.95rem; font-weight: 700; }
 
         /* Base .form-group margin-bottom comes from the shared
            nss-layout.css rule; this trims the trailing gap on the last
            field in each login-card form (narrower selector, not a
            duplicate of the base rule). */
-        .form-group:last-of-type {
-            margin-bottom: 0;
-        }
-
-        .pw-requirements {
-            font-size: 0.75rem;
-            color: #6b7280;
-            text-align: left;
-            margin-top: 0.25rem;
-        }
-
-        /* ── Polish: Entrance animation ──────────────── */
-        @keyframes fadeSlideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-
-        .login-card {
-            /* animation: fadeSlideUp 7s ease-out both; */
-        }
-
-        /* ── Polish: Jayaguru greeting ───────────────── */
-        .jayaguru {
-            text-align: center;
-            font-size: 0.8rem;
-            letter-spacing: 0.15em;
-            color: rgba(27, 42, 74, 0.4);
-            font-weight: 500;
-            margin-bottom: 1rem;
-            text-transform: uppercase;
-        }
-
-        /* ── Polish: Button shimmer on hover ─────────── */
-        .btn-gold {
-            position: relative;
-            overflow: hidden;
-        }
-
-        .btn-gold::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 60%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-            transition: none;
-            pointer-events: none;
-        }
-
-        .btn-gold:hover::after {
-            animation: shimmer 0.6s ease-out;
-        }
-
-        .btn-gold:disabled::after {
-            animation: none;
-        }
-
-        @keyframes shimmer {
-            from { left: -100%; }
-            to   { left: 150%; }
-        }
-
-        /* ── Polish: Decorative lotus petals (corners) ── */
-        .corner-decor {
-            position: fixed;
-            pointer-events: none;
-            z-index: 0;
-            opacity: 0.2;
-        }
-
-        .corner-decor.bottom-left {
-            bottom: -20px;
-            left: -20px;
-        }
-
-        .corner-decor.bottom-right {
-            bottom: -20px;
-            right: -20px;
-            transform: scaleX(-1);
-        }
-
-        /* ── Polish: Version badge ───────────────────── */
-        .version-badge {
-            position: fixed;
-            bottom: 0.75rem;
-            right: 1rem;
-            font-size: 0.6rem;
-            color: rgba(27, 42, 74, 0.2);
-            z-index: 10;
-            letter-spacing: 0.05em;
-        }
-
-        /* ── Responsive background position ──────────── */
-        /* Reserved for future background image tuning */
+        .form-group:last-of-type { margin-bottom: 0; }
+        .pw-requirements { font-size: 0.75rem; text-align: left; margin-top: 0.25rem; }
     </style>
 </head>
-<body class="login-bg">
+<body class="login-bg hm-page-bg">
 
     <!-- Decorative lotus petal — bottom-left corner -->
     <svg class="corner-decor bottom-left" width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
@@ -312,18 +86,32 @@
     </svg>
 
     <!-- Version badge -->
-    <span class="version-badge">v0.11.0</span>
+    <span class="version-badge">v0.12.0</span>
 
-    <div x-data="loginApp()" @keydown.window="handleKeydown($event)">
+    <main class="login-shell">
+    <!-- Brand panel (owner 2026-12-25): the Sangha beside the sign-in card on a wide screen, above it on a phone -->
+    <aside class="auth-brand auth-brand--side">
+        <div class="auth-brand__halo"><img src="/assets/img/nss-logo.png" alt="" class="auth-brand__logo"></div>
+        <p class="auth-brand__greet">Jayaguru</p>
+        <h2 class="auth-brand__name">Nilachala Saraswata Sangha</h2>
+        <p class="auth-brand__place">Sri Shri Nigamananda Smruti Mandir, Puri</p>
+        <ul class="auth-brand__points">
+            <li><span class="dot dot--teal"></span>Your membership, family and documents</li>
+            <li><span class="dot dot--violet"></span>Pranami, receipts and attendance</li>
+            <li><span class="dot dot--pink"></span>Notices, events and your Sakha</li>
+        </ul>
+    </aside>
+
+    <div x-data="loginApp()" @keydown.window="handleKeydown($event)" class="login-pane">
 
         <!-- Login Card -->
         <div class="login-card" x-show="!showChangePassword && !showForgotPassword && !showResetPassword">
 
-            <!-- Logo + Title -->
+            <!-- Logo + Title (the Sangha's name is on the brand panel beside the card) -->
             <div style="text-align: center;">
                 <img src="/assets/img/nss-logo.png" alt="NSS Logo" class="logo-img">
-                <h1>Nilachala Saraswata Sangha</h1>
-                <p class="subtitle">Sign in to continue</p>
+                <h1>Welcome</h1>
+                <p class="subtitle">Sign in with your Person ID or Sangha Sevi ID</p>
             </div>
 
             <hr class="login-divider">
@@ -377,8 +165,8 @@
 
             <hr class="login-divider">
 
-            <p style="text-align: center; font-size: 0.85rem; color: #6b7280; margin: 0 0 0.75rem;">
-                New member? <a href="/register" style="color: #0D7377; font-weight: 600; text-decoration: none;">Register here</a>
+            <p class="auth-muted" style="text-align: center; font-size: 0.85rem; margin: 0 0 0.75rem;">
+                New member? <a href="/register" class="forgot-link" style="font-weight: 600;">Register here</a>
             </p>
 
             <p class="login-footer">Sri Shri Nigamananda Smruti Mandir, Puri</p>
@@ -512,7 +300,7 @@
 
             <!-- Masked contact info -->
             <template x-if="forgotMaskedContact">
-                <p style="font-size: 0.8rem; color: #6b7280; text-align: center; margin: 0 0 0.75rem;">
+                <p class="auth-muted" style="font-size: 0.8rem; text-align: center; margin: 0 0 0.75rem;">
                     OTP for account: <strong x-text="forgotMaskedContact"></strong>
                 </p>
             </template>
@@ -588,6 +376,7 @@
         </div>
 
     </div>
+    </main>
 
     <script src="/assets/js/login.js"></script>
 </body>

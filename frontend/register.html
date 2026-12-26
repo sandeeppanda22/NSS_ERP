@@ -12,6 +12,8 @@
 
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/nss-layout.css">
+    <link rel="stylesheet" href="/assets/css/nss-home.css">
+    <link rel="stylesheet" href="/assets/css/nss-auth.css">
     <link rel="stylesheet" href="/assets/css/nss-datepicker.css">
     <link rel="stylesheet" href="/assets/css/nss-combobox.css">
     <script src="/assets/js/nss-config.js"></script>
@@ -21,384 +23,102 @@
     <script src="/assets/js/nss-datepicker.js"></script>
     <script src="/assets/js/nss-combobox.js"></script>
     <style>
-        /* ── NSS Logo Palette ──────────────────────────────
-         * Navy blue:   #1B2A4A  (logo band)
-         * Teal:        #0D7377  (logo arc)
-         * Gold:        #C8960C  (sun rays)
-         * Saffron:     #DC7831  (warmth)
-         * Lotus pink:  #D64A6A  (accent)
-         * Maroon dots: #8B2E2E
-         * ────────────────────────────────────────────── */
+        /* The look shared with login.html (the deep page, the brand, the glass card, the dark input boxes, the teal
+           button, the light links) is in /assets/css/nss-auth.css. Only this page's own layout, sizes and the parts
+           login.html does not have (steps, toggle, success card) are here. */
 
-        body.register-bg {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-            margin: 0;
-            background: #ffffff;
-            position: relative;
-            overflow-x: hidden;
-        }
+        /* the brand above the card (owner 2026-12-25); the cards stay centred under it */
+        .reg-shell { position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+        .reg-pane { width: 100%; display: flex; justify-content: center; }
 
-        .register-card {
-            background: #ffffff;
-            border-radius: 1rem;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
-            width: 100%;
-            max-width: 32rem;
-            padding: 2rem 1.75rem;
-            position: relative;
-            z-index: 1;
-        }
-
-        /* Gold top accent bar */
-        .register-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 1.5rem;
-            right: 1.5rem;
-            height: 4px;
-            background: linear-gradient(90deg, #C8960C, #DC7831, #C8960C);
-            border-radius: 0 0 4px 4px;
-        }
-
-        .register-card .logo-img {
-            width: 64px;
-            height: 64px;
-            object-fit: contain;
-            margin: 0 auto 0.5rem;
-            display: block;
-            filter: drop-shadow(0 2px 8px rgba(0,0,0,0.1));
-        }
-
-        .register-card h1 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: #1B2A4A;
-            margin: 0 0 0.15rem;
-        }
-
-        .register-card .subtitle {
-            font-size: 0.8rem;
-            color: #6b7280;
-            margin: 0;
-        }
-
-        .reg-divider {
-            border: none;
-            border-top: 1px solid #e5e7eb;
-            margin: 1rem 0;
-        }
+        .register-card { max-width: 32rem; padding: 2rem 1.75rem; }
+        /* the Sangha's name is in the brand above, so each card's title is the step it is on */
+        .register-card h1 { display: none; }
+        .register-card .subtitle { font-size: 1.15rem; font-weight: 700; color: #ffffff; margin: 0; }
+        .reg-divider { margin: 1rem 0; }
 
         /* Side-by-side field groups on wide screens so Steps 1 & 2 don't
          * require as much scrolling. Below the breakpoint this stays a
          * single column — same stacked layout as before. */
-        .reg-group-grid {
-            display: block;
-        }
-
+        .reg-group-grid { display: block; }
         @media (min-width: 900px) {
             .register-card.wide { max-width: 72rem; }
             .register-card.wide.cols-2 { max-width: 54rem; }
-            .reg-group-grid {
-                display: grid;
-                grid-template-columns: 1fr 1fr 1fr;
-                gap: 0 2rem;
-            }
-            .reg-group-grid.cols-2 {
-                grid-template-columns: 1fr 1fr;
-            }
-            .reg-group-grid > .reg-group-col + .reg-group-col {
-                border-left: 1px solid #e5e7eb;
-                padding-left: 2rem;
-            }
+            .reg-group-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 2rem; }
+            .reg-group-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+            .reg-group-grid > .reg-group-col + .reg-group-col { border-left: 1px solid rgba(255, 255, 255, 0.14); padding-left: 2rem; }
             .reg-group-grid .reg-divider-stack-only { display: none; }
         }
 
-        .reg-label {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #374151;
-            margin-bottom: 0.3rem;
-            display: block;
-        }
+        .reg-label { font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem; display: block; }
+        .reg-input { width: 100%; padding: 0.6rem 0.8rem; border-radius: 0.5rem; font-size: 0.85rem; }
 
-        .reg-input {
-            width: 100%;
-            padding: 0.55rem 0.75rem;
-            border: 1.5px solid #d1d5db;
-            border-radius: 0.5rem;
-            font-size: 0.85rem;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            background: #fff;
-            color: #1f2937;
-            box-sizing: border-box;
-        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+        .form-row-3 { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; }
 
-        .reg-input:focus {
-            border-color: #C8960C;
-            box-shadow: 0 0 0 3px rgba(200, 150, 12, 0.15);
-        }
-
-        .reg-input::placeholder {
-            color: #9ca3af;
-        }
-
-        .reg-input:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.75rem;
-        }
-
-        .form-row-3 {
-            display: grid;
-            grid-template-columns: 5rem 1fr;
-            gap: 0.75rem;
-        }
-
-        .btn-gold {
-            width: 100%;
-            padding: 0.65rem;
-            border: none;
-            border-radius: 0.5rem;
-            font-size: 0.9rem;
-            font-weight: 700;
-            color: #fff;
-            cursor: pointer;
-            background: linear-gradient(135deg, #C8960C 0%, #DC7831 100%);
-            transition: opacity 0.2s, transform 0.1s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .btn-gold:hover { opacity: 0.9; transform: translateY(-1px); }
-        .btn-gold:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-        .btn-gold::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 60%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-            pointer-events: none;
-        }
-
-        .btn-gold:hover::after { animation: shimmer 0.6s ease-out; }
-        .btn-gold:disabled::after { animation: none; }
-
-        @keyframes shimmer {
-            from { left: -100%; }
-            to   { left: 150%; }
-        }
-
+        .btn-gold { width: 100%; padding: 0.65rem; border-radius: 0.5rem; font-size: 0.9rem; font-weight: 700; }
+        /* the second button (Back, "No, I'm new"): light outline on the glass */
         .btn-outline {
             width: 100%;
             padding: 0.55rem;
-            border: 1.5px solid #C8960C;
+            border: 1px solid rgba(255, 255, 255, 0.35);
             border-radius: 0.5rem;
             font-size: 0.85rem;
             font-weight: 600;
-            color: #C8960C;
-            background: transparent;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.04);
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.2s, border-color 0.2s;
         }
+        .btn-outline:hover { background: rgba(255, 255, 255, 0.1); border-color: #5eead4; }
+        .btn-outline:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        .btn-outline:hover {
-            background: rgba(200, 150, 12, 0.06);
-        }
+        .pw-requirements { font-size: 0.7rem; margin-top: 0.2rem; }
+        .pw-check { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; margin-top: 0.15rem; }
+        .pw-check.pass { color: #4ade80; }
+        .pw-check.fail { color: #94a3b8; }
+        /* a problem with what was typed (Aadhaar, passwords that differ) */
+        .reg-field-error { font-size: 0.75rem; color: #fca5a5; margin-top: 0.25rem; }
 
-        .pw-requirements {
-            font-size: 0.7rem;
-            color: #6b7280;
-            margin-top: 0.2rem;
-        }
-
-        .pw-check {
-            display: flex;
-            align-items: center;
-            gap: 0.3rem;
-            font-size: 0.72rem;
-            margin-top: 0.15rem;
-        }
-
-        .pw-check.pass { color: #16a34a; }
-        .pw-check.fail { color: #9ca3af; }
-
-        .section-heading {
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #1B2A4A;
-            margin: 0.5rem 0 0.6rem;
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-        }
-
+        .section-heading { font-size: 0.85rem; font-weight: 700; color: #ffffff; margin: 0.5rem 0 0.6rem; display: flex; align-items: center; gap: 0.4rem; }
         .section-heading .step-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 1.4rem;
-            height: 1.4rem;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #C8960C, #DC7831);
-            color: #fff;
-            font-size: 0.7rem;
-            font-weight: 700;
-            flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+            background: linear-gradient(135deg, #2dd4bf, #8b5cf6); color: #fff; font-size: 0.7rem; font-weight: 700; flex-shrink: 0;
         }
+        .section-heading .optional-note { font-weight: 400; color: #cbd5e1; font-size: 0.75rem; }
 
         /* Stepper dots */
-        .stepper {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            margin-bottom: 1rem;
-        }
+        .stepper { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 1rem; }
+        .stepper-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: rgba(255, 255, 255, 0.3); transition: background 0.3s, transform 0.3s; }
+        .stepper-dot.active { background: #2dd4bf; transform: scale(1.4); box-shadow: 0 0 10px #2dd4bf; }
+        .stepper-dot.done { background: #4ade80; }
 
-        .stepper-dot {
-            width: 0.55rem;
-            height: 0.55rem;
-            border-radius: 50%;
-            background: #d1d5db;
-            transition: background 0.3s, transform 0.3s;
-        }
-
-        .stepper-dot.active {
-            background: #C8960C;
-            transform: scale(1.4);
-        }
-
-        .stepper-dot.done {
-            background: #16a34a;
-        }
-
-        /* Toggle switch */
+        /* Toggle switch row */
         .toggle-row {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            margin-bottom: 0.85rem;
-            padding: 0.6rem 0.75rem;
-            background: #f9fafb;
-            border-radius: 0.5rem;
-            border: 1px solid #e5e7eb;
+            display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.85rem; padding: 0.6rem 0.75rem;
+            background: rgba(255, 255, 255, 0.06); border-radius: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.14);
         }
-
-        .toggle-label {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #374151;
-            flex: 1;
-        }
-
-        .toggle-sublabel {
-            font-size: 0.7rem;
-            color: #6b7280;
-            font-weight: 400;
-        }
+        .toggle-label { font-size: 0.8rem; font-weight: 600; color: #e2e8f0; flex: 1; }
+        .toggle-sublabel { font-size: 0.7rem; color: #cbd5e1; font-weight: 400; }
 
         /* Success card */
         .success-icon {
-            width: 4rem;
-            height: 4rem;
-            margin: 0 auto 1rem;
-            background: #f0fdf4;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            width: 4rem; height: 4rem; margin: 0 auto 1rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            background: rgba(74, 222, 128, 0.15); box-shadow: 0 0 30px rgba(74, 222, 128, 0.35);
         }
-
-        .success-icon svg {
-            width: 2rem;
-            height: 2rem;
-            color: #16a34a;
-        }
-
+        .success-icon svg { width: 2rem; height: 2rem; color: #4ade80; }
+        .success-title { font-size: 1.15rem; font-weight: 700; color: #4ade80; margin: 0 0 0.25rem; }
         .success-detail {
-            background: #f9fafb;
-            border: 1px solid #e5e7eb;
-            border-radius: 0.5rem;
-            padding: 0.75rem 1rem;
-            margin-bottom: 1rem;
+            background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 0.5rem;
+            padding: 0.75rem 1rem; margin-bottom: 1rem;
         }
+        .success-detail .detail-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.8rem; padding: 0.3rem 0; }
+        .success-detail .detail-row .label { color: #cbd5e1; padding: 0; height: auto; }
+        /* the success card's heading held only the (hidden) Sangha name: drop the line under it too */
+        .register-card > div:first-child:not(:has(.subtitle)) + .reg-divider { display: none; }
+        .success-detail .detail-row .value { font-weight: 600; color: #ffffff; }
 
-        .success-detail .detail-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.8rem;
-            padding: 0.3rem 0;
-        }
-
-        .success-detail .detail-row .label {
-            color: #6b7280;
-        }
-
-        .success-detail .detail-row .value {
-            font-weight: 600;
-            color: #1B2A4A;
-        }
-
-        .register-footer {
-            text-align: center;
-            font-size: 0.7rem;
-            color: #9ca3af;
-            margin: 0;
-        }
-
-        .login-link {
-            text-align: center;
-            font-size: 0.8rem;
-            color: #6b7280;
-            margin-top: 0.75rem;
-        }
-
-        .login-link a {
-            color: #0D7377;
-            font-weight: 600;
-            text-decoration: none;
-        }
-
-        .login-link a:hover { text-decoration: underline; }
-
-        /* Lotus corners (same as login) */
-        .corner-decor {
-            position: fixed;
-            pointer-events: none;
-            z-index: 0;
-            opacity: 0.2;
-        }
-
-        .corner-decor.bottom-left { bottom: -20px; left: -20px; }
-        .corner-decor.bottom-right { bottom: -20px; right: -20px; transform: scaleX(-1); }
-
-        .version-badge {
-            position: fixed;
-            bottom: 0.75rem;
-            right: 1rem;
-            font-size: 0.6rem;
-            color: rgba(27, 42, 74, 0.2);
-            z-index: 10;
-        }
+        .login-link { text-align: center; font-size: 0.8rem; color: #cbd5e1; margin-top: 0.75rem; }
 
         @media (max-width: 480px) {
             .form-row { grid-template-columns: 1fr; }
@@ -410,7 +130,7 @@
         .relative { position: relative; }
     </style>
 </head>
-<body class="register-bg">
+<body class="register-bg hm-page-bg">
 
     <!-- Decorative lotus petal — bottom-left corner -->
     <svg class="corner-decor bottom-left" width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
@@ -435,9 +155,18 @@
     </svg>
 
     <!-- Version badge -->
-    <span class="version-badge">v0.11.0</span>
+    <span class="version-badge">v0.12.0</span>
 
-    <div x-data="registerApp()">
+    <main class="reg-shell">
+    <!-- the Sangha above the card (owner 2026-12-25), the same brand as the sign-in page (nss-auth.css) -->
+    <header class="auth-brand">
+        <div class="auth-brand__halo"><img src="/assets/img/nss-logo.png" alt="" class="auth-brand__logo"></div>
+        <p class="auth-brand__greet">Jayaguru</p>
+        <h2 class="auth-brand__name">Nilachala Saraswata Sangha</h2>
+        <p class="auth-brand__place">Sri Shri Nigamananda Smruti Mandir, Puri</p>
+    </header>
+
+    <div x-data="registerApp()" class="reg-pane">
 
         <!-- ════════════════════════════════════════════════
              Step 1: Personal Details
@@ -549,7 +278,7 @@
             <hr class="reg-divider reg-divider-stack-only">
 
             <div class="section-heading" style="margin-top: 0.75rem;">
-                <span class="step-badge" style="background: #0D7377;">
+                <span class="step-badge">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 0.8rem; height: 0.8rem;">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
                     </svg>
@@ -594,7 +323,7 @@
                    x-show="!NSS.aadhaar.validate(form.aadhaar_number)">
                     Stored encrypted and used only by authorised administrators.
                 </p>
-                <p style="margin-top: 0.25rem; font-size: 0.75rem; color: #b91c1c;"
+                <p class="reg-field-error"
                    x-show="NSS.aadhaar.validate(form.aadhaar_number)"
                    x-text="NSS.aadhaar.validate(form.aadhaar_number)"></p>
             </div>
@@ -659,7 +388,7 @@
             <hr class="reg-divider reg-divider-stack-only">
 
             <div class="section-heading" style="margin-top: 0.75rem;">
-                <span class="step-badge" style="background: #0D7377;">
+                <span class="step-badge">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 0.8rem; height: 0.8rem;">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
@@ -767,7 +496,7 @@
             <div class="section-heading">
                 Do you already have a Person ID?
             </div>
-            <p style="font-size: 0.8rem; color: #6b7280; margin: 0 0 0.85rem;">
+            <p class="auth-muted" style="font-size: 0.8rem; margin: 0 0 0.85rem;">
                 A Person ID (e.g. P00001) was issued if you registered with
                 Nilachala Saraswata Sangha before, even without membership.
             </p>
@@ -812,7 +541,7 @@
             <div class="section-heading">
                 Find Your Registration
             </div>
-            <p style="font-size: 0.8rem; color: #6b7280; margin: 0 0 0.85rem;">
+            <p class="auth-muted" style="font-size: 0.8rem; margin: 0 0 0.85rem;">
                 Enter the Person ID you received when you first registered, along
                 with your date of birth, to continue with your Sangha Sevi
                 membership details.
@@ -929,7 +658,7 @@
                     <div class="form-group" x-show="darshakFlow">
                         <label class="reg-label">Membership Type</label>
                         <input type="text" value="Darshaka (Probationary Member)" class="reg-input"
-                               disabled style="background: #f3f4f6; color: #6b7280;">
+                               disabled>
                     </div>
 
                     <!-- Sakha Selection -->
@@ -1046,7 +775,7 @@
                     <hr class="reg-divider reg-divider-stack-only">
 
                     <div class="section-heading">
-                        <span class="step-badge" style="background: #0D7377;">
+                        <span class="step-badge">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 0.8rem; height: 0.8rem;">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
@@ -1055,7 +784,7 @@
                         Attending another Sangha as Darshak?<input type="checkbox" x-model="form.is_attending_as_darshak"
                                class="nss-checkbox"
                                :disabled="loading">
-                        <span style="font-weight: 400; color: #9ca3af; font-size: 0.75rem;">(optional)</span>
+                        <span class="optional-note">(optional)</span>
                     </div>
 
                     <div class="toggle-row">
@@ -1214,7 +943,7 @@
                        :disabled="loading"
                        autocomplete="new-password">
                 <template x-if="confirmPassword && confirmPassword !== form.password">
-                    <p style="font-size: 0.72rem; color: #dc2626; margin-top: 0.2rem;">
+                    <p class="reg-field-error">
                         Passwords do not match.
                     </p>
                 </template>
@@ -1254,10 +983,10 @@
             </div>
 
             <div style="text-align: center; margin-bottom: 1rem;">
-                <h2 style="font-size: 1.15rem; font-weight: 700; color: #16a34a; margin: 0 0 0.25rem;">
+                <h2 class="success-title">
                     Registration Submitted
                 </h2>
-                <p style="font-size: 0.8rem; color: #6b7280; margin: 0;">
+                <p class="auth-muted" style="font-size: 0.8rem; margin: 0;">
                     Welcome, <span x-text="result.person_name" style="font-weight: 600;"></span>
                 </p>
             </div>
@@ -1281,7 +1010,7 @@
                 </p>
             </div>
 
-            <p style="font-size: 0.75rem; color: #6b7280; text-align: center; margin-bottom: 1rem;">
+            <p class="auth-muted" style="font-size: 0.75rem; text-align: center; margin-bottom: 1rem;">
                 Please note your Person ID for reference.
             </p>
 
@@ -1294,6 +1023,7 @@
         </div>
 
     </div>
+    </main>
 
     <script src="/assets/js/register.js"></script>
 </body>

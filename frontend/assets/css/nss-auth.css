@@ -1,0 +1,168 @@
+/* NSS ERP - the sign-in and registration pages (login.html, register.html), owner 2026-12-25: the dashboard's deep-page theme.
+ *
+ * ONE place for what the two pages share: the deep background (the page body also carries .hm-page-bg, whose gradients live in
+ * nss-home.css), the Sangha brand (logo ring, "Jayaguru", name, place), the frosted-glass card, the dark glass input boxes, the
+ * teal button and the light links. Sizes and spacing that belong to one page stay in that page's own <style> block.
+ * Class names are the pages' existing ones (login-card / register-card, login-input / reg-input, ...): the UI tests and the shared
+ * date picker (data-dp-input-class="reg-input") rely on them.
+ */
+
+/* ── the page ─────────────────────────────────────────────────────────── */
+body.login-bg, body.register-bg {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+    margin: 0;
+    position: relative;
+    overflow-x: hidden;            /* a phone stacks brand + card taller than the screen: let it scroll */
+    color: #e2e8f0;
+}
+
+/* ── the Sangha brand: a header above the card; beside it on a wide sign-in page (.auth-brand--side) ── */
+.auth-brand { color: #e2e8f0; text-align: center; }
+.auth-brand__halo {
+    width: 92px; height: 92px; margin: 0 auto 0.85rem; border-radius: 50%;
+    display: grid; place-items: center;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 70%);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 46px rgba(45, 212, 191, 0.45), 0 0 90px rgba(139, 92, 246, 0.35);
+}
+.auth-brand__logo { width: 76%; height: 76%; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4)); }
+.auth-brand__greet {
+    margin: 0 0 0.35rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.32em; text-transform: uppercase;
+    background: linear-gradient(90deg, #5eead4, #c4b5fd, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.auth-brand__name { margin: 0; font-size: 1.45rem; line-height: 1.2; font-weight: 800; color: #ffffff; }
+.auth-brand__place { margin: 0.4rem 0 0; font-size: 0.85rem; color: #cbd5e1; }
+.auth-brand__points { display: none; }
+@media (min-width: 900px) {
+    .auth-brand--side { text-align: left; }
+    .auth-brand--side .auth-brand__halo { width: 150px; height: 150px; margin: 0 0 1.5rem; }
+    .auth-brand--side .auth-brand__name { font-size: 2.6rem; letter-spacing: -0.01em; }
+    .auth-brand--side .auth-brand__place { font-size: 1rem; margin-top: 0.6rem; }
+    .auth-brand--side .auth-brand__points { display: grid; gap: 0.8rem; margin: 2rem 0 0; padding: 0; list-style: none; font-size: 0.95rem; color: #e2e8f0; }
+    .auth-brand__points li { display: flex; align-items: center; gap: 0.7rem; }
+    .auth-brand__points .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; }
+    .auth-brand__points .dot--teal { background: #2dd4bf; box-shadow: 0 0 12px #2dd4bf; }
+    .auth-brand__points .dot--violet { background: #a78bfa; box-shadow: 0 0 12px #a78bfa; }
+    .auth-brand__points .dot--pink { background: #f472b6; box-shadow: 0 0 12px #f472b6; }
+}
+
+/* ── the frosted-glass card ──────────────────────────────────────────── */
+.login-card, .register-card {
+    background: rgba(15, 35, 60, 0.55);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 1rem;
+    box-shadow: 0 24px 60px rgba(2, 8, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    width: 100%;
+    position: relative;
+    z-index: 1;
+    color: #e2e8f0;
+}
+/* the teal-violet bar along the top */
+.login-card::before, .register-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 1.5rem;
+    right: 1.5rem;
+    height: 4px;
+    background: linear-gradient(90deg, #2dd4bf, #8b5cf6, #2dd4bf);
+    border-radius: 0 0 4px 4px;
+}
+/* the logo is in the brand beside / above the card, so the card shows none */
+.login-card .logo-img, .register-card .logo-img { display: none; }
+.login-card h1, .register-card h1 { color: #ffffff; }
+.login-card .subtitle, .register-card .subtitle { color: #cbd5e1; }
+.login-divider, .reg-divider { border: none; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.login-label, .reg-label { color: #e2e8f0; }
+.login-card .remember-label, .register-card .remember-label { color: #e2e8f0; }
+.login-card .form-hint, .register-card .form-hint { color: #cbd5e1; }
+
+/* ── dark glass input boxes with light text ──────────────────────────── */
+.login-input, .reg-input,
+.register-card .nss-select {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #f8fafc;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    box-sizing: border-box;
+}
+/* the select's own list opens in the system's colours: give its rows the dark box so the light text stays readable */
+.register-card .nss-select option { background: #17324f; color: #f8fafc; }
+/* the browser's saved-login fill keeps the dark box and the light text */
+.login-input:-webkit-autofill, .reg-input:-webkit-autofill {
+    -webkit-text-fill-color: #f8fafc;
+    -webkit-box-shadow: 0 0 0 40px #17324f inset;
+    caret-color: #f8fafc;
+}
+.login-input:focus, .reg-input:focus, .register-card .nss-select:focus {
+    border-color: #2dd4bf;
+    background-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3);
+}
+.login-input::placeholder, .reg-input::placeholder { color: #94a3b8; }
+.login-input:disabled, .reg-input:disabled, .register-card .nss-select:disabled { opacity: 0.55; cursor: not-allowed; }
+/* the eye button of the password boxes */
+.login-card .pw-reveal-btn, .register-card .pw-reveal-btn { color: #94a3b8; }
+.login-card .pw-reveal-btn:hover, .register-card .pw-reveal-btn:hover { color: #e2e8f0; }
+
+/* ── the teal button (the dashboard's primary teal, nss-home.css .hm-btn-primary) ── */
+.btn-gold {
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    background: linear-gradient(135deg, #14b8a6 0%, #0b8a7d 45%, #0D7377 100%);
+    box-shadow: 0 6px 18px rgba(13, 115, 119, 0.45);
+    transition: opacity 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    position: relative;
+    overflow: hidden;
+}
+.btn-gold:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-gold:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+/* the shimmer on hover */
+.btn-gold::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+    pointer-events: none;
+}
+.btn-gold:hover::after { animation: auth-shimmer 0.6s ease-out; }
+.btn-gold:disabled::after { animation: none; }
+@keyframes auth-shimmer { from { left: -100%; } to { left: 150%; } }
+
+/* ── light links and quiet text on the glass ─────────────────────────── */
+.forgot-link, .login-link a { color: #5eead4; text-decoration: none; font-weight: 600; }
+.forgot-link:hover, .login-link a:hover { text-decoration: underline; }
+.auth-muted { color: #cbd5e1; }
+.pw-requirements { color: #cbd5e1; }
+/* the place is in the brand now, so the cards do not repeat it */
+.login-footer, .register-footer { display: none; }
+/* ... nor the divider that stood above it */
+.login-divider:has(+ .login-footer), .reg-divider:has(+ .register-footer) { display: none; }
+
+/* ── the lotus corners and the version label ────────────────────────── */
+.corner-decor { position: fixed; pointer-events: none; z-index: 0; opacity: 0.2; }
+.corner-decor.bottom-left { bottom: -20px; left: -20px; }
+.corner-decor.bottom-right { bottom: -20px; right: -20px; transform: scaleX(-1); }
+.version-badge {
+    position: fixed;
+    bottom: 0.75rem;
+    right: 1rem;
+    font-size: 0.6rem;
+    color: rgba(255, 255, 255, 0.45);
+    z-index: 10;
+    letter-spacing: 0.05em;
+}

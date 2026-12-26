@@ -276,7 +276,8 @@
    top-right, magenta at the bottom) and a fine light dot texture; white cards stand out strongly and the banner turns into a glass
    panel. Applied with the class .hm-page on .content-area (admin Home first; the same class can later go on every page). On a phone
    the background scrolls with the page (fixed backgrounds jitter there). */
-.content-area.hm-page {
+/* body.hm-page-bg: the same deep page behind a page with no content area (login.html, owner 2026-12-25) */
+.content-area.hm-page, body.hm-page-bg {
     /* no min-height (owner 2026-12-21: "so much blank space" and "footer not visible"): a minimum of one screen pushed the footer below the
        fold on short tabs and left an empty band under the cards. The footer now follows the content directly. */
     background-color: #0f2a44;
@@ -290,7 +291,7 @@
     background-attachment: fixed;
 }
 @media (max-width: 768px) {
-    .content-area.hm-page { background-attachment: scroll; }
+    .content-area.hm-page, body.hm-page-bg { background-attachment: scroll; }
 }
 /* The page footer on Home (admin.html .app-footer-home): the SAME fixed background as the page, so the deep page runs on into the footer
    without a seam; light text, a faint light rule on top. */
@@ -317,7 +318,7 @@
 .app-footer.app-footer-home .app-footer-links a { color: #99f6e4; }
 /* The elastic "rubber band" scroll of macOS / iOS pulled the page past the footer and showed the white page base behind it (owner
    2026-12-21). On Home: no bounce, and the base itself takes the deep colour, so nothing white shows where a browser still bounces. */
-html:has(.content-area.hm-page), html:has(.content-area.hm-page) body {
+html:has(.content-area.hm-page), html:has(.content-area.hm-page) body, html:has(body.hm-page-bg) {
     overscroll-behavior-y: none;
     background-color: #0b1f3a;
 }
