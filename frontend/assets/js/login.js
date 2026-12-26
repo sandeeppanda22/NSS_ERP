@@ -11,6 +11,7 @@ function loginApp() {
     return {
         login_id: "",
         password: "",
+        remember: false,      // "Remember me": stay signed in after the browser closes + fill in the ID next time
         loading: false,
         error: "",
 
@@ -45,6 +46,13 @@ function loginApp() {
 
         init() {
             NSSAuth.redirectIfLoggedIn("/dashboard");
+            // "Remember me" was ticked last time: fill in the ID, keep the box ticked and start at the password
+            const saved = NSSAuth.rememberedLoginId();
+            if (saved) {
+                this.login_id = saved;
+                this.remember = true;
+                this.$nextTick(() => { if (this.$refs.password) this.$refs.password.focus(); });
+            }
         },
 
         async login() {
@@ -74,7 +82,8 @@ function loginApp() {
 
                 const data = await res.json();
 
-                // Store tokens
+                // Store tokens; "Remember me" decides whether they outlast the browser and whether the ID is filled in next time
+                NSSAuth.startSession(this.remember, this.login_id.trim());
                 NSSAuth.setTokens(data.access_token, data.refresh_token);
 
                 // Check force_password_change

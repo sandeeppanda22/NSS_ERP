@@ -17,6 +17,9 @@ const NSSAuth = {
     TOKEN_KEY: "nss_access_token",
     REFRESH_KEY: "nss_refresh_token",
     USER_KEY: "nss_user",
+    REMEMBER_KEY: "nss_remember",            // "1" = stay signed in, "0" = only until the browser is closed
+    LOGIN_ID_KEY: "nss_login_id",            // the ID filled in next time (only when "Remember me" was ticked)
+    SESSION_COOKIE: "nss_browser_session",   // a session cookie: present while the browser stays open
 
     // ── Token storage ──────────────────────────────────────────
 
@@ -39,6 +42,43 @@ const NSSAuth = {
         localStorage.removeItem(this.TOKEN_KEY);
         localStorage.removeItem(this.REFRESH_KEY);
         localStorage.removeItem(this.USER_KEY);
+        localStorage.removeItem(this.REMEMBER_KEY);
+        this._setBrowserSessionCookie(false);
+    },
+
+    // ── "Remember me" (owner 2026-12-26) ───────────────────────
+    // Ticked: the sign-in stays after the browser is closed (as before), and the Person ID / Sangha Sevi ID is filled in
+    // next time. Not ticked: the sign-in lasts only until the browser is closed. The tokens stay in localStorage either way
+    // (so a link opened in a new tab is still signed in); a not-remembered sign-in is marked REMEMBER_KEY = "0" and gets a
+    // session cookie, which the browser deletes when it closes - on the next visit, no cookie = the sign-in is wiped.
+    // A sign-in with no mark at all (made before this change, or seeded by the UI tests) is kept, exactly as before.
+
+    startSession(remember, loginId) {
+        localStorage.setItem(this.REMEMBER_KEY, remember ? "1" : "0");
+        this._setBrowserSessionCookie(!remember);
+        if (remember && loginId) localStorage.setItem(this.LOGIN_ID_KEY, loginId);
+        else localStorage.removeItem(this.LOGIN_ID_KEY);
+    },
+
+    rememberedLoginId() {
+        return localStorage.getItem(this.LOGIN_ID_KEY) || "";
+    },
+
+    _setBrowserSessionCookie(on) {
+        const secure = window.location.protocol === "https:" ? "; Secure" : "";
+        // no Expires / Max-Age = a session cookie: the browser drops it when it is closed. It only marks "this browser
+        // session is still open"; it carries no secret.
+        document.cookie = on
+            ? `${this.SESSION_COOKIE}=1; path=/; SameSite=Strict${secure}`
+            : `${this.SESSION_COOKIE}=; path=/; Max-Age=0; SameSite=Strict${secure}`;
+    },
+
+    _browserSessionOpen() {
+        return document.cookie.split(";").some((c) => c.trim() === `${this.SESSION_COOKIE}=1`);
+    },
+
+    _endIfBrowserWasClosed() {
+        if (localStorage.getItem(this.REMEMBER_KEY) === "0" && !this._browserSessionOpen()) this.clearTokens();
     },
 
     isLoggedIn() {
@@ -226,3 +266,6 @@ const NSSAuth = {
         window.location.href = "/login";
     },
 };
+
+// A sign-in made WITHOUT "Remember me" ends when the browser is closed (see _endIfBrowserWasClosed).
+NSSAuth._endIfBrowserWasClosed();

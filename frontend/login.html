@@ -138,7 +138,7 @@
             <!-- Password -->
             <div class="form-group">
                 <label class="login-label">Password</label>
-                <input type="password" x-pw-reveal
+                <input type="password" x-pw-reveal x-ref="password"
                            x-model="password"
                            placeholder="Enter your password"
                            class="login-input"
@@ -149,7 +149,7 @@
             <!-- Remember me + Forgot password -->
             <div class="row-between" style="margin-bottom: 1.25rem;">
                 <label class="remember-label">
-                    <input type="checkbox" class="nss-checkbox">
+                    <input type="checkbox" class="nss-checkbox" x-model="remember">
                     Remember me
                 </label>
                 <a href="#" class="forgot-link" @click.prevent="openForgotPassword()">Forgot Password?</a>
