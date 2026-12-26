@@ -128,6 +128,7 @@
                 <label class="login-label">Person ID / Sangha Sevi ID</label>
                 <input type="text"
                        x-model="login_id"
+                       @input="login_id = NSS.upperCaseInput($event.target)" autocapitalize="characters"
                        placeholder="e.g. P1 or SS1"
                        class="login-input"
                        :disabled="loading"
@@ -258,6 +259,7 @@
                 <label class="login-label">Person ID / Sangha Sevi ID</label>
                 <input type="text"
                        x-model="forgotLoginId"
+                       @input="forgotLoginId = NSS.upperCaseInput($event.target)" autocapitalize="characters"
                        placeholder="e.g. P1 or SS1"
                        class="login-input"
                        :disabled="forgotLoading"

@@ -1417,6 +1417,18 @@ const NSS = {
      * @param {string} dateStr
      * @returns {string} "" when empty
      */
+    // An ID box (Person ID / Sangha Sevi ID: P1, SS1) shows capitals as the person types (owner 2026-12-26). Used as
+    // @input="field = NSS.upperCaseInput($event.target)"; the cursor stays where it was, so typing in the middle works.
+    upperCaseInput(el) {
+        const v = String(el.value || "").toUpperCase();
+        if (v !== el.value) {
+            const start = el.selectionStart, end = el.selectionEnd;
+            el.value = v;
+            if (start !== null && end !== null) el.setSelectionRange(start, end);
+        }
+        return v;
+    },
+
     formatDob(dateStr) {
         if (!dateStr) return "";
         return NSS.formatDate(String(dateStr).slice(0, 10));

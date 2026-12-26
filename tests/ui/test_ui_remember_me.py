@@ -189,3 +189,35 @@ def test_a_sign_in_with_no_mark_is_kept_as_before(browser):
     page.goto(f"{ORIGIN}/dashboard")
     assert _storage(page).get("nss_access_token")
     ctx.close()
+
+
+# ── The ID boxes show capitals as the person types (owner 2026-12-26) ────
+
+REGISTER_HTML = (FRONT / "register.html").read_text(encoding="utf-8")
+CONFIG_JS = (FRONT / "assets" / "js" / "nss-config.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("page_html, field", [(LOGIN_HTML, "login_id"), (LOGIN_HTML, "forgotLoginId"),
+                                              (REGISTER_HTML, "lookup.person_id")])
+def test_every_id_box_uses_the_one_capitals_helper(page_html, field):
+    assert f'@input="{field} = NSS.upperCaseInput($event.target)" autocapitalize="characters"' in page_html
+    assert CONFIG_JS.count("upperCaseInput(el) {") == 1
+
+
+def test_typing_small_letters_shows_capitals_and_the_cursor_stays(browser):
+    ctx = _context(browser)
+    page = ctx.new_page()
+    page.goto(f"{ORIGIN}/login")
+    page.wait_for_function("() => window.Alpine && document.querySelector('[x-model=login_id]')")
+    box = page.locator("[x-model=login_id]")
+    box.click()
+    box.press_sequentially("ss12")
+    assert box.input_value() == "SS12"
+    # go back two places and type in the middle: the letter lands there, not at the end
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.type("x")
+    assert box.input_value() == "SSX12"
+    # Alpine's copy is the capitals too - that is what is sent and remembered
+    assert page.evaluate("() => Alpine.$data(document.querySelector('[x-data]')).login_id") == "SSX12"
+    ctx.close()

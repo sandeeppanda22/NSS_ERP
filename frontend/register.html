@@ -550,6 +550,7 @@
             <div class="form-group">
                 <label class="reg-label">Person ID *</label>
                 <input type="text" x-model="lookup.person_id"
+                       @input="lookup.person_id = NSS.upperCaseInput($event.target)" autocapitalize="characters"
                        placeholder="e.g. P00001" class="reg-input"
                        :disabled="lookup.loading">
             </div>
