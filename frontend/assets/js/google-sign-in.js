@@ -100,7 +100,9 @@
                         : "Google sign-in could not be completed."));
                 },
             });
-            client.requestAccessToken({ prompt: "consent" });
+            // select_account: always show Google's account chooser, so "Use a different Google
+            // account" really offers another one; consent: show the permissions again.
+            client.requestAccessToken({ prompt: "select_account consent" });
         });
     }
 

@@ -24,10 +24,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from api.config import settings
 from api.database import get_connection
 from api.dependencies.auth import get_current_user, get_write_connection
-from api.helpers import get_master_data_pk, log_audit
+from api.helpers import get_master_data_pk, log_audit, record_password_history, validate_and_hash_password
 from api.rate_limit import limiter
 from api.routers.auth import complete_sign_in
-from api.schemas.auth import LoginResponse
+from api.schemas.auth import LoginResponse, MessageResponse
 from api.schemas.google_auth import (
     GoogleConfigResponse,
     GoogleLinkDoneResponse,
@@ -35,8 +35,10 @@ from api.schemas.google_auth import (
     GoogleLinkStatusResponse,
     GoogleRegistrationProfileRequest,
     GoogleRegistrationProfileResponse,
+    GoogleSetPasswordRequest,
     GoogleSignInRequest,
 )
+from api.services import google_address
 from api.services import google_link_service as GL
 from api.services import google_sign_in
 from api.services.auth_service import is_account_locked, verify_password
@@ -102,11 +104,35 @@ def google_registration_profile(
     with conn.cursor() as cur:
         problem = GL.registration_problem(cur, profile.subject)
         if problem:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
+            code, message = problem
+            # detail.msg is what NSS.errorMessage shows; detail.code lets the page offer the next
+            # step; detail.email is the caller's OWN Google email (they just proved it), for the card.
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail={"msg": message, "code": code, "email": profile.email})
         gender_pk = None
         if profile.gender_code:
             # MALE / FEMALE are seeded GENDER values (seed/01_foundation/02_master_data.sql).
             gender_pk = str(get_master_data_pk(cur, "GENDER", profile.gender_code))
+        # Address + mobile: optional when registering with Google (owner 2026-12-27);
+        # only what matches the app's own lists is filled in.
+        address = google_address.match_address(cur, profile.address)
+    phone_code, mobile = google_address.split_phone(profile.phone)
+
+    # Why an optional detail is not filled in, in words for the member (never the value).
+    notes = []
+    if not mobile:
+        if "mobile number" in profile.not_allowed:
+            notes.append("Mobile number: you did not allow Google to share it.")
+        elif not profile.phone:
+            notes.append("Mobile number: there is none in your Google profile "
+                         "(Google does not share the recovery number of your Google account).")
+        else:
+            notes.append("Mobile number: the number in your Google profile is not a valid mobile number.")
+    if not profile.address:
+        if "address" in profile.not_allowed:
+            notes.append("Address: you did not allow Google to share it.")
+        else:
+            notes.append("Address: there is none in your Google profile.")
 
     return GoogleRegistrationProfileResponse(
         first_name=profile.first_name,
@@ -114,14 +140,18 @@ def google_registration_profile(
         email=profile.email,
         date_of_birth=profile.date_of_birth,
         gender_master_data_pk=gender_pk,
+        country_phone_code=phone_code,
+        mobile_number=mobile,
+        **address,
         google_ticket=google_sign_in.make_registration_ticket(profile.subject, profile.email),
+        # Only what the next page cannot do without (address and mobile are optional here).
         missing=[label for label, value in (
             ("first name", profile.first_name),
             ("last name", profile.last_name),
-            ("email", profile.email),
             ("date of birth", profile.date_of_birth),
             ("gender", gender_pk),
         ) if not value],
+        not_shared=notes,
     )
 
 
@@ -223,6 +253,7 @@ def my_google_link(
     """The caller's own Google link (never anyone else's)."""
     enabled = bool(settings.GOOGLE_CLIENT_ID)
     with conn.cursor() as cur:
+        password_set = not GL.has_no_password_of_own(cur, user.user_account_pk)
         cur.execute(
             """
             SELECT google_email, linked_at, last_used_at
@@ -234,10 +265,53 @@ def my_google_link(
         )
         row = cur.fetchone()
     if row is None:
-        return GoogleLinkStatusResponse(enabled=enabled, linked=False)
+        return GoogleLinkStatusResponse(enabled=enabled, linked=False, password_set=password_set)
     return GoogleLinkStatusResponse(
-        enabled=enabled, linked=True,
+        enabled=enabled, linked=True, password_set=password_set,
         google_email=row[0], linked_at=row[1], last_used_at=row[2],
+    )
+
+
+# ── POST /set-password ──────────────────────────────────────────────────
+
+@router.post("/set-password", response_model=MessageResponse)
+def set_own_password(
+    body: GoogleSetPasswordRequest,
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_write_connection),
+) -> MessageResponse:
+    """A member who registered with Google sets their FIRST password (owner 2026-12-27).
+
+    Only for a login that has no password of its own yet (they never knew the random
+    one); everyone else changes their password with the current one
+    (POST /auth/change-password).
+    """
+    with conn.cursor() as cur:
+        if not GL.has_no_password_of_own(cur, user.user_account_pk):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This login already has a password. Use Change Password instead.",
+            )
+    new_hash, new_expiry = validate_and_hash_password(body.new_password)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE nss.user_account
+            SET password_hash = %s,
+                password_changed_at = NOW(),
+                password_expires_at = %s,
+                force_password_change = FALSE,
+                updated_at = NOW()
+            WHERE user_account_pk = %s
+            """,
+            (new_hash, new_expiry, str(user.user_account_pk)),
+        )
+        record_password_history(cur, str(user.user_account_pk), new_hash, "USER_CHANGE", actor_pk=user.actor_pk)
+        log_audit(cur, action="PASSWORD_CHANGE", table_name="user_account", record_pk=str(user.user_account_pk),
+                  actor_pk=user.actor_pk, actor_user_account_pk=str(user.user_account_pk),
+                  module="auth", summary="Member who registered with Google set a password")
+    return MessageResponse(
+        message="Password set. You can now sign in with your ID and password as well as with Google."
     )
 
 
@@ -290,6 +364,9 @@ def unlink_google(
     enabled = bool(settings.GOOGLE_CLIENT_ID)
     actor = str(user.sangha_sevi_pk) if user.sangha_sevi_pk else None
     with conn.cursor() as cur:
+        # Registered with Google and no password set yet: unlinking would lock them out.
+        if GL.has_no_password_of_own(cur, user.user_account_pk):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=GL.SET_A_PASSWORD_FIRST)
         cur.execute(
             """
             UPDATE nss.user_google_link
@@ -310,4 +387,4 @@ def unlink_google(
         log_audit(cur, action="GOOGLE_UNLINK", table_name="user_google_link", record_pk=str(row[0]),
                   actor_user_account_pk=str(user.user_account_pk), module="auth",
                   summary="Google account unlinked from this login")
-    return GoogleLinkStatusResponse(enabled=enabled, linked=False)
+    return GoogleLinkStatusResponse(enabled=enabled, linked=False, password_set=True)

@@ -148,6 +148,35 @@ body.login-bg, body.register-bg {
 }
 .google-continue-btn:hover { background: #f8f9fa; box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3); }
 .google-continue-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.google-g { width: 18px; height: 18px; flex-shrink: 0; }
+
+/* the Google block on the register page: centred, with an "or" divider under it */
+.google-reg { text-align: center; margin-bottom: 1.1rem; }
+.google-reg-error { margin-top: 0.75rem; }
+.google-reg-or {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin: 1rem auto 0; max-width: 420px;
+    font-size: 0.78rem; color: rgba(226, 232, 240, 0.7);
+}
+.google-reg-or::before, .google-reg-or::after {
+    content: ""; flex: 1; height: 1px; background: rgba(226, 232, 240, 0.2);
+}
+
+/* "You are already registered" - information, not an error: a calm card with one main action */
+.google-info-card {
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 1.1rem 1.25rem 1rem;
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(94, 234, 212, 0.35);
+    color: #e2e8f0;
+}
+.google-info-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 0.35rem; }
+.google-info-text { font-size: 0.85rem; line-height: 1.45; margin: 0 0 0.9rem; color: rgba(226, 232, 240, 0.85); }
+.google-info-text strong { color: #5eead4; font-weight: 600; }
+.google-info-primary { text-decoration: none; }
+.google-info-secondary { display: inline-block; margin-top: 0.7rem; font-size: 0.8rem; }
 /* the shimmer on hover */
 .btn-gold::after {
     content: '';

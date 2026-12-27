@@ -107,12 +107,23 @@ def verify_credential(credential: str) -> GoogleIdentity:
 REGISTRATION_SCOPES = (
     "openid email profile "
     "https://www.googleapis.com/auth/user.birthday.read "
-    "https://www.googleapis.com/auth/user.gender.read"
+    "https://www.googleapis.com/auth/user.gender.read "
+    "https://www.googleapis.com/auth/user.addresses.read "
+    "https://www.googleapis.com/auth/user.phonenumbers.read"
 )
+# Google lets the member untick single permissions on its consent screen. Which detail
+# each optional permission brings, so the page can say "you did not allow ..." instead
+# of failing silently.
+OPTIONAL_SCOPE_DETAILS = {
+    "https://www.googleapis.com/auth/user.birthday.read": "date of birth",
+    "https://www.googleapis.com/auth/user.gender.read": "gender",
+    "https://www.googleapis.com/auth/user.addresses.read": "address",
+    "https://www.googleapis.com/auth/user.phonenumbers.read": "mobile number",
+}
 _TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 _PEOPLE_URL = (
     "https://people.googleapis.com/v1/people/me"
-    "?personFields=names,emailAddresses,birthdays,genders"
+    "?personFields=names,emailAddresses,birthdays,genders,addresses,phoneNumbers"
 )
 _HTTP_TIMEOUT_SECONDS = 10
 
@@ -133,6 +144,9 @@ class GoogleProfile:
     last_name: str | None
     date_of_birth: "date | None"
     gender_code: str | None      # MALE / FEMALE / None
+    address: dict | None = None  # parse_address() shape, unmatched text from Google
+    phone: str | None = None     # E.164, e.g. "+919876543210"
+    not_allowed: tuple = ()      # details whose permission the member unticked (OPTIONAL_SCOPE_DETAILS)
 
 
 def _get_json(url: str, headers: dict | None = None) -> dict:
@@ -170,6 +184,12 @@ def check_access_token(info: dict) -> tuple[str, str | None, bool]:
     email = info.get("email")
     verified = str(info.get("email_verified", "")).lower() == "true"
     return subject, (str(email).strip().lower() if email else None), verified
+
+
+def not_allowed_details(info: dict) -> tuple:
+    """Pure: the details (OPTIONAL_SCOPE_DETAILS) whose permission is missing from a tokeninfo reply."""
+    granted = set(str(info.get("scope") or "").split())
+    return tuple(label for scope, label in OPTIONAL_SCOPE_DETAILS.items() if scope not in granted)
 
 
 def _primary(items: list | None) -> dict | None:
@@ -224,7 +244,55 @@ def parse_people(payload: dict, subject: str) -> dict:
         "email": email,
         "date_of_birth": date_of_birth,
         "gender_code": gender_code,
+        "address": parse_address(payload.get("addresses")),
+        "phone": parse_phone(payload.get("phoneNumbers")),
     }
+
+
+def parse_address(items: list | None) -> dict | None:
+    """Pure: Google's home (else primary, else first) address as plain text parts.
+
+    Returns {line_1, line_2, city, postal_code, region, country_code} (any may be None),
+    or None when Google has no address. Matching to the app's own lists is
+    api/services/google_address.py.
+    """
+    if not items:
+        return None
+    home = next((a for a in items if str(a.get("type") or "").lower() == "home"), None)
+    entry = home or _primary(items) or {}
+
+    def clean(key):
+        value = str(entry.get(key) or "").strip()
+        return value or None
+
+    parts = {
+        "line_1": clean("streetAddress"),
+        "line_2": clean("extendedAddress"),
+        "city": clean("city"),
+        "postal_code": clean("postalCode"),
+        "region": clean("region"),
+        "country_code": (clean("countryCode") or "").upper() or None,
+    }
+    return parts if any(parts.values()) else None
+
+
+def parse_phone(items: list | None) -> str | None:
+    """Pure: Google's mobile (else primary, else first) number in E.164 form ("+91..."), or None.
+
+    Google normally gives a canonicalForm ("+919876543210"). When it could not work one out
+    (a number typed without its country code), the typed value is used if it already starts
+    with "+" once spaces, dashes and brackets are removed; a number with no country code is
+    NOT guessed at (the member types it on page 1).
+    """
+    if not items:
+        return None
+    mobile = next((p for p in items if str(p.get("type") or "").lower() == "mobile"), None)
+    entry = mobile or _primary(items) or {}
+    canonical = str(entry.get("canonicalForm") or "").strip()
+    if not canonical:
+        typed = "".join(ch for ch in str(entry.get("value") or "") if ch.isdigit() or ch == "+")
+        canonical = typed if typed.startswith("+") and typed.count("+") == 1 else ""
+    return canonical if canonical.startswith("+") and canonical[1:].isdigit() else None
 
 
 def fetch_registration_profile(access_token: str) -> GoogleProfile:
@@ -246,6 +314,9 @@ def fetch_registration_profile(access_token: str) -> GoogleProfile:
         last_name=fields["last_name"],
         date_of_birth=fields["date_of_birth"],
         gender_code=fields["gender_code"],
+        address=fields["address"],
+        phone=fields["phone"],
+        not_allowed=not_allowed_details(info),
     )
 
 

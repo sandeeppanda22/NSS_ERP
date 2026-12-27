@@ -112,39 +112,38 @@ class RegisterRequest(BaseModel):
     def _aadhaar_number_valid(cls, v: str | None) -> str | None:
         return aadhaar_field_validator(v)
 
-    # Address — MANDATORY (user decision, 2026-10-03). Previously optional
-    # and, worse, never actually persisted to nss.person_address (only the
-    # geography columns on nss.person were written) — the Address card on
-    # the member dashboard was permanently empty regardless of what a
-    # registrant typed here. Both gaps are fixed together: these fields are
-    # now required, and register() below writes a person_address row.
-    country_pk: str = Field(
-        ..., description="UUID of country",
+    # Address — MANDATORY for a registration filled in by hand (user decision,
+    # 2026-10-03; register() writes a person_address row). OPTIONAL when
+    # registering with Google (owner 2026-12-27): whatever Google has is filled
+    # in and the rest may stay empty. The rule is enforced in register() (step
+    # 3c), not here, because it depends on google_ticket.
+    country_pk: str | None = Field(
+        None, description="UUID of country (required unless registering with Google)",
     )
-    state_pk: str = Field(
-        ..., description="UUID of state",
+    state_pk: str | None = Field(
+        None, description="UUID of state (required unless registering with Google)",
     )
-    district_pk: str = Field(
-        ..., description="UUID of district",
+    district_pk: str | None = Field(
+        None, description="UUID of district (required unless registering with Google)",
     )
-    city_village_name: str = Field(
-        ..., max_length=200,
-        description="City/village name — lookup/create against Foundation table",
+    city_village_name: str | None = Field(
+        None, max_length=200,
+        description="City/village name — lookup/create against Foundation table (required unless registering with Google)",
     )
     postal_code_pk: str | None = Field(
         None, description="UUID of postal_code (deprecated — use postal_code_value)",
     )
-    postal_code_value: str = Field(
-        ..., max_length=20,
-        description="PIN code as text — lookup/create against Foundation table",
+    postal_code_value: str | None = Field(
+        None, max_length=20,
+        description="PIN code as text — lookup/create against Foundation table (required unless registering with Google)",
     )
     post_office_name: str | None = Field(
         None, max_length=150,
         description="Post office name, optional — lookup/create against Foundation table, scoped to the resolved PIN",
     )
-    address_line_1: str = Field(
-        ..., min_length=1, max_length=255,
-        description="Full address line 1 (house/street) — stored on person_address",
+    address_line_1: str | None = Field(
+        None, max_length=255,
+        description="Full address line 1 (house/street) — stored on person_address (required unless registering with Google)",
     )
     address_line_2: str | None = Field(
         None, max_length=255,
@@ -204,8 +203,10 @@ class RegisterRequest(BaseModel):
         description="Existing Darshak Local Sakha Number at the attending Sakha — required when darshak_is_legacy_member is true, must be blank otherwise",
     )
 
-    # Password
-    password: str = Field(..., min_length=8, max_length=128)
+    # Password — required for a registration filled in by hand. Registering with
+    # Google (owner 2026-12-27) needs none: the member signs in with Google and
+    # may set a password later from the Personal tab.
+    password: str | None = Field(None, min_length=8, max_length=128)
 
 
 class RegisterResponse(BaseModel):
@@ -808,13 +809,38 @@ def register(
     No sangha_sevi or membership records created at this stage.
     """
 
+    # ── 0. Register with Google: check the ticket BEFORE anything else ───
+    # It decides whether a password and an address are required (owner 2026-12-27).
+    google_subject = google_email = None
+    if body.google_ticket:
+        if not settings.GOOGLE_CLIENT_ID:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail="Google sign-in is not available on this server.")
+        try:
+            google_subject, google_email = read_registration_ticket(body.google_ticket)
+        except GoogleTokenError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+    with_google = google_subject is not None
+
     # ── 1. Validate password policy ─────────────────────────────────────
-    violations = validate_password_policy(body.password)
-    if violations:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=violations,
-        )
+    # With Google and no password typed: a long random one nobody knows (the
+    # column is NOT NULL); the member signs in with Google and may set a real
+    # password later (POST /auth/google/set-password).
+    if body.password is None:
+        if not with_google:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Password is required.",
+            )
+        password_value = GL.unusable_password()
+    else:
+        password_value = body.password
+        violations = validate_password_policy(password_value)
+        if violations:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=violations,
+            )
 
     # ── 2. Validate contact (mobile OR email required) ──────────────────
     if not body.mobile_number and not body.email:
@@ -861,44 +887,29 @@ def register(
         )
 
     # ── 3c. Validate address fields (user decision, 2026-10-03) ─────────
-    # Pydantic's `...` only guards presence/type, not a blank string — a UI
-    # bug or a bare {"country_pk": ""} would otherwise sail through.
+    # Pydantic only guards type, not a blank string — a UI bug or a bare
+    # {"country_pk": ""} would otherwise sail through. Registering with Google
+    # (owner 2026-12-27): the address is optional — what is given is saved.
     missing_address = []
-    if not body.country_pk or not body.country_pk.strip():
-        missing_address.append("country_pk")
-    if not body.state_pk or not body.state_pk.strip():
-        missing_address.append("state_pk")
-    if not body.district_pk or not body.district_pk.strip():
-        missing_address.append("district_pk")
-    if not body.city_village_name or not body.city_village_name.strip():
-        missing_address.append("city_village_name")
-    if not body.postal_code_value or not body.postal_code_value.strip():
-        missing_address.append("postal_code_value")
-    if not body.address_line_1 or not body.address_line_1.strip():
-        missing_address.append("address_line_1")
+    if not with_google:
+        for field_name in ("country_pk", "state_pk", "district_pk", "city_village_name",
+                           "postal_code_value", "address_line_1"):
+            value = getattr(body, field_name)
+            if not value or not value.strip():
+                missing_address.append(field_name)
     if missing_address:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Address fields required: {', '.join(missing_address)}",
         )
 
-    # ── 3d0. Register with Google: check the ticket BEFORE anything is written ──
-    google_subject = google_email = None
-    if body.google_ticket:
-        if not settings.GOOGLE_CLIENT_ID:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                                detail="Google sign-in is not available on this server.")
-        try:
-            google_subject, google_email = read_registration_ticket(body.google_ticket)
-        except GoogleTokenError as exc:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
-
     with conn.cursor() as cur:
 
         if google_subject and body.has_membership:
             problem = GL.registration_problem(cur, google_subject)
             if problem:
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
+                code, message = problem
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"msg": message, "code": code})
 
         # ── 3d. Patra number: legacy -> required + validated; new -> blank
         # and auto-generated at approval (GDR-009 §2A). Only with a claim.
@@ -1057,45 +1068,48 @@ def register(
         # address — what actually goes on an envelope — lives on a separate
         # person_address row, which nothing wrote until now (the Address
         # card on the dashboard was always empty). address_type defaults to
-        # PERMANENT: registration asks for exactly one address.
-        permanent_address_type_pk = get_master_data_pk(
-            cur, "ADDRESS_TYPE", "PERMANENT",
-        )
-        cur.execute(
-            """
-            INSERT INTO nss.person_address (
-                person_pk,
-                address_type_master_data_pk,
-                address_line_1,
-                address_line_2,
-                landmark,
-                city_village_pk,
-                postal_code_pk,
-                post_office_pk,
-                is_primary
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE)
-            RETURNING person_address_pk
-            """,
-            (
-                str(person_pk),
-                permanent_address_type_pk,
-                body.address_line_1.strip(),
-                body.address_line_2.strip() if body.address_line_2 else None,
-                body.landmark.strip() if body.landmark else None,
-                city_village_pk,
-                resolved_postal_code_pk,
-                resolved_post_office_pk,
-            ),
-        )
-        person_address_pk = cur.fetchone()[0]
-        log_audit(
-            cur,
-            action="CREATE",
-            table_name="person_address",
-            record_pk=str(person_address_pk),
-            module="registration",
-            summary=f"Recorded permanent address for {body.first_name} {body.last_name}",
-        )
+        # PERMANENT: registration asks for exactly one address. Registering with
+        # Google and no house/street given (owner 2026-12-27): no address row -
+        # the geography columns on person above still keep what was given.
+        if body.address_line_1 and body.address_line_1.strip():
+            permanent_address_type_pk = get_master_data_pk(
+                cur, "ADDRESS_TYPE", "PERMANENT",
+            )
+            cur.execute(
+                """
+                INSERT INTO nss.person_address (
+                    person_pk,
+                    address_type_master_data_pk,
+                    address_line_1,
+                    address_line_2,
+                    landmark,
+                    city_village_pk,
+                    postal_code_pk,
+                    post_office_pk,
+                    is_primary
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE)
+                RETURNING person_address_pk
+                """,
+                (
+                    str(person_pk),
+                    permanent_address_type_pk,
+                    body.address_line_1.strip(),
+                    body.address_line_2.strip() if body.address_line_2 else None,
+                    body.landmark.strip() if body.landmark else None,
+                    city_village_pk,
+                    resolved_postal_code_pk,
+                    resolved_post_office_pk,
+                ),
+            )
+            person_address_pk = cur.fetchone()[0]
+            log_audit(
+                cur,
+                action="CREATE",
+                table_name="person_address",
+                record_pk=str(person_address_pk),
+                module="registration",
+                summary=f"Recorded permanent address for {body.first_name} {body.last_name}",
+            )
 
         # ── 8-10. Account + claim — ONLY when membership is claimed ──────
         # A user_account must never be created for a person with no path to
@@ -1112,7 +1126,7 @@ def register(
             account_created = True
 
             # ── 8. Create user_account (PENDING_APPROVAL) ────────────────
-            password_hash_val = hash_password(body.password)
+            password_hash_val = hash_password(password_value)
             password_expires_at = datetime.now(timezone.utc) + timedelta(
                 days=settings.PASSWORD_EXPIRY_DAYS
             )

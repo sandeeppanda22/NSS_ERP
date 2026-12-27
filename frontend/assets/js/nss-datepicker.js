@@ -77,19 +77,30 @@ function nssDatePicker(modelPath, opts) {
             this.rebuildCal();
 
             // Restore display from existing model value
-            var iso = this._readModel();
-            if (iso) {
-                var p = iso.split("-");
-                if (p.length === 3) {
-                    this.display = p[2] + "/" + p[1] + "/" + p[0];
-                    this.viewYear = parseInt(p[0], 10);
-                    this.viewMonth = parseInt(p[1], 10) - 1;
-                    this.rebuildCal();
-                }
-            }
+            this._showModel(this._readModel());
 
             this.$watch("viewMonth", () => this.rebuildCal());
             this.$watch("viewYear", () => this.rebuildCal());
+
+            // The model can also change from outside after load (a restored draft, "Continue with
+            // Google" filling the date of birth): show it. A change the user made by typing or
+            // picking already matches the box, so it is left alone.
+            this.$watch(() => this._readModel(), (iso) => this._showModel(iso));
+        },
+
+        // Put an ISO date (YYYY-MM-DD) into the box and move the calendar to it. An EMPTY model
+        // never clears the box: the picker itself empties the model while a date is half-typed or
+        // wrong (so "required" guards stay closed), and the user's typing and the error must stay.
+        _showModel(iso) {
+            if (!iso) return;
+            var p = String(iso).split("-");
+            if (p.length !== 3) return;
+            var shown = p[2] + "/" + p[1] + "/" + p[0];
+            if (this.display === shown) return;
+            this.display = shown;
+            this.viewYear = parseInt(p[0], 10);
+            this.viewMonth = parseInt(p[1], 10) - 1;
+            this.rebuildCal();
         },
 
         rebuildCal() {

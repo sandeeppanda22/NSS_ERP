@@ -196,24 +196,47 @@
 
             <!-- Register with Google (feature/sso-signin): shown only when the server has Google on.
                  Fills in name, email, date of birth and gender where Google has them. -->
-            <div x-show="googleEnabled && mode !== 'existing'" x-cloak style="text-align: center; margin-bottom: 1rem;">
-                <button type="button" class="google-continue-btn"
-                        x-show="!form.google_ticket"
-                        @click="continueWithGoogle()" :disabled="googleLoading">
-                    <span x-show="googleLoading" class="loading loading-spinner loading-sm"></span>
-                    <span x-text="googleLoading ? 'Reading your Google details...' : 'Continue with Google'"></span>
-                </button>
-                <div x-show="form.google_ticket" class="alert-msg alert-success" style="text-align: left;">
-                    <span>Using Google account <strong x-text="form.google_email || ''"></strong>.</span>
-                    <span x-text="googleNotice"></span>
-                    <a href="#" class="forgot-link" @click.prevent="forgetGoogle()">Don't use Google</a>
+            <div x-show="googleEnabled && mode !== 'existing'" x-cloak class="google-reg">
+
+                <!-- Already registered with this Google account: one card, one way forward -->
+                <div x-show="googleErrorCode === 'ALREADY_MEMBER'" class="google-info-card">
+                    <div class="google-info-title">You are already registered</div>
+                    <p class="google-info-text">
+                        <span x-show="googleErrorEmail"><strong x-text="googleErrorEmail"></strong> already</span>
+                        <span x-show="!googleErrorEmail">This Google account already</span>
+                        has an NSS ERP login. Sign in instead of registering again.
+                    </p>
+                    <a href="/login" class="btn-gold google-info-primary">Go to sign in</a>
+                    <a href="#" class="forgot-link google-info-secondary" @click.prevent="continueWithGoogle()">
+                        Use a different Google account
+                    </a>
                 </div>
-                <template x-if="googleError">
-                    <div class="alert-msg alert-error"><span x-text="googleError"></span></div>
-                </template>
-                <p class="auth-muted" x-show="!form.google_ticket" style="font-size: 0.8rem; margin: 0.4rem 0 0;">
-                    or fill in the form yourself
-                </p>
+
+                <!-- Everything else: the Continue button, its result and any other problem -->
+                <div x-show="googleErrorCode !== 'ALREADY_MEMBER'">
+                    <button type="button" class="google-continue-btn"
+                            x-show="!form.google_ticket"
+                            @click="continueWithGoogle()" :disabled="googleLoading">
+                        <span x-show="googleLoading" class="loading loading-spinner loading-sm"></span>
+                        <svg x-show="!googleLoading" class="google-g" viewBox="0 0 48 48" aria-hidden="true">
+                            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                        </svg>
+                        <span x-text="googleLoading ? 'Reading your Google details...' : 'Continue with Google'"></span>
+                    </button>
+                    <div x-show="form.google_ticket" class="alert-msg alert-success" style="text-align: left;">
+                        <span>Using Google account <strong x-text="form.google_email || ''"></strong>.</span>
+                        <span x-text="googleNotice || 'Please check your details, then press Next.'"></span>
+                        <a href="#" class="forgot-link" @click.prevent="forgetGoogle()">Don't use Google</a>
+                    </div>
+                    <template x-if="googleError">
+                        <div class="alert-msg alert-error google-reg-error"><span x-text="googleError"></span></div>
+                    </template>
+                </div>
+
+                <div class="google-reg-or" x-show="!form.google_ticket"><span>or fill in the form yourself</span></div>
             </div>
 
             <!-- On wide screens, Personal Details, Contact Information, and
@@ -418,6 +441,9 @@
                 </span>
                 Address
             </div>
+            <p class="auth-muted" x-show="withGoogle()" x-cloak style="font-size: 0.78rem; margin: -0.35rem 0 0.6rem;">
+                Optional when you register with Google - you can add it later from your profile.
+            </p>
 
             <div class="form-group">
                 <label class="reg-label">PIN Code *</label>
@@ -479,7 +505,7 @@
 
             <!-- Next button -->
             <button class="btn-gold" @click="goStep2()"
-                    :disabled="!form.first_name.trim() || !form.last_name.trim() || !form.date_of_birth || !form.gender_master_data_pk || (!form.mobile_number && !form.email) || !form.country_pk || !form.state_pk || !form.district_pk || !form.city_village_name.trim() || !form.postal_code_value.trim() || !form.address_line_1.trim()">
+                    :disabled="step1Incomplete()">
                 Next: Membership Details →
             </button>
 
@@ -632,6 +658,30 @@
                         Adding membership for <strong x-text="existingPerson.person_name"></strong>
                         (<span x-text="existingPerson.person_id"></span>)
                     </p>
+                </div>
+            </template>
+
+            <!-- Registering with Google (owner 2026-12-27): page 1 was filled in from Google and
+                 skipped; there is no password page. -->
+            <template x-if="withGoogle()">
+                <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 0.85rem;">
+                    <p style="font-size: 0.8rem; color: #065f46; margin: 0;">
+                        Registering with Google as
+                        <strong x-text="[form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ')"></strong>
+                        (<span x-text="form.google_email"></span>).
+                        <a href="#" class="forgot-link" @click.prevent="step = 1; error = ''">Check or edit my details</a>
+                    </p>
+                    <p style="font-size: 0.8rem; color: #065f46; margin: 0.35rem 0 0;" x-show="form.has_membership">
+                        No password needed: once your registration is approved, sign in with Google.
+                    </p>
+                    <p style="font-size: 0.8rem; color: #92400e; margin: 0.35rem 0 0;" x-show="!form.has_membership">
+                        Without membership details no login is made yet, so Google sign-in will not work until you add your membership.
+                    </p>
+                    <template x-for="note in googleNotShared" :key="note">
+                        <p style="font-size: 0.78rem; color: #475569; margin: 0.35rem 0 0;">
+                            <span x-text="note"></span> You can add it under "Check or edit my details", or later from your profile.
+                        </p>
+                    </template>
                 </div>
             </template>
 
@@ -891,8 +941,9 @@
                     ← Back
                 </button>
                 <button class="btn-gold" @click="goStep3()" style="flex: 1;"
-                        :disabled="form.has_membership && (!form.membership_type_master_data_pk || !form.organization_pk)">
-                    Next: Password →
+                        :disabled="loading || (form.has_membership && (!form.membership_type_master_data_pk || !form.organization_pk))">
+                    <span x-show="loading" class="loading loading-spinner loading-sm"></span>
+                    <span x-text="withGoogle() ? (loading ? 'Registering...' : 'Register') : 'Next: Password →'"></span>
                 </button>
             </div>
 

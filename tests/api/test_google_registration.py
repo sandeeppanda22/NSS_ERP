@@ -81,17 +81,20 @@ def _profile(client, token="full-access-token"):
     return client.post("/api/v1/auth/google/registration-profile", json={"access_token": token})
 
 
-def _register(client, parts, data, *, email="greg.member@example.com", ticket=None, has_membership=True):
+def _register(client, parts, data, *, email="greg.member@example.com", ticket=None, has_membership=True,
+              with_password=True, with_address=True):
     body = {
         "first_name": data.get("first_name") or "Greg",
         "last_name": data.get("last_name") or "Member",
         "date_of_birth": data.get("date_of_birth") or "1990-04-15",
         "gender_master_data_pk": data.get("gender_master_data_pk"),
         "email": email,
-        "password": PASSWORD,
-        **parts["address"],
         "has_membership": has_membership,
     }
+    if with_password:
+        body["password"] = PASSWORD
+    if with_address:
+        body.update(parts["address"])
     if has_membership:
         body.update({
             "membership_type_master_data_pk": parts["membership_type_master_data_pk"],
@@ -202,6 +205,58 @@ class TestRegisterWithGoogle:
                         email="plain.member@example.com")
         assert res.status_code == 201, res.text
         assert _identity_of(write_conn.cursor(), res.json()["person_pk"]) is None
+
+
+# ── 2b. With Google: no password page, address optional (owner 2026-12-27) ──
+
+class TestNoPasswordAndOptionalAddress:
+
+    def test_google_registration_needs_neither(self, client, google_on, claim_parts, write_conn):
+        data = _profile(client).json()
+        res = _register(client, claim_parts, data, ticket=data["google_ticket"],
+                        with_password=False, with_address=False)
+        assert res.status_code == 201, res.text
+        cur = write_conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM nss.person_address WHERE person_pk = %s", (res.json()["person_pk"],))
+        assert cur.fetchone()[0] == 0                       # no house/street given -> no address row
+        claim_pk, _sub, _outcome, account_pk = _identity_of(cur, res.json()["person_pk"])
+        assert GL.has_no_password_of_own(cur, account_pk) is True
+
+    def test_setting_a_password_ends_no_password_of_own(self, client, google_on, claim_parts, write_conn):
+        from api.helpers import record_password_history
+        data = _profile(client).json()
+        res = _register(client, claim_parts, data, ticket=data["google_ticket"], with_password=False)
+        cur = write_conn.cursor()
+        _claim, _sub, _outcome, account_pk = _identity_of(cur, res.json()["person_pk"])
+        record_password_history(cur, str(account_pk), "x-hash", "USER_CHANGE")
+        assert GL.has_no_password_of_own(cur, account_pk) is False
+
+    def test_without_google_a_password_is_required(self, client, google_on, claim_parts):
+        res = _register(client, claim_parts, {"gender_master_data_pk": _profile(client).json()["gender_master_data_pk"]},
+                        email="nopass.member@example.com", with_password=False)
+        assert res.status_code == 422
+        assert "Password is required" in res.text
+
+    def test_without_google_the_address_is_required(self, client, google_on, claim_parts):
+        res = _register(client, claim_parts, {"gender_master_data_pk": _profile(client).json()["gender_master_data_pk"]},
+                        email="noaddr.member@example.com", with_address=False)
+        assert res.status_code == 422
+        assert "Address fields required" in res.text
+
+    def test_a_given_google_address_is_saved(self, client, google_on, claim_parts, write_conn):
+        data = _profile(client).json()
+        res = _register(client, claim_parts, data, ticket=data["google_ticket"], with_password=False)
+        assert res.status_code == 201, res.text
+        cur = write_conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM nss.person_address WHERE person_pk = %s", (res.json()["person_pk"],))
+        assert cur.fetchone()[0] == 1
+
+    def test_a_member_with_a_password_is_never_no_password_of_own(self, client, google_on, claim_parts, write_conn):
+        res = _register(client, claim_parts, {"gender_master_data_pk": _profile(client).json()["gender_master_data_pk"]},
+                        email="plain2.member@example.com")
+        cur = write_conn.cursor()
+        cur.execute("SELECT user_account_pk FROM nss.user_account WHERE person_pk = %s", (res.json()["person_pk"],))
+        assert GL.has_no_password_of_own(cur, cur.fetchone()[0]) is False
 
 
 # ── 3. Approval links, rejection frees ─────────────────────────────────

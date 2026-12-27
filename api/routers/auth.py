@@ -46,7 +46,7 @@ from api.schemas.auth import (
     SessionResponse,
     UpdateProfileRequest,
 )
-from api.services import seat_service
+from api.services import google_link_service, seat_service
 from api.services.auth_service import (
     calculate_lockout_until,
     create_access_token,
@@ -331,13 +331,18 @@ def complete_sign_in(
         session_pk=session_pk,
     )
 
-    # Password expiry warning
+    # Password expiry warning - never for a member who registered with Google and has
+    # no password of their own yet (owner 2026-12-27): there is nothing for them to change.
     password_expiry_warning = False
     if password_expires_at:
         warning_threshold = now + timedelta(
             days=settings.PASSWORD_EXPIRY_WARNING_DAYS
         )
         password_expiry_warning = password_expires_at <= warning_threshold
+        if password_expiry_warning:
+            with conn.cursor() as cur:
+                if google_link_service.has_no_password_of_own(cur, user_account_pk):
+                    password_expiry_warning = False
 
     return LoginResponse(
         access_token=access_token,

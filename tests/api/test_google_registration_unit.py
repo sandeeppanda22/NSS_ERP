@@ -79,6 +79,7 @@ class TestReadingThePeopleReply:
         assert f == {
             "first_name": "Sandeep", "last_name": "Panda", "email": "sandeep@example.com",
             "date_of_birth": date(1990, 4, 15), "gender_code": "MALE",
+            "address": None, "phone": None,
         }
 
     def test_female(self):
@@ -157,6 +158,158 @@ class TestRegistrationTicket:
         assert "token_type" not in claims
         src = (ROOT / "api" / "dependencies" / "auth.py").read_text(encoding="utf-8")
         assert 'payload.get("token_type") != "access"' in src
+
+
+# ── Address and phone from Google (owner 2026-12-27) ───────────────────
+
+class TestAddressAndPhone:
+
+    def test_the_home_address_is_read(self):
+        a = G.parse_address([
+            {"type": "work", "streetAddress": "Office 1", "city": "Cuttack"},
+            {"type": "home", "streetAddress": "Plot 12, Saheed Nagar", "extendedAddress": "Near temple",
+             "city": "Bhubaneswar", "postalCode": "751 007", "region": "Odisha", "countryCode": "in"},
+        ])
+        assert a == {"line_1": "Plot 12, Saheed Nagar", "line_2": "Near temple", "city": "Bhubaneswar",
+                     "postal_code": "751 007", "region": "Odisha", "country_code": "IN"}
+
+    def test_no_address_gives_none(self):
+        assert G.parse_address(None) is None
+        assert G.parse_address([{"type": "home"}]) is None
+
+    def test_the_mobile_number_is_preferred(self):
+        assert G.parse_phone([
+            {"type": "home", "canonicalForm": "+916742500000"},
+            {"type": "mobile", "canonicalForm": "+919876543210"},
+        ]) == "+919876543210"
+
+    def test_a_number_without_a_canonical_form_is_ignored(self):
+        assert G.parse_phone([{"value": "98765 43210"}]) is None     # no country code: not guessed
+
+    def test_a_typed_number_with_its_country_code_is_used(self):
+        assert G.parse_phone([{"value": "+91 98765-43210"}]) == "+919876543210"
+
+    def test_unticked_permissions_are_named(self):
+        info = {"scope": "openid email profile https://www.googleapis.com/auth/user.birthday.read "
+                         "https://www.googleapis.com/auth/user.gender.read"}
+        assert set(G.not_allowed_details(info)) == {"address", "mobile number"}
+
+    def test_everything_allowed_names_nothing(self):
+        assert G.not_allowed_details({"scope": G.REGISTRATION_SCOPES}) == ()
+
+    def test_the_page_is_told_why_mobile_and_address_are_empty(self):
+        router = (ROOT / "api" / "routers" / "google_auth.py").read_text(encoding="utf-8")
+        assert "you did not allow Google to share it" in router
+        assert "Google does not share the recovery number" in router
+        assert "not_shared=notes" in router
+        html = (ROOT / "frontend" / "register.html").read_text(encoding="utf-8")
+        assert 'x-for="note in googleNotShared"' in html
+
+    def test_people_reply_carries_address_and_phone(self):
+        f = G.parse_people(_people(addresses=[{"city": "Puri", "countryCode": "IN"}],
+                                   phoneNumbers=[{"canonicalForm": "+919876543210"}]), "123")
+        assert f["address"]["city"] == "Puri" and f["phone"] == "+919876543210"
+
+    def test_scopes_ask_for_address_and_phone(self):
+        assert "user.addresses.read" in G.REGISTRATION_SCOPES
+        assert "user.phonenumbers.read" in G.REGISTRATION_SCOPES
+        assert "addresses,phoneNumbers" in G._PEOPLE_URL
+
+
+class TestSplitPhone:
+
+    def test_an_indian_mobile(self):
+        from api.services.google_address import split_phone
+        assert split_phone("+919876543210") == ("+91", "9876543210")
+
+    def test_a_number_failing_the_country_rule_is_not_filled_in(self):
+        from api.services.google_address import split_phone
+        assert split_phone("+911234567890") == (None, None)      # Indian mobiles start 6-9
+
+    def test_nothing_in_nothing_out(self):
+        from api.services.google_address import split_phone
+        assert split_phone(None) == (None, None)
+        assert split_phone("9876543210") == (None, None)
+
+
+class TestNoPasswordAndOptionalAddress:
+
+    def test_register_needs_a_password_and_an_address_only_without_google(self):
+        src = (ROOT / "api" / "routers" / "registration.py").read_text(encoding="utf-8")
+        assert 'detail="Password is required."' in src
+        assert "password_value = GL.unusable_password()" in src
+        assert "if not with_google:" in src
+        assert "if body.address_line_1 and body.address_line_1.strip():" in src
+        # the ticket is read before the password / address rules that depend on it
+        assert src.index("read_registration_ticket(body.google_ticket)") < src.index("validate_password_policy(password_value)")
+
+    def test_the_unusable_password_passes_the_policy(self):
+        from api.services.auth_service import validate_password_policy
+        from api.services.google_link_service import unusable_password
+        pw = unusable_password()
+        assert validate_password_policy(pw) == [] and unusable_password() != pw
+
+    def test_one_definition_of_no_password_of_own(self):
+        hits = [p.relative_to(ROOT).as_posix() for p in (ROOT / "api").rglob("*.py")
+                if "def has_no_password_of_own" in p.read_text(encoding="utf-8")]
+        assert hits == ["api/services/google_link_service.py"]
+        router = (ROOT / "api" / "routers" / "google_auth.py").read_text(encoding="utf-8")
+        assert "GL.SET_A_PASSWORD_FIRST" in router                 # unlink is refused
+        assert '"/set-password"' in router
+        auth = (ROOT / "api" / "routers" / "auth.py").read_text(encoding="utf-8")
+        assert "google_link_service.has_no_password_of_own(cur, user_account_pk)" in auth   # no expiry warning
+
+    def test_register_page_skips_page_one_and_the_password_page(self):
+        js = (ROOT / "frontend" / "assets" / "js" / "register.js").read_text(encoding="utf-8")
+        cont = js.split("async continueWithGoogle()", 1)[1].split("forgetGoogle()", 1)[0]
+        assert "await this.goStep2();" in cont                     # straight to page 2
+        step3 = js.split("goStep3() {", 1)[1].split("withGoogle() {", 1)[0]
+        assert "if (this.withGoogle()) {" in step3 and "return this.register();" in step3
+        submit = js.split("async submitNewRegistration()", 1)[1].split("const res = await fetch", 1)[0]
+        assert "if (!withGoogle) payload.password = this.form.password;" in submit
+        html = (ROOT / "frontend" / "register.html").read_text(encoding="utf-8")
+        assert ':disabled="step1Incomplete()"' in html
+
+
+# ── Already registered with this Google account ───────────────────────
+
+class TestAlreadyRegistered:
+
+    class _Cur:
+        """A stand-in cursor: answers 'is linked?' then 'is pending?' from two flags."""
+        def __init__(self, linked, pending):
+            self._answers = [linked, pending]
+        def execute(self, *_a):
+            self._row = (1,) if self._answers.pop(0) else None
+        def fetchone(self):
+            return self._row
+
+    def test_a_linked_google_account_is_already_a_member(self):
+        from api.services import google_link_service as GL
+        code, msg = GL.registration_problem(self._Cur(True, False), "s")
+        assert code == "ALREADY_MEMBER" and "Sign in with Google" in msg
+
+    def test_a_waiting_registration(self):
+        from api.services import google_link_service as GL
+        code, _msg = GL.registration_problem(self._Cur(False, True), "s")
+        assert code == "ALREADY_REGISTERING"
+
+    def test_a_new_google_account_has_no_problem(self):
+        from api.services import google_link_service as GL
+        assert GL.registration_problem(self._Cur(False, False), "s") is None
+
+    def test_the_page_offers_sign_in(self):
+        router = (ROOT / "api" / "routers" / "google_auth.py").read_text(encoding="utf-8")
+        assert 'detail={"msg": message, "code": code, "email": profile.email}' in router
+        html = (ROOT / "frontend" / "register.html").read_text(encoding="utf-8")
+        card = html.split('class="google-info-card"', 1)[1].split("</div>\n\n", 1)[0]
+        assert "You are already registered" in card and 'href="/login"' in card
+        assert "Use a different Google account" in card
+        # the card replaces the Continue button instead of sitting under it
+        assert "x-show=\"googleErrorCode === 'ALREADY_MEMBER'\" class=\"google-info-card\"" in html
+        assert "x-show=\"googleErrorCode !== 'ALREADY_MEMBER'\"" in html
+        js = (ROOT / "frontend" / "assets" / "js" / "google-sign-in.js").read_text(encoding="utf-8")
+        assert 'prompt: "select_account consent"' in js
 
 
 # ── Wiring ─────────────────────────────────────────────────────────────

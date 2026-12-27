@@ -12,13 +12,58 @@ and the registration-time checks of POST /api/v1/register.
 
 from __future__ import annotations
 
+import secrets
+
 from api.helpers import log_audit
 
 ACCOUNT_ALREADY_LINKED = "This login already has a Google account linked. Unlink it first."
 GOOGLE_ALREADY_LINKED = "This Google account is already linked to another NSS ERP login."
 GOOGLE_ALREADY_REGISTERING = (
-    "This Google account was already used for a registration that is waiting for approval."
+    "This Google account was already used for a registration that is waiting for approval. "
+    "You will be able to sign in with Google once your Sakha administrator approves it."
 )
+GOOGLE_HAS_A_LOGIN = (
+    "You are already registered: this Google account signs in to an NSS ERP login. "
+    "Sign in with Google instead of registering again."
+)
+SET_A_PASSWORD_FIRST = (
+    "Set a password first, so you can still sign in after Google is unlinked."
+)
+
+
+# ── Registering with Google and no password (owner 2026-12-27) ────────────
+
+def unusable_password() -> str:
+    """A long random password nobody is told: user_account.password_hash is NOT NULL,
+    but a member who registered with Google signs in with Google only, until they
+    set a password of their own (set_own_password)."""
+    return secrets.token_urlsafe(48) + "Aa1"
+
+
+def has_no_password_of_own(cur, user_account_pk) -> bool:
+    """True for a login made by registering with Google that has had no password set since.
+
+    The ONE definition: the claim was made with Google (registration_google_identity)
+    and password_history holds nothing after the INITIAL (random) password - a password
+    the member set, an admin reset or a self-service reset all add a row.
+    """
+    cur.execute(
+        """
+        SELECT
+            EXISTS (
+                SELECT 1
+                FROM nss.registration_google_identity rgi
+                JOIN nss.registration_claim rc ON rc.registration_claim_pk = rgi.registration_claim_pk
+                WHERE rc.user_account_pk = %s AND rgi.is_active = TRUE
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM nss.password_history ph
+                WHERE ph.user_account_pk = %s AND ph.changed_reason <> 'INITIAL'
+            )
+        """,
+        (str(user_account_pk), str(user_account_pk)),
+    )
+    return bool(cur.fetchone()[0])
 
 
 def subject_is_linked(cur, subject: str) -> bool:
@@ -57,12 +102,16 @@ def link_problem(cur, user_account_pk, subject: str) -> str | None:
     return None
 
 
-def registration_problem(cur, subject: str) -> str | None:
-    """Why this Google account cannot be used for a NEW registration, or None."""
+def registration_problem(cur, subject: str) -> tuple[str, str] | None:
+    """Why this Google account cannot be used for a NEW registration, or None.
+
+    Returns (code, message): ALREADY_MEMBER (it already signs in to a login - the page
+    offers "Sign in with Google") or ALREADY_REGISTERING (a registration with it waits).
+    """
     if subject_is_linked(cur, subject):
-        return GOOGLE_ALREADY_LINKED + " Sign in with Google instead."
+        return "ALREADY_MEMBER", GOOGLE_HAS_A_LOGIN
     if subject_is_pending(cur, subject):
-        return GOOGLE_ALREADY_REGISTERING
+        return "ALREADY_REGISTERING", GOOGLE_ALREADY_REGISTERING
     return None
 
 

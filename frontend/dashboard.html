@@ -2312,7 +2312,7 @@
                                      the server has Google sign-in on. -->
                                 <div x-data="googleLinkCard()"
                                      @nss-google-credential.window="linkWith($event.detail)"
-                                     x-show="status && status.enabled" x-cloak
+                                     x-show="status && (status.enabled || !status.password_set)" x-cloak
                                      style="border-top: 1px solid #e2e8f0; padding: 0.85rem 1.25rem;">
                                     <h3 style="font-size: 0.9rem; font-weight: 600; margin: 0 0 0.35rem;">Google sign-in</h3>
                                     <p class="text-sm text-base-content/70" x-show="status && status.linked">
@@ -2330,8 +2330,22 @@
                                     </div>
                                     <div id="google-link-button" x-show="status && !status.linked"
                                          style="margin-top: 0.6rem;"></div>
-                                    <button class="btn-action" x-show="status && status.linked" :disabled="busy" @click="unlink()"
+                                    <button class="btn-action" x-show="status && status.linked && status.password_set" :disabled="busy" @click="unlink()"
                                             style="margin-top: 0.6rem;">Unlink Google</button>
+                                    <!-- Registered with Google, no password yet (owner 2026-12-27) -->
+                                    <div x-show="status && !status.password_set" style="margin-top: 0.75rem;">
+                                        <p class="text-sm text-base-content/70">
+                                            You registered with Google and have no password yet. Set one to sign in with your ID and password too.
+                                        </p>
+                                        <label class="text-xs">New password</label>
+                                        <input type="password" x-model="newPassword" autocomplete="new-password"
+                                               class="form-input" :disabled="busy" placeholder="Min 8 chars, 1 uppercase, 1 digit">
+                                        <label class="text-xs" style="margin-top: 0.4rem; display: block;">Confirm password</label>
+                                        <input type="password" x-model="confirmPassword" autocomplete="new-password"
+                                               class="form-input" :disabled="busy">
+                                        <button class="btn-action primary" :disabled="busy || !newPassword || !confirmPassword" @click="setPassword()"
+                                                style="margin-top: 0.6rem;">Set password</button>
+                                    </div>
                                     <div class="alert-msg alert-error mt-3" x-show="error"><span x-text="error"></span></div>
                                     <div class="alert-msg alert-success mt-3" x-show="message"><span x-text="message"></span></div>
                                 </div>

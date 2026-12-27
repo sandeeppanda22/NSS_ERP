@@ -121,7 +121,10 @@ function registerApp() {
         googleEnabled: false,
         googleLoading: false,
         googleError: "",
+        googleErrorCode: "",   // ALREADY_MEMBER / ALREADY_REGISTERING from the server
+        googleErrorEmail: "",  // the Google account's email, for the "already registered" card
         googleNotice: "",
+        googleNotShared: [],   // optional details Google did not fill in, and why (shown on page 2)
 
         // Registration result
         result: {
@@ -174,6 +177,14 @@ function registerApp() {
             this.confirmPassword = "";
             if ([1, 2, 3].includes(draft.step)) this.step = draft.step;
 
+            await this._reloadAddressLists(savedPostOffice);
+        },
+
+        // Re-load the address cascade's dependent lists to match the values already in the
+        // form (a restored draft, or an address filled in from Google). Uses the plain
+        // loadStates/loadDistricts/loadCities/loadPostalCodes - NOT onCountryChange & co.,
+        // which clear the child fields on the assumption a person just changed the parent.
+        async _reloadAddressLists(postOfficeName) {
             if (this.form.country_pk) {
                 await this._locCascade.loadStates(this, this.form.country_pk);
             }
@@ -197,7 +208,7 @@ function registerApp() {
                 ? this.regPostalCodes.find(pc => (pc.postal_code || "").trim() === code)
                 : null;
             this.regMatchedPostalCodePk = match ? match.postal_code_pk : "";
-            this.form.post_office_name = savedPostOffice;
+            this.form.post_office_name = postOfficeName || "";
             await this.loadRegPostOffices();
         },
 
@@ -592,7 +603,26 @@ function registerApp() {
                 }
             }
 
+            // Registering with Google (owner 2026-12-27): no password page - submit from here.
+            if (this.withGoogle()) {
+                return this.register();
+            }
             this.step = 3;
+        },
+
+        // True while this registration uses a Google account (new registration only).
+        withGoogle() {
+            return !!this.form.google_ticket && this.mode !== "existing";
+        },
+
+        // Step 1's Next button: the address is required unless registering with Google.
+        step1Incomplete() {
+            const f = this.form;
+            if (!f.first_name.trim() || !f.last_name.trim() || !f.date_of_birth || !f.gender_master_data_pk) return true;
+            if (!f.mobile_number && !f.email) return true;
+            if (this.withGoogle()) return false;
+            return !f.country_pk || !f.state_pk || !f.district_pk || !f.city_village_name.trim()
+                || !f.postal_code_value.trim() || !f.address_line_1.trim();
         },
 
         // Legacy-vs-new claim fields (GDR-009) shared by POST /register and
@@ -704,6 +734,8 @@ function registerApp() {
         // birthday and gender -> fill in what came back (every field stays editable).
         async continueWithGoogle() {
             this.googleError = "";
+            this.googleErrorCode = "";
+            this.googleErrorEmail = "";
             this.googleNotice = "";
             this.googleLoading = true;
             try {
@@ -716,6 +748,9 @@ function registerApp() {
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     this.googleError = NSS.errorMessage(data, res.status);
+                    // ALREADY_MEMBER -> a "You are already registered" card with "Go to sign in"
+                    this.googleErrorCode = (data.detail && data.detail.code) || "";
+                    this.googleErrorEmail = (data.detail && data.detail.email) || "";
                     return;
                 }
                 if (data.first_name) this.form.first_name = data.first_name;
@@ -723,13 +758,31 @@ function registerApp() {
                 if (data.email) this.form.email = data.email;
                 if (data.date_of_birth) this.form.date_of_birth = data.date_of_birth;
                 if (data.gender_master_data_pk) this.form.gender_master_data_pk = data.gender_master_data_pk;
+                if (data.mobile_number) {
+                    this.form.country_phone_code = data.country_phone_code;
+                    this.form.mobile_number = data.mobile_number;
+                }
+                // Address: only what matched the app's own lists (optional with Google, owner 2026-12-27)
+                for (const key of ["country_pk", "state_pk", "district_pk", "city_village_name",
+                                   "postal_code_value", "address_line_1", "address_line_2"]) {
+                    if (data[key]) this.form[key] = data[key];
+                }
                 this.form.google_ticket = data.google_ticket;
                 this.form.google_email = data.email || "";
+                this.googleNotShared = data.not_shared || [];
+                await this._reloadAddressLists(this.form.post_office_name);
 
                 const missing = data.missing || [];
-                this.googleNotice = "Filled in from Google - please check every field."
-                    + (missing.length ? " Google did not give your " + missing.join(", ") + ", so please type it." : "")
-                    + " Once your registration is approved you can also sign in with Google.";
+                if (missing.length) {
+                    // Something the next page cannot do without: stay here and say what.
+                    this.googleNotice = "Google did not give your " + missing.join(", ")
+                        + ". Please fill it in, then press Next.";
+                    return;
+                }
+                this.googleNotice = "";
+                // Straight to page 2 (owner 2026-12-27): the same checks as Next (incl. the
+                // duplicate mobile / email check); a problem keeps the member here with the message.
+                await this.goStep2();
             } catch (err) {
                 this.googleError = (err && err.message) || "Google sign-in could not be completed.";
             } finally {
@@ -742,12 +795,14 @@ function registerApp() {
             this.form.google_ticket = "";
             this.form.google_email = "";
             this.googleNotice = "";
+            this.googleNotShared = [];
         },
 
         async submitNewRegistration() {
             this.error = "";
+            const withGoogle = this.withGoogle();
 
-            if (!this.isPasswordValid()) {
+            if (!withGoogle && !this.isPasswordValid()) {
                 this.error = "Please fix password issues before submitting.";
                 return;
             }
@@ -755,12 +810,13 @@ function registerApp() {
             this.loading = true;
 
             try {
-                // Build payload — only send non-empty optional fields
+                // Build payload — only send non-empty optional fields. Registering with
+                // Google sends no password (owner 2026-12-27).
                 const payload = {
                     first_name: this.form.first_name.trim(),
-                    password: this.form.password,
                     has_membership: this.form.has_membership,
                 };
+                if (!withGoogle) payload.password = this.form.password;
 
                 if (this.form.middle_name) payload.middle_name = this.form.middle_name.trim();
                 if (this.form.last_name) payload.last_name = this.form.last_name.trim();
@@ -779,20 +835,23 @@ function registerApp() {
                 const aadhaarValue = NSS.aadhaar.payloadValue(this.form.aadhaar_number, false);
                 if (aadhaarValue !== undefined) payload.aadhaar_number = aadhaarValue;
 
-                // Address — mandatory (MBR-030H-adjacent user decision, 2026-10-03):
-                // country/state/district/city/PIN plus Address Line 1 are all
-                // required at registration; goStep1Next()'s disabled-check on
-                // the Next button already gates on these, but send them
-                // unconditionally so the backend's own 422 is the single
-                // source of truth if that gate is ever bypassed.
-                payload.country_pk = this.form.country_pk;
-                payload.state_pk = this.form.state_pk;
-                payload.district_pk = this.form.district_pk;
-                payload.city_village_name = this.form.city_village_name.trim();
-                payload.postal_code_value = this.form.postal_code_value.trim();
-                payload.address_line_1 = this.form.address_line_1.trim();
-                if (this.form.address_line_2.trim()) payload.address_line_2 = this.form.address_line_2.trim();
-                if (this.form.landmark.trim()) payload.landmark = this.form.landmark.trim();
+                // Address — mandatory for a registration filled in by hand (user decision,
+                // 2026-10-03): sent unconditionally so the backend's own 422 is the single
+                // source of truth if the Next button's gate is ever bypassed. Registering
+                // with Google it is optional (owner 2026-12-27): only filled boxes are sent.
+                const addressFields = {
+                    country_pk: this.form.country_pk,
+                    state_pk: this.form.state_pk,
+                    district_pk: this.form.district_pk,
+                    city_village_name: (this.form.city_village_name || "").trim(),
+                    postal_code_value: (this.form.postal_code_value || "").trim(),
+                    address_line_1: (this.form.address_line_1 || "").trim(),
+                };
+                for (const [key, value] of Object.entries(addressFields)) {
+                    if (!withGoogle || value) payload[key] = value;
+                }
+                if ((this.form.address_line_2 || "").trim()) payload.address_line_2 = this.form.address_line_2.trim();
+                if ((this.form.landmark || "").trim()) payload.landmark = this.form.landmark.trim();
 
                 // Membership claim
                 if (this.form.has_membership) {
