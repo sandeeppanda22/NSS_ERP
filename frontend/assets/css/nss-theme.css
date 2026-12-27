@@ -396,3 +396,29 @@
 .nss-theme .fin-year-strip__dates { font-size: 0.8rem; color: #475569; }
 .nss-theme .fin-year-strip__meaning { font-size: 0.8rem; color: #475569; flex: 1 1 18rem; }
 .nss-theme .fin-year-strip__other { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: #475569; padding-left: 0.8rem; border-left: 1px solid #e2e8f0; }
+
+/* ── Google sign-in beside the email in Personal Information (feature/sso-signin, owner 2026-12-27) ──
+   The G is in colour when Google is linked and crossed out when not; pressing it links / unlinks.
+   Markup in dashboard.html, logic in google-link.js. */
+.nss-theme .gsi-email { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.45rem; flex-wrap: wrap; }
+.nss-theme .gsi-g-toggle { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; flex-shrink: 0; transition: box-shadow 0.15s, border-color 0.15s; }
+.nss-theme .gsi-g-toggle svg { width: 0.9rem; height: 0.9rem; }
+.nss-theme .gsi-g-toggle:hover { border-color: #94a3b8; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.15); }
+.nss-theme .gsi-g-toggle:disabled { cursor: wait; opacity: 0.6; }
+.nss-theme .gsi-g-on { border-color: #99f6e4; box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.15); }
+.nss-theme .gsi-g-off svg { filter: grayscale(1); opacity: 0.45; }
+.nss-theme .gsi-g-slash { position: absolute; left: 50%; top: 50%; width: 1.25rem; height: 2px; background: #dc2626; border-radius: 2px; transform: translate(-50%, -50%) rotate(-45deg); box-shadow: 0 0 0 1px #fff; }
+.nss-theme .gsi-row-panel { padding: 0.25rem 0 0.75rem; border-bottom: 1px solid #eef2f6; }
+.nss-theme .gsi-panel { padding: 0.85rem 1rem; border-radius: 0.6rem; background: #f8fafc; border: 1px solid #e2e8f0; }
+.nss-theme .gsi-panel-title { font-size: 0.85rem; font-weight: 600; color: #1e293b; margin-bottom: 0.5rem; }
+.nss-theme .gsi-label { display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin: 0.5rem 0 0.25rem; }
+.nss-theme .gsi-actions { display: flex; align-items: center; gap: 1rem; margin-top: 0.75rem; flex-wrap: wrap; }
+.nss-theme .gsi-link { font-size: 0.82rem; font-weight: 600; color: #0d7377; text-decoration: none; }
+.nss-theme .gsi-link:hover { text-decoration: underline; }
+.nss-theme .gsi-google-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1.1rem; border: 1px solid #dadce0; border-radius: 999px; background: #fff; color: #3c4043; font-size: 0.85rem; font-weight: 500; cursor: pointer; }
+.nss-theme .gsi-google-btn:hover { background: #f8f9fa; box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3); }
+.nss-theme .gsi-google-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+.nss-theme .gsi-g { width: 1rem; height: 1rem; }
+.nss-theme .gsi-note { font-size: 0.8rem; line-height: 1.45; color: #475569; }
+.nss-theme .gsi-note .gsi-link { margin-left: 0.25rem; }
+.nss-theme .gsi-msg { margin: 0.6rem 0 0; }

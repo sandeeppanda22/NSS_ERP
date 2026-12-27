@@ -325,7 +325,17 @@ def link_google(
 ) -> GoogleLinkDoneResponse:
     """Link a Google account to MY login. Needs my current password."""
     _require_enabled()
-    identity = _verify(body.credential)
+    if bool(body.credential) == bool(body.access_token):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail="Send either a Google credential or a Google access token.")
+    # 422, not 401: a 401 on a logged-in call reads as "session expired" to the page.
+    try:
+        if body.access_token:
+            identity = google_sign_in.verify_access_token(body.access_token)
+        else:
+            identity = google_sign_in.verify_credential(body.credential)
+    except GoogleTokenError:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=_UNVERIFIED)
 
     with conn.cursor() as cur:
         cur.execute(

@@ -295,6 +295,22 @@ def parse_phone(items: list | None) -> str | None:
     return canonical if canonical.startswith("+") and canonical[1:].isdigit() else None
 
 
+def verify_access_token(access_token: str) -> GoogleIdentity:
+    """Who an ACCESS token (from Google's popup) belongs to, checked with Google. Raises GoogleTokenError.
+
+    Used to link Google from the Personal tab: a button opens Google's popup on click, so no
+    Google-drawn button is needed inside a tab that may be hidden when the page loads.
+    """
+    import urllib.parse
+
+    token = (access_token or "").strip()
+    if not token:
+        raise GoogleTokenError("Google sign-in could not be verified.")
+    info = _get_json(_TOKENINFO_URL + "?" + urllib.parse.urlencode({"access_token": token}))
+    subject, email, verified = check_access_token(info)
+    return GoogleIdentity(subject=subject, email=email, email_verified=verified)
+
+
 def fetch_registration_profile(access_token: str) -> GoogleProfile:
     """Verify an access token with Google and read the member's profile. Raises GoogleTokenError."""
     import urllib.parse

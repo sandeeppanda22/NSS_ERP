@@ -125,21 +125,26 @@
         host.appendChild(row);
     }
 
+    // The rows, in order, by key - data-rows="..." on the element draws only those (a page that adds its
+    // own row in the middle, e.g. the member's Email row with the Google button, draws the rest in two parts).
+    const ROW_KEYS = ["name", "code", "dob", "gender", "marital", "blood", "mobile", "email", "emergency", "remarks"];
+
     function renderView(host, vm, opts) {
         vm = vm || {};
         opts = opts || {};
         const hideEmpty = !!opts.hideEmpty;
+        const want = (key) => !opts.rows || opts.rows.includes(key);
         host.textContent = "";
-        if (!opts.noName) addRow(host, "Full Name", vm.full_name, false, false);
-        if (!opts.noCode) addRow(host, "Person Code", vm.person_code, true, true);
-        addRow(host, "Date of Birth", NSS.formatDob(vm.dob), false, hideEmpty);
-        addRow(host, "Gender", vm.gender, false, hideEmpty);
-        addRow(host, "Marital Status", vm.marital, false, hideEmpty);
-        addRow(host, "Blood Group", vm.blood, false, hideEmpty);
-        addRow(host, "Mobile", vm.mobile, true, hideEmpty);
-        addRow(host, "Email", vm.email, false, hideEmpty);
-        addEmergency(host, vm.emergency, hideEmpty);
-        addRow(host, "Remarks", vm.remarks, false, hideEmpty);
+        if (!opts.noName && want("name")) addRow(host, "Full Name", vm.full_name, false, false);
+        if (!opts.noCode && want("code")) addRow(host, "Person Code", vm.person_code, true, true);
+        if (want("dob")) addRow(host, "Date of Birth", NSS.formatDob(vm.dob), false, hideEmpty);
+        if (want("gender")) addRow(host, "Gender", vm.gender, false, hideEmpty);
+        if (want("marital")) addRow(host, "Marital Status", vm.marital, false, hideEmpty);
+        if (want("blood")) addRow(host, "Blood Group", vm.blood, false, hideEmpty);
+        if (want("mobile")) addRow(host, "Mobile", vm.mobile, true, hideEmpty);
+        if (want("email")) addRow(host, "Email", vm.email, false, hideEmpty);
+        if (want("emergency")) addEmergency(host, vm.emergency, hideEmpty);
+        if (want("remarks")) addRow(host, "Remarks", vm.remarks, false, hideEmpty);
     }
 
     // ── edit fields ───────────────────────────────────────────────────
@@ -195,10 +200,14 @@
 
     document.addEventListener("alpine:init", () => {
         Alpine.directive("person-info", (el, { expression, modifiers }, { evaluate, effect }) => {
+            const rows = (el.getAttribute("data-rows") || "").split(",").map((s) => s.trim()).filter(Boolean);
+            const unknown = rows.filter((r) => !ROW_KEYS.includes(r));
+            if (unknown.length) throw new Error("x-person-info: unknown row(s) " + unknown.join(", "));
             const opts = {
                 hideEmpty: modifiers.includes("hide-empty"),   // skip rows with no value (else show "—")
                 noName: modifiers.includes("no-name"),         // the page already shows the name
                 noCode: modifiers.includes("no-code"),         // the page already shows the person code
+                rows: rows.length ? rows : null,               // data-rows: only these (default: all)
             };
             effect(() => renderView(el, evaluate(expression), opts));
         });

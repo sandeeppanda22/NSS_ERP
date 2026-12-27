@@ -30,8 +30,8 @@ def google_on(monkeypatch):
     """Turn Google sign-in on for the test and replace the token check with a fake."""
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", CLIENT_ID)
     fake = {
-        "good-one": GoogleIdentity(subject=SUB_ONE, email="member.one@example.com", email_verified=True),
-        "good-two": GoogleIdentity(subject=SUB_TWO, email="member.two@example.com", email_verified=True),
+        "good-one-fake-credential-0001": GoogleIdentity(subject=SUB_ONE, email="member.one@example.com", email_verified=True),
+        "good-two-fake-credential-0002": GoogleIdentity(subject=SUB_TWO, email="member.two@example.com", email_verified=True),
     }
 
     def _verify(credential):
@@ -40,6 +40,8 @@ def google_on(monkeypatch):
         raise GoogleTokenError("Google sign-in could not be verified.")
 
     monkeypatch.setattr(google_sign_in, "verify_credential", _verify)
+    # The Personal tab links with an ACCESS token from Google's popup: the same fake answers.
+    monkeypatch.setattr(google_sign_in, "verify_access_token", _verify)
     return fake
 
 
@@ -110,7 +112,7 @@ class TestSignInWithGoogle:
         assert res.json() == {"enabled": True, "client_id": CLIENT_ID}
 
     def test_unlinked_google_account_is_refused(self, anon_client, google_on, ga_user):
-        res = anon_client.post("/api/v1/auth/google/login", json={"credential": "good-one"})
+        res = anon_client.post("/api/v1/auth/google/login", json={"credential": "good-one-fake-credential-0001"})
         assert res.status_code == 401
         assert "not linked" in res.json()["detail"]
 
@@ -124,7 +126,7 @@ class TestSignInWithGoogle:
 
         linked = anon_client.post(
             "/api/v1/auth/google/link",
-            json={"credential": "good-one", "password": PASSWORD},
+            json={"credential": "good-one-fake-credential-0001", "password": PASSWORD},
             headers=_bearer(token),
         )
         assert linked.status_code == 201, linked.text
@@ -134,7 +136,7 @@ class TestSignInWithGoogle:
         assert status["linked"] is True
         assert status["google_email"] == "member.one@example.com"
 
-        signed_in = anon_client.post("/api/v1/auth/google/login", json={"credential": "good-one"})
+        signed_in = anon_client.post("/api/v1/auth/google/login", json={"credential": "good-one-fake-credential-0001"})
         assert signed_in.status_code == 200, signed_in.text
         assert signed_in.json()["access_token"]
         assert signed_in.json()["refresh_token"]
@@ -143,14 +145,14 @@ class TestSignInWithGoogle:
         assert unlinked.status_code == 200
         assert unlinked.json()["linked"] is False
 
-        again = anon_client.post("/api/v1/auth/google/login", json={"credential": "good-one"})
+        again = anon_client.post("/api/v1/auth/google/login", json={"credential": "good-one-fake-credential-0001"})
         assert again.status_code == 401
 
     def test_password_still_works_after_linking(self, anon_client, google_on, ga_user):
         token = _password_login(anon_client, ga_user["sangha_sevi_id"])
         anon_client.post(
             "/api/v1/auth/google/link",
-            json={"credential": "good-one", "password": PASSWORD},
+            json={"credential": "good-one-fake-credential-0001", "password": PASSWORD},
             headers=_bearer(token),
         )
         assert _password_login(anon_client, ga_user["sangha_sevi_id"])
@@ -165,7 +167,7 @@ class TestLinking:
         token = _password_login(anon_client, ga_user["sangha_sevi_id"])
         res = anon_client.post(
             "/api/v1/auth/google/link",
-            json={"credential": "good-one", "password": "not-the-password"},
+            json={"credential": "good-one-fake-credential-0001", "password": "not-the-password"},
             headers=_bearer(token),
         )
         assert res.status_code == 403
@@ -174,12 +176,12 @@ class TestLinking:
     def test_second_link_on_same_login_is_409(self, anon_client, google_on, ga_user):
         token = _password_login(anon_client, ga_user["sangha_sevi_id"])
         first = anon_client.post(
-            "/api/v1/auth/google/link", json={"credential": "good-one", "password": PASSWORD},
+            "/api/v1/auth/google/link", json={"credential": "good-one-fake-credential-0001", "password": PASSWORD},
             headers=_bearer(token),
         )
         assert first.status_code == 201
         second = anon_client.post(
-            "/api/v1/auth/google/link", json={"credential": "good-two", "password": PASSWORD},
+            "/api/v1/auth/google/link", json={"credential": "good-two-fake-credential-0002", "password": PASSWORD},
             headers=_bearer(token),
         )
         assert second.status_code == 409
@@ -188,7 +190,7 @@ class TestLinking:
     def test_google_account_cannot_be_linked_to_two_logins(self, anon_client, google_on, ga_user, write_conn):
         token = _password_login(anon_client, ga_user["sangha_sevi_id"])
         first = anon_client.post(
-            "/api/v1/auth/google/link", json={"credential": "good-one", "password": PASSWORD},
+            "/api/v1/auth/google/link", json={"credential": "good-one-fake-credential-0001", "password": PASSWORD},
             headers=_bearer(token),
         )
         assert first.status_code == 201
@@ -215,7 +217,7 @@ class TestLinking:
         other_token = _password_login(anon_client, other[1])
 
         clash = anon_client.post(
-            "/api/v1/auth/google/link", json={"credential": "good-one", "password": PASSWORD},
+            "/api/v1/auth/google/link", json={"credential": "good-one-fake-credential-0001", "password": PASSWORD},
             headers=_bearer(other_token),
         )
         assert clash.status_code == 409
@@ -223,7 +225,7 @@ class TestLinking:
 
     def test_link_needs_a_login(self, anon_client, google_on):
         res = anon_client.post(
-            "/api/v1/auth/google/link", json={"credential": "good-one", "password": PASSWORD},
+            "/api/v1/auth/google/link", json={"credential": "good-one-fake-credential-0001", "password": PASSWORD},
         )
         assert res.status_code == 401
 
@@ -231,3 +233,27 @@ class TestLinking:
         token = _password_login(anon_client, ga_user["sangha_sevi_id"])
         res = anon_client.delete("/api/v1/auth/google/link", headers=_bearer(token))
         assert res.status_code == 404
+
+    def test_link_with_an_access_token_from_the_popup(self, anon_client, google_on, ga_user):
+        token = _password_login(anon_client, ga_user["sangha_sevi_id"])
+        res = anon_client.post(
+            "/api/v1/auth/google/link",
+            json={"access_token": "good-one-fake-credential-0001", "password": PASSWORD},
+            headers=_bearer(token),
+        )
+        assert res.status_code == 201, res.text
+
+    def test_a_bad_google_token_on_link_is_422_not_401(self, anon_client, google_on, ga_user):
+        """A 401 on a logged-in call would read as 'session expired' to the page."""
+        token = _password_login(anon_client, ga_user["sangha_sevi_id"])
+        res = anon_client.post(
+            "/api/v1/auth/google/link",
+            json={"access_token": "forged-access-token-xx", "password": PASSWORD},
+            headers=_bearer(token),
+        )
+        assert res.status_code == 422
+
+    def test_link_needs_exactly_one_kind_of_token(self, anon_client, google_on, ga_user):
+        token = _password_login(anon_client, ga_user["sangha_sevi_id"])
+        res = anon_client.post("/api/v1/auth/google/link", json={"password": PASSWORD}, headers=_bearer(token))
+        assert res.status_code == 422

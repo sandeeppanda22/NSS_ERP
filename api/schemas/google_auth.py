@@ -58,10 +58,12 @@ class GoogleSignInRequest(BaseModel):
 class GoogleLinkRequest(BaseModel):
     """POST /api/v1/auth/google/link — a logged-in member links a Google account.
 
-    The current password is required again, so a stolen session alone cannot
-    attach a new Google account to the login.
+    Either the ID token from Google's sign-in button (credential) or the access token from
+    Google's popup (access_token, what the Personal tab sends). The current password is
+    required again, so a stolen session alone cannot attach a new Google account to the login.
     """
-    credential: str = Field(..., min_length=20, max_length=8192)
+    credential: str | None = Field(None, min_length=20, max_length=8192)
+    access_token: str | None = Field(None, min_length=10, max_length=4096)
     password: str = Field(..., min_length=1, max_length=128)
 
 

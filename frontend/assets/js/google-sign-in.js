@@ -4,23 +4,23 @@
  * Everything waits for GET /api/v1/auth/google/config: with no GOOGLE_CLIENT_ID on the
  * server, nothing loads and nothing shows.
  *
- * 1. Sign-in button (option A). Drawn in every host that exists:
- *      #google-signin-button  (login page: sign in)
- *      #google-link-button    (member Personal tab: link a Google account)
+ * 1. Sign-in button (option A). Drawn by Google in #google-signin-button (login page).
  *    When Google returns a credential, the window event "nss-google-credential" is
- *    dispatched with the ID token as detail; pages listen with Alpine's
+ *    dispatched with the ID token as detail; the page listens with Alpine's
  *    @nss-google-credential.window. No inline handlers (CSP).
  *
- * 2. Register with Google (option (ii), owner 2026-12-26):
+ * 2. Popups opened from the page's own buttons (no Google-drawn button, so they also work
+ *    inside a tab that is hidden when the page loads):
  *      NSSGoogle.ready()                -> Promise<config|null> (call at page start, so the
  *                                          click below can open the popup straight away -
  *                                          browsers block popups not opened from a click)
- *      NSSGoogle.requestProfileAccess() -> Promise<access token> from Google's consent popup
- *                                          (name, email, birthday, gender; scopes from the server)
+ *      NSSGoogle.requestProfileAccess() -> register page: name, email, birthday, gender,
+ *                                          address, phone (scopes from the server)
+ *      NSSGoogle.requestLinkAccess()    -> Personal tab: link a Google account (who it is only)
  */
 (function () {
     const GIS_SRC = "https://accounts.google.com/gsi/client";
-    const BUTTON_HOSTS = ["google-signin-button", "google-link-button"];
+    const BUTTON_HOSTS = ["google-signin-button"];
 
     let readyPromise = null;
     let readyCfg = null;
@@ -81,15 +81,21 @@
     }
 
     function requestProfileAccess() {
+        return requestAccess(readyCfg && readyCfg.registration_scopes);
+    }
+
+    // Google's popup for an access token with these scopes. Must be called from a click
+    // (browsers block a popup that is not), after ready() has resolved.
+    function requestAccess(scope) {
         return new Promise((resolve, reject) => {
             const cfg = readyCfg;
-            if (!cfg || !(window.google && window.google.accounts && window.google.accounts.oauth2)) {
+            if (!cfg || !scope || !(window.google && window.google.accounts && window.google.accounts.oauth2)) {
                 reject(new Error("Google sign-in is not available right now."));
                 return;
             }
             const client = window.google.accounts.oauth2.initTokenClient({
                 client_id: cfg.client_id,
-                scope: cfg.registration_scopes,
+                scope: scope,
                 callback: (resp) => {
                     if (resp && resp.access_token) resolve(resp.access_token);
                     else reject(new Error("Google did not share your details."));
@@ -106,7 +112,13 @@
         });
     }
 
-    window.NSSGoogle = { ready, requestProfileAccess };
+    // Linking from the Personal tab needs only who the Google account is.
+    const LINK_SCOPES = "openid email";
+    function requestLinkAccess() {
+        return requestAccess(LINK_SCOPES);
+    }
+
+    window.NSSGoogle = { ready, requestProfileAccess, requestLinkAccess };
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", drawButtons);
