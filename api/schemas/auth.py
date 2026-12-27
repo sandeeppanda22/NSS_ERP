@@ -224,7 +224,11 @@ class ForgotPasswordResponse(BaseModel):
     message: str
     masked_contact: str | None = Field(
         None,
-        description="Masked email or mobile where OTP would be sent (future).",
+        description="Masked email the reset code was sent to.",
+    )
+    sent_by_email: bool = Field(False, description="True when the code was emailed (owner 2026-12-27).")
+    no_email: bool = Field(
+        False, description="True when the person has no email on record: they are told to contact their Sakha administrator.",
     )
     otp_debug: str | None = Field(
         None,

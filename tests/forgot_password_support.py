@@ -35,3 +35,6 @@ def clear_reset_tokens(conn, user_account_pk) -> None:
 @pytest.fixture
 def debug_otp_enabled(monkeypatch):
     monkeypatch.setattr(settings, "DEBUG_MODE", True)
+    # The code is shown on screen only when NO mail provider is configured (owner 2026-12-27):
+    # switch mail off so these tests never send real email, whatever api/.env says.
+    monkeypatch.setattr(settings, "MAIL_PROVIDERS", [])

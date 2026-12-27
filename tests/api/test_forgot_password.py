@@ -168,3 +168,119 @@ class TestResetPassword:
             "new_password": RESET_PASSWORD,
         })
         assert response.status_code == 400
+
+
+# ── The code by email (owner 2026-12-27) ──────────────────────────────
+
+@pytest.fixture
+def mail_on(monkeypatch, debug_otp_enabled):
+    """Email sending ON, nothing really sent: the SMTP sender only records what it was given.
+
+    Depends on debug_otp_enabled (this module's default, which switches mail OFF) so it
+    always runs after it and wins.
+    """
+    from api.config import settings
+    from api.services import mailer
+
+    monkeypatch.setattr(settings, "DEBUG_MODE", False)
+    monkeypatch.setattr(settings, "MAIL_PROVIDERS", ["SMTP"])
+    monkeypatch.setattr(settings, "MAIL_FROM_ADDRESS", "nss.erp@example.com")
+    monkeypatch.setattr(settings, "SMTP_USERNAME", "nss.erp@example.com")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "abcdabcdabcdabcd")
+    sent = []
+    monkeypatch.setitem(mailer._SENDERS, "SMTP", lambda to, subject, text, html: sent.append((to, subject, text)))
+    return sent
+
+
+def _set_email(write_conn, person_pk, email):
+    with write_conn.cursor() as cur:
+        cur.execute("UPDATE nss.person SET email = %s WHERE person_pk = %s", (email, str(person_pk)))
+
+
+def _active_codes(write_conn, user_account_pk):
+    with write_conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) FROM nss.password_reset_token WHERE user_account_pk = %s AND is_used = FALSE",
+            (str(user_account_pk),),
+        )
+        return cur.fetchone()[0]
+
+
+class TestTheCodeByEmail:
+
+    def test_the_code_is_emailed_and_not_shown(self, client, forgot_user, write_conn, mail_on):
+        clear_reset_tokens(write_conn, forgot_user["user_account_pk"])
+        _set_email(write_conn, forgot_user["person_pk"], "forgot.member@example.com")
+        res = client.post("/api/v1/auth/forgot-password", json={"login_id": forgot_user["sangha_sevi_id"]})
+        assert res.status_code == 200, res.text
+        data = res.json()
+        assert data["sent_by_email"] is True and data["otp_debug"] is None
+        assert data["masked_contact"] == "fo***********@example.com"
+        assert len(mail_on) == 1 and mail_on[0][0] == "forgot.member@example.com"
+        code = mail_on[0][1].rsplit(" ", 1)[-1]
+        assert len(code) == 6 and code.isdigit() and code in mail_on[0][2]
+
+    def test_the_emailed_code_resets_the_password(self, client, forgot_user, write_conn, mail_on):
+        clear_reset_tokens(write_conn, forgot_user["user_account_pk"])
+        _set_email(write_conn, forgot_user["person_pk"], "forgot.member@example.com")
+        client.post("/api/v1/auth/forgot-password", json={"login_id": forgot_user["sangha_sevi_id"]})
+        code = mail_on[-1][1].rsplit(" ", 1)[-1]
+        res = client.post("/api/v1/auth/reset-password", json={
+            "login_id": forgot_user["sangha_sevi_id"], "otp": code, "new_password": RESET_PASSWORD,
+        })
+        assert res.status_code == 200, res.text
+        # ... and a "your password has been reset" email follows (owner 2026-12-27)
+        assert len(mail_on) == 2 and mail_on[1][0] == "forgot.member@example.com"
+        assert mail_on[1][1] == "Your NSS ERP password has been reset"
+        assert "IST" in mail_on[1][2]
+
+    def test_a_failed_confirmation_email_does_not_undo_the_reset(self, client, forgot_user, write_conn, mail_on,
+                                                                  monkeypatch):
+        from api.services import mailer
+        clear_reset_tokens(write_conn, forgot_user["user_account_pk"])
+        _set_email(write_conn, forgot_user["person_pk"], "forgot.member@example.com")
+        client.post("/api/v1/auth/forgot-password", json={"login_id": forgot_user["sangha_sevi_id"]})
+        code = mail_on[-1][1].rsplit(" ", 1)[-1]
+
+        def fails(*a):
+            raise OSError("blocked")
+
+        monkeypatch.setitem(mailer._SENDERS, "SMTP", fails)
+        res = client.post("/api/v1/auth/reset-password", json={
+            "login_id": forgot_user["sangha_sevi_id"], "otp": code, "new_password": RESET_PASSWORD,
+        })
+        assert res.status_code == 200, res.text
+
+    def test_no_email_on_record_says_contact_the_sakha_administrator(self, client, forgot_user, write_conn, mail_on):
+        clear_reset_tokens(write_conn, forgot_user["user_account_pk"])
+        _set_email(write_conn, forgot_user["person_pk"], None)
+        res = client.post("/api/v1/auth/forgot-password", json={"login_id": forgot_user["sangha_sevi_id"]})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["no_email"] is True and "Sakha administrator" in data["message"]
+        assert mail_on == [] and _active_codes(write_conn, forgot_user["user_account_pk"]) == 0
+
+    def test_a_failed_send_keeps_no_code(self, client, forgot_user, write_conn, mail_on, monkeypatch):
+        from api.services import mailer
+
+        def fails(*a):
+            raise OSError("blocked")
+
+        monkeypatch.setitem(mailer._SENDERS, "SMTP", fails)
+        clear_reset_tokens(write_conn, forgot_user["user_account_pk"])
+        _set_email(write_conn, forgot_user["person_pk"], "forgot.member@example.com")
+        res = client.post("/api/v1/auth/forgot-password", json={"login_id": forgot_user["sangha_sevi_id"]})
+        assert res.status_code == 503
+        assert "could not send" in res.json()["detail"]
+
+    def test_mail_off_and_not_debug_says_contact_the_sakha_administrator(self, client, forgot_user, write_conn,
+                                                                          monkeypatch, debug_otp_enabled):
+        from api.config import settings
+        monkeypatch.setattr(settings, "DEBUG_MODE", False)
+        monkeypatch.setattr(settings, "MAIL_PROVIDERS", [])
+        clear_reset_tokens(write_conn, forgot_user["user_account_pk"])
+        _set_email(write_conn, forgot_user["person_pk"], "forgot.member@example.com")
+        res = client.post("/api/v1/auth/forgot-password", json={"login_id": forgot_user["sangha_sevi_id"]})
+        assert res.status_code == 200
+        assert "not available yet" in res.json()["message"] and res.json()["otp_debug"] is None
+

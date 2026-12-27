@@ -32,6 +32,7 @@ function loginApp() {
         forgotError: "",
         forgotSuccess: "",
         forgotMaskedContact: "",
+        forgotSentByEmail: false,   // the code was emailed (owner 2026-12-27)
 
         // Reset password (OTP) state
         showResetPassword: false,
@@ -236,8 +237,16 @@ function loginApp() {
                 }
 
                 const data = await res.json();
+
+                // No email on record (owner 2026-12-27): nothing was sent - say so and stay here.
+                if (data.no_email) {
+                    this.forgotError = data.message;
+                    return;
+                }
+
                 this.forgotSuccess = data.message;
                 this.forgotMaskedContact = data.masked_contact || "";
+                this.forgotSentByEmail = !!data.sent_by_email;
 
                 // Development: show OTP directly
                 if (data.otp_debug) {

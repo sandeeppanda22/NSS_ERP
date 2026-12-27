@@ -99,6 +99,31 @@ class Settings:
     GOOGLE_CLIENT_ID: str = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
     GOOGLE_LOGIN_RATE_LIMIT: str = os.environ.get("GOOGLE_LOGIN_RATE_LIMIT", "20/minute")
 
+    # ── Sending email (owner 2026-12-27: the Forgot Password code by email) ──
+    # MAIL_PROVIDERS — comma-separated, tried IN ORDER until one sends: SMTP (e.g. a
+    #   Gmail account with an App password) and/or BREVO (web API - works where a host
+    #   blocks mail ports). EMPTY (the default) = no email is sent: Forgot Password works
+    #   as before (the code is shown on screen only with DEBUG_MODE, for development).
+    # MAIL_FROM_ADDRESS / MAIL_FROM_NAME — who the mail is from (for Gmail SMTP, the
+    #   Gmail address itself; for Brevo, a sender verified in Brevo).
+    # SMTP_HOST / SMTP_PORT (587 = STARTTLS, 465 = SSL) / SMTP_USERNAME / SMTP_PASSWORD —
+    #   for Gmail: smtp.gmail.com, 587, the Gmail address and a 16-character App password
+    #   (never the account's own password). BREVO_API_KEY — Brevo's API key.
+    # Secrets live only in api/.env / Render, never in the code or the database.
+    MAIL_PROVIDERS: list[str] = [
+        p.strip().upper()
+        for p in os.environ.get("MAIL_PROVIDERS", "").split(",")
+        if p.strip()
+    ]
+    MAIL_FROM_ADDRESS: str = os.environ.get("MAIL_FROM_ADDRESS", "").strip()
+    MAIL_FROM_NAME: str = os.environ.get("MAIL_FROM_NAME", "Nilachala Saraswata Sangha").strip()
+    MAIL_TIMEOUT_SECONDS: int = int(os.environ.get("MAIL_TIMEOUT_SECONDS", "15"))
+    SMTP_HOST: str = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+    SMTP_PORT: int = int(os.environ.get("SMTP_PORT", "587"))
+    SMTP_USERNAME: str = os.environ.get("SMTP_USERNAME", "").strip()
+    SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")   # Google shows App passwords in groups of 4
+    BREVO_API_KEY: str = os.environ.get("BREVO_API_KEY", "").strip()
+
     # ── UPI collection through a payment gateway (Finance, Tier 12) ──────
     # UPI_GATEWAY_ENABLED_PROVIDERS — comma-separated adapters this server may
     #   use: MOCK (development / demo / tests: signs and "pays" its own

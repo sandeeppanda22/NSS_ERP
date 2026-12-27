@@ -259,7 +259,7 @@
             <div style="text-align: center;">
                 <img src="/assets/img/nss-logo.png" alt="NSS Logo" class="logo-img">
                 <h1 style="font-size: 1.15rem;">Forgot Password</h1>
-                <p class="subtitle">Enter your ID to receive a reset OTP.</p>
+                <p class="subtitle">Enter your ID and we will email a reset code to the email on your record.</p>
             </div>
 
             <hr class="login-divider">
@@ -317,10 +317,16 @@
                 </div>
             </template>
 
-            <!-- Masked contact info -->
+            <!-- Masked contact info: where the code was emailed (owner 2026-12-27) -->
             <template x-if="forgotMaskedContact">
                 <p class="auth-muted" style="font-size: 0.8rem; text-align: center; margin: 0 0 0.75rem;">
-                    OTP for account: <strong x-text="forgotMaskedContact"></strong>
+                    <span x-text="forgotSentByEmail ? 'Code emailed to:' : 'OTP for account:'"></span>
+                    <strong x-text="forgotMaskedContact"></strong>
+                    <template x-if="forgotSentByEmail">
+                        <span style="display: block; margin-top: 0.25rem;">
+                            Not there? Check your Spam folder, or wait a minute and ask for a new code.
+                        </span>
+                    </template>
                 </p>
             </template>
 

@@ -46,7 +46,7 @@ from api.schemas.auth import (
     SessionResponse,
     UpdateProfileRequest,
 )
-from api.services import google_link_service, seat_service
+from api.services import google_link_service, mailer, seat_service
 from api.services.auth_service import (
     calculate_lockout_until,
     create_access_token,
@@ -745,11 +745,7 @@ def _resolve_login_id(login_id: str, conn):
     # Build masked contact string
     masked = None
     if email:
-        parts = email.split("@")
-        if len(parts) == 2:
-            local = parts[0]
-            show = local[:2] if len(local) > 2 else local[:1]
-            masked = f"{show}{'*' * (len(local) - len(show))}@{parts[1]}"
+        masked = _mask_email(email)
     elif mobile:
         show = mobile[-3:] if len(mobile) > 3 else mobile
         masked = f"{'*' * (len(mobile) - len(show))}{show}"
@@ -770,15 +766,20 @@ def forgot_password(
     Generates a 6-digit OTP valid for 15 minutes.
     Rate-limited to 3 requests per hour per user.
 
-    NOTE: OTP is returned in the response under `otp_debug` ONLY when
-    DEBUG_MODE=true (env var). In production, otp_debug is always None.
-    Remove the `otp_debug` field entirely once email/SMS delivery is integrated.
+    Delivery (owner 2026-12-27): the code is EMAILED to the email on the person's
+    record, through api/services/mailer.py (SMTP and/or Brevo, MAIL_PROVIDERS). A
+    member with no email is told to contact their Sakha administrator (until SMS
+    exists). A member who registered with Google uses this too, to set a password.
+
+    `otp_debug` (the code on screen) is returned ONLY when DEBUG_MODE is on AND no
+    mail provider is configured - a development install with no mail. Once email
+    sending is on, the code is never shown.
     """
     result = _resolve_login_id(body.login_id, conn)
 
     # Always return a generic success message to prevent user enumeration
     generic_response = ForgotPasswordResponse(
-        message="If an account exists with that ID, a reset OTP has been generated.",
+        message="If an account exists with that ID, a reset code has been sent to its email.",
         masked_contact=None,
         otp_debug=None,
     )
@@ -786,7 +787,20 @@ def forgot_password(
     if result is None:
         return generic_response
 
-    person_pk, user_account_pk, masked_contact = result
+    person_pk, user_account_pk, _masked = result
+
+    email, first_name, gender_code = _mail_facts(conn, person_pk)
+
+    mail_on = mailer.mail_enabled()
+    show_on_screen = settings.DEBUG_MODE and not mail_on     # development install with no mail
+
+    if not show_on_screen:
+        if not email:
+            return ForgotPasswordResponse(message=FORGOT_NO_EMAIL, no_email=True)
+        if not mail_on:
+            return ForgotPasswordResponse(message=FORGOT_MAIL_OFF, no_email=False)
+
+    masked_contact = _mask_email(email) if email else _masked
 
     # Rate limit: count active (unused, unexpired) tokens in the last hour
     now = datetime.now(timezone.utc)
@@ -839,14 +853,81 @@ def forgot_password(
             (str(user_account_pk), otp_hash, expires_at),
         )
 
-    # TODO: Send OTP via email/SMS when service is available.
-    # For now, return in response for development/testing.
+    # Send it (owner 2026-12-27). A failed send raises, so the transaction rolls back and
+    # no code nobody received is left behind.
+    if mail_on and email:
+        subject, text, html = mailer.password_reset_email(
+            first_name, otp_plain, settings.RESET_OTP_EXPIRY_MINUTES, gender_code)
+        try:
+            mailer.send_email(email, subject, text, html)
+        except mailer.MailError:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="We could not send the email just now. Please try again in a few minutes.",
+            )
+        with conn.cursor() as cur:
+            log_audit(cur, action="PASSWORD_RESET_CODE_SENT", table_name="user_account",
+                      record_pk=str(user_account_pk), actor_user_account_pk=str(user_account_pk),
+                      module="auth", summary="Password reset code emailed")
+        return ForgotPasswordResponse(
+            message=f"A reset code has been sent to {masked_contact}. It is valid for "
+                    f"{settings.RESET_OTP_EXPIRY_MINUTES} minutes.",
+            masked_contact=masked_contact,
+            sent_by_email=True,
+        )
 
+    # Development install with no mail: the code is shown on screen (DEBUG_MODE only).
     return ForgotPasswordResponse(
         message="If an account exists with that ID, a reset OTP has been generated.",
         masked_contact=masked_contact,
-        otp_debug=otp_plain if settings.DEBUG_MODE else None,
+        otp_debug=otp_plain if show_on_screen else None,
     )
+
+
+FORGOT_NO_EMAIL = (
+    "There is no email address on your record, so a reset code cannot be sent. "
+    "Please contact your Sakha administrator to reset your password."
+)
+FORGOT_MAIL_OFF = (
+    "Password reset by email is not available yet. "
+    "Please contact your Sakha administrator to reset your password."
+)
+
+
+def _mail_facts(conn, person_pk) -> tuple[str | None, str | None, str | None]:
+    """(email, first_name, GENDER value_code) of a person, for the emails the auth flow sends."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT p.email, p.first_name, g.value_code
+            FROM nss.person p
+            LEFT JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk
+            WHERE p.person_pk = %s
+            """,
+            (str(person_pk),),
+        )
+        email, first_name, gender_code = cur.fetchone() or (None, None, None)
+    return (email or "").strip() or None, first_name, gender_code
+
+
+def _now_ist_text() -> str:
+    """'27-12-2026, 15:46 IST' - dates DD-MM-YYYY, times in IST (owner preference).
+
+    A fixed +05:30 offset: India has no daylight saving, and it needs no time-zone database
+    (which Windows lacks without an extra package).
+    """
+    ist = timezone(timedelta(hours=5, minutes=30))
+    return datetime.now(ist).strftime("%d-%m-%Y, %H:%M IST")
+
+
+def _mask_email(email: str) -> str:
+    """'sandeeppanda22@gmail.com' -> 'sa************@gmail.com' (the masking used on the page)."""
+    parts = email.split("@")
+    if len(parts) != 2:
+        return email
+    local = parts[0]
+    show = local[:2] if len(local) > 2 else local[:1]
+    return f"{show}{'*' * (len(local) - len(show))}@{parts[1]}"
 
 
 # ── POST /reset-password ──────────────────────────────────────────────
@@ -942,6 +1023,18 @@ def reset_password_with_otp(
         record_password_history(cur, str(user_account_pk), new_hash, "SELF_RESET")
         log_audit(cur, action="PASSWORD_RESET", table_name="user_account", record_pk=str(user_account_pk),
                   module="auth", summary="Password reset via OTP")
+
+    # "Your password has been reset" (owner 2026-12-27). Best effort: the password IS reset
+    # either way, so a failed send is logged and never undoes it or shows an error.
+    if mailer.mail_enabled():
+        email, first_name, gender_code = _mail_facts(conn, person_pk)
+        if email:
+            subject, text, html = mailer.password_reset_done_email(first_name, gender_code, _now_ist_text())
+            try:
+                mailer.send_email(email, subject, text, html)
+            except mailer.MailError:
+                import logging
+                logging.getLogger("nss.auth").warning("Password-reset confirmation email could not be sent.")
 
     return MessageResponse(message="Password has been reset. You can now sign in.")
 
