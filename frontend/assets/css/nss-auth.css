@@ -128,6 +128,26 @@ body.login-bg, body.register-bg {
 }
 .btn-gold:hover { opacity: 0.9; transform: translateY(-1px); }
 .btn-gold:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ── "Continue with Google" on the register page (Google's light button look) ── */
+.google-continue-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 260px;
+    padding: 0.6rem 1.25rem;
+    border: 1px solid #dadce0;
+    border-radius: 999px;
+    background: #fff;
+    color: #3c4043;
+    font-weight: 500;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+}
+.google-continue-btn:hover { background: #f8f9fa; box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3); }
+.google-continue-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 /* the shimmer on hover */
 .btn-gold::after {
     content: '';

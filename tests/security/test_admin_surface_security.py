@@ -94,6 +94,8 @@ LOGIN_ONLY = [
     ("DELETE", f"/api/v1/auth/sessions/{U}"),
     ("POST",   "/api/v1/auth/change-password"),
     ("GET",    "/api/v1/auth/me"),
+    ("GET",    "/api/v1/auth/google/link"),     # feature/sso-signin: own Google link only
+    ("DELETE", "/api/v1/auth/google/link"),
     ("PATCH",  "/api/v1/auth/profile"),
 ]
 

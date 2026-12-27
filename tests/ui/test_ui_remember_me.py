@@ -30,8 +30,14 @@ ORIGIN = "http://nss.test"
 def test_the_box_is_bound_and_used_at_sign_in():
     assert '<input type="checkbox" class="nss-checkbox" x-model="remember">' in LOGIN_HTML
     login = LOGIN_JS.split("async login()", 1)[1].split("async changePassword()", 1)[0]
-    assert "NSSAuth.startSession(this.remember, this.login_id.trim())" in login
-    assert login.index("NSSAuth.startSession(") < login.index("NSSAuth.setTokens(")
+    # feature/sso-signin: the session step is shared by the password login and Google sign-in
+    assert "this.finishSignIn(data, this.login_id.trim(), this.password)" in login
+    finish = LOGIN_JS.split("async finishSignIn(", 1)[1].split("async signInWithGoogle(", 1)[0]
+    assert "NSSAuth.startSession(this.remember, loginId)" in finish
+    assert finish.index("NSSAuth.startSession(") < finish.index("NSSAuth.setTokens(")
+    # Google sign-in keeps the ID box's value, so "Remember me" does not forget the saved ID
+    google = LOGIN_JS.split("async signInWithGoogle(", 1)[1].split("async login()", 1)[0]
+    assert "this.finishSignIn(data, this.login_id.trim()," in google
 
 
 def test_the_saved_id_is_filled_in_and_the_password_gets_the_focus():

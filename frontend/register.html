@@ -194,6 +194,28 @@
                 <div class="alert-msg alert-error"><span x-text="error"></span></div>
             </template>
 
+            <!-- Register with Google (feature/sso-signin): shown only when the server has Google on.
+                 Fills in name, email, date of birth and gender where Google has them. -->
+            <div x-show="googleEnabled && mode !== 'existing'" x-cloak style="text-align: center; margin-bottom: 1rem;">
+                <button type="button" class="google-continue-btn"
+                        x-show="!form.google_ticket"
+                        @click="continueWithGoogle()" :disabled="googleLoading">
+                    <span x-show="googleLoading" class="loading loading-spinner loading-sm"></span>
+                    <span x-text="googleLoading ? 'Reading your Google details...' : 'Continue with Google'"></span>
+                </button>
+                <div x-show="form.google_ticket" class="alert-msg alert-success" style="text-align: left;">
+                    <span>Using Google account <strong x-text="form.google_email || ''"></strong>.</span>
+                    <span x-text="googleNotice"></span>
+                    <a href="#" class="forgot-link" @click.prevent="forgetGoogle()">Don't use Google</a>
+                </div>
+                <template x-if="googleError">
+                    <div class="alert-msg alert-error"><span x-text="googleError"></span></div>
+                </template>
+                <p class="auth-muted" x-show="!form.google_ticket" style="font-size: 0.8rem; margin: 0.4rem 0 0;">
+                    or fill in the form yourself
+                </p>
+            </div>
+
             <!-- On wide screens, Personal Details, Contact Information, and
                  Address sit side by side as three columns, so the whole
                  step fits with far less scrolling. Below 900px this
@@ -1026,6 +1048,7 @@
     </div>
     </main>
 
+    <script src="/assets/js/google-sign-in.js"></script>
     <script src="/assets/js/register.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # database/ddl/06_authentication/
 
-Authentication & Security Module DDL — 5 tables. **Implemented (released in v0.11.0)** (see `docs/PROJECT_DOCUMENTATION.md` → Tier 5).
+Authentication & Security Module DDL — 7 tables. **Implemented (released in v0.11.0)** (see `docs/PROJECT_DOCUMENTATION.md` → Tier 5).
 
 Authority: SOL-AUTH-001, SOL-AUTH-002, SOL-AUTH-004, SOL-AUTH-005, SOL-AUTH-006, SOL-AUTH-007,
 Tier 5 decisions (2026-09-15), Tier 5.1 self-service reset (2026-09-20).
@@ -18,6 +18,16 @@ Execute AFTER Person DDL (`database/ddl/03_person/`) and Organization DDL
 | 03 | `03_registration_claim.sql` | `registration_claim` | 3 | `user_account`, `person`, `organization`, `master_data` |
 | 04 | `04_password_reset_token.sql` | `password_reset_token` | 4 | `user_account` |
 | 05 | `05_user_session.sql` | `user_session` | 4 | `user_account` |
+| 06 | `06_user_google_link.sql` | `user_google_link` | 4 | `user_account` |
+| 07 | `07_registration_google_identity.sql` | `registration_google_identity` | 5 | `registration_claim`, `user_google_link` |
+
+**Google sign-in (feature/sso-signin, owner 2026-12-26):** `user_google_link` = a Google account
+(its permanent `sub`, never the email) that may sign in as an existing login; one active link per
+login and per Google account; soft delete. `registration_google_identity` = the Google account a
+registrant used on the register page, kept against the claim (`PENDING`) and turned into a link at
+claim approval (`LINKED`, or `SKIPPED` if that Google account was linked elsewhere meanwhile);
+rejection sets `REJECTED`, freeing it. Both are new tables: a normal re-run of the build creates
+them, no full rebuild. Code: `api/services/google_link_service.py` (the one writer of links).
 
 Run as Phase 10 in `database/scripts/02_build.sh`/`.ps1`, after Phase 9 (grant
 `nss_db_backend`) and before Phase 12 (grant `nss_db_writer`, which must follow so its

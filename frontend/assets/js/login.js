@@ -105,7 +105,9 @@ function loginApp() {
                     return;
                 }
                 const data = await res.json();
-                await this.finishSignIn(data, "", "");
+                // Keep the ID box's value (the remembered ID, if any): an empty one would make
+                // "Remember me" forget the saved ID after a Google sign-in.
+                await this.finishSignIn(data, this.login_id.trim(), "");
             } catch (err) {
                 this.error = "Unable to connect to server.";
             } finally {

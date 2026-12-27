@@ -369,6 +369,8 @@ check_table_exists "password_history"
 check_table_exists "registration_claim"
 check_table_exists "password_reset_token"
 check_table_exists "user_session"
+check_table_exists "user_google_link"
+check_table_exists "registration_google_identity"
 
 echo "  Row counts:"
 check_row_count "user_account" 1
@@ -390,6 +392,8 @@ check_column_exists "user_session" "user_account_pk"
 check_column_exists "user_session" "revoked_at"
 check_column_exists "user_session" "expires_at"
 check_column_exists "user_session" "device_label"
+check_column_exists "user_google_link" "google_subject"
+check_column_exists "registration_google_identity" "outcome"
 
 echo "  Unique constraints:"
 check_no_duplicates "user_account" "person_pk"

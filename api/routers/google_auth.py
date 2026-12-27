@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from api.config import settings
 from api.database import get_connection
 from api.dependencies.auth import get_current_user, get_write_connection
-from api.helpers import log_audit
+from api.helpers import get_master_data_pk, log_audit
 from api.rate_limit import limiter
 from api.routers.auth import complete_sign_in
 from api.schemas.auth import LoginResponse
@@ -33,8 +33,11 @@ from api.schemas.google_auth import (
     GoogleLinkDoneResponse,
     GoogleLinkRequest,
     GoogleLinkStatusResponse,
+    GoogleRegistrationProfileRequest,
+    GoogleRegistrationProfileResponse,
     GoogleSignInRequest,
 )
+from api.services import google_link_service as GL
 from api.services import google_sign_in
 from api.services.auth_service import is_account_locked, verify_password
 from api.services.google_sign_in import GoogleTokenError
@@ -68,7 +71,58 @@ def _verify(credential: str):
 def google_config() -> GoogleConfigResponse:
     """Public. The Client ID is not secret; the browser needs it to draw the button."""
     enabled = bool(settings.GOOGLE_CLIENT_ID)
-    return GoogleConfigResponse(enabled=enabled, client_id=settings.GOOGLE_CLIENT_ID or None)
+    return GoogleConfigResponse(
+        enabled=enabled,
+        client_id=settings.GOOGLE_CLIENT_ID or None,
+        registration_scopes=google_sign_in.REGISTRATION_SCOPES if enabled else None,
+    )
+
+
+# ── POST /registration-profile ──────────────────────────────────────────
+
+@router.post("/registration-profile", response_model=GoogleRegistrationProfileResponse)
+@limiter.limit(settings.GOOGLE_LOGIN_RATE_LIMIT)
+def google_registration_profile(
+    body: GoogleRegistrationProfileRequest,
+    request: Request,
+    conn=Depends(get_connection),
+) -> GoogleRegistrationProfileResponse:
+    """Public. "Continue with Google" on the register page.
+
+    Verifies the access token with Google, reads name / email / date of birth /
+    gender, and returns them to pre-fill the form (every field stays editable),
+    plus a 30-minute registration ticket for POST /register. Nothing is written.
+    """
+    _require_enabled()
+    try:
+        profile = google_sign_in.fetch_registration_profile(body.access_token)
+    except GoogleTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_UNVERIFIED)
+
+    with conn.cursor() as cur:
+        problem = GL.registration_problem(cur, profile.subject)
+        if problem:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
+        gender_pk = None
+        if profile.gender_code:
+            # MALE / FEMALE are seeded GENDER values (seed/01_foundation/02_master_data.sql).
+            gender_pk = str(get_master_data_pk(cur, "GENDER", profile.gender_code))
+
+    return GoogleRegistrationProfileResponse(
+        first_name=profile.first_name,
+        last_name=profile.last_name,
+        email=profile.email,
+        date_of_birth=profile.date_of_birth,
+        gender_master_data_pk=gender_pk,
+        google_ticket=google_sign_in.make_registration_ticket(profile.subject, profile.email),
+        missing=[label for label, value in (
+            ("first name", profile.first_name),
+            ("last name", profile.last_name),
+            ("email", profile.email),
+            ("date of birth", profile.date_of_birth),
+            ("gender", gender_pk),
+        ) if not value],
+    )
 
 
 # ── POST /login ─────────────────────────────────────────────────────────
@@ -210,47 +264,13 @@ def link_google(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your password is not correct.")
 
     with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT 1 FROM nss.user_google_link
-            WHERE user_account_pk = %s AND is_active = TRUE
-            """,
-            (str(user.user_account_pk),),
+        problem = GL.link_problem(cur, user.user_account_pk, identity.subject)
+        if problem:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
+        GL.create_link(
+            cur, user_account_pk=user.user_account_pk, subject=identity.subject,
+            email=identity.email, actor_sangha_sevi_pk=user.sangha_sevi_pk,
         )
-        if cur.fetchone() is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This login already has a Google account linked. Unlink it first.",
-            )
-        cur.execute(
-            """
-            SELECT 1 FROM nss.user_google_link
-            WHERE google_subject = %s AND is_active = TRUE
-            """,
-            (identity.subject,),
-        )
-        if cur.fetchone() is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This Google account is already linked to another NSS ERP login.",
-            )
-        cur.execute(
-            """
-            INSERT INTO nss.user_google_link (
-                user_account_pk, google_subject, google_email,
-                created_by_sangha_sevi_pk
-            ) VALUES (%s, %s, %s, %s)
-            RETURNING user_google_link_pk
-            """,
-            (
-                str(user.user_account_pk), identity.subject, identity.email,
-                str(user.sangha_sevi_pk) if user.sangha_sevi_pk else None,
-            ),
-        )
-        link_pk = cur.fetchone()[0]
-        log_audit(cur, action="GOOGLE_LINK", table_name="user_google_link", record_pk=str(link_pk),
-                  actor_user_account_pk=str(user.user_account_pk), module="auth",
-                  summary="Google account linked to this login")
 
     return GoogleLinkDoneResponse(
         linked=True,

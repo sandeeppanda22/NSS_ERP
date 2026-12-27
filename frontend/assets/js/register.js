@@ -111,7 +111,17 @@ function registerApp() {
             darshak_legacy_choice: "",
             darshak_local_sakha_number: "",
             password: "",
+            // Register with Google (owner 2026-12-26): the server's 30-minute ticket. With a
+            // membership claim, the Google account becomes a login link when the claim is approved.
+            google_ticket: "",
+            google_email: "",
         },
+
+        // "Continue with Google" (shown only when the server has Google sign-in on)
+        googleEnabled: false,
+        googleLoading: false,
+        googleError: "",
+        googleNotice: "",
 
         // Registration result
         result: {
@@ -127,6 +137,11 @@ function registerApp() {
 
             await this.loadReferenceData();
             await this.restoreDraft();
+
+            // Load Google's script now (not on click), so the button's popup is not blocked.
+            if (window.NSSGoogle) {
+                NSSGoogle.ready().then((cfg) => { this.googleEnabled = !!cfg; });
+            }
 
             // Persist step + form (never the password) on every change, so
             // an accidental refresh resumes where the registrant left off
@@ -685,6 +700,50 @@ function registerApp() {
             }
         },
 
+        // "Continue with Google": Google's consent popup -> the server reads name, email,
+        // birthday and gender -> fill in what came back (every field stays editable).
+        async continueWithGoogle() {
+            this.googleError = "";
+            this.googleNotice = "";
+            this.googleLoading = true;
+            try {
+                const accessToken = await NSSGoogle.requestProfileAccess();
+                const res = await fetch("/api/v1/auth/google/registration-profile", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ access_token: accessToken }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    this.googleError = NSS.errorMessage(data, res.status);
+                    return;
+                }
+                if (data.first_name) this.form.first_name = data.first_name;
+                if (data.last_name) this.form.last_name = data.last_name;
+                if (data.email) this.form.email = data.email;
+                if (data.date_of_birth) this.form.date_of_birth = data.date_of_birth;
+                if (data.gender_master_data_pk) this.form.gender_master_data_pk = data.gender_master_data_pk;
+                this.form.google_ticket = data.google_ticket;
+                this.form.google_email = data.email || "";
+
+                const missing = data.missing || [];
+                this.googleNotice = "Filled in from Google - please check every field."
+                    + (missing.length ? " Google did not give your " + missing.join(", ") + ", so please type it." : "")
+                    + " Once your registration is approved you can also sign in with Google.";
+            } catch (err) {
+                this.googleError = (err && err.message) || "Google sign-in could not be completed.";
+            } finally {
+                this.googleLoading = false;
+            }
+        },
+
+        // Stop using the Google account for this registration (the typed details stay).
+        forgetGoogle() {
+            this.form.google_ticket = "";
+            this.form.google_email = "";
+            this.googleNotice = "";
+        },
+
         async submitNewRegistration() {
             this.error = "";
 
@@ -716,6 +775,7 @@ function registerApp() {
                     payload.mobile_number = this.form.mobile_number;
                 }
                 if (this.form.email) payload.email = this.form.email.trim();
+                if (this.form.google_ticket) payload.google_ticket = this.form.google_ticket;
                 const aadhaarValue = NSS.aadhaar.payloadValue(this.form.aadhaar_number, false);
                 if (aadhaarValue !== undefined) payload.aadhaar_number = aadhaarValue;
 
@@ -773,6 +833,7 @@ function registerApp() {
                 };
                 this.step = 4;
                 this.form.aadhaar_number = "";
+                this.forgetGoogle();
                 sessionStorage.removeItem("nss_register_draft");
 
             } catch (err) {

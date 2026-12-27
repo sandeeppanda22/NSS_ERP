@@ -60,6 +60,8 @@ from api.database import get_connection
 from api.dependencies.auth import get_write_connection
 from api.helpers import SAKHA_LIKE_ORG_TYPES, log_audit, next_id, resolve_or_create_city_village, resolve_or_create_postal_code, resolve_or_create_post_office, check_duplicate_contact, record_password_history, require_sakha_organization, validate_claim_local_numbers, resolve_legacy_patra_number, patra_card_type_for_membership_type, require_non_darshaka_for_attendance, validate_mobile, validate_email, get_master_data_pk
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
+from api.services import google_link_service as GL
+from api.services.google_sign_in import GoogleTokenError, read_registration_ticket
 from api.services.auth_service import hash_password, validate_password_policy
 from api.routers.foundation import fetch_countries, fetch_states, fetch_districts, fetch_cities, fetch_postal_codes, fetch_post_offices, fetch_master_data
 from api.routers.organization import fetch_organizations
@@ -93,6 +95,11 @@ class RegisterRequest(BaseModel):
     country_phone_code: str | None = Field(None, max_length=10)
     mobile_number: str | None = Field(None, max_length=20)
     email: str | None = Field(None, max_length=255)
+
+    # Register with Google (feature/sso-signin, owner 2026-12-26): the ticket from
+    # POST /auth/google/registration-profile. With a membership claim, that Google
+    # account becomes a login link when the claim is APPROVED (never before).
+    google_ticket: str | None = Field(None, max_length=2048)
 
     # Sensitive identity (GDR-011) — optional; blank/omitted = none on record.
     aadhaar_number: str | None = Field(
@@ -875,7 +882,23 @@ def register(
             detail=f"Address fields required: {', '.join(missing_address)}",
         )
 
+    # ── 3d0. Register with Google: check the ticket BEFORE anything is written ──
+    google_subject = google_email = None
+    if body.google_ticket:
+        if not settings.GOOGLE_CLIENT_ID:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail="Google sign-in is not available on this server.")
+        try:
+            google_subject, google_email = read_registration_ticket(body.google_ticket)
+        except GoogleTokenError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+
     with conn.cursor() as cur:
+
+        if google_subject and body.has_membership:
+            problem = GL.registration_problem(cur, google_subject)
+            if problem:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
 
         # ── 3d. Patra number: legacy -> required + validated; new -> blank
         # and auto-generated at approval (GDR-009 §2A). Only with a claim.
@@ -1167,6 +1190,14 @@ def register(
                 summary=f"Submitted registration claim for {body.organization_pk}",
             )
 
+            # ── 11. Register with Google: remember the Google account against the
+            # claim; claim approval turns it into a login link (claim_approval.py).
+            if google_subject:
+                GL.record_registration_identity(
+                    cur, registration_claim_pk=claim_pk,
+                    subject=google_subject, email=google_email,
+                )
+
     # ── Build response ──────────────────────────────────────────────────
     name_parts = [body.first_name.strip().title()]
     if body.middle_name:
@@ -1182,6 +1213,7 @@ def register(
         message=(
             "Registration successful. Your registration is pending approval "
             "by your Sakha administrator. You will be able to log in once approved."
+            + (" You can then also sign in with Google." if google_subject else "")
         ) if account_created else (
             "Registration successful. Your Person ID is "
             f"{person_id} — keep it safe. No login account was created yet "

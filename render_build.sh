@@ -509,7 +509,7 @@ echo "--- Phase 9: Grant nss_db_backend read-only access ---"
 run_sql "grant_backend" "${REPO_ROOT}/database/scripts/04_grant_backend.sql"
 
 echo ""
-echo "--- Phase 10: Authentication — DDL (5 tables) ---"
+echo "--- Phase 10: Authentication — DDL (7 tables) ---"
 run_ddl "user_account"           "user_account"         "${DDL_BASE}/06_authentication/01_user_account.sql"
 run_ddl "password_history"       "password_history"     "${DDL_BASE}/06_authentication/02_password_history.sql"
 run_ddl "registration_claim"     "registration_claim"   "${DDL_BASE}/06_authentication/03_registration_claim.sql"
@@ -517,6 +517,7 @@ run_ddl "registration_claim"     "registration_claim"   "${DDL_BASE}/06_authenti
 run_ddl "password_reset_token"   "password_reset_token" "${DDL_BASE}/06_authentication/04_password_reset_token.sql"
 run_ddl "user_session"           "user_session"         "${DDL_BASE}/06_authentication/05_user_session.sql"
 run_ddl "user_google_link"       "user_google_link"     "${DDL_BASE}/06_authentication/06_user_google_link.sql"
+run_ddl "registration_google_identity" "registration_google_identity" "${DDL_BASE}/06_authentication/07_registration_google_identity.sql"
 
 echo ""
 echo "--- Phase 11: Administration — DDL (2 tables) ---"

@@ -514,7 +514,7 @@ Write-Host ""
 # password_reset_token FK -> user_account (Depth 4)
 # user_session FK -> user_account (Depth 4)
 # -------------------------------------------------
-Write-Host "[Phase 10] Authentication - DDL (5 tables)" -ForegroundColor Cyan
+Write-Host "[Phase 10] Authentication - DDL (7 tables)" -ForegroundColor Cyan
 Invoke-Ddl "user_account"           "user_account"         "$DdlBase\06_authentication\01_user_account.sql"
 Invoke-Ddl "password_history"       "password_history"     "$DdlBase\06_authentication\02_password_history.sql"
 Invoke-Ddl "registration_claim"     "registration_claim"   "$DdlBase\06_authentication\03_registration_claim.sql"
@@ -522,6 +522,7 @@ Invoke-Ddl "registration_claim"     "registration_claim"   "$DdlBase\06_authenti
 Invoke-Ddl "password_reset_token"   "password_reset_token" "$DdlBase\06_authentication\04_password_reset_token.sql"
 Invoke-Ddl "user_session"           "user_session"         "$DdlBase\06_authentication\05_user_session.sql"
 Invoke-Ddl "user_google_link"       "user_google_link"     "$DdlBase\06_authentication\06_user_google_link.sql"
+Invoke-Ddl "registration_google_identity" "registration_google_identity" "$DdlBase\06_authentication\07_registration_google_identity.sql"
 Write-Host ""
 
 # -------------------------------------------------

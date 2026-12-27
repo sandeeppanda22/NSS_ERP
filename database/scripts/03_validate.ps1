@@ -254,6 +254,8 @@ Check-TableExists "password_history"
 Check-TableExists "registration_claim"
 Check-TableExists "password_reset_token"
 Check-TableExists "user_session"
+Check-TableExists "user_google_link"
+Check-TableExists "registration_google_identity"
 
 Write-Host "  Row counts:"
 Check-RowCount "user_account" 1
@@ -275,6 +277,8 @@ Check-ColumnExists "user_session" "user_account_pk"
 Check-ColumnExists "user_session" "revoked_at"
 Check-ColumnExists "user_session" "expires_at"
 Check-ColumnExists "user_session" "device_label"
+Check-ColumnExists "user_google_link" "google_subject"
+Check-ColumnExists "registration_google_identity" "outcome"
 
 Write-Host "  Unique constraints:"
 Check-NoDuplicates "user_account" "person_pk"

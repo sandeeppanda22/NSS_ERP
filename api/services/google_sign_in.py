@@ -86,3 +86,206 @@ def verify_credential(credential: str) -> GoogleIdentity:
         email=str(email).strip().lower() if email else None,
         email_verified=bool(claims.get("email_verified")),
     )
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Register with Google (owner 2026-12-26, option (ii)): name, email, date of
+# birth and gender to fill in the register form.
+#
+# The browser asks Google for an ACCESS token with the scopes below (one
+# consent popup). The server then:
+#   1. asks Google's tokeninfo endpoint about the token and refuses it unless
+#      it was issued to THIS app (aud / azp = GOOGLE_CLIENT_ID) and is live;
+#   2. reads the People API (names, emailAddresses, birthdays, genders) and
+#      checks it describes the same Google account (resourceName people/<sub>).
+# The access token is never stored. What comes back is a GoogleProfile plus a
+# signed registration ticket (below) the register form sends with POST /register.
+# Birthday and gender are optional in Google: many accounts have neither, or a
+# birthday without a year - those fields are simply left for the member to type.
+# ══════════════════════════════════════════════════════════════════════
+
+REGISTRATION_SCOPES = (
+    "openid email profile "
+    "https://www.googleapis.com/auth/user.birthday.read "
+    "https://www.googleapis.com/auth/user.gender.read"
+)
+_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
+_PEOPLE_URL = (
+    "https://people.googleapis.com/v1/people/me"
+    "?personFields=names,emailAddresses,birthdays,genders"
+)
+_HTTP_TIMEOUT_SECONDS = 10
+
+# Google gender value -> GENDER master_data value_code. Anything else
+# ("unspecified", a custom value) is left blank for the member to choose.
+GOOGLE_GENDER_TO_CODE = {"male": "MALE", "female": "FEMALE"}
+
+REGISTRATION_TICKET_PURPOSE = "google_registration"
+REGISTRATION_TICKET_MINUTES = 30
+
+
+@dataclass(frozen=True)
+class GoogleProfile:
+    subject: str
+    email: str | None
+    email_verified: bool
+    first_name: str | None
+    last_name: str | None
+    date_of_birth: "date | None"
+    gender_code: str | None      # MALE / FEMALE / None
+
+
+def _get_json(url: str, headers: dict | None = None) -> dict:
+    """GET a Google endpoint (stdlib only - no new dependency). Raises GoogleTokenError."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT_SECONDS) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise GoogleTokenError("Google sign-in could not be verified.") from exc
+
+
+def check_access_token(info: dict) -> tuple[str, str | None, bool]:
+    """Pure check of a tokeninfo reply: issued to this app, not expired, names a user.
+
+    Returns (subject, email, email_verified). Raises GoogleTokenError.
+    """
+    client_id = settings.GOOGLE_CLIENT_ID
+    if not client_id:
+        raise GoogleTokenError("Google sign-in is not configured on this server.")
+    if info.get("aud") != client_id and info.get("azp") != client_id:
+        raise GoogleTokenError("Google sign-in could not be verified.")
+    try:
+        if int(info.get("expires_in", 0)) <= 0:
+            raise GoogleTokenError("Google sign-in could not be verified.")
+    except (TypeError, ValueError) as exc:
+        raise GoogleTokenError("Google sign-in could not be verified.") from exc
+    subject = str(info.get("sub") or "").strip()
+    if not subject:
+        raise GoogleTokenError("Google sign-in could not be verified.")
+    email = info.get("email")
+    verified = str(info.get("email_verified", "")).lower() == "true"
+    return subject, (str(email).strip().lower() if email else None), verified
+
+
+def _primary(items: list | None) -> dict | None:
+    """The entry Google marks primary, else the first."""
+    if not items:
+        return None
+    for it in items:
+        if (it.get("metadata") or {}).get("primary"):
+            return it
+    return items[0]
+
+
+def parse_people(payload: dict, subject: str) -> dict:
+    """Pure: turn a People API reply into the register form's fields.
+
+    Refuses a reply that describes a different Google account than the token.
+    Returns {first_name, last_name, email, date_of_birth, gender_code}; any of them may be None.
+    """
+    from datetime import date
+
+    resource = str(payload.get("resourceName") or "")
+    if resource and resource != f"people/{subject}":
+        raise GoogleTokenError("Google sign-in could not be verified.")
+
+    name = _primary(payload.get("names")) or {}
+    first_name = (name.get("givenName") or "").strip() or None
+    last_name = (name.get("familyName") or "").strip() or None
+
+    email_entry = _primary(payload.get("emailAddresses")) or {}
+    email = (email_entry.get("value") or "").strip().lower() or None
+
+    # A birthday counts only with day, month AND year (a year-less one cannot fill the field).
+    date_of_birth = None
+    for b in payload.get("birthdays") or []:
+        d = b.get("date") or {}
+        if d.get("year") and d.get("month") and d.get("day"):
+            try:
+                candidate = date(int(d["year"]), int(d["month"]), int(d["day"]))
+            except (TypeError, ValueError):
+                continue
+            if candidate <= date.today():
+                date_of_birth = candidate
+                if (b.get("metadata") or {}).get("primary"):
+                    break
+
+    gender_entry = _primary(payload.get("genders")) or {}
+    gender_code = GOOGLE_GENDER_TO_CODE.get(str(gender_entry.get("value") or "").strip().lower())
+
+    return {
+        "first_name": first_name,
+        "last_name": last_name,
+        "email": email,
+        "date_of_birth": date_of_birth,
+        "gender_code": gender_code,
+    }
+
+
+def fetch_registration_profile(access_token: str) -> GoogleProfile:
+    """Verify an access token with Google and read the member's profile. Raises GoogleTokenError."""
+    import urllib.parse
+
+    token = (access_token or "").strip()
+    if not token:
+        raise GoogleTokenError("Google sign-in could not be verified.")
+    info = _get_json(_TOKENINFO_URL + "?" + urllib.parse.urlencode({"access_token": token}))
+    subject, email, verified = check_access_token(info)
+    people = _get_json(_PEOPLE_URL, headers={"Authorization": f"Bearer {token}"})
+    fields = parse_people(people, subject)
+    return GoogleProfile(
+        subject=subject,
+        email=email or fields["email"],
+        email_verified=verified,
+        first_name=fields["first_name"],
+        last_name=fields["last_name"],
+        date_of_birth=fields["date_of_birth"],
+        gender_code=fields["gender_code"],
+    )
+
+
+def make_registration_ticket(subject: str, email: str | None) -> str:
+    """A short-lived, server-signed note "this registrant proved Google account <sub>".
+
+    Signed with the app's JWT secret and a purpose claim of its own, so it can
+    never be used as a login token (decode_token requires a token type).
+    """
+    from datetime import datetime, timedelta, timezone
+
+    import jwt
+
+    now = datetime.now(timezone.utc)
+    payload = {
+        "purpose": REGISTRATION_TICKET_PURPOSE,
+        "sub": subject,
+        "email": email,
+        "iat": now,
+        "exp": now + timedelta(minutes=REGISTRATION_TICKET_MINUTES),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def read_registration_ticket(ticket: str) -> tuple[str, str | None]:
+    """Check a registration ticket; returns (subject, email). Raises GoogleTokenError."""
+    import jwt
+
+    try:
+        claims = jwt.decode(
+            ticket, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM],
+            options={"require": ["exp", "sub", "purpose"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise GoogleTokenError(
+            "Your Google details have expired. Press \"Continue with Google\" again."
+        ) from exc
+    if claims.get("purpose") != REGISTRATION_TICKET_PURPOSE:
+        raise GoogleTokenError("Google sign-in could not be verified.")
+    subject = str(claims.get("sub") or "").strip()
+    if not subject:
+        raise GoogleTokenError("Google sign-in could not be verified.")
+    return subject, claims.get("email")

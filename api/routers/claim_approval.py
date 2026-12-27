@@ -55,6 +55,7 @@ from api.helpers import (
     fetch_person_date_of_birth,
 )
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
+from api.services import google_link_service as GL
 from api.services.rbac_service import (
     UserContext,
     actor_scope_org_pks,
@@ -812,6 +813,13 @@ def approve_claim(
                   module="claim_approval",
                   summary="Activated user account via claim approval")
 
+        # 8b. Registered with Google (feature/sso-signin, owner 2026-12-26):
+        # the Google account becomes a login link now, at approval - never before.
+        google_link_outcome = GL.link_on_approval(
+            cur, registration_claim_pk=claim_pk, user_account_pk=user_account_pk,
+            actor_sangha_sevi_pk=user.sangha_sevi_pk, actor_user_account_pk=user.user_account_pk,
+        )
+
         # 9. Update claim
         cur.execute(
             """
@@ -841,6 +849,8 @@ def approve_claim(
         "message": "Claim approved. Account activated.",
         "sangha_sevi_id": sangha_sevi_id,
         "person_pk": str(person_pk),
+        # "LINKED" / "SKIPPED" when the member registered with Google, else None.
+        "google_link": google_link_outcome,
     }
 
 
@@ -900,6 +910,9 @@ def reject_claim(
             """,
             (str(user.user_account_pk), body.admin_remarks, str(registration_claim_pk)),
         )
+        # Registered with Google: free that Google account for a later registration.
+        GL.close_on_rejection(cur, registration_claim_pk=registration_claim_pk,
+                              actor_sangha_sevi_pk=user.sangha_sevi_pk)
         actor_pk = user.actor_pk
         log_audit(cur, action="REJECT", table_name="registration_claim",
                   record_pk=str(registration_claim_pk), actor_pk=actor_pk,
