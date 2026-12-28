@@ -422,3 +422,15 @@
 .nss-theme .gsi-note { font-size: 0.8rem; line-height: 1.45; color: #475569; }
 .nss-theme .gsi-note .gsi-link { margin-left: 0.25rem; }
 .nss-theme .gsi-msg { margin: 0.6rem 0 0; }
+
+/* ── "How does this person get their password?" on the admin screens (owner 2026-12-28) ──
+   One shared piece (password-delivery.js) in Create Person & Account, Create Sangha Sevi, Create Account,
+   Reset Password and Reactivate. */
+.nss-theme .pwd-delivery { display: flex; flex-direction: column; gap: 0.5rem; }
+.nss-theme .pwd-choice { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.65rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #fff; cursor: pointer; font-size: 0.85rem; color: #1e293b; }
+.nss-theme .pwd-choice:hover { border-color: #94a3b8; }
+.nss-theme .pwd-choice:has(input:checked) { border-color: #14b8a6; background: #f0fdfa; }
+.nss-theme .pwd-choice input[type="radio"] { margin-top: 0.2rem; accent-color: #0d7377; flex-shrink: 0; }
+.nss-theme .pwd-choice-off { cursor: not-allowed; background: #f8fafc; color: #64748b; }
+.nss-theme .pwd-sub { display: block; font-size: 0.78rem; font-weight: 400; color: #64748b; margin-top: 0.15rem; }
+.nss-theme .pwd-typed { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.25rem 0 0 0.25rem; }

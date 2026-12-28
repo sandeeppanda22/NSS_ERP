@@ -52,6 +52,7 @@ PERMISSION_GATED = [
     ("GET",    f"/api/v1/admin/users/check-account/{U}"),
     ("GET",    f"/api/v1/admin/users/{U}"),
     ("POST",   f"/api/v1/admin/users/{U}/reset-password"),
+    ("GET",    f"/api/v1/admin/password-delivery?person_pk={U}"),     # owner 2026-12-28: can a temporary password be emailed?
     ("PATCH",  f"/api/v1/admin/users/{U}/status"),
     ("GET",    f"/api/v1/admin/persons/{U}"),
     ("PATCH",  f"/api/v1/admin/persons/{U}"),

@@ -139,7 +139,8 @@ def test_reset_password_modal_opens(admin_console):
     modal = page.locator(".modal-overlay .modal-card")
     expect(modal).to_be_visible(timeout=10_000)
     expect(modal.get_by_role("heading", name="Reset Password")).to_be_visible()
-    expect(modal.locator("input[x-model='resetForm.new_password']")).to_be_visible()
+    expect(modal.locator(".pwd-delivery")).to_be_visible()       # owner 2026-12-28: the shared password choice
+    expect(modal.get_by_text("Type a password myself")).to_be_visible()
 
 
 # ── Revoke Role → shared confirm dialog ────────────────────────────────────

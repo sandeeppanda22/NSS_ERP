@@ -24,6 +24,7 @@
     <script src="/assets/js/auth.js"></script>
     <script src="/assets/js/nss-layout.js"></script>
     <script src="/assets/js/nss-password.js"></script>
+    <script src="/assets/js/password-delivery.js"></script>
     <script src="/assets/js/nss-datepicker.js"></script>
     <script src="/assets/js/nss-combobox.js"></script>
     <script src="/assets/js/attendance-register.js"></script>
@@ -1807,22 +1808,17 @@
                                              password, so this is an inline mini-form, not a one-click button. -->
                                         <template x-if="canManageUsers && selectedUser.account_status === 'INACTIVE'">
                                             <div class="alert-msg alert-info" style="margin-top: 1rem;">
-                                                <p style="margin: 0 0 0.5rem 0;">This account has been deleted (INACTIVE). Set a new password to reactivate it.</p>
+                                                <p style="margin: 0 0 0.5rem 0;">This account has been deleted (INACTIVE). Choose how they get a password to reactivate it.</p>
                                                 <template x-if="reactivateError">
                                                     <div class="alert-msg alert-error" x-text="reactivateError"></div>
                                                 </template>
-                                                <div style="display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap;">
-                                                    <div class="form-group" style="margin: 0;">
-                                                        <label class="form-label">New Password</label>
-                                                        <input type="password" class="form-input" x-pw-reveal x-model="reactivateForm.password"
-                                                               placeholder="Min 8 characters" minlength="8">
-                                                    </div>
-                                                    <button class="btn-action primary" :disabled="reactivateLoading"
-                                                            @click="reactivateUser(selectedUser)">
-                                                        <div class="spinner-sm" x-show="reactivateLoading"></div>
-                                                        Reactivate
-                                                    </button>
-                                                </div>
+                                                <div class="form-group" x-password-delivery="'reactivateForm'" data-field="password"
+                                                     data-person="selectedUser.person_pk"></div>
+                                                <button class="btn-action primary" :disabled="reactivateLoading || !NSSPasswordDelivery.ready(reactivateForm, 'password')"
+                                                        @click="reactivateUser(selectedUser)">
+                                                    <div class="spinner-sm" x-show="reactivateLoading"></div>
+                                                    Reactivate
+                                                </button>
                                             </div>
                                         </template>
 
@@ -2249,23 +2245,12 @@
                                             Step 3: Account Credentials
                                         </h3>
 
-                                        <div class="form-group">
-                                            <label class="form-label">Initial Password</label>
-                                            <input type="password" class="form-input" x-pw-reveal x-model="createForm.password"
-                                                   placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                                                   autocomplete="new-password">
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label class="remember-label">
-                                                <input type="checkbox" class="nss-checkbox" x-model="createForm.force_password_change">
-                                                Force password change on first login
-                                            </label>
-                                        </div>
+                                        <div class="form-group" x-password-delivery="'createForm'" data-field="password"
+                                             data-person="createForm.person_pk"></div>
 
                                         <button class="btn-action primary" style="margin-top: 0.5rem;"
                                                 @click="createUser()"
-                                                :disabled="createLoading || !createForm.person_pk || !createForm.password">
+                                                :disabled="createLoading || !createForm.person_pk || !NSSPasswordDelivery.ready(createForm, 'password')">
                                             <div class="spinner-sm" x-show="createLoading"></div>
                                             <span x-text="createLoading ? 'Creating...' : 'Create Account'"></span>
                                         </button>
@@ -2512,20 +2497,8 @@
                                                 </div>
 
                                                 <template x-if="ssForm.create_user_account">
-                                                    <div>
-                                                        <div class="form-group">
-                                                            <label class="form-label">Initial Password *</label>
-                                                            <input type="password" class="form-input" x-pw-reveal x-model="ssForm.password"
-                                                                   placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                                                                   autocomplete="new-password">
-                                                        </div>
-                                                        <div class="form-group">
-                                                            <label class="remember-label">
-                                                                <input type="checkbox" class="nss-checkbox" x-model="ssForm.force_password_change">
-                                                                Force password change on first login
-                                                            </label>
-                                                        </div>
-                                                    </div>
+                                                    <div class="form-group" x-password-delivery="'ssForm'" data-field="password"
+                                                         data-person="ssForm.person_pk"></div>
                                                 </template>
                                             </div>
                                         </template>
@@ -2533,7 +2506,7 @@
                                         <button class="btn-action primary" style="margin-top: 0.5rem;"
                                                 @click="createSanghaSevi()"
                                                 :disabled="ssLoading || !ssForm.person_pk || !ssForm.membership_type_pk || !ssForm.organization_pk ||
-                                                           (ssForm.create_user_account && !ssForm.password) ||
+                                                           (ssForm.create_user_account && !NSSPasswordDelivery.ready(ssForm, 'password')) ||
                                                            (ssForm.is_legacy_member && !ssForm.credential_document_number.trim())">
                                             <div class="spinner-sm" x-show="ssLoading"></div>
                                             <span x-text="ssLoading ? 'Creating...' : 'Create Sangha Sevi'"></span>
@@ -15014,24 +14987,14 @@
                         <div class="alert-msg alert-success" x-text="resetSuccess"></div>
                     </template>
 
-                    <div class="form-group">
-                        <label class="form-label">New Password</label>
-                        <input type="password" class="form-input" x-pw-reveal x-model="resetForm.new_password"
-                               placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                               autocomplete="new-password">
-                    </div>
-                    <div class="form-group">
-                        <label class="remember-label">
-                            <input type="checkbox" class="nss-checkbox" x-model="resetForm.force_password_change">
-                            Force password change on next login
-                        </label>
-                    </div>
+                    <div class="form-group" x-password-delivery="'resetForm'" data-field="new_password"
+                         data-account="resetTargetPk"></div>
                 </div>
                 <div class="modal-card-footer">
                     <button class="btn-action" @click="showResetModal = false">Cancel</button>
 
                     <button class="btn-action primary" @click="submitResetPassword()"
-                            :disabled="resetLoading || !resetForm.new_password">
+                            :disabled="resetLoading || !NSSPasswordDelivery.ready(resetForm, 'new_password')">
                         <div class="spinner-sm" x-show="resetLoading"></div>
                         Reset
                     </button>
@@ -15112,18 +15075,8 @@
                                 <div class="alert-msg alert-error" x-text="cazSubmitError"></div>
                             </template>
 
-                            <div class="form-group">
-                                <label class="form-label">Initial Password</label>
-                                <input type="password" class="form-input" x-pw-reveal x-model="cazForm.password"
-                                       placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                                       autocomplete="new-password">
-                            </div>
-                            <div class="form-group">
-                                <label class="remember-label">
-                                    <input type="checkbox" class="nss-checkbox" x-model="cazForm.force_password_change">
-                                    Force password change on first login
-                                </label>
-                            </div>
+                            <div class="form-group" x-password-delivery="'cazForm'" data-field="password"
+                                 data-person="cazSelected.person_pk"></div>
                         </div>
                     </template>
                 </div>
@@ -15132,7 +15085,7 @@
                     <button class="btn-action" x-show="cazSelected" @click="cazBackToPicker()">Back</button>
                     <button class="btn-action primary" x-show="cazSelected"
                             @click="submitCreateAccountForMember()"
-                            :disabled="cazSubmitLoading || !cazForm.password">
+                            :disabled="cazSubmitLoading || !NSSPasswordDelivery.ready(cazForm, 'password')">
                         <div class="spinner-sm" x-show="cazSubmitLoading"></div>
                         <span x-text="cazSelected?.has_deleted_account ? 'Restore Access' : 'Create Account'"></span>
                     </button>

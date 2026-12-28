@@ -113,7 +113,7 @@ class TestAdminStatusActions:
             expect(action("Lock Account")).to_be_visible(timeout=5000)
             expect(action("Delete Account")).to_be_visible()
         elif status_text == "INACTIVE":
-            expect(detail_div.locator('input[x-model="reactivateForm.password"]')) \
+            expect(detail_div.locator('.pwd-delivery')) \
                 .to_be_visible(timeout=5000)
             expect(action("Reactivate")).to_be_visible()
             expect(action("Delete Account")).to_have_count(0)

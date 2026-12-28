@@ -18,10 +18,11 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.database import checkout_write, get_connection, release_write
+from api.services import temp_password_service
 from api.services.auth_service import decode_token
 from api.services.rbac_service import UserContext, load_user_context
 
@@ -31,6 +32,7 @@ _bearer_scheme_optional = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer_scheme),
     conn=Depends(get_connection),
 ) -> UserContext:
@@ -46,6 +48,10 @@ def get_current_user(
       - Absolute session max exceeded
       - Token is not an access token
       - User account not found or inactive
+
+    Raises 403 (code PASSWORD_CHANGE_REQUIRED) when the member still has to set a new
+    password (force_password_change: an administrator reset, or an emailed temporary
+    password - owner 2026-12-28) - everything except changing it and signing out is refused.
     """
     token = credentials.credentials
 
@@ -82,6 +88,16 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account not found or inactive.",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # The member must set a new password first (owner 2026-12-28): the login page asks for it
+    # right after sign-in, but that screen is only a courtesy - this is the rule. The detail
+    # is {msg, code} so the pages can send the member back to the "set your password" step.
+    if temp_password_service.change_required_for(request.url.path, user_ctx.force_password_change):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"msg": temp_password_service.CHANGE_REQUIRED_MESSAGE,
+                    "code": temp_password_service.CHANGE_REQUIRED_CODE},
         )
 
     # Validate the stateful session (Tier 5 A4), when the token carries one.

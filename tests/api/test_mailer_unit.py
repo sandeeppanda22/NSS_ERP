@@ -86,9 +86,9 @@ class TestGreeting:
         (None, "MALE", "Jayaguru Bhai 🙏🏻,"),
         ("Sita", "FEMALE", "Jayaguru 🙏🏻 Sita Maa,"),
         ("", "FEMALE", "Jayaguru Maa 🙏🏻,"),
-        ("Ram", None, "Jayaguru Ram,"),
-        (None, None, "Jayaguru,"),
-        ("Ram", "OTHER", "Jayaguru Ram,"),
+        ("Ram", None, "Jayaguru 🙏🏻 Ram,"),
+        (None, None, "Jayaguru 🙏🏻,"),
+        ("Ram", "OTHER", "Jayaguru 🙏🏻 Ram,"),
         ("  Sandeep ", "male", "Jayaguru 🙏🏻 Sandeep Bhai,"),
     ])
     def test_greeting(self, first_name, gender, expected):
@@ -96,7 +96,7 @@ class TestGreeting:
 
     def test_one_greeting_for_every_email(self):
         src = (ROOT / "api" / "services" / "mailer.py").read_text(encoding="utf-8")
-        assert src.count("hello = greeting(first_name, gender_code)") == 2
+        assert src.count("hello = greeting(first_name, gender_code)") == 3
         assert src.count("Jayaguru") >= 4 and "Namaskar" not in src
 
     def test_the_name_is_escaped_in_html(self, gmail):

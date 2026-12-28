@@ -21,15 +21,23 @@ class CreateUserRequest(BaseModel):
         ...,
         description="Person to create user account for (must exist in nss.person)",
     )
-    password: str = Field(
-        ...,
+    password: str | None = Field(
+        None,
         min_length=8,
         max_length=128,
-        description="Initial password (8–128 chars, 1 uppercase, 1 digit)",
+        description="Initial password (8–128 chars, 1 uppercase, 1 digit). Omit when password_delivery is EMAIL.",
+    )
+    password_delivery: str = Field(
+        default="TYPED",
+        description=(
+            "TYPED = the administrator types the password (password required). "
+            "EMAIL = the server makes a temporary password and emails it (owner 2026-12-28); "
+            "it works for 7 days and must be replaced at first sign-in."
+        ),
     )
     force_password_change: bool = Field(
         default=True,
-        description="Require password change on first login",
+        description="Require password change on first login (always on for an emailed temporary password)",
     )
     # Optional: also create sangha_sevi record
     create_sangha_sevi: bool = Field(
@@ -88,15 +96,19 @@ class CreateUserRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     """POST /api/v1/admin/users/{user_account_pk}/reset-password"""
-    new_password: str = Field(
-        ...,
+    new_password: str | None = Field(
+        None,
         min_length=8,
         max_length=128,
-        description="New password set by admin",
+        description="New password set by admin. Omit when password_delivery is EMAIL.",
+    )
+    password_delivery: str = Field(
+        default="TYPED",
+        description="TYPED = the administrator types it; EMAIL = a temporary password is emailed (owner 2026-12-28).",
     )
     force_password_change: bool = Field(
         default=True,
-        description="Require the user to change this password on next login",
+        description="Require the user to change this password on next login (always on for an emailed temporary password)",
     )
 
 
@@ -249,7 +261,11 @@ class CreateSanghaSeviRequest(BaseModel):
     )
     password: str | None = Field(
         None, min_length=8, max_length=128,
-        description="Initial password (required if create_user_account; 8–128 chars, 1 uppercase, 1 digit).",
+        description="Initial password (required if create_user_account and password_delivery is TYPED; 8–128 chars, 1 uppercase, 1 digit).",
+    )
+    password_delivery: str = Field(
+        default="TYPED",
+        description="TYPED = the administrator types it; EMAIL = a temporary password is emailed (owner 2026-12-28). Only used if create_user_account.",
     )
     force_password_change: bool = Field(
         default=True,
@@ -290,6 +306,8 @@ class UserAccountResponse(BaseModel):
     person_id: str | None = None
     sangha_sevi_id: str | None = None
     sangha_sevi_id_generated: str | None = None  # Set only when SS was just created
+    # Set only when a temporary password was just emailed (owner 2026-12-28): the masked address.
+    temporary_password_sent_to: str | None = None
     # Set only when a credential was just issued (create_sangha_sevi=true
     # branch) — mirrors CreateSanghaSeviResponse's fields.
     credential_type: str | None = None
@@ -415,6 +433,8 @@ class CreateSanghaSeviResponse(BaseModel):
     organization_name: str | None = None
     # Set only when a login account was bundled into this SS creation.
     user_account_pk: UUID | None = None
+    # Set only when a temporary password was emailed (owner 2026-12-28): the masked address.
+    temporary_password_sent_to: str | None = None
     # The mandatory credential issued alongside this Sangha Sevi
     # (MBR-010/014/019A/B) — "ANUMATI_PATRA" or "PARICHAYA_PATRA".
     credential_type: str

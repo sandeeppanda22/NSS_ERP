@@ -185,6 +185,14 @@ const NSSAuth = {
         // where showing a stale copy is a correctness bug, not a perf win.
         const res = await fetch(url, { cache: "no-store", ...opts, headers });
 
+        // 403 PASSWORD_CHANGE_REQUIRED (owner 2026-12-28): the member still has to set a new
+        // password (an emailed temporary one, or an administrator's reset). Back to sign-in,
+        // where the "Change Your Password" step follows the next sign-in.
+        if (res.status === 403 && await this._passwordChangeRequired(res)) {
+            this.logout();
+            throw new Error("You must set a new password before you can continue. Please sign in again.");
+        }
+
         // If 401, try one refresh cycle
         if (res.status === 401) {
             const refreshed = await this.refreshAccessToken();
@@ -200,6 +208,17 @@ const NSSAuth = {
 
         this._noteOwnWrite(url, opts, res);
         return res;
+    },
+
+    // True when this 403 is the server saying "set a new password first" (detail.code). Reads a COPY of the
+    // response, so the caller can still read the body of any other 403.
+    async _passwordChangeRequired(res) {
+        try {
+            const data = await res.clone().json();
+            return !!(data && data.detail && data.detail.code === "PASSWORD_CHANGE_REQUIRED");
+        } catch (_) {
+            return false;
+        }
     },
 
     // A write THIS page just made changes data the live-refresh feed will report; tell it, so the page does not offer itself a

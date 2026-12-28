@@ -46,7 +46,7 @@ from api.schemas.auth import (
     SessionResponse,
     UpdateProfileRequest,
 )
-from api.services import google_link_service, mailer, seat_service
+from api.services import google_link_service, mailer, seat_service, temp_password_service
 from api.services.auth_service import (
     calculate_lockout_until,
     create_access_token,
@@ -257,6 +257,12 @@ def complete_sign_in(
     session row, tokens and password-expiry warning. Callers must have checked
     the account status and the lockout themselves.
     """
+    # A temporary password (or any password the member was told to replace) past its date
+    # does not work any more (owner 2026-12-28). Checked only after the password is right, so a
+    # stranger learns nothing about the account.
+    if temp_password_service.password_has_lapsed(force_pw_change, password_expires_at):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=temp_password_service.TEMP_EXPIRED)
+
     # A suspended or expelled member may not log in (owner 2026-11-18). Checked only after the
     # identity is proven, so the response never reveals a member's status to a stranger.
     with conn.cursor() as cur:

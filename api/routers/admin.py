@@ -41,7 +41,7 @@ from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 import psycopg2
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -57,7 +57,6 @@ from api.helpers import (
     resolve_legacy_local_number, resolve_legacy_patra_number,
     patra_card_type_for_membership_type,
     require_entity, check_duplicate_contact, record_password_history,
-    validate_and_hash_password,
     build_order_by, natural_sort_key,
     require_sakha_organization, resolve_kumari_sevak_parent_sakha,
     resolve_scoped_sakha, ORGANIZATION_ADDRESS_JOINS_SQL,
@@ -102,6 +101,7 @@ from api.services.rbac_service import (
     SEAT_ONLY_ROLES,
 )
 from api.services import finance_contribution, local_mahila_service, org_reparent_service, role_assignment
+from api.services import temp_password_service as TP
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
 from api.services.person_scope import gate_aadhaar_fields
 from api.services.org_reparent_service import ALLOWED_PARENT_TYPES
@@ -606,6 +606,7 @@ def _legacy_credential_number(cur, body) -> str | None:
 @router.post("/users", response_model=UserAccountResponse, status_code=201)
 def create_user(
     body: CreateUserRequest,
+    request: Request,
     user: UserContext = Depends(
         require_any_permission("ADMIN_USER_MANAGE", "PERSON_MANAGE")
     ),
@@ -621,10 +622,10 @@ def create_user(
     Validates: person exists, no existing account, password policy.
     Optionally creates a Sangha Sevi (membership) record if
     create_sangha_sevi=true.
-    """
-    # Validate + hash password
-    password_hash, password_expires_at = validate_and_hash_password(body.password)
 
+    Password (owner 2026-12-28): the administrator types one (password_delivery TYPED) or
+    the server emails a temporary one (EMAIL) - api/services/temp_password_service.py.
+    """
     # Validate SS creation fields if requested
     if body.create_sangha_sevi:
         missing = []
@@ -659,6 +660,14 @@ def create_user(
         if not body.create_sangha_sevi:
             _require_person_in_scope(cur, user, str(body.person_pk), "create accounts")
 
+        # Decide the password now (422s before anything is written): typed, or a temporary one to email.
+        plan = TP.plan_password(
+            cur, person_pk=body.person_pk, delivery=body.password_delivery,
+            typed_password=body.password, force_password_change=body.force_password_change,
+        )
+        password_hash, password_expires_at = plan.password_hash, plan.password_expires_at
+        force_change = plan.force_password_change
+
         # Check no existing account for this person
         cur.execute(
             "SELECT user_account_pk, is_active FROM nss.user_account WHERE person_pk = %s",
@@ -691,7 +700,7 @@ def create_user(
                 """,
                 (
                     password_hash,
-                    body.force_password_change,
+                    force_change,
                     password_expires_at,
                     str(ex_pk),
                 ),
@@ -718,7 +727,7 @@ def create_user(
                 (
                     str(body.person_pk),
                     password_hash,
-                    body.force_password_change,
+                    force_change,
                     password_expires_at,
                 ),
             )
@@ -825,16 +834,24 @@ def create_user(
         )
         info = cur.fetchone()
 
+        # Email the temporary password (EMAIL only), now that the login ID exists. A failed send
+        # raises 503 and rolls the whole creation back.
+        sent_to = TP.deliver(
+            cur, plan, person_pk=body.person_pk, user_account_pk=ua_pk, base_url=str(request.base_url),
+            actor_user_account_pk=user.user_account_pk, actor_pk=actor,
+        )
+
     return UserAccountResponse(
         user_account_pk=ua_pk,
         person_pk=body.person_pk,
         sangha_sevi_id=info[0] if info else None,
         sangha_sevi_id_generated=generated_ss_id,
+        temporary_password_sent_to=sent_to,
         credential_type=generated_credential_type,
         credential_document_number=generated_credential_document_number,
         person_name=info[1] if info and info[1] and info[1].strip() else None,
         account_status="ACTIVE",
-        force_password_change=body.force_password_change,
+        force_password_change=force_change,
         last_login_at=None,
         password_expires_at=password_expires_at,
         created_at=ua_created_at,
@@ -847,6 +864,7 @@ def create_user(
 @router.post("/sangha-sevi", response_model=CreateSanghaSeviResponse, status_code=201)
 def create_sangha_sevi(
     body: CreateSanghaSeviRequest,
+    request: Request,
     user: UserContext = Depends(
         require_any_permission("ADMIN_USER_MANAGE", "PERSON_MANAGE")
     ),
@@ -863,22 +881,23 @@ def create_sangha_sevi(
     """
     # Optional bundled login-account creation. Account provisioning is a
     # scoped operation (ADMIN-BR-078): any admin authorized to create the
-    # Sangha Sevi within scope may also bundle its login. Validate the
-    # password up front (before any write) so a bad request fails fast.
+    # Sangha Sevi within scope may also bundle its login. The password is
+    # decided up front, before any write (typed, or a temporary one to email -
+    # api/services/temp_password_service.py), so a bad request fails fast.
     ua_pk = None
-    password_hash = None
-    password_expires_at = None
-    if body.create_user_account:
-        if not body.password:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="password is required when create_user_account is true.",
-            )
-        password_hash, password_expires_at = validate_and_hash_password(body.password)
+    plan = None
+    sent_to = None
 
     with conn.cursor() as cur:
         # Check person exists
         require_entity(cur, "person", str(body.person_pk), label="Person")
+
+        if body.create_user_account:
+            plan = TP.plan_password(
+                cur, person_pk=body.person_pk, delivery=body.password_delivery,
+                typed_password=body.password, force_password_change=body.force_password_change,
+            )
+            password_hash, password_expires_at = plan.password_hash, plan.password_expires_at
 
         # Check no existing SS for this person. uq_sangha_sevi_person is one row per
         # person, active or not, so a deactivated record blocks a new one too (history is
@@ -998,7 +1017,7 @@ def create_sangha_sevi(
                     WHERE user_account_pk = %s
                     RETURNING user_account_pk
                     """,
-                    (password_hash, body.force_password_change, password_expires_at, str(ex_pk)),
+                    (password_hash, plan.force_password_change, password_expires_at, str(ex_pk)),
                 )
                 ua_pk = cur.fetchone()[0]
                 log_audit(cur, action="REACTIVATE", table_name="user_account", record_pk=str(ua_pk),
@@ -1014,7 +1033,7 @@ def create_sangha_sevi(
                     ) VALUES (%s, %s, 'ACTIVE', %s, %s)
                     RETURNING user_account_pk
                     """,
-                    (str(body.person_pk), password_hash, body.force_password_change, password_expires_at),
+                    (str(body.person_pk), password_hash, plan.force_password_change, password_expires_at),
                 )
                 ua_pk = cur.fetchone()[0]
                 log_audit(cur, action="CREATE", table_name="user_account", record_pk=str(ua_pk),
@@ -1035,6 +1054,14 @@ def create_sangha_sevi(
         )
         info = cur.fetchone()
 
+        # Email the temporary password (EMAIL only), now that the Sangha Sevi ID exists. A failed
+        # send raises 503 and rolls the whole creation back.
+        if plan is not None and ua_pk is not None:
+            sent_to = TP.deliver(
+                cur, plan, person_pk=body.person_pk, user_account_pk=ua_pk, base_url=str(request.base_url),
+                actor_user_account_pk=user.user_account_pk, actor_pk=actor,
+            )
+
     return CreateSanghaSeviResponse(
         sangha_sevi_pk=ss_pk,
         sangha_sevi_id=ss_id,
@@ -1042,6 +1069,7 @@ def create_sangha_sevi(
         person_name=info[0] if info and info[0] and info[0].strip() else None,
         organization_name=info[1] if info else None,
         user_account_pk=ua_pk,
+        temporary_password_sent_to=sent_to,
         credential_type=credential_type,
         credential_document_number=credential_document_number,
     )
@@ -1457,6 +1485,37 @@ def get_user(
     )
 
 
+# ── GET /password-delivery ─────────────────────────────────────────────
+
+@router.get("/password-delivery")
+def password_delivery_options(
+    person_pk: UUID | None = Query(None),
+    user_account_pk: UUID | None = Query(None),
+    user: UserContext = Depends(
+        require_any_permission("ADMIN_USER_MANAGE", "PERSON_MANAGE")
+    ),
+    conn=Depends(get_connection),
+):
+    """Can a temporary password be emailed to this person? (owner 2026-12-28)
+
+    Give person_pk, or user_account_pk (Reset Password knows the account, not the person).
+    Returns {mail_enabled, email_available, masked_email, reason, valid_days} - only a masked
+    address. Not scope-checked on purpose: creating a Sangha Sevi starts with a person who has no
+    scope anchor yet; the create / reset calls themselves enforce scope (ADMIN-BR-076).
+    """
+    if (person_pk is None) == (user_account_pk is None):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail="Give either person_pk or user_account_pk.")
+    with conn.cursor() as cur:
+        if user_account_pk is not None:
+            cur.execute("SELECT person_pk FROM nss.user_account WHERE user_account_pk = %s", (str(user_account_pk),))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User account not found.")
+            person_pk = row[0]
+        return TP.delivery_options(cur, person_pk)
+
+
 # ── POST /users/{pk}/reset-password ────────────────────────────────────
 
 @router.post(
@@ -1466,6 +1525,7 @@ def get_user(
 def reset_password(
     user_account_pk: UUID,
     body: ResetPasswordRequest,
+    request: Request,
     user: UserContext = Depends(
         require_any_permission("ADMIN_USER_MANAGE", "PERSON_MANAGE")
     ),
@@ -1476,10 +1536,10 @@ def reset_password(
 
     Requires: ADMIN_USER_MANAGE or PERSON_MANAGE permission, bounded to the
     actor's scope (ADMIN-BR-076/078). Sets force_password_change by default.
-    """
-    # Validate + hash new password
-    new_hash, new_expiry = validate_and_hash_password(body.new_password)
 
+    The administrator types the new password (password_delivery TYPED) or the server emails
+    a temporary one (EMAIL, owner 2026-12-28) - api/services/temp_password_service.py.
+    """
     with conn.cursor() as cur:
         # Check target user exists
         require_entity(cur, "user_account", str(user_account_pk), label="User account")
@@ -1488,6 +1548,16 @@ def reset_password(
         _require_account_in_scope(cur, user, user_account_pk, "reset passwords")
 
         actor = user.actor_pk
+
+        cur.execute("SELECT person_pk FROM nss.user_account WHERE user_account_pk = %s", (str(user_account_pk),))
+        person_pk = cur.fetchone()[0]
+
+        # Decide the password (422s before anything is written): typed, or a temporary one to email.
+        plan = TP.plan_password(
+            cur, person_pk=person_pk, delivery=body.password_delivery,
+            typed_password=body.new_password, force_password_change=body.force_password_change,
+        )
+        new_hash, new_expiry = plan.password_hash, plan.password_expires_at
 
         # Update password
         cur.execute(
@@ -1504,7 +1574,7 @@ def reset_password(
             (
                 new_hash,
                 new_expiry,
-                body.force_password_change,
+                plan.force_password_change,
                 str(user_account_pk),
             ),
         )
@@ -1515,6 +1585,14 @@ def reset_password(
         # Record in password_history
         record_password_history(cur, str(user_account_pk), new_hash, "ADMIN_RESET", actor_pk=actor)
 
+        # Email the temporary password (EMAIL only); a failed send raises 503 and undoes the reset.
+        sent_to = TP.deliver(
+            cur, plan, person_pk=person_pk, user_account_pk=user_account_pk, base_url=str(request.base_url),
+            actor_user_account_pk=user.user_account_pk, actor_pk=actor,
+        )
+
+    if sent_to:
+        return MessageResponse(message=f"Temporary password emailed to {sent_to}.")
     return MessageResponse(message="Password has been reset.")
 
 

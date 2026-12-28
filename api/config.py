@@ -124,6 +124,14 @@ class Settings:
     SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")   # Google shows App passwords in groups of 4
     BREVO_API_KEY: str = os.environ.get("BREVO_API_KEY", "").strip()
 
+    # ── Temporary passwords an administrator emails (owner 2026-12-28) ──
+    # TEMP_PASSWORD_VALID_DAYS - how long an emailed temporary password works if the member
+    #   does not sign in and set their own (default 7).
+    # PUBLIC_BASE_URL - the app's public address (e.g. https://nss-erp.onrender.com), used for
+    #   the login link in that email; empty = the address the administrator is using.
+    TEMP_PASSWORD_VALID_DAYS: int = int(os.environ.get("TEMP_PASSWORD_VALID_DAYS", "7"))
+    PUBLIC_BASE_URL: str = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+
     # ── UPI collection through a payment gateway (Finance, Tier 12) ──────
     # UPI_GATEWAY_ENABLED_PROVIDERS — comma-separated adapters this server may
     #   use: MOCK (development / demo / tests: signs and "pays" its own

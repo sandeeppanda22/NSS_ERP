@@ -75,6 +75,14 @@ def _create_account_submit(page):
     return page.get_by_role("button", name="Create Account", exact=True)
 
 
+# Owner 2026-12-28: the password step is the shared "how do they get a password?" choice
+# (password-delivery.js). The typed box + the "force change" tick appear only after "Type a password myself".
+def _choose_typed_password(page):
+    radio = page.locator('.pwd-delivery input[type="radio"][value="TYPED"]').first
+    expect(radio).to_be_visible(timeout=5000)
+    radio.check()
+
+
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -93,6 +101,7 @@ class TestAdminCreateUser:
         _select_first_person(admin_page)
 
         # The credentials container is gated on createForm.person_pk && canCreateAccounts
+        _choose_typed_password(admin_page)
         password_field = admin_page.locator('[x-model="createForm.password"]')
         expect(password_field).to_be_visible(timeout=5000)
 
@@ -107,6 +116,7 @@ class TestAdminCreateUser:
         _navigate_to_create_tab(admin_page, base_url)
         _select_first_person(admin_page)
 
+        _choose_typed_password(admin_page)
         password_field = admin_page.locator('[x-model="createForm.password"]')
         expect(password_field).to_be_visible(timeout=5000)
 
@@ -131,9 +141,17 @@ class TestAdminCreateUser:
         """
         _navigate_to_create_tab(admin_page, base_url)
         _select_first_person(admin_page)
+        _choose_typed_password(admin_page)
 
         checkbox = admin_page.locator(
             '[x-model="createForm.force_password_change"]'
         )
         expect(checkbox).to_be_visible(timeout=5000)
         expect(checkbox).to_be_checked()
+
+    def test_both_ways_of_giving_a_password_are_offered(self, admin_page, base_url):
+        """Owner 2026-12-28: email a temporary password, or type one."""
+        _navigate_to_create_tab(admin_page, base_url)
+        _select_first_person(admin_page)
+        expect(admin_page.get_by_text("Email a temporary password")).to_be_visible(timeout=5000)
+        expect(admin_page.get_by_text("Type a password myself")).to_be_visible()

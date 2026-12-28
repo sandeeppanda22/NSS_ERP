@@ -142,13 +142,13 @@ def greeting(first_name: str | None, gender_code: str | None) -> str:
 
     Male   -> "Jayaguru 🙏🏻 Sandeep Bhai,"  /  "Jayaguru Bhai 🙏🏻," when there is no name
     Female -> "Jayaguru 🙏🏻 Sushree Maa,"      /  "Jayaguru Maa 🙏🏻,"
-    Other / not recorded -> "Jayaguru Sandeep," / "Jayaguru,"
+    Other / not recorded (e.g. SS1, the NSS ERP Administrator) -> "Jayaguru 🙏🏻 Sandeep," / "Jayaguru 🙏🏻,"
     """
     name = (first_name or "").strip()
     title = {"MALE": "Bhai", "FEMALE": "Maa"}.get((gender_code or "").strip().upper())
     if title:
         return f"Jayaguru 🙏🏻 {name} {title}," if name else f"Jayaguru {title} 🙏🏻,"
-    return f"Jayaguru {name}," if name else "Jayaguru,"
+    return f"Jayaguru 🙏🏻 {name}," if name else "Jayaguru 🙏🏻,"
 
 
 def _html(hello: str, *paragraphs: str) -> str:
@@ -218,5 +218,67 @@ def password_reset_done_email(first_name: str | None, gender_code: str | None,
         f"<p>Your NSS ERP password was reset on <strong>{escape(when_ist)}</strong>. "
         "You can now sign in with your new password.</p>",
         f'<p style="color:#b91c1c;font-size:14px">{escape(warn)}</p>',
+    )
+    return subject, text, html
+
+# ── who the mail goes to (shared by every flow that emails a member) ───────
+
+def recipient(cur, person_pk) -> tuple[str | None, str | None, str | None]:
+    """(email, first_name, GENDER value_code) of a person - for the greeting and the To: line."""
+    cur.execute(
+        """
+        SELECT p.email, p.first_name, g.value_code
+        FROM nss.person p
+        LEFT JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk
+        WHERE p.person_pk = %s
+        """,
+        (str(person_pk),),
+    )
+    email, first_name, gender_code = cur.fetchone() or (None, None, None)
+    return (email or "").strip() or None, first_name, gender_code
+
+
+def mask_email(email: str) -> str:
+    """'sandeeppanda22@gmail.com' -> 'sa************@gmail.com' (how the pages show where mail went)."""
+    parts = email.split("@")
+    if len(parts) != 2:
+        return email
+    local = parts[0]
+    show = local[:2] if len(local) > 2 else local[:1]
+    return f"{show}{'*' * (len(local) - len(show))}@{parts[1]}"
+
+
+def temporary_password_email(first_name: str | None, gender_code: str | None, login_id: str,
+                             password: str, valid_days: int, login_url: str) -> tuple[str, str, str]:
+    """(subject, text, html) carrying a temporary password an administrator sent (owner 2026-12-28)."""
+    from html import escape
+
+    hello = greeting(first_name, gender_code)
+    subject = "Your NSS ERP login"
+    steps = (f"Sign in at {login_url} with your ID and this temporary password. You will be asked to "
+             "set your own password straight away.")
+    expiry = (f"The temporary password works for {valid_days} days. After that, ask your Sakha "
+              "administrator to send a new one.")
+    text = (
+        f"{hello}\n\n"
+        "An NSS ERP login has been set up for you.\n\n"
+        f"Your ID: {login_id}\n"
+        f"Temporary password: {password}\n\n"
+        f"{steps}\n{expiry}\n\n"
+        "Never share this password with anyone.\n\n"
+        f"{settings.MAIL_FROM_NAME}\n"
+    )
+    html = _html(
+        hello,
+        "<p>An NSS ERP login has been set up for you.</p>",
+        '<table style="border-collapse:collapse;margin:12px 0">'
+        f'<tr><td style="padding:4px 12px 4px 0;color:#6b7280">Your ID</td>'
+        f'<td style="padding:4px 0;font-weight:700">{escape(login_id)}</td></tr>'
+        f'<tr><td style="padding:4px 12px 4px 0;color:#6b7280">Temporary password</td>'
+        f'<td style="padding:4px 0;font-weight:700;font-family:monospace;font-size:17px;color:#0d7377">'
+        f"{escape(password)}</td></tr></table>",
+        f'<p>Sign in at <a href="{escape(login_url)}">{escape(login_url)}</a> with your ID and this '
+        "temporary password. You will be asked to set your own password straight away.</p>",
+        _MUTED + escape(expiry) + " Never share this password with anyone.</p>",
     )
     return subject, text, html

@@ -438,7 +438,7 @@ function adminApp() {
 
         // ── Create Person & Account ──────────────────────────────
         createForm: {
-            person_pk: "", password: "", force_password_change: true,
+            person_pk: "", password: "", password_delivery: "", force_password_change: true,
             // Step 2: Sangha Sevi (membership) — its own step/endpoint now
             // (POST /admin/sangha-sevi), not a checkbox bundled into Step 3
             // Account Credentials. sangha_sevi_pk is set once created;
@@ -533,7 +533,7 @@ function adminApp() {
             credential_document_number: "",
             // Optional bundled login-account creation. Login is by
             // sangha_sevi_id, so the SS flow is the right place to offer it.
-            create_user_account: false, password: "", force_password_change: true,
+            create_user_account: false, password: "", password_delivery: "", force_password_change: true,
         },
         ssLoading: false,
         _ssDrafts: {},
@@ -555,7 +555,7 @@ function adminApp() {
         membershipTypes: [],
 
         // ── Reset password ─────────────────────────────────────
-        resetForm: { new_password: "", force_password_change: true },
+        resetForm: { new_password: "", password_delivery: "", force_password_change: true },
         resetLoading: false,
         resetError: "",
         resetSuccess: "",
@@ -571,7 +571,7 @@ function adminApp() {
         cazError: "",
         cazMembers: [],
         cazSelected: null,        // the AccountlessSanghaSeviResponse chosen from the list
-        cazForm: { password: "", force_password_change: true },
+        cazForm: { password: "", password_delivery: "", force_password_change: true },
         cazSubmitLoading: false,
         cazSubmitError: "",
 
@@ -2339,7 +2339,7 @@ function adminApp() {
             if (prev && prev !== personPk) this._createDrafts[prev] = { ...this.createForm, password: "" };
             const draft = personPk ? this._createDrafts[personPk] : null;
             this.createForm = draft ? { ...draft, person_pk: personPk } : {
-                person_pk: personPk, password: "", force_password_change: true,
+                person_pk: personPk, password: "", password_delivery: "", force_password_change: true,
                 sangha_sevi_pk: "", sangha_sevi_skipped: false,
                 membership_type_pk: "", organization_pk: "",
                 joining_date: "", is_legacy_member: false, local_sakha_number: "",
@@ -2539,8 +2539,7 @@ function adminApp() {
             try {
                 const payload = {
                     person_pk: this.createForm.person_pk,
-                    password: this.createForm.password,
-                    force_password_change: this.createForm.force_password_change,
+                    ...NSSPasswordDelivery.fields(this.createForm, "password"),
                 };
 
                 const res = await NSSAuth.apiFetch("/api/v1/admin/users", {
@@ -2555,7 +2554,8 @@ function adminApp() {
                 }
 
                 const newUser = await res.json();
-                this.createSuccess = `User account created for ${newUser.person_name || newUser.user_account_pk}.`;
+                this.createSuccess = `User account created for ${newUser.person_name || newUser.user_account_pk}.`
+                    + NSSPasswordDelivery.sentNote(newUser);
 
                 // Reset form
                 delete this._createDrafts[this.createForm.person_pk];
@@ -2656,7 +2656,7 @@ function adminApp() {
                 person_pk: personPk, membership_type_pk: "", organization_pk: "",
                 joining_date: "", is_legacy_member: false, local_sakha_number: "",
                 credential_document_number: "",
-                create_user_account: false, password: "", force_password_change: true,
+                create_user_account: false, password: "", password_delivery: "", force_password_change: true,
             };
             this.applySakhaAutoSelect();
         },
@@ -2772,8 +2772,7 @@ function adminApp() {
                 // and returns a clear 403 otherwise).
                 if (this.ssForm.create_user_account) {
                     payload.create_user_account = true;
-                    payload.password = this.ssForm.password;
-                    payload.force_password_change = this.ssForm.force_password_change;
+                    Object.assign(payload, NSSPasswordDelivery.fields(this.ssForm, "password"));
                 }
 
                 const res = await NSSAuth.apiFetch("/api/v1/admin/sangha-sevi", {
@@ -2790,7 +2789,7 @@ function adminApp() {
                 const data = await res.json();
                 const credentialNote = `${data.credential_type === "ANUMATI_PATRA" ? "Anumati Patra" : "Parichaya Patra"} issued: ${data.credential_document_number}.`;
                 this.ssSuccess = data.user_account_pk
-                    ? `Sangha Sevi created — ID: ${data.sangha_sevi_id || data.sangha_sevi_pk}. Login account created (login with the Sangha Sevi ID). ${credentialNote}`
+                    ? `Sangha Sevi created — ID: ${data.sangha_sevi_id || data.sangha_sevi_pk}. Login account created (login with the Sangha Sevi ID).${NSSPasswordDelivery.sentNote(data)} ${credentialNote}`
                     : `Sangha Sevi created — ID: ${data.sangha_sevi_id || data.sangha_sevi_pk}. ${credentialNote}`;
 
                 // Reset form
@@ -2834,7 +2833,7 @@ function adminApp() {
         openResetModal(user) {
             this.resetTargetPk = user.user_account_pk;
             this.resetTargetName = user.sangha_sevi_id || user.person_name || "User";
-            this.resetForm = { new_password: "", force_password_change: true };
+            this.resetForm = { new_password: "", password_delivery: "", force_password_change: true, password_delivery: "" };
             this.resetError = "";
             this.resetSuccess = "";
             this.showResetModal = true;
@@ -2850,7 +2849,7 @@ function adminApp() {
                     `/api/v1/admin/users/${this.resetTargetPk}/reset-password`,
                     {
                         method: "POST",
-                        body: JSON.stringify(this.resetForm),
+                        body: JSON.stringify(NSSPasswordDelivery.fields(this.resetForm, "new_password")),
                     }
                 );
 
@@ -2860,8 +2859,10 @@ function adminApp() {
                     return;
                 }
 
-                this.resetSuccess = "Password reset successfully.";
-                setTimeout(() => { this.showResetModal = false; }, 1200);
+                const done = await res.json().catch(() => ({}));
+                this.resetSuccess = this.resetForm.password_delivery === "EMAIL" && done.message
+                    ? done.message : "Password reset successfully.";
+                setTimeout(() => { this.showResetModal = false; }, this.resetForm.password_delivery === "EMAIL" ? 2500 : 1200);
             } catch (err) {
                 this.resetError = err.message || "Failed to reset password.";
             } finally {
@@ -2881,7 +2882,7 @@ function adminApp() {
             this.cazMembers = [];
             this.cazError = "";
             this.cazSelected = null;
-            this.cazForm = { password: "", force_password_change: true };
+            this.cazForm = { password: "", password_delivery: "", force_password_change: true };
             this.cazSubmitError = "";
             this.showCreateAccountModal = true;
             this.searchAccountlessMembers();
@@ -2907,7 +2908,7 @@ function adminApp() {
 
         cazSelectMember(m) {
             this.cazSelected = m;
-            this.cazForm = { password: "", force_password_change: true };
+            this.cazForm = { password: "", password_delivery: "", force_password_change: true };
             this.cazSubmitError = "";
         },
 
@@ -2926,8 +2927,7 @@ function adminApp() {
                     method: "POST",
                     body: JSON.stringify({
                         person_pk: this.cazSelected.person_pk,
-                        password: this.cazForm.password,
-                        force_password_change: this.cazForm.force_password_change,
+                        ...NSSPasswordDelivery.fields(this.cazForm, "password"),
                     }),
                 });
 
@@ -2937,9 +2937,11 @@ function adminApp() {
                     return;
                 }
 
+                const created = await res.json().catch(() => ({}));
                 this.showCreateAccountModal = false;
                 this.showToast(
                     `${this.cazSelected.has_deleted_account ? "Access restored" : "Account created"} for ${this.cazSelected.sangha_sevi_id}.`
+                    + NSSPasswordDelivery.sentNote(created)
                 );
                 this.fetchUsers();
             } catch (err) {
@@ -2994,15 +2996,14 @@ function adminApp() {
         // which detects the existing soft-deleted row by person_pk and
         // reactivates it in place with a freshly-set password instead of
         // erroring on "account already exists".
-        reactivateForm: { password: "", force_password_change: true },
+        reactivateForm: { password: "", password_delivery: "", force_password_change: true },
         reactivateError: "",
         reactivateLoading: false,
 
         async reactivateUser(selectedUser) {
             this.reactivateError = "";
-            const pw = this.reactivateForm.password;
-            if (!pw || pw.length < 8) {
-                this.reactivateError = "Enter a new password (min 8 characters) to reactivate this account.";
+            if (!NSSPasswordDelivery.ready(this.reactivateForm, "password")) {
+                this.reactivateError = "Choose how they get a password: email a temporary one, or type one (min 8 characters).";
                 return;
             }
             this.reactivateLoading = true;
@@ -3011,8 +3012,7 @@ function adminApp() {
                     method: "POST",
                     body: JSON.stringify({
                         person_pk: selectedUser.person_pk,
-                        password: pw,
-                        force_password_change: this.reactivateForm.force_password_change,
+                        ...NSSPasswordDelivery.fields(this.reactivateForm, "password"),
                     }),
                 });
                 if (!res.ok) {
@@ -3020,8 +3020,9 @@ function adminApp() {
                     this.reactivateError = NSS.errorMessage(data, res.status);
                     return;
                 }
-                this.showToast("Account reactivated.");
-                this.reactivateForm = { password: "", force_password_change: true };
+                const reactivated = await res.json().catch(() => ({}));
+                this.showToast("Account reactivated." + NSSPasswordDelivery.sentNote(reactivated));
+                this.reactivateForm = { password: "", password_delivery: "", force_password_change: true, password_delivery: "" };
                 this.fetchUsers();
                 this.viewUser(selectedUser.user_account_pk);
             } catch (err) {
