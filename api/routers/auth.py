@@ -350,11 +350,16 @@ def complete_sign_in(
                 if google_link_service.has_no_password_of_own(cur, user_account_pk):
                     password_expiry_warning = False
 
+    # Is the password to replace an emailed temporary one? (the page then asks for it by that name)
+    with conn.cursor() as cur:
+        temporary = temp_password_service.temporary_password_pending(cur, user_account_pk, force_pw_change)
+
     return LoginResponse(
         access_token=access_token,
         refresh_token=refresh_token,
         expires_in=settings.JWT_ACCESS_TOKEN_MINUTES * 60,
         force_password_change=force_pw_change,
+        temporary_password=temporary,
         password_expiry_warning=password_expiry_warning,
     )
 
@@ -643,10 +648,11 @@ def change_password(
 
     current_hash = row[0]
 
-    # Verify current password
+    # Verify current password. 403, not 401 (owner 2026-12-28): a 401 on a signed-in call reads as
+    # "session expired" to the page, which then signs the member out instead of saying "wrong password".
     if not verify_password(current_hash, body.current_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
             detail="Current password is incorrect.",
         )
 
@@ -661,6 +667,11 @@ def change_password(
     new_hash, new_expiry = validate_and_hash_password(body.new_password)
 
     with conn.cursor() as cur:
+        # Was the password being replaced an emailed temporary one? Asked BEFORE the change
+        # (afterwards the new history row says no) - only for the wording of the confirmation.
+        was_temporary = temp_password_service.temporary_password_pending(
+            cur, user.user_account_pk, user.force_password_change)
+
         # Update user_account
         actor = user.actor_pk
         cur.execute(
@@ -680,6 +691,10 @@ def change_password(
         log_audit(cur, action="PASSWORD_CHANGE", table_name="user_account", record_pk=str(user.user_account_pk),
                   actor_pk=actor, actor_user_account_pk=str(user.user_account_pk),
                   module="auth", summary="User changed own password")
+
+        # "Your password has been changed" (owner 2026-12-28) - best effort, never undoes the change.
+        mailer.notify_password_changed(cur, user.person_pk,
+                                       "TEMPORARY_REPLACED" if was_temporary else "CHANGED_BY_YOU")
 
     return MessageResponse(message="Password changed successfully.")
 
@@ -751,7 +766,7 @@ def _resolve_login_id(login_id: str, conn):
     # Build masked contact string
     masked = None
     if email:
-        masked = _mask_email(email)
+        masked = mailer.mask_email(email)
     elif mobile:
         show = mobile[-3:] if len(mobile) > 3 else mobile
         masked = f"{'*' * (len(mobile) - len(show))}{show}"
@@ -795,7 +810,7 @@ def forgot_password(
 
     person_pk, user_account_pk, _masked = result
 
-    email, first_name, gender_code = _mail_facts(conn, person_pk)
+    email, first_name, gender_code = _recipient(conn, person_pk)
 
     mail_on = mailer.mail_enabled()
     show_on_screen = settings.DEBUG_MODE and not mail_on     # development install with no mail
@@ -806,7 +821,7 @@ def forgot_password(
         if not mail_on:
             return ForgotPasswordResponse(message=FORGOT_MAIL_OFF, no_email=False)
 
-    masked_contact = _mask_email(email) if email else _masked
+    masked_contact = mailer.mask_email(email) if email else _masked
 
     # Rate limit: count active (unused, unexpired) tokens in the last hour
     now = datetime.now(timezone.utc)
@@ -900,40 +915,10 @@ FORGOT_MAIL_OFF = (
 )
 
 
-def _mail_facts(conn, person_pk) -> tuple[str | None, str | None, str | None]:
-    """(email, first_name, GENDER value_code) of a person, for the emails the auth flow sends."""
+def _recipient(conn, person_pk):
+    """(email, first_name, GENDER value_code) - the shared lookup in the mail service."""
     with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT p.email, p.first_name, g.value_code
-            FROM nss.person p
-            LEFT JOIN nss.master_data g ON g.master_data_pk = p.gender_master_data_pk
-            WHERE p.person_pk = %s
-            """,
-            (str(person_pk),),
-        )
-        email, first_name, gender_code = cur.fetchone() or (None, None, None)
-    return (email or "").strip() or None, first_name, gender_code
-
-
-def _now_ist_text() -> str:
-    """'27-12-2026, 15:46 IST' - dates DD-MM-YYYY, times in IST (owner preference).
-
-    A fixed +05:30 offset: India has no daylight saving, and it needs no time-zone database
-    (which Windows lacks without an extra package).
-    """
-    ist = timezone(timedelta(hours=5, minutes=30))
-    return datetime.now(ist).strftime("%d-%m-%Y, %H:%M IST")
-
-
-def _mask_email(email: str) -> str:
-    """'sandeeppanda22@gmail.com' -> 'sa************@gmail.com' (the masking used on the page)."""
-    parts = email.split("@")
-    if len(parts) != 2:
-        return email
-    local = parts[0]
-    show = local[:2] if len(local) > 2 else local[:1]
-    return f"{show}{'*' * (len(local) - len(show))}@{parts[1]}"
+        return mailer.recipient(cur, person_pk)
 
 
 # ── POST /reset-password ──────────────────────────────────────────────
@@ -1030,17 +1015,8 @@ def reset_password_with_otp(
         log_audit(cur, action="PASSWORD_RESET", table_name="user_account", record_pk=str(user_account_pk),
                   module="auth", summary="Password reset via OTP")
 
-    # "Your password has been reset" (owner 2026-12-27). Best effort: the password IS reset
-    # either way, so a failed send is logged and never undoes it or shows an error.
-    if mailer.mail_enabled():
-        email, first_name, gender_code = _mail_facts(conn, person_pk)
-        if email:
-            subject, text, html = mailer.password_reset_done_email(first_name, gender_code, _now_ist_text())
-            try:
-                mailer.send_email(email, subject, text, html)
-            except mailer.MailError:
-                import logging
-                logging.getLogger("nss.auth").warning("Password-reset confirmation email could not be sent.")
+        # "Your password has been changed" (owner 2026-12-27/28) - best effort, never undoes the reset.
+        mailer.notify_password_changed(cur, person_pk, "RESET_WITH_CODE")
 
     return MessageResponse(message="Password has been reset. You can now sign in.")
 

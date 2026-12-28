@@ -321,7 +321,8 @@ class TestChangePassword:
         )
 
     def test_change_password_wrong_current(self, client, test_user):
-        """Wrong current password returns 401."""
+        """Wrong current password returns 403 - not 401, which the page reads as "session expired"
+        and signs the member out (owner 2026-12-28)."""
         tokens = _login(client, test_user)
         response = client.post(
             "/api/v1/auth/change-password",
@@ -331,7 +332,8 @@ class TestChangePassword:
                 "new_password": TEST_NEW_PASSWORD,
             },
         )
-        assert response.status_code == 401
+        assert response.status_code == 403
+        assert response.json()["detail"] == "Current password is incorrect."
 
     def test_change_password_same_as_current(self, client, test_user):
         """New password same as current returns 422."""

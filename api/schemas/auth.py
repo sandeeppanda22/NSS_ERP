@@ -107,6 +107,11 @@ class LoginResponse(BaseModel):
         default=False,
         description="True if the user must change password before proceeding",
     )
+    temporary_password: bool = Field(
+        default=False,
+        description="True when the password to replace is a temporary one an administrator EMAILED "
+                    "(owner 2026-12-28): the page asks for it by that name.",
+    )
     password_expiry_warning: bool = Field(
         default=False,
         description="True if password expires within 30 days",

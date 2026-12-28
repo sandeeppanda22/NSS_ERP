@@ -40,6 +40,7 @@ from api.schemas.google_auth import (
 )
 from api.services import google_address
 from api.services import google_link_service as GL
+from api.services import mailer
 from api.services import google_sign_in
 from api.services.auth_service import is_account_locked, verify_password
 from api.services.google_sign_in import GoogleTokenError
@@ -310,6 +311,8 @@ def set_own_password(
         log_audit(cur, action="PASSWORD_CHANGE", table_name="user_account", record_pk=str(user.user_account_pk),
                   actor_pk=user.actor_pk, actor_user_account_pk=str(user.user_account_pk),
                   module="auth", summary="Member who registered with Google set a password")
+        # "Your password has been changed" (owner 2026-12-28) - best effort.
+        mailer.notify_password_changed(cur, user.person_pk, "FIRST_PASSWORD")
     return MessageResponse(
         message="Password set. You can now sign in with your ID and password as well as with Google."
     )

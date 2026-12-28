@@ -185,7 +185,9 @@
             <div style="text-align: center;">
                 <img src="/assets/img/nss-logo.png" alt="NSS Logo" class="logo-img">
                 <h1 style="font-size: 1.15rem;">Change Your Password</h1>
-                <p class="subtitle">You must set a new password before continuing.</p>
+                <p class="subtitle" x-text="changeIsTemporary && needsCurrentPassword
+                    ? 'Enter the temporary password from your email, then choose your own password.'
+                    : 'You must set a new password before continuing.'"></p>
             </div>
 
             <hr class="login-divider">
@@ -206,10 +208,10 @@
 
             <!-- Current password: asked only after a Google sign-in (the password was not typed) -->
             <div class="form-group" x-show="needsCurrentPassword">
-                <label class="login-label">Current Password</label>
+                <label class="login-label" x-text="changeIsTemporary ? 'Temporary Password (from your email)' : 'Current Password'"></label>
                 <input type="password" x-pw-reveal
                            x-model="currentPassword"
-                           placeholder="Your current password"
+                           :placeholder="changeIsTemporary ? 'The temporary password we emailed you' : 'Your current password'"
                            class="login-input"
                            :disabled="changeLoading"
                            autocomplete="current-password">

@@ -77,6 +77,31 @@ def change_required_for(path: str, force_password_change: bool) -> bool:
     return bool(force_password_change) and path.rstrip("/") not in CHANGE_ALLOWED_PATHS
 
 
+def temporary_password_pending(cur, user_account_pk, force_password_change: bool) -> bool:
+    """True when the account's current password is an EMAILED temporary one the member has not replaced.
+
+    Read from what is already recorded, no new column: deliver() writes a TEMP_PASSWORD_SENT audit event
+    in the same transaction as the password_history row (same NOW()), so the temporary password is the
+    current one when no password_history row is newer than that event. Lets the login page ask for
+    "the temporary password from your email" by that name (owner 2026-12-28).
+    """
+    if not force_password_change:
+        return False
+    cur.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM nss.system_event_log e
+            WHERE e.table_name = 'user_account' AND e.record_pk = %s AND e.action = 'TEMP_PASSWORD_SENT'
+              AND e.event_at >= COALESCE(
+                  (SELECT MAX(ph.created_at) FROM nss.password_history ph WHERE ph.user_account_pk = %s),
+                  '-infinity'::timestamptz)
+        )
+        """,
+        (str(user_account_pk), str(user_account_pk)),
+    )
+    return bool(cur.fetchone()[0])
+
+
 @dataclass(frozen=True)
 class PasswordPlan:
     delivery: str

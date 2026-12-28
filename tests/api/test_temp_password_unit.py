@@ -131,9 +131,9 @@ class TestPlanEmail:
 class TestDeliveryOptions:
 
     def test_offered(self, mail_on):
-        o = TP.delivery_options(FakeCur(("sandeeppanda22@gmail.com", "Sandeep", "MALE")), "p")
-        assert o["email_available"] is True and o["masked_email"] == "sa************@gmail.com" and o["reason"] is None
-        assert "sandeeppanda22" not in json.dumps(o)                   # only the masked address ever leaves
+        o = TP.delivery_options(FakeCur(("member.name@example.com", "Sandeep", "MALE")), "p")
+        assert o["email_available"] is True and o["masked_email"] == "me*********@example.com" and o["reason"] is None
+        assert "member.name" not in json.dumps(o)                   # only the masked address ever leaves
 
     def test_not_offered_without_an_email(self, mail_on):
         o = TP.delivery_options(FakeCur((None, "Sandeep", None)), "p")
@@ -152,11 +152,11 @@ class TestDeliver:
 
     def test_the_email_carries_the_id_the_password_and_the_link(self, mail_on, monkeypatch):
         monkeypatch.setattr(TP, "log_audit", lambda *a, **k: None)
-        cur = FakeCur(("sandeeppanda22@gmail.com", "Sandeep", "MALE"), ("SS12",))
+        cur = FakeCur(("member.name@example.com", "Sandeep", "MALE"), ("SS12",))
         masked = TP.deliver(cur, self._plan(), person_pk="p", user_account_pk="u", base_url="http://localhost:8001/")
-        assert masked == "sa************@gmail.com"
+        assert masked == "me*********@example.com"
         to, subject, text, html = mail_on[0]
-        assert to == "sandeeppanda22@gmail.com" and subject == "Your NSS ERP login"
+        assert to == "member.name@example.com" and subject == "Your NSS ERP login"
         assert "SS12" in text and "Abc23456xy" in text and "http://localhost:8001/login" in text
         assert text.startswith("Jayaguru 🙏🏻 Sandeep Bhai,") and "7 days" in text
 
@@ -229,6 +229,24 @@ class TestSevenDaysAndTheForcedChange:
         assert 'data.detail.code === "PASSWORD_CHANGE_REQUIRED"' in js
         assert "res.status === 403 && await this._passwordChangeRequired(res)" in js
 
+    def test_after_google_sign_in_the_box_asks_for_the_temporary_password(self):
+        """Owner 2026-12-28: a member who got the email but signs in with Google is asked for the
+        TEMPORARY password by that name, then the new one twice."""
+        auth = (ROOT / "api" / "routers" / "auth.py").read_text(encoding="utf-8")
+        shared = auth.split("def complete_sign_in(", 1)[1]
+        assert "temp_password_service.temporary_password_pending(cur, user_account_pk, force_pw_change)" in shared
+        assert "temporary_password=temporary," in shared
+        js = (ROOT / "frontend" / "assets" / "js" / "login.js").read_text(encoding="utf-8")
+        assert "this.changeIsTemporary = !!data.temporary_password;" in js
+        html = (ROOT / "frontend" / "login.html").read_text(encoding="utf-8")
+        assert "changeIsTemporary ? 'Temporary Password (from your email)' : 'Current Password'" in html
+        assert "Enter the temporary password from your email, then choose your own password." in html
+
+    def test_a_wrong_current_password_is_403(self):
+        auth = (ROOT / "api" / "routers" / "auth.py").read_text(encoding="utf-8")
+        change = auth.split("def change_password(", 1)[1].split("\ndef ", 1)[0]
+        assert "status_code=status.HTTP_403_FORBIDDEN,\n            detail=\"Current password is incorrect.\"" in change
+
 
 class TestOneSharedImplementation:
 
@@ -246,7 +264,7 @@ class TestOneSharedImplementation:
     def test_the_email_masking_has_one_definition(self):
         hits = [p.relative_to(ROOT).as_posix() for p in (ROOT / "api").rglob("*.py")
                 if "def mask_email" in p.read_text(encoding="utf-8") or "def _mask_email" in p.read_text(encoding="utf-8")]
-        assert hits in (["api/services/mailer.py"], ["api/routers/auth.py", "api/services/mailer.py"])
+        assert hits == ["api/services/mailer.py"]
 
     def test_the_deploy_template_lists_the_settings(self):
         assert "TEMP_PASSWORD_VALID_DAYS" in (ROOT / "api" / "config.py").read_text(encoding="utf-8")

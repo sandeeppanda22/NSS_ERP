@@ -231,7 +231,7 @@ class TestTheCodeByEmail:
         assert res.status_code == 200, res.text
         # ... and a "your password has been reset" email follows (owner 2026-12-27)
         assert len(mail_on) == 2 and mail_on[1][0] == "forgot.member@example.com"
-        assert mail_on[1][1] == "Your NSS ERP password has been reset"
+        assert mail_on[1][1] == "Your NSS ERP password has been changed"
         assert "IST" in mail_on[1][2]
 
     def test_a_failed_confirmation_email_does_not_undo_the_reset(self, client, forgot_user, write_conn, mail_on,

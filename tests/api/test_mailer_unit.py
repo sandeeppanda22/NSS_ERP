@@ -71,11 +71,68 @@ class TestBuilders:
         assert text.startswith("Jayaguru 🙏🏻 Sandeep Bhai,") and "15 minutes" in text
 
     def test_reset_done_email_says_when_and_warns(self, gmail):
-        subject, text, html = mailer.password_reset_done_email("Sita", "FEMALE", "27-12-2026, 15:46 IST")
-        assert subject == "Your NSS ERP password has been reset"
+        subject, text, html = mailer.password_changed_email("Sita", "FEMALE", "27-12-2026, 15:46 IST", "RESET_WITH_CODE")
+        assert subject == "Your NSS ERP password has been changed"
         assert text.startswith("Jayaguru 🙏🏻 Sita Maa,")
         assert "27-12-2026, 15:46 IST" in text and "27-12-2026, 15:46 IST" in html
         assert "contact your Sakha administrator" in text and "contact your Sakha administrator" in html
+
+
+class TestPasswordChangedEmail:
+    """Owner 2026-12-28: a confirmation after EVERY password change, never with the password."""
+
+    @pytest.mark.parametrize("how, words", [
+        ("RESET_WITH_CODE", "code sent to this email"),
+        ("CHANGED_BY_YOU", "changed it yourself"),
+        ("TEMPORARY_REPLACED", "replaced the temporary password"),
+        ("FIRST_PASSWORD", "registered with Google"),
+        ("RESET_BY_ADMIN", "Sakha administrator reset it"),
+    ])
+    def test_each_way_says_how(self, gmail, how, words):
+        _s, text, html = mailer.password_changed_email("Ram", "MALE", "28-12-2026, 15:20 IST", how)
+        assert words in text and words in html
+
+    def test_notify_sends_one_email(self, gmail, monkeypatch):
+        sent = []
+        monkeypatch.setitem(mailer._SENDERS, "SMTP", lambda to, s, t, h: sent.append((to, s, t)))
+        monkeypatch.setattr(mailer, "recipient", lambda cur, pk: ("ram@example.com", "Ram", "MALE"))
+        assert mailer.notify_password_changed(None, "p", "CHANGED_BY_YOU") is True
+        assert sent[0][0] == "ram@example.com" and sent[0][1] == "Your NSS ERP password has been changed"
+        assert "IST" in sent[0][2]
+
+    def test_notify_never_fails_the_change(self, gmail, monkeypatch):
+        def fails(*a):
+            raise OSError("blocked")
+
+        monkeypatch.setitem(mailer._SENDERS, "SMTP", fails)
+        monkeypatch.setattr(mailer, "recipient", lambda cur, pk: ("ram@example.com", "Ram", "MALE"))
+        assert mailer.notify_password_changed(None, "p", "CHANGED_BY_YOU") is False      # no exception
+
+    def test_notify_with_no_email_or_no_mail_sends_nothing(self, gmail, monkeypatch):
+        monkeypatch.setattr(mailer, "recipient", lambda cur, pk: (None, "Ram", "MALE"))
+        assert mailer.notify_password_changed(None, "p", "CHANGED_BY_YOU") is False
+        monkeypatch.setattr(settings, "MAIL_PROVIDERS", [])
+        assert mailer.notify_password_changed(None, "p", "CHANGED_BY_YOU") is False
+
+    def test_every_change_is_wired(self):
+        auth = (ROOT / "api" / "routers" / "auth.py").read_text(encoding="utf-8")
+        change = auth.split("def change_password(", 1)[1].split("\ndef ", 1)[0]
+        assert '"TEMPORARY_REPLACED" if was_temporary else "CHANGED_BY_YOU"' in change
+        assert change.index("temporary_password_pending(") < change.index("UPDATE nss.user_account")
+        reset = auth.split("def reset_password_with_otp(", 1)[1].split("\ndef ", 1)[0]
+        assert 'mailer.notify_password_changed(cur, person_pk, "RESET_WITH_CODE")' in reset
+        google = (ROOT / "api" / "routers" / "google_auth.py").read_text(encoding="utf-8")
+        assert 'mailer.notify_password_changed(cur, user.person_pk, "FIRST_PASSWORD")' in google
+        admin = (ROOT / "api" / "routers" / "admin.py").read_text(encoding="utf-8")
+        reset_admin = admin.split("def reset_password(", 1)[1].split("\ndef ", 1)[0]
+        assert 'if not sent_to:\n            mailer.notify_password_changed(cur, person_pk, "RESET_BY_ADMIN")' in reset_admin
+
+    def test_the_password_is_never_in_it(self):
+        """Owner 2026-12-28 ("leave it"): the function is never even given a password."""
+        import inspect
+        params = list(inspect.signature(mailer.password_changed_email).parameters)
+        assert params == ["first_name", "gender_code", "when_ist", "how"]
+        assert list(inspect.signature(mailer.notify_password_changed).parameters) == ["cur", "person_pk", "how"]
 
 
 class TestGreeting:
@@ -150,8 +207,10 @@ class TestForgotPasswordWiring:
         assert "no_email=True" in fp and "contact your Sakha administrator" in src
 
     def test_one_masking_function(self):
-        src = (ROOT / "api" / "routers" / "auth.py").read_text(encoding="utf-8")
-        assert src.count("def _mask_email(") == 1 and src.count("'*' * (len(local) - len(show))") == 1
+        """One definition, in the mail service; the auth router uses it (no second copy)."""
+        auth = (ROOT / "api" / "routers" / "auth.py").read_text(encoding="utf-8")
+        assert "def _mask_email(" not in auth and "def _mail_facts(" not in auth
+        assert "mailer.mask_email(email)" in auth and "mailer.recipient(cur, person_pk)" in auth
 
     def test_login_page_stops_when_there_is_no_email(self):
         js = (ROOT / "frontend" / "assets" / "js" / "login.js").read_text(encoding="utf-8")

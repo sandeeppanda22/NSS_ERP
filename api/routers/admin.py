@@ -102,6 +102,7 @@ from api.services.rbac_service import (
 )
 from api.services import finance_contribution, local_mahila_service, org_reparent_service, role_assignment
 from api.services import temp_password_service as TP
+from api.services import mailer
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
 from api.services.person_scope import gate_aadhaar_fields
 from api.services.org_reparent_service import ALLOWED_PARENT_TYPES
@@ -1590,6 +1591,10 @@ def reset_password(
             cur, plan, person_pk=person_pk, user_account_pk=user_account_pk, base_url=str(request.base_url),
             actor_user_account_pk=user.user_account_pk, actor_pk=actor,
         )
+        # A TYPED reset: tell the member it happened (owner 2026-12-28; never the password itself).
+        # An emailed one needs no second email - the temporary-password email is the notice.
+        if not sent_to:
+            mailer.notify_password_changed(cur, person_pk, "RESET_BY_ADMIN")
 
     if sent_to:
         return MessageResponse(message=f"Temporary password emailed to {sent_to}.")

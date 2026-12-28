@@ -194,32 +194,74 @@ def password_reset_email(first_name: str | None, code: str, minutes: int,
     return subject, text, html
 
 
-def password_reset_done_email(first_name: str | None, gender_code: str | None,
-                              when_ist: str) -> tuple[str, str, str]:
-    """(subject, text, html) telling the member their password was reset (owner 2026-12-27).
+# How the password was changed - one line in the email (owner 2026-12-28: a confirmation after EVERY change).
+PASSWORD_CHANGE_HOW = {
+    "RESET_WITH_CODE": "You reset it with the code sent to this email address.",
+    "CHANGED_BY_YOU": "You changed it yourself while signed in.",
+    "TEMPORARY_REPLACED": "You replaced the temporary password with your own.",
+    "FIRST_PASSWORD": "You set it for the first time (you registered with Google).",
+    "RESET_BY_ADMIN": "Your Sakha administrator reset it and will give you the new password.",
+}
 
-    when_ist: e.g. "27-12-2026, 15:46 IST". The point of this email is the warning: if it was
-    not them, someone else has their code - contact the Sakha administrator.
+
+def now_ist_text() -> str:
+    """'27-12-2026, 15:46 IST' - dates DD-MM-YYYY, times in IST (owner preference).
+
+    A fixed +05:30 offset: India has no daylight saving, and it needs no time-zone database
+    (which Windows lacks without an extra package).
+    """
+    from datetime import datetime, timedelta, timezone
+
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%d-%m-%Y, %H:%M IST")
+
+
+def password_changed_email(first_name: str | None, gender_code: str | None,
+                           when_ist: str, how: str) -> tuple[str, str, str]:
+    """(subject, text, html) telling the member their password was changed (owner 2026-12-27 / 12-28).
+
+    how: a PASSWORD_CHANGE_HOW key. Never carries the password itself (owner 2026-12-28: "leave it").
+    The point of this email is the warning: if it was not them, contact the Sakha administrator.
     """
     from html import escape
 
     hello = greeting(first_name, gender_code)
-    subject = "Your NSS ERP password has been reset"
+    subject = "Your NSS ERP password has been changed"
+    how_line = PASSWORD_CHANGE_HOW[how]
     warn = ("If you did not do this, please contact your Sakha administrator straight away, "
             "so your account can be secured.")
     text = (
         f"{hello}\n\n"
-        f"Your NSS ERP password was reset on {when_ist}. You can now sign in with your new password.\n\n"
+        f"Your NSS ERP password was changed on {when_ist}.\n{how_line}\n\n"
         f"{warn}\n\n"
         f"{settings.MAIL_FROM_NAME}\n"
     )
     html = _html(
         hello,
-        f"<p>Your NSS ERP password was reset on <strong>{escape(when_ist)}</strong>. "
-        "You can now sign in with your new password.</p>",
+        f"<p>Your NSS ERP password was changed on <strong>{escape(when_ist)}</strong>.<br>{escape(how_line)}</p>",
         f'<p style="color:#b91c1c;font-size:14px">{escape(warn)}</p>',
     )
     return subject, text, html
+
+
+def notify_password_changed(cur, person_pk, how: str) -> bool:
+    """The ONE way every password change tells the member (owner 2026-12-28). Best effort:
+    the change has happened either way, so a member with no email, mail not set up or a failed
+    send is not an error - it is logged and the change stands. Returns True when an email went."""
+    import logging
+
+    if not mail_enabled():
+        return False
+    email, first_name, gender_code = recipient(cur, person_pk)
+    if not email:
+        return False
+    subject, text, html = password_changed_email(first_name, gender_code, now_ist_text(), how)
+    try:
+        send_email(email, subject, text, html)
+        return True
+    except MailError:
+        logging.getLogger("nss.mailer").warning("Password-changed email could not be sent (%s).", how)
+        return False
+
 
 # ── who the mail goes to (shared by every flow that emails a member) ───────
 
@@ -239,7 +281,7 @@ def recipient(cur, person_pk) -> tuple[str | None, str | None, str | None]:
 
 
 def mask_email(email: str) -> str:
-    """'sandeeppanda22@gmail.com' -> 'sa************@gmail.com' (how the pages show where mail went)."""
+    """'member.name@example.com' -> 'me*********@example.com' (how the pages show where mail went)."""
     parts = email.split("@")
     if len(parts) != 2:
         return email

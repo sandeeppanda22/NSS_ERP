@@ -18,6 +18,7 @@ function loginApp() {
         // Force password change state
         showChangePassword: false,
         needsCurrentPassword: false,  // true after Google sign-in: the change card asks for the current password
+        changeIsTemporary: false,     // ...and it is the temporary one an administrator emailed (owner 2026-12-28)
         currentPassword: "",
         newPassword: "",
         confirmPassword: "",
@@ -65,6 +66,9 @@ function loginApp() {
             NSSAuth.startSession(this.remember, loginId);
             NSSAuth.setTokens(data.access_token, data.refresh_token);
             this.needsCurrentPassword = !password;
+            // The password to replace is a temporary one an administrator emailed (owner 2026-12-28):
+            // after Google sign-in the card asks for it by that name.
+            this.changeIsTemporary = !!data.temporary_password;
 
             if (data.force_password_change) {
                 this.currentPassword = password || "";

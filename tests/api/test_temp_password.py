@@ -236,6 +236,61 @@ class TestTheMemberSignsIn:
                     json={"person_pk": member["person_pk"], "password_delivery": "EMAIL"})
         return _temp_password_from(mail_on[0])
 
+    def test_the_login_says_the_password_to_replace_is_the_temporary_one(self, client, admin_headers, member, mail_on):
+        password = self._emailed_login(client, admin_headers, member, mail_on)
+        login = client.post("/api/v1/auth/login", json={"login_id": member["sangha_sevi_id"], "password": password})
+        assert login.json()["temporary_password"] is True
+
+    def test_a_typed_reset_is_not_called_temporary(self, client, admin_headers, member, mail_on):
+        client.post("/api/v1/admin/users", headers=admin_headers,
+                    json={"person_pk": member["person_pk"], "password": "Typed12345", "force_password_change": True})
+        login = client.post("/api/v1/auth/login", json={"login_id": member["sangha_sevi_id"], "password": "Typed12345"})
+        assert login.json()["force_password_change"] is True and login.json()["temporary_password"] is False
+
+    def test_after_the_change_it_is_no_longer_temporary(self, client, admin_headers, member, write_conn, mail_on):
+        from api.services import temp_password_service as TP
+        password = self._emailed_login(client, admin_headers, member, mail_on)
+        headers = {"Authorization": "Bearer " + client.post(
+            "/api/v1/auth/login", json={"login_id": member["sangha_sevi_id"], "password": password}).json()["access_token"]}
+        client.post("/api/v1/auth/change-password", headers=headers,
+                    json={"current_password": password, "new_password": "MyOwnPass123"})
+        ua = _account(write_conn, member["person_pk"])[0]
+        assert TP.temporary_password_pending(write_conn.cursor(), ua, True) is False
+
+    def test_replacing_the_temporary_password_sends_a_confirmation(self, client, admin_headers, member, mail_on):
+        """Owner 2026-12-28: a "password changed" email after every change - here, the first sign-in."""
+        password = self._emailed_login(client, admin_headers, member, mail_on)
+        headers = {"Authorization": "Bearer " + client.post(
+            "/api/v1/auth/login", json={"login_id": member["sangha_sevi_id"], "password": password}).json()["access_token"]}
+        client.post("/api/v1/auth/change-password", headers=headers,
+                    json={"current_password": password, "new_password": "MyOwnPass123"})
+        assert len(mail_on) == 2 and mail_on[1][1] == "Your NSS ERP password has been changed"
+        assert "replaced the temporary password" in mail_on[1][2] and "MyOwnPass123" not in mail_on[1][2]
+
+    def test_a_typed_admin_reset_tells_the_member(self, client, admin_headers, member, mail_on):
+        created = client.post("/api/v1/admin/users", headers=admin_headers,
+                              json={"person_pk": member["person_pk"], "password": "Typed12345"}).json()
+        client.post(f"/api/v1/admin/users/{created['user_account_pk']}/reset-password", headers=admin_headers,
+                    json={"new_password": "Another12345", "password_delivery": "TYPED"})
+        assert len(mail_on) == 1 and "Sakha administrator reset it" in mail_on[0][2]
+        assert "Another12345" not in mail_on[0][2]
+
+    def test_an_emailed_admin_reset_sends_only_the_temporary_password_email(self, client, admin_headers, member, mail_on):
+        created = client.post("/api/v1/admin/users", headers=admin_headers,
+                              json={"person_pk": member["person_pk"], "password": "Typed12345"}).json()
+        client.post(f"/api/v1/admin/users/{created['user_account_pk']}/reset-password", headers=admin_headers,
+                    json={"password_delivery": "EMAIL"})
+        assert [m[1] for m in mail_on] == ["Your NSS ERP login"]
+
+    def test_a_mistyped_temporary_password_is_403_not_a_sign_out(self, client, admin_headers, member, mail_on):
+        """401 would make the page sign the member out; 403 lets it say "incorrect" (owner 2026-12-28)."""
+        password = self._emailed_login(client, admin_headers, member, mail_on)
+        headers = {"Authorization": "Bearer " + client.post(
+            "/api/v1/auth/login", json={"login_id": member["sangha_sevi_id"], "password": password}).json()["access_token"]}
+        res = client.post("/api/v1/auth/change-password", headers=headers,
+                          json={"current_password": "NotTheTemp99", "new_password": "MyOwnPass123"})
+        assert res.status_code == 403
+
     def test_sign_in_then_nothing_else_until_the_password_is_changed(self, client, admin_headers, member, mail_on):
         password = self._emailed_login(client, admin_headers, member, mail_on)
         login = client.post("/api/v1/auth/login", json={"login_id": member["sangha_sevi_id"], "password": password})
