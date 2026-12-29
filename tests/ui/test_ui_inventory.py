@@ -46,7 +46,9 @@ def test_known_buttons_are_listed(inv):
     orgs = inv["admin"]["organizations"]
     assert {"Short Code", "Edit Details", "View Dashboard", "Search"} <= _labels(orgs, "buttons")
     personal = inv["member"]["personal"]
-    assert {"Add address", "Make primary", "Remove", "Log out"} <= _labels(personal, "buttons")
+    # "Log out" (signed-in devices) moved to the Settings page with Active Sessions (owner 2026-12-29).
+    assert {"Add address", "Make primary", "Remove"} <= _labels(personal, "buttons")
+    assert "Log out" not in _labels(personal, "buttons")
 
 
 def test_permission_flags_are_recorded_for_who_sees_a_button(inv):

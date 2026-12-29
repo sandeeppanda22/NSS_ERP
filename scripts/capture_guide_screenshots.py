@@ -570,12 +570,12 @@ SCREEN_TIERS = {
         "admin": [
             ("users", False), ("create", True), ("createSS", True), ("claims", False), ("changeRequests", False),
             ("credentials", False), ("organizations", False), ("createOrg", True), ("assignSakha", False),
-            ("personDir", False), ("memberDir", False), ("orgHierarchy", False), ("password", False),
+            ("personDir", False), ("memberDir", False), ("orgHierarchy", False),
         ],
     },
     # Later tiers: Admin Console screens only (the member screens of these areas are in tier 1's list or need a special
     # role, so they have no survey picture). Each is one picture of the screen as the seeded administrator sees it.
-    2: {"member": [], "admin": [("refData", False), ("geography", False), ("geoApprovals", False), ("sysSettings", False)]},
+    2: {"member": [], "admin": [("refData", False), ("geography", False), ("geoApprovals", False)]},   # sysSettings is part of the Settings tab now (2026-12-29)
     3: {"member": [], "admin": [("govCatalog", False), ("govBodies", False), ("govAssignments", False), ("govElections", False)]},
     4: {"member": [], "admin": [("correspondence", False)]},
     5: {"member": [], "admin": [("attPujas", False), ("attReviews", False), ("attWatchList", False)]},
@@ -614,9 +614,6 @@ def take_screen(page, out, name, full_page=False):
 # FRESH page on the tab, presses the button and photographs the form it opens. Nothing is typed and nothing is saved.
 FORM_SHOTS = [
     ("admin-refdata-add-1.png", "refData", "+ Add Value"),
-    ("admin-setting-add-1.png", "sysSettings", "+ Add Setting"),
-    ("admin-sequence-add-1.png", "sysSettings", "+ Add Sequence"),
-    ("admin-festival-add-1.png", "sysSettings", "+ Add Date"),
     ("admin-gov-body-type-add-1.png", "govCatalog", "+ Add Body Type"),
     ("admin-gov-position-add-1.png", "govCatalog", "+ Add Position"),
     ("admin-gov-body-add-1.png", "govBodies", "+ Add Body"),

@@ -22,6 +22,7 @@ without Google behaves as it did before.
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from api.config import settings
+from api.services import settings_service
 from api.database import get_connection
 from api.dependencies.auth import get_current_user, get_write_connection
 from api.helpers import get_master_data_pk, log_audit, record_password_history, validate_and_hash_password
@@ -56,7 +57,7 @@ _UNVERIFIED = "Google sign-in could not be verified. Please try again."
 
 
 def _require_enabled() -> None:
-    if not settings.GOOGLE_CLIENT_ID:
+    if not settings_service.value("GOOGLE_CLIENT_ID"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
 
 
@@ -73,10 +74,10 @@ def _verify(credential: str):
 @router.get("/config", response_model=GoogleConfigResponse)
 def google_config() -> GoogleConfigResponse:
     """Public. The Client ID is not secret; the browser needs it to draw the button."""
-    enabled = bool(settings.GOOGLE_CLIENT_ID)
+    enabled = bool(settings_service.value("GOOGLE_CLIENT_ID"))
     return GoogleConfigResponse(
         enabled=enabled,
-        client_id=settings.GOOGLE_CLIENT_ID or None,
+        client_id=settings_service.value("GOOGLE_CLIENT_ID") or None,
         registration_scopes=google_sign_in.REGISTRATION_SCOPES if enabled else None,
     )
 
@@ -252,7 +253,7 @@ def my_google_link(
     conn=Depends(get_connection),
 ) -> GoogleLinkStatusResponse:
     """The caller's own Google link (never anyone else's)."""
-    enabled = bool(settings.GOOGLE_CLIENT_ID)
+    enabled = bool(settings_service.value("GOOGLE_CLIENT_ID"))
     with conn.cursor() as cur:
         password_set = not GL.has_no_password_of_own(cur, user.user_account_pk)
         cur.execute(
@@ -374,7 +375,7 @@ def unlink_google(
     conn=Depends(get_write_connection),
 ) -> GoogleLinkStatusResponse:
     """Unlink my Google account. Soft delete: the row stays for the history."""
-    enabled = bool(settings.GOOGLE_CLIENT_ID)
+    enabled = bool(settings_service.value("GOOGLE_CLIENT_ID"))
     actor = str(user.sangha_sevi_pk) if user.sangha_sevi_pk else None
     with conn.cursor() as cur:
         # Registered with Google and no password set yet: unlinking would lock them out.

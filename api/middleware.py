@@ -11,6 +11,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from api.config import settings
+from api.services import settings_service
 
 # Paths exempt from CSP: FastAPI's generated Swagger UI / ReDoc pages embed an
 # inline <script> block and load their bundles from a CDN, so enforcing the
@@ -61,7 +62,7 @@ def build_csp() -> str:
     # Google sign-in (feature/sso-signin): the Identity Services script, its button frame and
     # its calls go to accounts.google.com. Granted ONLY when GOOGLE_CLIENT_ID is set, so an
     # install without Google keeps the strict policy.
-    if settings.GOOGLE_CLIENT_ID:
+    if settings_service.value("GOOGLE_CLIENT_ID"):
         script_src.append(_GOOGLE_ACCOUNTS)
         style_src.append(_GOOGLE_ACCOUNTS)   # GIS loads https://accounts.google.com/gsi/style
         connect_src.append(_GOOGLE_ACCOUNTS)

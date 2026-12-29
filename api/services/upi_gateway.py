@@ -110,10 +110,13 @@ def credentials_for(ref: str | None, provider: str | None = None) -> Credentials
     """
     if not ref or not _REF_RE.match(ref):
         raise GatewayUnavailable("This account has no valid gateway credential reference.")
+    # The key set saved on the Settings page (encrypted), else the environment (owner 2026-12-28).
+    from api.services.settings_service import env_string
+
     prefix = f"UPI_{ref}_"
-    key_id = os.environ.get(prefix + "KEY_ID", "")
-    key_secret = os.environ.get(prefix + "KEY_SECRET", "")
-    webhook_secret = os.environ.get(prefix + "WEBHOOK_SECRET", "")
+    key_id = env_string(prefix + "KEY_ID")
+    key_secret = env_string(prefix + "KEY_SECRET")
+    webhook_secret = env_string(prefix + "WEBHOOK_SECRET")
     if key_id and key_secret and webhook_secret:
         return Credentials(key_id, key_secret, webhook_secret)
     if (provider or "").upper() == "MOCK":

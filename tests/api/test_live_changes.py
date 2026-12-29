@@ -72,6 +72,7 @@ class TestWhitelist:
         "system_event_log", "field_change_log", "id_sequence_master", "credential_sequence_counter",
         "correspondence_sequence_counter", "sakha_local_number_counter", "live_change_marker",
         "user_google_link", "registration_google_identity",   # Google sign-in credentials (feature/sso-signin)
+        "runtime_setting", "notification_preference",          # Settings: encrypted secrets, personal choices (2026-12-28)
     ])
     def test_internal_credential_and_session_tables_are_never_listed(self, table):
         assert table not in LIVE_FEED_TABLES

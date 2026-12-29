@@ -851,6 +851,17 @@ Invoke-Sql "notice reference patch" "$SeedBase\17_notices\01_notice_reference_pa
 Write-Host ""
 
 # -------------------------------------------------
+# Phase 11l: Settings (2 tables, owner decisions 2026-12-28)
+# runtime_setting (mail / Google / payment settings entered on /settings; secrets encrypted) and
+# notification_preference (a person's channel per message category). Before Phase 12/14 so the writer
+# grant and the audit trigger cover them (the trigger redacts runtime_setting.value_encrypted, v1.6).
+# -------------------------------------------------
+Write-Host "[Phase 11l] Settings - DDL (2 tables)" -ForegroundColor Cyan
+Invoke-Ddl "runtime_setting" "runtime_setting" "$DdlBase\18_settings\01_runtime_setting.sql"
+Invoke-Ddl "notification_preference" "notification_preference" "$DdlBase\18_settings\02_notification_preference.sql"
+Write-Host ""
+
+# -------------------------------------------------
 # Phase 12: Grant nss_db_writer write access (Tier 5)
 # Must run AFTER Auth + Admin DDL so the tables exist.
 # Grants SELECT on ALL tables (login lookups) +

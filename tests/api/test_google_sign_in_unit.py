@@ -118,35 +118,43 @@ class TestFrontendWiring:
         assert "/assets/js/google-link.js" in html
         assert "x-init=\"init()\"" not in html.split("googleLinkCard()")[1][:200]
 
-    def test_personal_tab_links_through_its_own_button_not_a_google_drawn_one(self):
-        """Google cannot draw its button inside a tab hidden at page load (owner screenshot 2026-12-27)."""
+    def test_linking_happens_on_the_settings_tab_with_its_own_button(self):
+        """Owner 2026-12-29: linking / unlinking / a first password are on the Settings tab, Sign-in & security (the same
+        block on the dashboard and the Admin Console). Still the page's own button, not a Google-drawn one (Google cannot
+        draw inside a hidden tab, 2026-12-27)."""
         html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
-        section = html.split('x-data="googleLinkCard()"', 1)[1].split('data-rows="emergency,remarks"', 1)[0]
-        assert 'id="google-link-button"' not in section
-        assert '@click="toggleGoogle()"' in section and '@click="linkWithGoogle()"' in section
-        assert "Set a password" in section
-        # every password box can be shown (owner 2026-12-27): the shared x-pw-reveal toggle
-        assert section.count('type="password"') == 3 == section.count('type="password" x-pw-reveal')
+        admin = (ROOT / "frontend" / "admin.html").read_text(encoding="utf-8")
+        assert '<script src="/assets/js/google-sign-in.js"></script>' in admin and '<script src="/assets/js/google-link.js"></script>' in admin
+        security = html.split("SECTION: Sign-in & security", 1)[1].split("SECTION: Members of my Sakha", 1)[0]
+        assert 'x-data="googleLinkCard()"' in security and 'id="google-link-button"' not in security
+        assert '@click="startLink()"' in security and '@click="linkWithGoogle()"' in security and '@click="unlink()"' in security
+        # every password box can be shown: the shared x-pw-reveal toggle (whatever the attribute order)
+        import re
+        boxes = re.findall(r'<input type="password"[^>]*>', security)
+        assert len(boxes) >= 6 and all("x-pw-reveal" in b for b in boxes), boxes
         assert '<script src="/assets/js/nss-password.js"></script>' in html
         js = (ROOT / "frontend" / "assets" / "js" / "google-link.js").read_text(encoding="utf-8")
         assert "NSSGoogle.requestLinkAccess()" in js and "access_token: accessToken" in js
+        assert "toggleGoogle" not in js                                 # the dashboard's G only opens Settings now
         router = (ROOT / "api" / "routers" / "google_auth.py").read_text(encoding="utf-8")
         assert "google_sign_in.verify_access_token(body.access_token)" in router
 
-    def test_the_g_sits_beside_the_email_in_personal_information(self):
-        """Owner 2026-12-27: moved out of Active Sessions; a G in colour when linked, crossed out when not."""
+    def test_the_g_beside_the_email_shows_the_status_and_opens_settings(self):
+        """Owner 2026-12-27 / 12-29: a G in colour when linked, crossed out when not; pressing it opens the Settings tab."""
         html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
         personal = html.split('<h2 class="data-card-title">Personal Information</h2>', 1)[1].split("<!-- Edit mode -->", 1)[0]
         assert 'x-data="googleLinkCard()"' in personal
-        assert '<span class="data-label">Email</span>' in personal and 'class="gsi-g-toggle"' in personal
+        assert '<span class="data-label">Email</span>' in personal
+        assert '<a class="gsi-g-toggle" href="#settings" @click.prevent="stWant(\'security\'); switchTab(\'settings\')"' in personal
         assert ":class=\"googleLinked() ? 'gsi-g-on' : 'gsi-g-off'\"" in personal
         assert '<span class="gsi-g-slash" x-show="!googleLinked()"></span>' in personal
+        assert 'type="password"' not in personal and "linkWithGoogle" not in personal    # no panels left here
         # the shared rows are drawn in two parts around it, the email row itself NOT drawn twice
         assert 'data-rows="name,code,dob,gender,marital,blood,mobile"' in personal
         assert 'data-rows="emergency,remarks"' in personal
-        sessions = html.split('<h2 class="data-card-title">Active Sessions</h2>', 1)[1].split("<!-- Membership Snapshot -->", 1)[0]
-        assert "googleLinkCard" not in sessions
-        assert html.count('x-data="googleLinkCard()"') == 1
+        assert "Active Sessions" not in html.split("<div x-show=\"tab === 'personal'\">", 1)[1].split("<div x-show=\"tab === 'membership'\">", 1)[0]
+        outside = html.split("<!-- SETTINGS:begin -->")[0] + html.split("<!-- SETTINGS:end -->")[1]
+        assert outside.count('x-data="googleLinkCard()"') == 1               # the G; the Settings tab has its own
 
     def test_the_shared_rows_can_be_chosen(self):
         js = (ROOT / "frontend" / "assets" / "js" / "nss-person-info.js").read_text(encoding="utf-8")

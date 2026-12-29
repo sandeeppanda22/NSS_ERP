@@ -132,6 +132,16 @@ class Settings:
     TEMP_PASSWORD_VALID_DAYS: int = int(os.environ.get("TEMP_PASSWORD_VALID_DAYS", "7"))
     PUBLIC_BASE_URL: str = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
+    # ── Settings page (owner 2026-12-28) ──────────────────────────────
+    # SETTINGS_ENCRYPTION_KEY - the one secret that stays in the environment: it encrypts the secrets
+    #   the NSS ERP Administrator saves on /settings (SMTP password, Brevo / Razorpay keys) in
+    #   nss.runtime_setting. Any long random string; database/scripts/06_setup_env.sh makes one, and on
+    #   Render the blueprint (render.yaml) has Render generate it. Lost or changed = the saved secrets
+    #   cannot be read and must be entered again; the app falls back to the environment meanwhile.
+    # Every other setting on the page reads through api/services/settings_service.py: the page's value
+    # if one was saved, else the environment variable below of the same name.
+    SETTINGS_ENCRYPTION_KEY: str = os.environ.get("SETTINGS_ENCRYPTION_KEY", "")
+
     # ── UPI collection through a payment gateway (Finance, Tier 12) ──────
     # UPI_GATEWAY_ENABLED_PROVIDERS — comma-separated adapters this server may
     #   use: MOCK (development / demo / tests: signs and "pays" its own

@@ -188,6 +188,22 @@ if [ -n "${PRESERVED}" ]; then
     echo -e "  ${GREEN}[OK]${NC} kept $(echo "${PRESERVED}" | wc -l | tr -d ' ') existing setting(s) (UPI_*, AADHAAR_* ...)"
 fi
 
+# The Settings page's encryption key (owner 2026-12-28): made ONCE, then kept by the PRESERVED block above on
+# every re-run - a new key would make every secret saved on /settings unreadable (they would have to be typed again).
+if ! grep -q '^SETTINGS_ENCRYPTION_KEY=.' "${ENV_FILE}"; then
+    if command -v openssl > /dev/null 2>&1; then
+        SETTINGS_KEY=$(openssl rand -hex 32)
+    else
+        SETTINGS_KEY=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+    fi
+    {
+        echo ""
+        echo "# ── Settings page: encrypts the secrets saved on /settings (made once; never change or lose it) ──"
+        echo "SETTINGS_ENCRYPTION_KEY=${SETTINGS_KEY}"
+    } >> "${ENV_FILE}"
+    echo -e "  ${GREEN}[OK]${NC} made SETTINGS_ENCRYPTION_KEY (kept from now on)"
+fi
+
 echo -e "  ${GREEN}[OK]${NC} ${ENV_FILE}"
 echo ""
 

@@ -1,12 +1,10 @@
 /**
- * NSS ERP — Google sign-in on the member's Personal tab (feature/sso-signin).
- *
- * Owner 2026-12-27: a G beside the email in Personal Information - in colour when Google
- * is linked, crossed out when not. Pressing it:
- *   not linked            -> a small panel: confirm the current password, then Google's popup
- *   linked                -> unlink (asks first)
- *   linked, no password   -> (registered with Google) asks to set a password first; a quiet
- *                            "Set a password" note sits under the email until one exists
+ * NSS ERP — Google sign-in, ONE component for two places (feature/sso-signin):
+ *   - the member's Personal tab: the G beside the email - in colour when Google is linked, crossed
+ *     out when not; pressing it opens the Settings page (owner 2026-12-29);
+ *   - the Settings page (Sign-in & security): link (confirm the current password, then Google's
+ *     popup), unlink (asks first; refused until a password exists), set a first password
+ *     (registered with Google).
  *
  * Google's popup is opened from this page's own button (NSSGoogle.requestLinkAccess), not a
  * Google-drawn button: Google cannot draw its button inside a tab that is hidden when the
@@ -66,32 +64,9 @@ function googleLinkCard() {
                 const used = this.linkedLine();
                 return "Google sign-in is on (" + (this.status.google_email || "your Google account") + ")"
                     + (used ? ". " + used : "")
-                    + (this.status.password_set ? ". Click to unlink." : ".");
+                    + ". Click to manage it in Settings.";
             }
-            return "Google sign-in is off. Click to link your Google account.";
-        },
-
-        // Linked -> unlink (a member with no password must set one first); not linked -> link.
-        toggleGoogle() {
-            this._clearMessages();
-            if (this.googleLinked()) {
-                if (!this.status.password_set) {
-                    this.error = "Set a password first, so you can still sign in after Google is unlinked.";
-                    this.pwOpen = true;
-                    return;
-                }
-                this.unlink();
-                return;
-            }
-            if (this.linkOpen) {
-                this.cancelLink();
-                return;
-            }
-            if (!this.googleReady) {
-                this.error = "Google sign-in is still loading. Please try again in a moment.";
-                return;
-            }
-            this.startLink();
+            return "Google sign-in is off. Click to link your Google account in Settings.";
         },
 
         // "Linked on 27 Dec 2026 · last used 27 Dec 2026, 10:05"

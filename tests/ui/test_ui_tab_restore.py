@@ -10,6 +10,7 @@ DASH_JS = (Path(__file__).resolve().parents[2] / "frontend" / "assets" / "js" / 
 
 # Tabs whose data init() loads for everyone, whatever tab the page opens on (no tab check needed).
 LOADED_FOR_EVERYONE = {
+    "personal": "this._fetchPersonalDetail()",
     "documents": "this._fetchMembershipDetail()",
     "family": "this._fetchFamilyDetail()",
     "pendingItems": "this._loadPendingItems()",

@@ -304,20 +304,20 @@ FROM (VALUES
     ('ADMIN_PEOPLE_CREATESS_RESTORE', 6, $s$Sometimes it cannot be done. A red message tells you why. Here are some reasons. The person is outside your area. The record is already active. Or no Sakha record was closed when it was deactivated, so it cannot be restored by itself.$s$, NULL, NULL),
 
     -- ===== Change Password: tour =====
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 1, $s$Change Password is near the bottom of the Admin Console left menu. Every administrator has it. It changes only your own password. To set the password of another person, see "Resetting a password".$s$, 'admin-screen-password.png', 'The Change Password screen'),
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 2, $s$The card heading is "Change Your Password". A red box at the top of the card shows a problem. A green box shows that it worked.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 3, $s$Current Password: type the password you use now. An eye icon in the box shows or hides what you typed.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 4, $s$New Password: type the new one. The box shows "Min 8 chars, 1 uppercase, 1 digit". It has the same eye icon.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 5, $s$Confirm New Password: type the new password again.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 6, $s$Below the boxes you read: "Requirements: 8-128 characters, at least 1 uppercase letter, at least 1 digit."$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_TOUR', 7, $s$The button Change Password stays grey until all three boxes are filled. While it works, it says "Changing...". See "Changing your own password".$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 1, $s$Your password is on the Settings page: press Settings in the left menu (of the Admin Console or of your dashboard), then Sign-in & security. Everyone has it. It changes only your own password. To set the password of another person, see "Resetting a password".$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 2, $s$The card heading is "Your password". A red box at the top of the card shows a problem. A green box shows that it worked.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 3, $s$Current password: type the password you use now. An eye icon in the box shows or hides what you typed.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 4, $s$New password: type the new one. The box shows "Min 8 characters, 1 capital letter, 1 digit". It has the same eye icon.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 5, $s$Confirm new password: type the new password again.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 6, $s$The new password needs 8 to 128 characters, at least one capital letter and at least one digit. After every change a confirmation email is sent to you.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_TOUR', 7, $s$The button "Change password" stays grey until all three boxes are filled. While it works, it says "Changing...". See "Changing your own password".$s$, NULL, NULL),
 
     -- ===== Change Password: task =====
-    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 1, $s$Press Change Password in the left menu.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 2, $s$Type the password you use now in Current Password.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 3, $s$Type the new password in New Password. Type the same one again in Confirm New Password. The new password needs 8 to 128 characters. It needs at least one capital letter and at least one number. It must not be the same as the old one.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 4, $s$Press Change Password.$s$, NULL, NULL),
-    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 5, $s$A green message says "Password changed successfully." The three boxes are emptied.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 1, $s$Press Settings in the left menu, then Sign-in & security.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 2, $s$Type the password you use now in Current password.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 3, $s$Type the new password in New password. Type the same one again in Confirm new password. The new password needs 8 to 128 characters. It needs at least one capital letter and at least one number. It must not be the same as the old one.$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 4, $s$Press "Change password".$s$, NULL, NULL),
+    ('ADMIN_PEOPLE_PASSWORD_CHANGE', 5, $s$A green message says "Password changed. A confirmation has been sent to your email." The three boxes are emptied.$s$, NULL, NULL),
     ('ADMIN_PEOPLE_PASSWORD_CHANGE', 6, $s$If it fails, a red message tells you why. "Passwords do not match." means the new password and the second one differ. Nothing is sent. "Current password is incorrect." and "New password must differ from the current password." are also possible. Another message says the new password needs a capital letter or a number, or has the wrong length.$s$, NULL, NULL),
     ('ADMIN_PEOPLE_PASSWORD_CHANGE', 7, $s$Do not tell your password to anyone.$s$, NULL, NULL)
 ) AS v(topic_code, step_no, step_text, shot, alt)

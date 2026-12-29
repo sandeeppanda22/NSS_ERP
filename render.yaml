@@ -49,3 +49,7 @@ services:
         value: nss_db_writer
       - key: DB_WRITE_PASSWORD
         sync: false
+      # Settings page (owner 2026-12-28): encrypts the secrets saved on /settings. Render makes a random value ONCE
+      # for this service and keeps it; never change or delete it (the saved secrets would have to be typed again).
+      - key: SETTINGS_ENCRYPTION_KEY
+        generateValue: true

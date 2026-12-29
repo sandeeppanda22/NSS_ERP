@@ -27,6 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from api.config import settings
+from api.services import settings_service
 
 GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
@@ -56,7 +57,7 @@ def _signing_keys():
 
 def verify_credential(credential: str) -> GoogleIdentity:
     """Check a Google ID token and return who it names. Raises GoogleTokenError."""
-    if not settings.GOOGLE_CLIENT_ID:
+    if not settings_service.value("GOOGLE_CLIENT_ID"):
         raise GoogleTokenError("Google sign-in is not configured on this server.")
 
     import jwt
@@ -67,7 +68,7 @@ def verify_credential(credential: str) -> GoogleIdentity:
             credential,
             signing_key.key,
             algorithms=["RS256"],
-            audience=settings.GOOGLE_CLIENT_ID,
+            audience=settings_service.value("GOOGLE_CLIENT_ID"),
             options={"require": ["exp", "iat", "aud", "iss", "sub"]},
         )
     except (jwt.PyJWTError, OSError, ValueError) as exc:
@@ -168,7 +169,7 @@ def check_access_token(info: dict) -> tuple[str, str | None, bool]:
 
     Returns (subject, email, email_verified). Raises GoogleTokenError.
     """
-    client_id = settings.GOOGLE_CLIENT_ID
+    client_id = settings_service.value("GOOGLE_CLIENT_ID")
     if not client_id:
         raise GoogleTokenError("Google sign-in is not configured on this server.")
     if info.get("aud") != client_id and info.get("azp") != client_id:

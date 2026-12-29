@@ -73,6 +73,7 @@ from api.rate_limit import limiter
 from api.routers import bootstrap, foundation, organization, person, family, membership
 from api.routers import auth, admin, registration, claim_approval, audit, geo_approval
 from api.routers import google_auth
+from api.routers import settings as settings_router
 from api.routers import governance, governance_meetings
 from api.routers import membership_change_request
 from api.routers import membership_status
@@ -334,6 +335,7 @@ app.include_router(family.router)
 app.include_router(membership.router)
 app.include_router(auth.router)
 app.include_router(google_auth.router)
+app.include_router(settings_router.router)
 app.include_router(admin.router)
 app.include_router(registration.router)
 app.include_router(claim_approval.router)
@@ -441,6 +443,8 @@ if _FRONTEND_DIR.is_dir():
         async def serve_guide():
             """Serve the User Guide (members, and admins when they hold admin access)."""
             return _serve_page(_guide_path)
+
+    # Settings (owner 2026-12-28) is a TAB of the member dashboard and of the Admin Console since 2026-12-29, not a page.
 
     # Note: there is intentionally no standalone /forgot-password page. The
     # forgot-password + reset-password flow lives inline on the Login page

@@ -314,7 +314,10 @@ class TestTheFiveForms:
             assert f"x-password-delivery=\"'{model}'\" data-field=\"{field}\"" in html, model
             assert f'x-model="{model}.{field}"' not in html, model        # the old typed box is gone
             assert f"NSSPasswordDelivery.ready({model}, '{field}')" in html, model
-        assert html.count("x-password-delivery=") == 5
+        # the five forms, plus the Settings tab's "Members of my Sakha" (its shared block, on both pages; owner 2026-12-29)
+        outside = html.split("<!-- SETTINGS:begin -->")[0] + html.split("<!-- SETTINGS:end -->")[1]
+        assert outside.count("x-password-delivery=") == 5
+        assert html.count("x-password-delivery=") == 6
         assert '<script src="/assets/js/password-delivery.js"></script>' in html
 
     def test_each_request_is_built_by_the_shared_helper(self):

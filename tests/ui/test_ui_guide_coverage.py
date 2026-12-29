@@ -38,7 +38,6 @@ ADMIN_HAS_A_TOPIC = {
     "detail": "ADMIN_USER_DETAIL",
     "create": "ADMIN_PEOPLE_CREATE_TOUR",
     "createSS": "ADMIN_PEOPLE_CREATESS_TOUR",
-    "password": "ADMIN_PEOPLE_PASSWORD_TOUR",
     "claims": "ADMIN_PEOPLE_CLAIMS_TOUR",
     "changeRequests": "ADMIN_PEOPLE_CHANGEREQ_TOUR",
     "credentials": "ADMIN_PEOPLE_CREDS_TOUR",
@@ -53,7 +52,6 @@ ADMIN_HAS_A_TOPIC = {
     "refData": "ADMIN_SETTINGS_REFDATA_TOUR",
     "geography": "ADMIN_SETTINGS_GEOGRAPHY_TOUR",
     "geoApprovals": "ADMIN_SETTINGS_GEOAPPROVALS_TOUR",
-    "sysSettings": "ADMIN_SETTINGS_SYSSETTINGS_TOUR",
     # Governance
     "govCatalog": "ADMIN_GOV_CATALOG_TOUR",
     "govBodies": "ADMIN_GOV_BODIES_TOUR",
@@ -87,8 +85,8 @@ ADMIN_HAS_A_TOPIC = {
 
 # Screens whose guide topics are still to be written. Remove a key from here when its topic is added.
 # Programmes & Events (Tier 8, 13-12-2026): screens built; the guide topics are still to be written.
-MEMBER_STILL_TO_WRITE = {"events", "pathaChakra", "home", "noticePost"}              # pathaChakra: owner 2026-12-20; home / noticePost: owner 2026-12-21; no guide text yet
-ADMIN_STILL_TO_WRITE = {"evtEvents", "evtVenues", "evtTypes", "govMeetings", "home", "famDir"}    # famDir: the Family Directory (owner 2026-12-23); govMeetings: Governance > Meetings (SOL-GOV-006); home: the admin Home (owner 2026-12-21); no guide text yet
+MEMBER_STILL_TO_WRITE = {"events", "pathaChakra", "home", "noticePost", "settings"}  # pathaChakra: owner 2026-12-20; home / noticePost: owner 2026-12-21; settings: the Settings tab (owner 2026-12-29); no guide text yet
+ADMIN_STILL_TO_WRITE = {"evtEvents", "evtVenues", "evtTypes", "govMeetings", "home", "famDir", "settings"}    # famDir: the Family Directory (owner 2026-12-23); govMeetings: Governance > Meetings (SOL-GOV-006); home: the admin Home (owner 2026-12-21); settings: the Settings tab as a whole (owner 2026-12-29; its password and System settings parts have their topics); no guide text yet
 
 
 def _label_keys(js_file, const_name):

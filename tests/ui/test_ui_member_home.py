@@ -213,10 +213,11 @@ class TestTheCards:
         assert ".content-area.hm-page .personal-grid { align-items: stretch; }" in CSS
         block = HTML.split("<div x-show=\"tab === 'personal'\">", 1)[1].split("<div x-show=\"tab === 'membership'\">", 1)[0]
         titles = re.findall(r'<h2 class="data-card-title">([^<]+)</h2>', block)
-        assert titles == ["Personal Information", "Address", "Active Sessions", "Membership Snapshot", "Documents"]
-        # the order the CSS gives them: PI, Snapshot, Address, Documents, Sessions (full width)
+        # Active Sessions moved to the Settings page (owner 2026-12-29): four cards, two rows of pairs.
+        assert titles == ["Personal Information", "Address", "Membership Snapshot", "Documents"]
+        # the order the CSS gives them: PI, Snapshot, Address, Documents
         order = {(w, int(n)): int(o) for w, n, o in re.findall(r"\.personal-col:(first|last)-child > \.data-card:nth-of-type\((\d)\) \{ order: (\d)", CSS)}
-        assert order == {("first", 1): 1, ("last", 2): 2, ("first", 2): 3, ("last", 3): 4, ("last", 1): 5}
+        assert order == {("first", 1): 1, ("last", 1): 2, ("first", 2): 3, ("last", 2): 4}
 
     def test_the_personal_tab_fills_its_space_with_documents_and_shortcuts(self):
         # owner 2026-12-22: "rearrange the tiles or add anything" to make up the extra space between the tiles and the footer

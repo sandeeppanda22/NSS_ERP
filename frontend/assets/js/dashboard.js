@@ -171,6 +171,7 @@ const TAB_LABELS = {
     attendanceRegister: "Attendance Register",
     memberDirectory: "Member Directory",
     findOrg: "Find a Sakha",
+    settings: "Settings",
 };
 
 /* ── Roles that get the org-level family browser ──────────── */
@@ -408,6 +409,10 @@ const LIVE_TABLE_TABS = {
     notice_target: ["home", "noticesBadge", "noticePost"],
     notice_link: ["home", "noticePost"],
     notice_attachment: ["home", "noticePost"],
+    // The Settings tab's System section (settings.js + system-settings.js, owner 2026-12-29)
+    system_setting: ["settings"],
+    festival_master: ["settings"],
+    festival_calendar_date: ["settings"],
 };
 // LIVE_TABLE_TABS:end
 
@@ -461,6 +466,8 @@ const LIVE_REFRESH_CONFIG = {
         // Patha Chakra: busy while the application form is being filled or an action is on its way
         pathaChakra: { reload: (h) => h.pcEnter({ silent: true }), busy: (h) => h.pc.view === "apply" || !!h.pc.acting },
         pathaChakraBadge: { background: true, reload: (h) => h.pcLoadBadge() },
+        // Settings tab: only its System section is on the feed; held back while one of its pop-ups is open (settings.js).
+        settings: { reload: (h) => h.stLiveReload(), busy: (h) => h.stLiveBusy() },
 
         // ── Batch 2 ──
         // Personal: person, addresses, own membership record and family. Busy while the
@@ -513,7 +520,8 @@ function dashboardApp() {
     // ONE live attendance register (event-register.js) both of them open; each mixin brings its own host hook
     // (`_evtRegisterShown` / `_gmRegisterShown`).
     // NSSPathaChakra.install() adds the Patha Chakra tab (patha-chakra.js, ORG-BR-110..120).
-    return NSSLiveRefresh.install(NSSFamilyEdit.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSMemberHome.install(NSSPathaChakra.install(NSSEventsMember.install({
+    // NSSSettings.install() adds the Settings tab (settings.js, with system-settings.js), the SAME one the Admin Console has.
+    return NSSLiveRefresh.install(NSSSettings.install(NSSFamilyEdit.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSMemberHome.install(NSSPathaChakra.install(NSSEventsMember.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -1041,11 +1049,6 @@ function dashboardApp() {
         profileSaving: false,
         profileError: "",
         profileSuccess: "",
-
-        // Active sessions (personal tab)
-        sessions: [],
-        sessionsLoading: false,
-        sessionsError: "",
 
         // ── Org-level family browser (admin view) ────────
         orgFamilyBrowser: false,       // is the org family browser active?
@@ -1787,10 +1790,6 @@ function dashboardApp() {
             // personal is the default tab, so a direct/refreshed load lands
             // there without ever going through switchTab() — cover that
             // the same way findOrg is covered above.
-            if (this.tab === "personal") {
-                this.loadSessions();
-            }
-
             // Same direct-load coverage for the Pranami tab.
             if (this.tab === "pranami") {
                 this._loadPranami();
@@ -1822,7 +1821,7 @@ function dashboardApp() {
             // Events too (owner bug report 18-12-2026: a refresh on Events showed "No events to show" until Upcoming was clicked again).
             if (this.tab === "membership") {
                 this._loadMyChangeRequests();
-            } else if (this.tab === "sendApplication" || this.tab === "events" || this.tab === "pathaChakra" || (typeof this.tab === "string" && this.tab.startsWith("admin_"))) {
+            } else if (this.tab === "sendApplication" || this.tab === "events" || this.tab === "pathaChakra" || this.tab === "settings" || (typeof this.tab === "string" && this.tab.startsWith("admin_"))) {
                 this._refreshTab(this.tab);
             }
         },
@@ -3742,47 +3741,6 @@ function dashboardApp() {
             }
         },
 
-        // ── Active sessions (personal tab) ────────────────
-        async loadSessions() {
-            this.sessionsLoading = true;
-            try {
-                const res = await NSSAuth.apiFetch("/api/v1/auth/sessions");
-                if (!res.ok) throw new Error(res.statusText);
-                const data = await res.json();
-                // Backend schema for this list endpoint isn't finalized yet —
-                // accept either a bare array (this codebase's established
-                // list-endpoint convention, e.g. family members) or a
-                // {sessions: [...]} wrapper (as described in the task spec).
-                this.sessions = Array.isArray(data) ? data : (data.sessions || []);
-            } catch (err) {
-                console.error("[Dashboard] loadSessions failed:", err);
-            } finally {
-                this.sessionsLoading = false;
-            }
-        },
-
-        async revokeSession(sessionPk) {
-            const ok = await NSSDialog.confirm(
-                "Log out this device? It will need to sign in again.",
-                { title: "Log Out Device", confirmText: "Log Out", confirmClass: "btn-error" }
-            );
-            if (!ok) return;
-
-            this.sessionsError = "";
-            try {
-                const res = await NSSAuth.apiFetch(`/api/v1/auth/sessions/${sessionPk}`, {
-                    method: "DELETE",
-                });
-                if (!res.ok) {
-                    const err = await res.json().catch(() => ({}));
-                    throw new Error(NSS.errorMessage(err, res.status));
-                }
-                await this.loadSessions();
-            } catch (err) {
-                this.sessionsError = err.message || "Failed to log out device.";
-            }
-        },
-
         // ── Create Family ───────────────────────────────
 
         // Shared by the Create Family and Find Organization location
@@ -5660,7 +5618,6 @@ function dashboardApp() {
                         this._loadOrgPendingApprovals(at);
                     }
                 } else if (tab === "personal") {
-                    this.loadSessions();
                     // Retry, not unconditional refetch: _fetchPersonalDetail()
                     // now exists as a real reusable loader (2026-10-22,
                     // extracted from init()) — only call it again here if
@@ -5673,6 +5630,8 @@ function dashboardApp() {
                 } else if (tab === "events") {
                     this._loadEvents();
                     this._loadEventNoticeCount();
+                } else if (tab === "settings") {
+                    this.stEnter();
                 } else if (tab === "pathaChakra") {
                     this.pcEnter();
                 } else if (tab === "finApprovals") {
@@ -5705,8 +5664,7 @@ function dashboardApp() {
                 // real reusable loader, called both from init() and (as a
                 // retry-if-missing) from the branch above. saveProfile()
                 // already re-fetches after the only edit path on this page.
-                // (Active Sessions is a separate concern: it has its own
-                // loader, loadSessions(), wired above.)
+                // (Active Sessions moved to the Settings page, owner 2026-12-29.)
                 //
                 // attendance: no endpoint exists yet (no attendance-session
                 // table in the schema), so there is deliberately nothing to
@@ -6375,5 +6333,5 @@ function dashboardApp() {
 
             return data[field] ?? "—";
         },
-    }))), { host: "dashboard" }))))), LIVE_REFRESH_CONFIG);
+    }))), { host: "dashboard" })))))), LIVE_REFRESH_CONFIG);
 }

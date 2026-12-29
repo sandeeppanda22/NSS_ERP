@@ -110,10 +110,10 @@ const ASSIGNING_ADMIN_ROLES = {
 // orgDashboard is named after the organization on screen (currentTabLabel below); a tab missing here falls back to "Administration".
 const ADMIN_TAB_LABELS = {
     home: "Home",
-    users: "User Accounts", detail: "User Detail", create: "Create Person & Account", createSS: "Create Sangha Sevi", password: "Change Password",
+    users: "User Accounts", detail: "User Detail", create: "Create Person & Account", createSS: "Create Sangha Sevi",
     organizations: "Organizations", createOrg: "Create Organization", claims: "Registration Approvals", changeRequests: "Sakha Transfer / Darshak",
     personDir: "Person Directory", memberDir: "Member Directory", famDir: "Family Directory", orgHierarchy: "Organization Hierarchy", assignSakha: "Assign Sakhas to Anchalika/Zilla",
-    refData: "Reference Data", geography: "Geography", geoApprovals: "Location Approvals", sysSettings: "System Settings", credentials: "Member Credentials",
+    refData: "Reference Data", geography: "Geography", geoApprovals: "Location Approvals", credentials: "Member Credentials",
     correspondence: "Correspondence",
     govBodies: "Governance Bodies", govAssignments: "Governance Assignments", govElections: "Elections", govMeetings: "Meetings", govCatalog: "Body Types & Positions",
     attPujas: "Weekly Sangha Puja", attReviews: "Attendance Reviews", attWatchList: "Watch List & Stats",
@@ -122,6 +122,7 @@ const ADMIN_TAB_LABELS = {
     finCollections: "UPI Collections", finSetup: "Finance Heads",
     auditEvents: "System Event Log", liveMarkers: "Live Change Markers",
     evtEvents: "Programmes & Events", evtVenues: "Event Venues", evtTypes: "Programme Types",
+    settings: "Settings",
 };
 
 // LIVE_TABLE_TABS:begin
@@ -215,9 +216,10 @@ const LIVE_TABLE_TABS = {
     city_village: ["geography", "organizations", "geoApprovals", "geoApprovalsBadge"],
     postal_code: ["geography", "organizations", "geoApprovals", "geoApprovalsBadge"],
     post_office: ["geography", "geoApprovals", "geoApprovalsBadge"],
-    system_setting: ["sysSettings"],
-    festival_master: ["sysSettings"],
-    festival_calendar_date: ["home", "sysSettings"],
+    // The Settings tab's System section (settings.js + system-settings.js, owner 2026-12-29)
+    system_setting: ["settings"],
+    festival_master: ["settings"],
+    festival_calendar_date: ["home", "settings"],
     // Notice board (owner 2026-12-21): the Home's notice card (notices.js); notice_seen is not on the feed
     notice: ["home"],
     notice_target: ["home"],
@@ -306,6 +308,8 @@ const LIVE_REFRESH_CONFIG = {
         evtEvents: { reload: (h) => h.evtLiveReload(), busy: (h) => h.evtLiveBusy() },
         evtVenues: { reload: (h) => h.evtLiveReload(), busy: (h) => h.evtLiveBusy() },
         evtTypes: { reload: (h) => h.evtLiveReload(), busy: (h) => h.evtLiveBusy() },
+        // Settings tab: only its System section is on the feed; held back while one of its pop-ups is open (settings.js).
+        settings: { reload: (h) => h.stLiveReload(), busy: (h) => h.stLiveBusy() },
 
         // ── Batch 2 ──
         // Busy = a modal, inline editor or Profile Details editor of that tab is open.
@@ -355,10 +359,6 @@ const LIVE_REFRESH_CONFIG = {
             busy: (h) => !!(h.geoCorrect.pk || h.geoApproveBusyPk),
         },
         geoApprovalsBadge: { background: true, reload: (h) => (h.hasGeneralAdminAccess ? h.loadGeoEntriesPendingCount() : null) },
-        sysSettings: {
-            reload: (h) => Promise.all([h.reloadSettings({ silent: true }), h.loadFestivalCalendar({ silent: true })]),
-            busy: (h) => !!(h.ssModalOpen || h.seqModalOpen || h.fcModalOpen),
-        },
     },
 };
 
@@ -401,7 +401,8 @@ function adminApp() {
     // Meetings (governance-meetings.js, SOL-GOV-006; also the meeting link of the Finance budget / audit steps); NSSEventRegister.install()
     // the ONE live attendance register (event-register.js) both open, also used by the member dashboard. Each mixin brings its own host
     // hook (`_evtRegisterShown` / `_gmRegisterShown`).
-    return NSSLiveRefresh.install(NSSFamilyDirectory.install(NSSFamilyEdit.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSAdminHome.install(NSSEventsAdmin.install({
+    // NSSSettings.install() adds the Settings tab (settings.js, with system-settings.js), the SAME one the member dashboard has.
+    return NSSLiveRefresh.install(NSSSettings.install(NSSFamilyDirectory.install(NSSFamilyEdit.install(NSSFinanceClosing.install(NSSFinanceRules.install(NSSFinanceSinking.install(NSSFinanceAudit.install(NSSFinanceBudget.install(NSSFinanceFunds.install(NSSFinanceSetup.install(NSSFinance.install(NSSAuditDiagnostics.install(NSSAssetsProperty.install(NSSAttendanceRegister.install(NSSEventRegister.install(NSSGovMeetings.install(NSSNotices.install(NSSAdminHome.install(NSSEventsAdmin.install({
         // ── Shared layout (sidebar toggle, topbar user info) ──
         ...NSSLayout.mixin(),
 
@@ -593,10 +594,6 @@ function adminApp() {
         organizations: [],
 
         // ── Change own password ────────────────────────────────
-        pwForm: { current_password: "", new_password: "", confirm_password: "" },
-        pwLoading: false,
-        pwError: "",
-        pwSuccess: "",
 
         // ── Toast ──────────────────────────────────────────────
         toast: "",
@@ -1045,11 +1042,6 @@ function adminApp() {
             return this._roleGrantsFor({ organization_pk: this.roleTargetHomeOrgPk });
         },
 
-        get canManageSettings() {
-            return this.currentUser &&
-                this.currentUser.permissions.includes("FOUNDATION_MANAGE");
-        },
-
         get canManageMasterData() {
             return this.currentUser &&
                 this.currentUser.permissions.includes("FOUNDATION_MANAGE");
@@ -1064,14 +1056,6 @@ function adminApp() {
             return this.currentUser &&
                 (this.currentUser.permissions.includes("GEO_ENTRY_APPROVE") ||
                  this.currentUser.permissions.includes("FOUNDATION_MANAGE"));
-        },
-
-        // SOL-ARCH-013: adding/confirming festival calendar dates is a
-        // narrower authority than general Foundation settings — only
-        // NSS_ERP_ADMIN holds FOUNDATION_CALENDAR_MANAGE.
-        get canManageCalendar() {
-            return this.currentUser &&
-                this.currentUser.permissions.includes("FOUNDATION_CALENDAR_MANAGE");
         },
 
         // Registration Approvals menu: exactly the permission pair the /claims endpoints require
@@ -1835,7 +1819,6 @@ function adminApp() {
                     refData: () => this.loadReferenceData(),
                     geography: () => this.loadGeography(),
                     geoApprovals: () => this.loadGeoEntries(),
-                    sysSettings: () => this.loadSystemSettings(),
                     govCatalog: () => this.isGovNssWideAdmin && this.loadGovCatalog(),
                     govBodies: () => this.canViewGovernance && this.loadGovBodies(),
                     govAssignments: () => this.canViewGovernance && this.loadGovAssignments(),
@@ -1865,6 +1848,7 @@ function adminApp() {
                     evtEvents: () => this.canViewEvents && this.evtEnterTab("evtEvents"),
                     evtVenues: () => this.canViewEvents && this.evtEnterTab("evtVenues"),
                     evtTypes: () => this.canConfigureEvents && this.evtEnterTab("evtTypes"),
+                    settings: () => this.stEnter(),
             };
         },
 
@@ -1878,13 +1862,14 @@ function adminApp() {
             if (/^evt[A-Z]/.test(tab)) return "events";
             if (/^att[A-Z]/.test(tab)) return "attendance";
             if (/^gov[A-Z]/.test(tab)) return "governance";
+            if (tab === "settings") return "settings";     // every admin has it; its sections follow the access
             return null;
         },
         _restrictedTabLoader(tab) {
             const may = {
                 finance: this.canViewFinance, assets: this.canViewAssets, audit: this.canViewAudit,
                 correspondence: this.canViewCorrespondence, attendance: this.canViewAttendance, governance: this.canViewGovernance,
-                events: this.canViewEvents,
+                events: this.canViewEvents, settings: true,
             }[this._tabArea(tab)];
             return may ? (this._tabLoaders()[tab] || null) : null;
         },
@@ -3158,41 +3143,6 @@ function adminApp() {
         },
 
         // ── Change own password ────────────────────────────────
-
-        async changeOwnPassword() {
-            this.pwError = "";
-            this.pwSuccess = "";
-
-            if (this.pwForm.new_password !== this.pwForm.confirm_password) {
-                this.pwError = "Passwords do not match.";
-                return;
-            }
-
-            this.pwLoading = true;
-
-            try {
-                const res = await NSSAuth.apiFetch("/api/v1/auth/change-password", {
-                    method: "POST",
-                    body: JSON.stringify({
-                        current_password: this.pwForm.current_password,
-                        new_password: this.pwForm.new_password,
-                    }),
-                });
-
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    this.pwError = NSS.errorMessage(data, res.status);
-                    return;
-                }
-
-                this.pwSuccess = "Password changed successfully.";
-                this.pwForm = { current_password: "", new_password: "", confirm_password: "" };
-            } catch (err) {
-                this.pwError = err.message || "Failed to change password.";
-            } finally {
-                this.pwLoading = false;
-            }
-        },
 
         // ── Reference data ─────────────────────────────────────
 
@@ -5876,369 +5826,6 @@ function adminApp() {
                 this.mdModalError = err.message || "Failed to save value.";
             } finally {
                 this.mdModalSaving = false;
-            }
-        },
-
-        // ═══════════════════════════════════════════════════════
-        //  SYSTEM SETTINGS  (Tier-1 parity — settings + sequences)
-        // ═══════════════════════════════════════════════════════
-        ssSettings: [],
-        ssSequences: [],
-        ssSettingsLoading: false,
-        settingsError: "",
-
-        async loadSystemSettings() {
-            // Always refetch on tab open (was latched behind a one-shot
-            // `ssLoaded`). reloadSettings() already has its own in-flight
-            // flag, so a double-click can't fire two overlapping loads.
-            if (this.ssSettingsLoading) return;
-            await this.reloadSettings();
-        },
-
-        // opts.silent (live refresh): no spinner/error flash. The Sequences panel is
-        // re-read together with the settings but id_sequence_master is NOT on the
-        // live feed (counter churn), so counter values refresh only with a settings change.
-        async reloadSettings(opts = {}) {
-            if (!opts.silent) this.ssSettingsLoading = true;
-            try {
-                const [setRes, seqRes] = await Promise.all([
-                    NSSAuth.apiFetch("/api/v1/foundation/settings"),
-                    NSSAuth.apiFetch("/api/v1/foundation/sequences"),
-                ]);
-                if (setRes.status === 403 || seqRes.status === 403) {
-                    if (!opts.silent) this.settingsError = "You do not have permission to view system settings.";
-                    return;
-                }
-                if (setRes.ok) this.ssSettings = await setRes.json();
-                if (seqRes.ok) this.ssSequences = await seqRes.json();
-            } catch (err) {
-                if (!opts.silent) this.settingsError = "Failed to load system settings.";
-            } finally {
-                if (!opts.silent) this.ssSettingsLoading = false;
-            }
-        },
-
-        // ── Setting add/edit modal ──────────────────────────────────
-        ssModalOpen: false,
-        ssModalMode: "edit",     // "edit" | "add"
-        ssModalSaving: false,
-        ssModalError: "",
-        settingForm: { setting_key: "", setting_value: "", description: "", data_type: "STRING" },
-
-        openEditSetting(s) {
-            this.ssModalMode = "edit";
-            this.ssModalError = "";
-            this.settingForm = {
-                setting_key: s.setting_key,
-                setting_value: s.setting_value,
-                description: s.description || "",
-                data_type: s.data_type || "STRING",
-            };
-            this.ssModalOpen = true;
-        },
-
-        openAddSetting() {
-            this.ssModalMode = "add";
-            this.ssModalError = "";
-            this.settingForm = { setting_key: "", setting_value: "", description: "", data_type: "STRING" };
-            this.ssModalOpen = true;
-        },
-
-        closeSettingModal() {
-            this.ssModalOpen = false;
-        },
-
-        async saveSetting() {
-            this.ssModalError = "";
-            const val = (this.settingForm.setting_value || "").trim();
-            if (!val) { this.ssModalError = "Value is required."; return; }
-            if (this.ssModalMode === "add" && !(this.settingForm.setting_key || "").trim()) {
-                this.ssModalError = "Key is required."; return;
-            }
-            this.ssModalSaving = true;
-            try {
-                let res;
-                if (this.ssModalMode === "add") {
-                    res = await NSSAuth.apiFetch("/api/v1/foundation/settings", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            setting_key: this.settingForm.setting_key.trim(),
-                            setting_value: val,
-                            data_type: this.settingForm.data_type,
-                            description: this.settingForm.description.trim() || null,
-                        }),
-                    });
-                } else {
-                    res = await NSSAuth.apiFetch(`/api/v1/foundation/settings/${encodeURIComponent(this.settingForm.setting_key)}`, {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            setting_value: val,
-                            description: this.settingForm.description.trim() || null,
-                        }),
-                    });
-                }
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    this.ssModalError = NSS.errorMessage(data, res.status);
-                    return;
-                }
-                this.ssModalOpen = false;
-                await this.reloadSettings();
-                this.showToast(this.ssModalMode === "add" ? "Setting added." : "Setting updated.");
-            } catch (err) {
-                this.ssModalError = err.message || "Failed to save setting.";
-            } finally {
-                this.ssModalSaving = false;
-            }
-        },
-
-        // ── Sequence add/edit modal ─────────────────────────────────
-        seqModalOpen: false,
-        seqModalMode: "edit",     // "edit" | "add"
-        seqModalSaving: false,
-        seqModalError: "",
-        seqForm: { sequence_code: "", sequence_name: "", prefix: "", padding_length: 8, description: "" },
-
-        openEditSequence(q) {
-            this.seqModalMode = "edit";
-            this.seqModalError = "";
-            this.seqForm = {
-                sequence_code: q.sequence_code,
-                sequence_name: q.sequence_name || "",
-                prefix: q.prefix || "",
-                padding_length: (q.padding_length ?? 0),
-                description: q.description || "",
-            };
-            this.seqModalOpen = true;
-        },
-
-        openAddSequence() {
-            this.seqModalMode = "add";
-            this.seqModalError = "";
-            this.seqForm = { sequence_code: "", sequence_name: "", prefix: "", padding_length: 8, description: "" };
-            this.seqModalOpen = true;
-        },
-
-        closeSequenceModal() {
-            this.seqModalOpen = false;
-        },
-
-        // Preview of the next identifier the sequence would mint, e.g. SKH00001.
-        seqPreview() {
-            const p = (this.seqForm.prefix || "").trim().toUpperCase();
-            const pad = Number(this.seqForm.padding_length) || 0;
-            return p + String(1).padStart(pad, "0");
-        },
-
-        async saveSequence() {
-            this.seqModalError = "";
-            const name = (this.seqForm.sequence_name || "").trim();
-            const prefix = (this.seqForm.prefix || "").trim();
-            const pad = Number(this.seqForm.padding_length);
-            if (!name) { this.seqModalError = "Sequence name is required."; return; }
-            if (!prefix) { this.seqModalError = "Prefix is required."; return; }
-            if (!Number.isInteger(pad) || pad < 0 || pad > 12) {
-                this.seqModalError = "Padding must be a whole number between 0 and 12."; return;
-            }
-            if (this.seqModalMode === "add" && !(this.seqForm.sequence_code || "").trim()) {
-                this.seqModalError = "Sequence code is required."; return;
-            }
-            this.seqModalSaving = true;
-            try {
-                let res;
-                if (this.seqModalMode === "add") {
-                    res = await NSSAuth.apiFetch("/api/v1/foundation/sequences", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            sequence_code: this.seqForm.sequence_code.trim(),
-                            sequence_name: name,
-                            prefix: prefix,
-                            padding_length: pad,
-                            description: this.seqForm.description.trim() || null,
-                        }),
-                    });
-                } else {
-                    res = await NSSAuth.apiFetch(`/api/v1/foundation/sequences/${encodeURIComponent(this.seqForm.sequence_code)}`, {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            sequence_name: name,
-                            prefix: prefix,
-                            padding_length: pad,
-                            description: this.seqForm.description.trim() || null,
-                        }),
-                    });
-                }
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    this.seqModalError = NSS.errorMessage(data, res.status);
-                    return;
-                }
-                this.seqModalOpen = false;
-                await this.reloadSettings();
-                this.showToast(this.seqModalMode === "add" ? "Sequence added." : "Sequence updated.");
-            } catch (err) {
-                this.seqModalError = err.message || "Failed to save sequence.";
-            } finally {
-                this.seqModalSaving = false;
-            }
-        },
-
-        // ═══════════════════════════════════════════════════════
-        //  FESTIVAL CALENDAR  (SOL-ARCH-013) — nss.festival_calendar_date
-        // ═══════════════════════════════════════════════════════
-        fcDates: [],
-        fcFestivals: [],
-        fcLoading: false,
-        fcError: "",
-        fcFilterYear: "",
-
-        // opts.silent (live refresh): no spinner/error flash; the year filter stays.
-        async loadFestivalCalendar(opts = {}) {
-            if (this.fcLoading) return;
-            if (!opts.silent) { this.fcLoading = true; this.fcError = ""; }
-            try {
-                const [fRes, dRes] = await Promise.all([
-                    NSSAuth.apiFetch("/api/v1/foundation/festivals"),
-                    NSSAuth.apiFetch("/api/v1/foundation/festival-calendar-dates"),
-                ]);
-                if (fRes.status === 403 || dRes.status === 403) {
-                    if (!opts.silent) this.fcError = "You do not have permission to view the festival calendar.";
-                    return;
-                }
-                if (fRes.ok) this.fcFestivals = await fRes.json();
-                if (dRes.ok) this.fcDates = await dRes.json();
-            } catch (err) {
-                if (!opts.silent) this.fcError = "Failed to load the festival calendar.";
-            } finally {
-                if (!opts.silent) this.fcLoading = false;
-            }
-        },
-
-        get fcDatesFiltered() {
-            if (!this.fcFilterYear) return this.fcDates;
-            const y = Number(this.fcFilterYear);
-            return this.fcDates.filter(d => d.calendar_year === y);
-        },
-
-        // ── Add/edit modal ──────────────────────────────────────────
-        fcModalOpen: false,
-        fcModalMode: "edit",     // "edit" | "add"
-        fcModalSaving: false,
-        fcModalError: "",
-        fcForm: {
-            festival_calendar_date_pk: null, festival_code: "DOLA_PURNIMA",
-            calendar_year: new Date().getFullYear(), observed_date: "",
-            is_confirmed: false, source_reference: "", remarks: "",
-        },
-
-        openAddFestivalDate() {
-            this.fcModalMode = "add";
-            this.fcModalError = "";
-            this.fcForm = {
-                festival_calendar_date_pk: null, festival_code: "DOLA_PURNIMA",
-                calendar_year: new Date().getFullYear(), observed_date: "",
-                is_confirmed: false, source_reference: "", remarks: "",
-            };
-            this.fcModalOpen = true;
-        },
-
-        openEditFestivalDate(d) {
-            this.fcModalMode = "edit";
-            this.fcModalError = "";
-            this.fcForm = {
-                festival_calendar_date_pk: d.festival_calendar_date_pk,
-                festival_code: d.festival_code,
-                calendar_year: d.calendar_year,
-                observed_date: d.observed_date,
-                is_confirmed: d.is_confirmed,
-                source_reference: d.source_reference || "",
-                remarks: d.remarks || "",
-            };
-            this.fcModalOpen = true;
-        },
-
-        closeFestivalDateModal() {
-            this.fcModalOpen = false;
-        },
-
-        async saveFestivalDate() {
-            this.fcModalError = "";
-            if (!this.fcForm.observed_date) { this.fcModalError = "Observed date is required."; return; }
-            const year = Number(this.fcForm.calendar_year);
-            if (!Number.isInteger(year) || year < 1900 || year > 2200) {
-                this.fcModalError = "Calendar year must be between 1900 and 2200."; return;
-            }
-            this.fcModalSaving = true;
-            try {
-                let res;
-                if (this.fcModalMode === "add") {
-                    res = await NSSAuth.apiFetch("/api/v1/foundation/festival-calendar-dates", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            festival_code: this.fcForm.festival_code,
-                            calendar_year: year,
-                            observed_date: this.fcForm.observed_date,
-                            is_confirmed: !!this.fcForm.is_confirmed,
-                            source_reference: this.fcForm.source_reference.trim() || null,
-                            remarks: this.fcForm.remarks.trim() || null,
-                        }),
-                    });
-                } else {
-                    res = await NSSAuth.apiFetch(
-                        `/api/v1/foundation/festival-calendar-dates/${encodeURIComponent(this.fcForm.festival_calendar_date_pk)}`,
-                        {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                observed_date: this.fcForm.observed_date,
-                                is_confirmed: !!this.fcForm.is_confirmed,
-                                source_reference: this.fcForm.source_reference.trim() || null,
-                                remarks: this.fcForm.remarks.trim() || null,
-                            }),
-                        },
-                    );
-                }
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    this.fcModalError = NSS.errorMessage(data, res.status);
-                    return;
-                }
-                this.fcModalOpen = false;
-                await this.loadFestivalCalendar();
-                this.showToast(this.fcModalMode === "add" ? "Festival date recorded." : "Festival date updated.");
-            } catch (err) {
-                this.fcModalError = err.message || "Failed to save festival date.";
-            } finally {
-                this.fcModalSaving = false;
-            }
-        },
-
-        // One-click confirm from the list row — no need to open the modal
-        // just to flip is_confirmed TRUE once the admin has verified the date.
-        async confirmFestivalDate(d) {
-            try {
-                const res = await NSSAuth.apiFetch(
-                    `/api/v1/foundation/festival-calendar-dates/${encodeURIComponent(d.festival_calendar_date_pk)}`,
-                    {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ is_confirmed: true }),
-                    },
-                );
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    this.showToast(NSS.errorMessage(data, res.status), "error");
-                    return;
-                }
-                await this.loadFestivalCalendar();
-                this.showToast("Festival date confirmed.");
-            } catch (err) {
-                this.showToast("Failed to confirm festival date.", "error");
             }
         },
 
@@ -9834,5 +9421,5 @@ function adminApp() {
                 f.saving = false;
             }
         },
-    }), { host: "admin" }))))))))))))))))), LIVE_REFRESH_CONFIG);
+    }), { host: "admin" })))))))))))))))))), LIVE_REFRESH_CONFIG);
 }

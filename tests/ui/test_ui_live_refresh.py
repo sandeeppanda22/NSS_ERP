@@ -171,7 +171,8 @@ def test_changed_tabs_compares_change_seq_per_table_after_a_baseline():
 # ── Batch 2 (Users, Organizations, directories, reference data, geography, settings, member dashboard) ──
 
 BATCH2_ADMIN_TABS = ("users", "detail", "organizations", "orgHierarchy", "personDir", "memberDir", "credentials",
-                     "credentialsBadge", "refData", "geography", "geoApprovals", "geoApprovalsBadge", "sysSettings")
+                     "credentialsBadge", "refData", "geography", "geoApprovals", "geoApprovalsBadge")
+# (sysSettings is part of the Settings tab, owner 2026-12-29: see test_the_settings_tab_refreshes_its_system_section.)
 BATCH2_DASHBOARD_TABS = ("personal", "membership", "documents", "family", "governance", "adminStats")
 
 
@@ -214,9 +215,11 @@ def test_batch2_loaders_accept_silent_with_stale_response_guards():
         assert re.search(rf"async {loader}\(opts = \{{\}}\)", admin), loader
         assert f"const seq = ++this.{seq};" in admin, loader
     assert "async loadCredentials(page = 1, opts = {})" in admin and "_credsSeq" in admin
-    for loader in ("loadOrgHierarchy", "loadReferenceData", "loadMasterValues", "loadDocuments",
-                   "reloadSettings", "loadFestivalCalendar"):
+    for loader in ("loadOrgHierarchy", "loadReferenceData", "loadMasterValues", "loadDocuments"):
         assert re.search(rf"async {loader}\(opts = \{{\}}\)", admin), loader
+    system = (JS / "system-settings.js").read_text()          # moved from admin.js (owner 2026-12-29)
+    for loader in ("reloadSettings", "loadFestivalCalendar"):
+        assert re.search(rf"async {loader}\(opts = \{{\}}\)", system), loader
     assert "async _reloadUserDetail()" in admin and "_userDetailSeq" in admin
     assert "async geoLiveReload()" in admin
     dash = (JS / "dashboard.js").read_text()
@@ -338,3 +341,16 @@ def test_every_successful_write_through_apifetch_tells_the_feed(live_js):
     assert 'method === "GET" || method === "HEAD" || !res || !res.ok' in auth
     assert "noteOwnWrite," in live_js and "hosts.add(this)" in live_js and "hosts.delete(this)" in live_js
     assert "run.quietNext = true" in live_js and "quiet || run.ownWriteAt > startedAt" in live_js
+
+
+def test_the_settings_tab_refreshes_its_system_section():
+    """Owner 2026-12-29: Settings is a tab of both pages; its System section still refreshes by itself on each."""
+    for script in ("admin.js", "dashboard.js"):
+        mapped = _map(script)
+        for table in ("system_setting", "festival_master", "festival_calendar_date"):
+            assert "settings" in mapped[table], (script, table)
+        src = (JS / script).read_text()
+        assert "settings: { reload: (h) => h.stLiveReload(), busy: (h) => h.stLiveBusy() }," in src, script
+    src = (JS / "settings.js").read_text()
+    assert "return !!(this.ssModalOpen || this.seqModalOpen || this.fcModalOpen);" in src
+    assert 'if (this.stSection !== "system") return null;' in src

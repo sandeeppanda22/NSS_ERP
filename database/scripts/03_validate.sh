@@ -1029,6 +1029,22 @@ check_fk_integrity "NOTICE sequence and NOTICE_MANAGE permission present (patche
 echo ""
 
 # =====================================================
+# Settings (Phase 11l, ddl/18_settings) — owner decisions 2026-12-28 (existence + key columns; no seed rows)
+# =====================================================
+echo -e "${CYAN}--- Settings (Phase 11l) ---${NC}"
+echo "  Tables and columns:"
+check_table_exists "runtime_setting"
+check_table_exists "notification_preference"
+check_column_exists "runtime_setting" "value_encrypted"
+check_column_exists "notification_preference" "channel"
+echo "  Integrity:"
+check_fk_integrity "a secret setting is never stored as plain text" \
+    "SELECT COUNT(*) FROM nss.runtime_setting WHERE is_secret AND value_text IS NOT NULL;"
+check_fk_integrity "notification_preference -> person" \
+    "SELECT COUNT(*) FROM nss.notification_preference np LEFT JOIN nss.person p ON np.person_pk = p.person_pk WHERE p.person_pk IS NULL;"
+echo ""
+
+# =====================================================
 # Programmes & Events (Phase 11h2, ddl/16_programmes_events + Attendance's event_attendance) — SOL-MOD21-006
 # =====================================================
 echo -e "${CYAN}--- Programmes & Events (Phase 11h2) ---${NC}"

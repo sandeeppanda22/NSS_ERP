@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 
 from api.config import settings
+from api.services import settings_service
 from api.helpers import log_audit, validate_and_hash_password
 from api.services import mailer
 from api.services.auth_service import hash_password
@@ -122,7 +123,7 @@ def make_temporary_password() -> str:
 
 
 def temporary_expiry(now: datetime | None = None) -> datetime:
-    return (now or datetime.now(timezone.utc)) + timedelta(days=settings.TEMP_PASSWORD_VALID_DAYS)
+    return (now or datetime.now(timezone.utc)) + timedelta(days=settings_service.value("TEMP_PASSWORD_VALID_DAYS"))
 
 
 def plan_password(cur, *, person_pk, delivery: str | None, typed_password: str | None,
@@ -172,13 +173,13 @@ def delivery_options(cur, person_pk) -> dict:
         "email_available": mail_on and bool(email),
         "masked_email": mailer.mask_email(email) if email else None,
         "reason": reason,
-        "valid_days": settings.TEMP_PASSWORD_VALID_DAYS,
+        "valid_days": settings_service.value("TEMP_PASSWORD_VALID_DAYS"),
     }
 
 
 def login_url(base_url: str) -> str:
     """The sign-in address for the email: PUBLIC_BASE_URL if set, else the address the administrator used."""
-    return f"{(settings.PUBLIC_BASE_URL or str(base_url).rstrip('/'))}/login"
+    return f"{(settings_service.value("PUBLIC_BASE_URL") or str(base_url).rstrip('/'))}/login"
 
 
 def _login_id(cur, person_pk) -> str:
@@ -211,7 +212,7 @@ def deliver(cur, plan: PasswordPlan, *, person_pk, user_account_pk, base_url: st
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=NO_EMAIL_ON_RECORD)
     subject, text, html = mailer.temporary_password_email(
         first_name, gender_code, _login_id(cur, person_pk), plan.plain,
-        settings.TEMP_PASSWORD_VALID_DAYS, login_url(base_url),
+        settings_service.value("TEMP_PASSWORD_VALID_DAYS"), login_url(base_url),
     )
     try:
         mailer.send_email(email, subject, text, html)

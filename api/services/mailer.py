@@ -22,6 +22,12 @@ from email.utils import formataddr
 
 from api.config import settings
 
+
+def _cfg(key: str):
+    """A mail setting: the one saved on the Settings page, else the environment (settings_service.value)."""
+    from api.services import settings_service
+    return settings_service.value(key)
+
 KNOWN_PROVIDERS = ("SMTP", "BREVO")
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
@@ -36,17 +42,17 @@ def provider_problem(name: str) -> str | None:
     """Why this provider cannot send with the current settings, or None."""
     if name not in KNOWN_PROVIDERS:
         return f"unknown mail provider {name!r} (use SMTP or BREVO)"
-    if not settings.MAIL_FROM_ADDRESS:
+    if not _cfg("MAIL_FROM_ADDRESS"):
         return "MAIL_FROM_ADDRESS is not set"
-    if name == "SMTP" and not (settings.SMTP_HOST and settings.SMTP_USERNAME and settings.SMTP_PASSWORD):
+    if name == "SMTP" and not (_cfg("SMTP_HOST") and _cfg("SMTP_USERNAME") and _cfg("SMTP_PASSWORD")):
         return "SMTP_HOST / SMTP_USERNAME / SMTP_PASSWORD are not all set"
-    if name == "BREVO" and not settings.BREVO_API_KEY:
+    if name == "BREVO" and not _cfg("BREVO_API_KEY"):
         return "BREVO_API_KEY is not set"
     return None
 
 
 def usable_providers() -> list[str]:
-    return [p for p in settings.MAIL_PROVIDERS if provider_problem(p) is None]
+    return [p for p in _cfg("MAIL_PROVIDERS") if provider_problem(p) is None]
 
 
 def mail_enabled() -> bool:
@@ -58,7 +64,7 @@ def mail_enabled() -> bool:
 
 def build_smtp_message(to: str, subject: str, text: str, html: str | None = None) -> EmailMessage:
     msg = EmailMessage()
-    msg["From"] = formataddr((settings.MAIL_FROM_NAME, settings.MAIL_FROM_ADDRESS))
+    msg["From"] = formataddr((_cfg("MAIL_FROM_NAME"), _cfg("MAIL_FROM_ADDRESS")))
     msg["To"] = to
     msg["Subject"] = subject
     msg.set_content(text)
@@ -69,7 +75,7 @@ def build_smtp_message(to: str, subject: str, text: str, html: str | None = None
 
 def build_brevo_payload(to: str, subject: str, text: str, html: str | None = None) -> dict:
     payload = {
-        "sender": {"name": settings.MAIL_FROM_NAME, "email": settings.MAIL_FROM_ADDRESS},
+        "sender": {"name": _cfg("MAIL_FROM_NAME"), "email": _cfg("MAIL_FROM_ADDRESS")},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": text,
@@ -88,14 +94,14 @@ def _send_smtp(to: str, subject: str, text: str, html: str | None) -> None:
     msg = build_smtp_message(to, subject, text, html)
     context = ssl.create_default_context()
     timeout = settings.MAIL_TIMEOUT_SECONDS
-    if settings.SMTP_PORT == 465:
-        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=context) as s:
-            s.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+    if _cfg("SMTP_PORT") == 465:
+        with smtplib.SMTP_SSL(_cfg("SMTP_HOST"), _cfg("SMTP_PORT"), timeout=timeout, context=context) as s:
+            s.login(_cfg("SMTP_USERNAME"), _cfg("SMTP_PASSWORD"))
             s.send_message(msg)
     else:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as s:
+        with smtplib.SMTP(_cfg("SMTP_HOST"), _cfg("SMTP_PORT"), timeout=timeout) as s:
             s.starttls(context=context)
-            s.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            s.login(_cfg("SMTP_USERNAME"), _cfg("SMTP_PASSWORD"))
             s.send_message(msg)
 
 
@@ -105,7 +111,7 @@ def _send_brevo(to: str, subject: str, text: str, html: str | None) -> None:
     body = json.dumps(build_brevo_payload(to, subject, text, html)).encode("utf-8")
     req = urllib.request.Request(
         BREVO_URL, data=body, method="POST",
-        headers={"api-key": settings.BREVO_API_KEY, "Content-Type": "application/json",
+        headers={"api-key": _cfg("BREVO_API_KEY"), "Content-Type": "application/json",
                  "Accept": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=settings.MAIL_TIMEOUT_SECONDS) as resp:
@@ -159,7 +165,7 @@ def _html(hello: str, *paragraphs: str) -> str:
         '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1f2937;max-width:480px">'
         f"<p>{escape(hello)}</p>"
         + "".join(paragraphs)
-        + f'<p style="color:#6b7280;font-size:13px">{escape(settings.MAIL_FROM_NAME)}</p>'
+        + f'<p style="color:#6b7280;font-size:13px">{escape(_cfg("MAIL_FROM_NAME"))}</p>'
         "</div>"
     )
 
@@ -180,7 +186,7 @@ def password_reset_email(first_name: str | None, code: str, minutes: int,
         f"It is valid for {minutes} minutes and can be used once.\n"
         "If you did not ask to reset your password, you can ignore this email - "
         "your password stays as it is.\n\n"
-        f"{settings.MAIL_FROM_NAME}\n"
+        f"{_cfg("MAIL_FROM_NAME")}\n"
     )
     html = _html(
         hello,
@@ -233,7 +239,7 @@ def password_changed_email(first_name: str | None, gender_code: str | None,
         f"{hello}\n\n"
         f"Your NSS ERP password was changed on {when_ist}.\n{how_line}\n\n"
         f"{warn}\n\n"
-        f"{settings.MAIL_FROM_NAME}\n"
+        f"{_cfg("MAIL_FROM_NAME")}\n"
     )
     html = _html(
         hello,
@@ -308,7 +314,7 @@ def temporary_password_email(first_name: str | None, gender_code: str | None, lo
         f"Temporary password: {password}\n\n"
         f"{steps}\n{expiry}\n\n"
         "Never share this password with anyone.\n\n"
-        f"{settings.MAIL_FROM_NAME}\n"
+        f"{_cfg("MAIL_FROM_NAME")}\n"
     )
     html = _html(
         hello,

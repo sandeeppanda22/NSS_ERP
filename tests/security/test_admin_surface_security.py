@@ -53,6 +53,10 @@ PERMISSION_GATED = [
     ("GET",    f"/api/v1/admin/users/{U}"),
     ("POST",   f"/api/v1/admin/users/{U}/reset-password"),
     ("GET",    f"/api/v1/admin/password-delivery?person_pk={U}"),     # owner 2026-12-28: can a temporary password be emailed?
+    # Settings page (owner 2026-12-28): another member's choices (Sakha admin), app settings (NSS ERP Administrator)
+    ("GET",    f"/api/v1/settings/members/{U}/notifications"),
+    ("GET",    "/api/v1/settings/app"),
+    ("DELETE", "/api/v1/settings/app/SMTP_HOST"),
     ("PATCH",  f"/api/v1/admin/users/{U}/status"),
     ("GET",    f"/api/v1/admin/persons/{U}"),
     ("PATCH",  f"/api/v1/admin/persons/{U}"),
@@ -97,6 +101,8 @@ LOGIN_ONLY = [
     ("GET",    "/api/v1/auth/me"),
     ("GET",    "/api/v1/auth/google/link"),     # feature/sso-signin: own Google link only
     ("DELETE", "/api/v1/auth/google/link"),
+    ("GET",    "/api/v1/settings"),                 # Settings page (owner 2026-12-28): which sections I see
+    ("GET",    "/api/v1/settings/notifications"),   # my own notification choices
     ("PATCH",  "/api/v1/auth/profile"),
 ]
 

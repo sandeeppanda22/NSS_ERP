@@ -46,7 +46,6 @@
         personDir: "Person Directory", memberDir: "Member Directory", credentials: "Credentials",
         credentialsBadge: "Credentials badge", refData: "Reference Data", geography: "Geography",
         geoApprovals: "Location Approvals", geoApprovalsBadge: "Location Approvals badge",
-        sysSettings: "System Settings",
     });
 
     /** Rows whose change_seq is larger than the one seen before (pure). `seen` {table: seq} -> {changed, seen}. */

@@ -56,6 +56,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 from api.config import settings
+from api.services import settings_service
 from api.database import get_connection
 from api.dependencies.auth import get_write_connection
 from api.helpers import SAKHA_LIKE_ORG_TYPES, log_audit, next_id, resolve_or_create_city_village, resolve_or_create_postal_code, resolve_or_create_post_office, check_duplicate_contact, record_password_history, require_sakha_organization, validate_claim_local_numbers, resolve_legacy_patra_number, patra_card_type_for_membership_type, require_non_darshaka_for_attendance, validate_mobile, validate_email, get_master_data_pk
@@ -813,7 +814,7 @@ def register(
     # It decides whether a password and an address are required (owner 2026-12-27).
     google_subject = google_email = None
     if body.google_ticket:
-        if not settings.GOOGLE_CLIENT_ID:
+        if not settings_service.value("GOOGLE_CLIENT_ID"):
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                                 detail="Google sign-in is not available on this server.")
         try:

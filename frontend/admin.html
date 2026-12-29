@@ -13,9 +13,11 @@
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/badges.css">
     <link rel="stylesheet" href="/assets/css/nss-layout.css">
+    <link rel="stylesheet" href="/assets/css/nss-modal.css">
     <link rel="stylesheet" href="/assets/css/nss-datepicker.css">
     <link rel="stylesheet" href="/assets/css/nss-combobox.css">
     <link rel="stylesheet" href="/assets/css/nss-home.css">
+    <link rel="stylesheet" href="/assets/css/settings.css">
     <link rel="stylesheet" href="/assets/css/nss-theme.css">
     <script src="/assets/js/nss-config.js"></script>
     <script src="/assets/js/nss-person-info.js"></script>
@@ -175,9 +177,6 @@
             overflow-wrap: anywhere;
         }
 
-        .data-value.mono {
-            font-family: ui-monospace, SFMono-Regular, monospace;
-        }
 
         /* ── New / edit event: four numbered cards and a save bar that stays at the bottom of the screen (owner 17-12-2026) ── */
         .evt-form-body { padding: 0.75rem 1.25rem 0.25rem; }
@@ -436,57 +435,6 @@
         .audit-tile .value { font-size: 1.05rem; font-weight: 600; color: #1B2A4A; overflow-wrap: anywhere; }
         .audit-json { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 0.375rem; padding: 0.6rem; font-size: 0.72rem; max-height: 22rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-        /* ── Modal overlay ───────────────────────────────── */
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.45);
-            z-index: 50;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-        }
-
-        .modal-card {
-            background: #fff;
-            border-radius: 0.75rem;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-            width: 100%;
-            max-width: 440px;
-            overflow: hidden;
-        }
-
-        .modal-card-header {
-            padding: 1rem 1.25rem;
-            border-bottom: 1px solid #f3f4f6;
-        }
-
-        .modal-card-header h3 {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #1B2A4A;
-            margin: 0;
-        }
-
-        .modal-card-header p {
-            font-size: 0.8rem;
-            color: #6b7280;
-            margin: 0.25rem 0 0;
-        }
-
-        .modal-card-body {
-            padding: 1rem 1.25rem;
-        }
-
-        .modal-card-footer {
-            padding: 0.75rem 1.25rem;
-            border-top: 1px solid #f3f4f6;
-            display: flex;
-            justify-content: flex-end;
-            gap: 0.5rem;
-        }
-
         /* ── Back link ───────────────────────────────────── */
         .back-link {
             display: inline-flex;
@@ -539,34 +487,6 @@
         }
 
 
-        /* ── Toast ───────────────────────────────────────── */
-        .toast-notification {
-            position: fixed;
-            bottom: 1.5rem;
-            right: 1.5rem;
-            z-index: 60;
-            padding: 0.75rem 1.25rem;
-            border-radius: 0.5rem;
-            font-size: 0.8rem;
-            font-weight: 500;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            transition: opacity 0.3s, transform 0.3s;
-        }
-
-        .toast-success { background: #166534; color: #fff; }
-        .toast-error   { background: #991b1b; color: #fff; }
-
-        /* ── Spinner ─────────────────────────────────────── */
-        .spinner {
-            width: 24px; height: 24px;
-            border: 3px solid #e5e7eb;
-            border-top-color: #0D7377;
-            border-radius: 50%;
-            animation: spin 0.6s linear infinite;
-        }
-
-
-        @keyframes spin { to { transform: rotate(360deg); } }
 
         /* Family Directory - add a member: new member / relation / existing member (owner 2026-12-24) */
         .fd-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem 1rem; align-items: start; }
@@ -852,15 +772,6 @@
                         </svg>
                         Location Approvals
                         <span class="count-badge" x-show="geoEntriesPendingCount > 0" x-text="geoEntriesPendingCount"></span>
-                    </a>
-
-                    <a class="nav-item" :class="{ active: activeTab === 'sysSettings' }"
-                       @click="activeTab = 'sysSettings'; loadSystemSettings(); loadFestivalCalendar()">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                        </svg>
-                        System Settings
                     </a>
                 </div>
             </template>
@@ -1243,13 +1154,13 @@
                 </svg>
                 User Guide
             </a>
-
-            <a class="nav-item" :class="{ active: activeTab === 'password' }"
-               @click="activeTab = 'password'">
+            <!-- Settings (owner 2026-12-28, a tab since 2026-12-29): everyone; the sections follow the person's access -->
+            <a class="nav-item" :class="{ active: activeTab === 'settings' }" @click="activeTab = 'settings'; stEnter()">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                 </svg>
-                Change Password
+                Settings
             </a>
 
             <a class="nav-item" href="/dashboard">
@@ -2513,55 +2424,6 @@
                                         </button>
                                     </div>
                                 </template>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ═══════════════════════════════════════════
-                         VIEW: Change Own Password
-                         ═══════════════════════════════════════════ -->
-                    <div x-show="activeTab === 'password'">
-                        <div class="data-card" style="max-width: 480px;">
-                            <div class="data-card-header">
-                                <h2 class="data-card-title">Change Your Password</h2>
-                            </div>
-                            <div class="data-card-body">
-                                <template x-if="pwError">
-                                    <div class="alert-msg alert-error" x-text="pwError"></div>
-                                </template>
-                                <template x-if="pwSuccess">
-                                    <div class="alert-msg alert-success" x-text="pwSuccess"></div>
-                                </template>
-
-                                <div class="form-group">
-                                    <label class="form-label">Current Password</label>
-                                    <input type="password" class="form-input" x-pw-reveal x-model="pwForm.current_password"
-                                           autocomplete="current-password">
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label">New Password</label>
-                                    <input type="password" class="form-input" x-pw-reveal x-model="pwForm.new_password"
-                                           placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                                           autocomplete="new-password">
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label">Confirm New Password</label>
-                                    <input type="password" class="form-input" x-pw-reveal x-model="pwForm.confirm_password"
-                                           autocomplete="new-password">
-                                </div>
-
-                                <div class="form-hint" style="margin-bottom: 0.75rem;">
-                                    Requirements: 8-128 characters, at least 1 uppercase letter, at least 1 digit.
-                                </div>
-
-                                <button class="btn-action primary"
-                                        @click="changeOwnPassword()"
-                                        :disabled="pwLoading || !pwForm.current_password || !pwForm.new_password || !pwForm.confirm_password">
-                                    <div class="spinner-sm" x-show="pwLoading"></div>
-                                    <span x-text="pwLoading ? 'Changing...' : 'Change Password'"></span>
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -5165,120 +5027,6 @@
                     </div>
 
                     <!-- ═══════════════════════════════════════════
-                         VIEW: System Settings  (Tier-1 parity)
-                         ═══════════════════════════════════════════ -->
-                    <div x-show="activeTab === 'sysSettings'" x-cloak>
-                        <div class="data-card">
-                            <div class="data-card-header">
-                                <h2 class="data-card-title">System Settings</h2>
-                                <button class="btn-action primary" x-show="canManageSettings" @click="openAddSetting()">+ Add Setting</button>
-                            </div>
-                            <div class="data-card-body">
-                                <div class="flex" style="align-items: center; justify-content: center; padding: 2rem;" x-show="ssSettingsLoading">
-                                    <div class="spinner"></div>
-                                </div>
-                                <div class="alert-msg alert-error" x-show="settingsError" x-text="settingsError"></div>
-
-                                <template x-if="!ssSettingsLoading && !settingsError">
-                                    <div>
-                                        <div class="nav-section-label" style="padding-left: 0;">Settings</div>
-                                        <div x-show="ssSettings.length === 0" style="padding: 1rem; color: #6b7280;">No settings found.</div>
-                                        <div class="data-rows">
-                                            <template x-for="s in ssSettings" :key="s.setting_key">
-                                                <div class="data-row">
-                                                    <span class="data-label">
-                                                        <span class="mono" x-text="s.setting_key"></span>
-                                                        <div style="color:#94a3b8; font-size: 0.75rem;" x-show="s.description" x-text="s.description"></div>
-                                                    </span>
-                                                    <span class="data-value" style="text-align: right; display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
-                                                        <span x-text="s.setting_value"></span>
-                                                        <span class="badge badge-xs badge-muted" x-show="s.data_type" x-text="s.data_type"></span>
-                                                        <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageSettings" @click="openEditSetting(s)">Edit</button>
-                                                    </span>
-                                                </div>
-                                            </template>
-                                        </div>
-
-                                        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 1.25rem;">
-                                            <div class="nav-section-label" style="padding-left: 0;">Sequences</div>
-                                            <button class="btn-action primary" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageSettings" @click="openAddSequence()">+ Add Sequence</button>
-                                        </div>
-                                        <div x-show="ssSequences.length === 0" style="padding: 1rem; color: #6b7280;">No sequences found.</div>
-                                        <div class="data-rows">
-                                            <template x-for="q in ssSequences" :key="q.sequence_code">
-                                                <div class="data-row">
-                                                    <span class="data-label">
-                                                        <span x-text="q.sequence_name"></span>
-                                                        <div class="mono" style="font-size: 0.72rem; color: #94a3b8;" x-text="q.sequence_code"></div>
-                                                    </span>
-                                                    <span class="data-value mono" style="text-align: right; font-size: 0.8rem; display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
-                                                        <span x-text="'prefix: ' + q.prefix"></span>
-                                                        <span x-text="'· pad: ' + q.padding_length"></span>
-                                                        <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageSettings" @click="openEditSequence(q)">Edit</button>
-                                                    </span>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-
-                        <!-- Festival Reference Calendar (SOL-ARCH-013) —
-                             credential-validity/renewal rules read this;
-                             a missing/unconfirmed year blocks issuance
-                             until an admin enters/confirms it here. -->
-                        <div class="data-card" style="margin-top: 1.25rem;">
-                            <div class="data-card-header">
-                                <h2 class="data-card-title">Festival Calendar</h2>
-                                <button class="btn-action primary" x-show="canManageCalendar" @click="openAddFestivalDate()">+ Add Date</button>
-                            </div>
-                            <div class="data-card-body">
-                                <p style="color:#6b7280; font-size: 0.82rem; margin: 0 0 0.75rem;">
-                                    Authoritative observed dates for festivals that drive membership-credential
-                                    validity windows and renewal deadlines (e.g. Dola Purnima — MBR-011A, MBR-029).
-                                    A credential cannot be issued for a year with no confirmed date on file.
-                                </p>
-                                <div class="flex" style="align-items: center; justify-content: center; padding: 2rem;" x-show="fcLoading">
-                                    <div class="spinner"></div>
-                                </div>
-                                <div class="alert-msg alert-error" x-show="fcError" x-text="fcError"></div>
-
-                                <template x-if="!fcLoading && !fcError">
-                                    <div>
-                                        <div style="margin-bottom: 0.5rem;">
-                                            <input type="number" class="form-input" style="max-width: 10rem; display:inline-block;"
-                                                   placeholder="Filter year" x-model="fcFilterYear">
-                                        </div>
-                                        <div x-show="fcDatesFiltered.length === 0" style="padding: 1rem; color: #6b7280;">
-                                            No festival dates on file<span x-show="fcFilterYear"> for <span x-text="fcFilterYear"></span></span>.
-                                        </div>
-                                        <div class="data-rows">
-                                            <template x-for="d in fcDatesFiltered" :key="d.festival_calendar_date_pk">
-                                                <div class="data-row">
-                                                    <span class="data-label">
-                                                        <span x-text="d.festival_name"></span>
-                                                        <div class="mono" style="font-size: 0.72rem; color: #94a3b8;" x-text="d.calendar_year"></div>
-                                                    </span>
-                                                    <span class="data-value" style="text-align: right; display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
-                                                        <span x-text="d.observed_date"></span>
-                                                        <span class="badge badge-xs" :class="d.is_confirmed ? 'badge-success' : 'badge-muted'"
-                                                              x-text="d.is_confirmed ? 'Confirmed' : 'Provisional'"></span>
-                                                        <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;"
-                                                                x-show="canManageCalendar && !d.is_confirmed" @click="confirmFestivalDate(d)">Confirm</button>
-                                                        <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;"
-                                                                x-show="canManageCalendar" @click="openEditFestivalDate(d)">Edit</button>
-                                                    </span>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ═══════════════════════════════════════════
                          VIEW: Governance — Body Types & Positions catalog
                          ═══════════════════════════════════════════ -->
                     <!-- Content-level guard, not just the nav item: the nav
@@ -6782,6 +6530,616 @@
                         </div>
                     </div>
                     <!-- MEETINGS:end -->
+                    </div>
+
+                    <!-- ═══════════════════════════════════════════
+                         VIEW: Settings (owner 2026-12-29: a tab, not a page). The block between SETTINGS:begin and SETTINGS:end is
+                         the SAME in dashboard.html (tests/ui/test_ui_settings_page.py compares the two copies); logic settings.js.
+                         ═══════════════════════════════════════════ -->
+                    <div x-show="activeTab === 'settings'" x-cloak>
+                    <!-- SETTINGS:begin -->
+                    <div class="st-tab">
+                        <div x-show="stLoading" class="alert-msg" role="status">Loading your settings...</div>
+                        <div x-show="!stLoading && stError" class="alert-msg alert-error" role="alert" x-text="stError"></div>
+
+                        <!-- The sections this person may use (the server's list), as small tabs -->
+                        <div class="st-tabbar" role="tablist" x-show="stOverview" x-cloak>
+                            <template x-for="s in stVisibleSections()" :key="s.key">
+                                <button type="button" class="st-tabbar-item" role="tab" :class="{ active: stSection === s.key }"
+                                        :aria-selected="stSection === s.key" @click="stGo(s.key)" x-text="s.label"></button>
+                            </template>
+                        </div>
+
+                        <!-- SECTION: Sign-in & security (everyone) ======================================= -->
+                        <div x-show="stSection === 'security' && stOverview" x-cloak class="st-section">
+                          <div x-data="googleLinkCard()" class="st-section">
+
+                            <!-- Password: change it, or (registered with Google) set a first one -->
+                            <div class="data-card st-card">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Your password</h2>
+                                        <div class="data-card-subtitle">Used with your ID to sign in. A confirmation email is sent after every change.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <template x-if="stOverview && stOverview.password_set"><div>
+                                        <template x-if="stPwError"><div class="alert-msg alert-error" x-text="stPwError"></div></template>
+                                        <template x-if="stPwSuccess"><div class="alert-msg alert-success" x-text="stPwSuccess"></div></template>
+                                        <div class="st-form-grid">
+                                            <div class="form-group">
+                                                <label class="form-label">Current password</label>
+                                                <input type="password" class="form-input" x-pw-reveal x-model="stPwForm.current_password" autocomplete="current-password">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label">New password</label>
+                                                <input type="password" class="form-input" x-pw-reveal x-model="stPwForm.new_password"
+                                                       placeholder="Min 8 characters, 1 capital letter, 1 digit" autocomplete="new-password">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label">Confirm new password</label>
+                                                <input type="password" class="form-input" x-pw-reveal x-model="stPwForm.confirm_password" autocomplete="new-password">
+                                            </div>
+                                        </div>
+                                        <button class="btn-action primary" @click="stChangePassword()"
+                                                :disabled="stPwLoading || !stPwForm.current_password || !stPwForm.new_password || !stPwForm.confirm_password">
+                                            <div class="spinner-sm" x-show="stPwLoading"></div>
+                                            <span x-text="stPwLoading ? 'Changing...' : 'Change password'"></span>
+                                        </button>
+                                    </div></template>
+                                    <template x-if="stOverview && !stOverview.password_set"><div>
+                                        <p class="st-note">You registered with Google, so you have no password yet. Set one if you also want to
+                                            sign in with your ID and password.</p>
+                                        <div class="st-form-grid">
+                                            <div class="form-group">
+                                                <label class="form-label">New password</label>
+                                                <input type="password" class="form-input" x-pw-reveal x-model="newPassword"
+                                                       placeholder="Min 8 characters, 1 capital letter, 1 digit" autocomplete="new-password">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label">Confirm new password</label>
+                                                <input type="password" class="form-input" x-pw-reveal x-model="confirmPassword" autocomplete="new-password">
+                                            </div>
+                                        </div>
+                                        <button class="btn-action primary" :disabled="busy || !newPassword || !confirmPassword"
+                                                @click="setPassword().then(() => { if (status && status.password_set) stOverview.password_set = true; })"
+                                                x-text="busy ? 'Saving...' : 'Set password'"></button>
+                                    </div></template>
+                                </div>
+                            </div>
+
+                            <!-- Google sign-in (reuses googleLinkCard, google-link.js) -->
+                            <div class="data-card st-card" x-show="status && (status.enabled || !status.password_set)">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Google sign-in</h2>
+                                        <div class="data-card-subtitle">Sign in with your Google account instead of typing your ID and password.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <div class="st-google-row">
+                                        <span class="gsi-g-toggle" :class="googleLinked() ? 'gsi-g-on' : 'gsi-g-off'" aria-hidden="true">
+                                            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                                            <span class="gsi-g-slash" x-show="!googleLinked()"></span>
+                                        </span>
+                                        <div class="st-google-text">
+                                            <div class="st-google-title">
+                                                <span x-text="googleLinked() ? 'On' : 'Off'"></span>
+                                                <strong x-show="googleLinked()" x-text="status && status.google_email"></strong>
+                                            </div>
+                                            <div class="st-google-meta" x-show="googleLinked()" x-text="linkedLine()"></div>
+                                        </div>
+                                        <button class="btn-action primary" x-show="status && !status.linked && !linkOpen"
+                                                :disabled="busy || !googleReady" @click="startLink()">Link Google account</button>
+                                        <button class="btn-action" x-show="googleLinked() && status.password_set" :disabled="busy"
+                                                @click="unlink()">Unlink</button>
+                                    </div>
+                                    <div class="gsi-panel st-panel" x-show="linkOpen">
+                                        <label class="gsi-label">Confirm your current password</label>
+                                        <input type="password" x-pw-reveal x-model="password" autocomplete="current-password"
+                                               class="form-input" :disabled="busy" @keydown.enter="linkWithGoogle()">
+                                        <div class="gsi-actions">
+                                            <button type="button" class="gsi-google-btn" :disabled="busy || !password" @click="linkWithGoogle()">
+                                                <svg class="gsi-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                                                <span x-text="busy ? 'Linking...' : 'Continue with Google'"></span>
+                                            </button>
+                                            <button type="button" class="gsi-link" @click="cancelLink()">Cancel</button>
+                                        </div>
+                                    </div>
+                                    <p class="st-note" x-show="googleLinked() && status && !status.password_set">
+                                        Set a password above before you unlink Google, so you can still sign in.</p>
+                                    <div class="alert-msg alert-error gsi-msg" x-show="error"><span x-text="error"></span></div>
+                                    <div class="alert-msg alert-success gsi-msg" x-show="message"><span x-text="message"></span></div>
+                                </div>
+                            </div>
+                          </div>
+
+                            <!-- Signed-in devices -->
+                            <div class="data-card st-card">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Signed-in devices</h2>
+                                        <div class="data-card-subtitle">Where your account is signed in now. Sign out any device you do not recognise.</div>
+                                    </div>
+                                </div>
+                                <template x-if="stSessionsError"><div class="alert-msg alert-error st-card-msg" x-text="stSessionsError"></div></template>
+                                <div class="data-rows">
+                                    <template x-for="session in stSessions" :key="session.user_session_pk">
+                                        <div class="data-row">
+                                            <span class="data-label">
+                                                <span x-text="session.device_label || 'Unknown device'"></span>
+                                                <span class="badge badge-xs badge-status-active" x-show="session.is_current">This device</span>
+                                            </span>
+                                            <span class="data-value st-session-value">
+                                                <span class="mono" x-text="session.ip_address || '—'"></span>
+                                                <span class="st-session-seen" x-show="session.last_seen_at" x-text="'Last seen ' + NSS.formatDateTime(session.last_seen_at)"></span>
+                                                <button class="btn-action" x-show="!session.is_current" @click="stRevokeSession(session.user_session_pk)">Sign out</button>
+                                            </span>
+                                        </div>
+                                    </template>
+                                    <div class="data-row" x-show="!stSessions.length && !stSessionsLoading">
+                                        <span class="data-value st-muted">No other devices.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SECTION: Members of my Sakha (a Sakha admin and above) ======================= -->
+                        <div x-show="stSection === 'members'" x-cloak class="st-section">
+                            <div class="data-card st-card" x-show="!stMSelected">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Find a member</h2>
+                                        <div class="data-card-subtitle">Only the members you can manage are found. Choose one to change their message choices or their password.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <div class="st-search">
+                                        <input type="search" class="form-input" x-model="stMQuery" @keydown.enter="stMSearch()"
+                                               placeholder="Name, Sangha Sevi ID or Person ID" autocomplete="off">
+                                        <button class="btn-action primary" @click="stMSearch()" :disabled="stMSearching"
+                                                x-text="stMSearching ? 'Searching...' : 'Search'"></button>
+                                    </div>
+                                    <template x-if="stMError"><div class="alert-msg alert-error" x-text="stMError"></div></template>
+                                    <div class="data-rows" x-show="stMResults.length">
+                                        <template x-for="u in stMResults" :key="u.user_account_pk">
+                                            <div class="data-row st-pick" @click="stMPick(u)">
+                                                <span class="data-label" x-text="u.person_name || '—'"></span>
+                                                <span class="data-value mono" x-text="u.sangha_sevi_id || u.person_id || ''"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <p class="st-muted" x-show="stMSearched && !stMResults.length && !stMSearching">No member found.</p>
+                                </div>
+                            </div>
+
+                            <template x-if="stMSelected"><div>
+                                <button type="button" class="st-back" @click="stMBack()">&larr; Back to the search</button>
+                                <div class="data-card st-card">
+                                    <div class="data-card-header">
+                                        <div>
+                                            <h2 class="data-card-title" x-text="stMSelected.person_name || stMSelected.sangha_sevi_id"></h2>
+                                            <div class="data-card-subtitle mono" x-text="stMSelected.sangha_sevi_id || ''"></div>
+                                        </div>
+                                    </div>
+                                    <div class="data-card-body">
+                                        <h3 class="st-sub">Password</h3>
+                                        <template x-if="stMPwError"><div class="alert-msg alert-error" x-text="stMPwError"></div></template>
+                                        <template x-if="stMPwSuccess"><div class="alert-msg alert-success" x-text="stMPwSuccess"></div></template>
+                                        <div class="form-group" x-password-delivery="'stMPwForm'" data-field="new_password"
+                                             data-account="stMSelected.user_account_pk"></div>
+                                        <button class="btn-action primary" @click="stMResetPassword()"
+                                                :disabled="stMPwLoading || !NSSPasswordDelivery.ready(stMPwForm, 'new_password')"
+                                                x-text="stMPwLoading ? 'Working...' : 'Reset password'"></button>
+                                    </div>
+                                </div>
+                            </div></template>
+                        </div>
+
+                        <!-- Message choices: ONE table for mine (Notifications) and for a member (Members of my Sakha) -->
+                        <div x-show="(stSection === 'notifications') || (stSection === 'members' && stMSelected)" x-cloak class="st-section">
+                            <div class="data-card st-card">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title" x-text="stSection === 'members' ? 'Their messages' : 'Your messages'"></h2>
+                                        <div class="data-card-subtitle">Which messages are sent, and how. Some are always sent because they keep the account safe or are records you need.</div>
+                                    </div>
+                                </div>
+                                <template x-if="(stSection === 'members' ? stMPrefsError : stPrefsError)">
+                                    <div class="alert-msg alert-error st-card-msg" x-text="stSection === 'members' ? stMPrefsError : stPrefsError"></div>
+                                </template>
+                                <template x-if="stPrefsShown()">
+                                    <div class="st-pref-table">
+                                        <div class="st-pref-row st-pref-head">
+                                            <span>Message</span>
+                                            <template x-for="ch in stPrefsShown().channels" :key="ch.code">
+                                                <span x-text="ch.label"></span>
+                                            </template>
+                                        </div>
+                                        <template x-for="cat in stPrefsShown().categories" :key="cat.code">
+                                            <div class="st-pref-row">
+                                                <span class="st-pref-what">
+                                                    <strong x-text="cat.label"></strong>
+                                                    <span x-text="cat.help"></span>
+                                                </span>
+                                                <template x-for="ch in stPrefsShown().channels" :key="cat.code + ch.code">
+                                                    <span class="st-pref-cell">
+                                                        <template x-if="!ch.available"><span class="st-muted" x-text="ch.code === 'WHATSAPP' ? 'Coming soon' : 'Not set up yet'"></span></template>
+                                                        <template x-if="ch.available && !cat.can_turn_off"><span class="st-always">Always on</span></template>
+                                                        <template x-if="ch.available && cat.can_turn_off">
+                                                            <label class="st-switch">
+                                                                <input type="checkbox"
+                                                                       :checked="stPrefCell(stPrefsShown(), cat.code, ch.code)?.enabled"
+                                                                       @change="stTogglePref(cat.code, ch.code)">
+                                                                <span x-text="stPrefCell(stPrefsShown(), cat.code, ch.code)?.enabled ? 'On' : 'Off'"></span>
+                                                            </label>
+                                                        </template>
+                                                    </span>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- SECTION: App settings (NSS ERP Administrator) ============================== -->
+                        <div x-show="stSection === 'app'" x-cloak class="st-section">
+                            <div class="alert-msg alert-error" x-show="stApp && !stApp.encryption_ready">
+                                Passwords and keys cannot be saved here until SETTINGS_ENCRYPTION_KEY is set on the server.
+                                The other settings can be saved.
+                            </div>
+                            <template x-if="stAppError"><div class="alert-msg alert-error" x-text="stAppError"></div></template>
+                            <div x-show="stAppLoading" class="alert-msg">Loading...</div>
+                            <template x-for="g in (stApp ? stApp.groups : [])" :key="g.code">
+                                <div class="data-card st-card" x-show="stAppGroup(g.code).length">
+                                    <div class="data-card-header">
+                                        <h2 class="data-card-title" x-text="g.label"></h2>
+                                    </div>
+                                    <div class="data-card-body">
+                                        <template x-for="s in stAppGroup(g.code)" :key="s.key">
+                                            <div class="st-setting">
+                                                <div class="st-setting-head">
+                                                    <label class="form-label" :for="'set-' + s.key" x-text="s.label"></label>
+                                                    <span class="st-source" :class="'st-source-' + (s.unreadable ? 'bad' : s.source.toLowerCase())"
+                                                          x-text="stAppSourceText(s)"></span>
+                                                </div>
+                                                <div class="st-setting-row">
+                                                    <input class="form-input" :id="'set-' + s.key" :type="s.secret ? 'password' : 'text'"
+                                                           x-model="stAppDraft[s.key]" autocomplete="off"
+                                                           :placeholder="s.secret ? (s.is_set ? 'Type a new value to change it' : 'Type the value') : ''"
+                                                           @keydown.enter="stAppSave(s)">
+                                                    <button class="btn-action primary" :disabled="stAppBusyKey === s.key || !stAppChanged(s)"
+                                                            @click="stAppSave(s)">Save</button>
+                                                    <button class="btn-action" x-show="s.saved_on_page" :disabled="stAppBusyKey === s.key"
+                                                            @click="stAppClear(s)">Clear</button>
+                                                </div>
+                                                <p class="form-hint" x-text="s.help"></p>
+                                            </div>
+                                        </template>
+                                        <template x-if="g.code === 'EMAIL'">
+                                            <div class="st-test">
+                                                <h3 class="st-sub">Send a test email</h3>
+                                                <div class="st-setting-row">
+                                                    <input class="form-input" type="email" x-model="stAppTestTo" placeholder="Empty = your own email">
+                                                    <button class="btn-action primary" :disabled="stAppTesting" @click="stAppTest()"
+                                                            x-text="stAppTesting ? 'Sending...' : 'Send test email'"></button>
+                                                </div>
+                                                <template x-if="stAppTestMsg"><div class="alert-msg alert-success" x-text="stAppTestMsg"></div></template>
+                                                <template x-if="stAppTestError"><div class="alert-msg alert-error" x-text="stAppTestError"></div></template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                            <p class="st-muted" x-show="stApp && !stApp.payment_refs.length">
+                                Online payments: no receiving account has a gateway reference yet, so there are no payment keys to enter.</p>
+                        </div>
+
+
+                        <!-- ═══════════════════════════════════════════
+                             SECTION: System settings (system-settings.js)
+                             ═══════════════════════════════════════════ -->
+                        <div x-show="stSection === 'system'" x-cloak>
+                            <div class="data-card">
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title">System Settings</h2>
+                                    <button class="btn-action primary" x-show="canManageSettings" @click="openAddSetting()">+ Add Setting</button>
+                                </div>
+                                <div class="data-card-body">
+                                    <div class="flex" style="align-items: center; justify-content: center; padding: 2rem;" x-show="ssSettingsLoading">
+                                        <div class="spinner"></div>
+                                    </div>
+                                    <div class="alert-msg alert-error" x-show="settingsError" x-text="settingsError"></div>
+
+                                    <template x-if="!ssSettingsLoading && !settingsError">
+                                        <div>
+                                            <div class="nav-section-label" style="padding-left: 0;">Settings</div>
+                                            <div x-show="ssSettings.length === 0" style="padding: 1rem; color: #6b7280;">No settings found.</div>
+                                            <div class="data-rows">
+                                                <template x-for="s in ssSettings" :key="s.setting_key">
+                                                    <div class="data-row">
+                                                        <span class="data-label">
+                                                            <span class="mono" x-text="s.setting_key"></span>
+                                                            <div style="color:#94a3b8; font-size: 0.75rem;" x-show="s.description" x-text="s.description"></div>
+                                                        </span>
+                                                        <span class="data-value" style="text-align: right; display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
+                                                            <span x-text="s.setting_value"></span>
+                                                            <span class="badge badge-xs badge-muted" x-show="s.data_type" x-text="s.data_type"></span>
+                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageSettings" @click="openEditSetting(s)">Edit</button>
+                                                        </span>
+                                                    </div>
+                                                </template>
+                                            </div>
+
+                                            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 1.25rem;">
+                                                <div class="nav-section-label" style="padding-left: 0;">Sequences</div>
+                                                <button class="btn-action primary" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageSettings" @click="openAddSequence()">+ Add Sequence</button>
+                                            </div>
+                                            <div x-show="ssSequences.length === 0" style="padding: 1rem; color: #6b7280;">No sequences found.</div>
+                                            <div class="data-rows">
+                                                <template x-for="q in ssSequences" :key="q.sequence_code">
+                                                    <div class="data-row">
+                                                        <span class="data-label">
+                                                            <span x-text="q.sequence_name"></span>
+                                                            <div class="mono" style="font-size: 0.72rem; color: #94a3b8;" x-text="q.sequence_code"></div>
+                                                        </span>
+                                                        <span class="data-value mono" style="text-align: right; font-size: 0.8rem; display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
+                                                            <span x-text="'prefix: ' + q.prefix"></span>
+                                                            <span x-text="'· pad: ' + q.padding_length"></span>
+                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;" x-show="canManageSettings" @click="openEditSequence(q)">Edit</button>
+                                                        </span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Festival Reference Calendar (SOL-ARCH-013) —
+                                 credential-validity/renewal rules read this;
+                                 a missing/unconfirmed year blocks issuance
+                                 until an admin enters/confirms it here. -->
+                            <div class="data-card" style="margin-top: 1.25rem;">
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title">Festival Calendar</h2>
+                                    <button class="btn-action primary" x-show="canManageCalendar" @click="openAddFestivalDate()">+ Add Date</button>
+                                </div>
+                                <div class="data-card-body">
+                                    <p style="color:#6b7280; font-size: 0.82rem; margin: 0 0 0.75rem;">
+                                        Authoritative observed dates for festivals that drive membership-credential
+                                        validity windows and renewal deadlines (e.g. Dola Purnima — MBR-011A, MBR-029).
+                                        A credential cannot be issued for a year with no confirmed date on file.
+                                    </p>
+                                    <div class="flex" style="align-items: center; justify-content: center; padding: 2rem;" x-show="fcLoading">
+                                        <div class="spinner"></div>
+                                    </div>
+                                    <div class="alert-msg alert-error" x-show="fcError" x-text="fcError"></div>
+
+                                    <template x-if="!fcLoading && !fcError">
+                                        <div>
+                                            <div style="margin-bottom: 0.5rem;">
+                                                <input type="number" class="form-input" style="max-width: 10rem; display:inline-block;"
+                                                       placeholder="Filter year" x-model="fcFilterYear">
+                                            </div>
+                                            <div x-show="fcDatesFiltered.length === 0" style="padding: 1rem; color: #6b7280;">
+                                                No festival dates on file<span x-show="fcFilterYear"> for <span x-text="fcFilterYear"></span></span>.
+                                            </div>
+                                            <div class="data-rows">
+                                                <template x-for="d in fcDatesFiltered" :key="d.festival_calendar_date_pk">
+                                                    <div class="data-row">
+                                                        <span class="data-label">
+                                                            <span x-text="d.festival_name"></span>
+                                                            <div class="mono" style="font-size: 0.72rem; color: #94a3b8;" x-text="d.calendar_year"></div>
+                                                        </span>
+                                                        <span class="data-value" style="text-align: right; display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end;">
+                                                            <span x-text="d.observed_date"></span>
+                                                            <span class="badge badge-xs" :class="d.is_confirmed ? 'badge-success' : 'badge-muted'"
+                                                                  x-text="d.is_confirmed ? 'Confirmed' : 'Provisional'"></span>
+                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;"
+                                                                    x-show="canManageCalendar && !d.is_confirmed" @click="confirmFestivalDate(d)">Confirm</button>
+                                                            <button class="btn-action" style="padding: 0.15rem 0.6rem; font-size: 0.72rem;"
+                                                                    x-show="canManageCalendar" @click="openEditFestivalDate(d)">Edit</button>
+                                                        </span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- The System section's pop-ups -->
+                        <!-- ═══════════════════════════════════════════
+                             MODAL: Add / Edit System Setting
+                             ═══════════════════════════════════════════ -->
+                        <template x-if="ssModalOpen">
+                            <div class="modal-overlay" @click.self="closeSettingModal()">
+                                <div class="modal-card">
+                                    <div class="modal-card-header">
+                                        <h3 x-text="ssModalMode === 'add' ? 'Add Setting' : 'Edit Setting'"></h3>
+                                        <p x-show="ssModalMode === 'edit'">Editing <strong class="mono" x-text="settingForm.setting_key"></strong></p>
+                                    </div>
+                                    <div class="modal-card-body">
+                                        <template x-if="ssModalError">
+                                            <div class="alert-msg alert-error" x-text="ssModalError"></div>
+                                        </template>
+
+                                        <div class="form-group" x-show="ssModalMode === 'add'">
+                                            <label class="form-label">Key</label>
+                                            <input type="text" class="form-input mono" x-model="settingForm.setting_key"
+                                                   placeholder="e.g. CURRENT_MEMBERSHIP_YEAR">
+                                            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">Stored in upper case. Consumed by code using this exact key.</div>
+                                        </div>
+
+                                        <div class="form-group" x-show="ssModalMode === 'add'">
+                                            <label class="form-label">Data Type</label>
+                                            <select class="nss-select" x-model="settingForm.data_type">
+                                                <option value="STRING">STRING</option>
+                                                <option value="INTEGER">INTEGER</option>
+                                                <option value="BOOLEAN">BOOLEAN</option>
+                                                <option value="DATE">DATE</option>
+                                                <option value="JSON">JSON</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">
+                                                Value
+                                                <span class="badge badge-xs badge-muted" style="margin-left: 0.35rem;" x-show="ssModalMode === 'edit'" x-text="settingForm.data_type"></span>
+                                            </label>
+                                            <input type="text" class="form-input" x-model="settingForm.setting_value"
+                                                   :placeholder="settingForm.data_type === 'BOOLEAN' ? 'true or false' : (settingForm.data_type === 'DATE' ? 'DD/MM/YYYY' : (settingForm.data_type === 'INTEGER' ? 'whole number' : 'value'))">
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Description <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
+                                            <input type="text" class="form-input" x-model="settingForm.description" placeholder="What this setting controls">
+                                        </div>
+                                    </div>
+                                    <div class="modal-card-footer">
+                                        <button class="btn-action" @click="closeSettingModal()">Cancel</button>
+                                        <button class="btn-action primary" @click="saveSetting()"
+                                                :disabled="ssModalSaving || !settingForm.setting_value || (ssModalMode === 'add' && !settingForm.setting_key)">
+                                            <div class="spinner-sm" x-show="ssModalSaving"></div>
+                                            <span x-text="ssModalMode === 'add' ? 'Add' : 'Save'"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ═══════════════════════════════════════════
+                             MODAL: Add / Edit ID Sequence
+                             ═══════════════════════════════════════════ -->
+                        <template x-if="seqModalOpen">
+                            <div class="modal-overlay" @click.self="closeSequenceModal()">
+                                <div class="modal-card">
+                                    <div class="modal-card-header">
+                                        <h3 x-text="seqModalMode === 'add' ? 'Add Sequence' : 'Edit Sequence'"></h3>
+                                        <p x-show="seqModalMode === 'edit'">Editing <strong class="mono" x-text="seqForm.sequence_code"></strong></p>
+                                    </div>
+                                    <div class="modal-card-body">
+                                        <template x-if="seqModalError">
+                                            <div class="alert-msg alert-error" x-text="seqModalError"></div>
+                                        </template>
+
+                                        <div class="form-group" x-show="seqModalMode === 'add'">
+                                            <label class="form-label">Sequence Code</label>
+                                            <input type="text" class="form-input mono" x-model="seqForm.sequence_code"
+                                                   placeholder="e.g. SAKHA">
+                                            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">Stored in upper case. Immutable after creation — consumed by code using this exact code.</div>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Sequence Name</label>
+                                            <input type="text" class="form-input" x-model="seqForm.sequence_name"
+                                                   placeholder="e.g. Sakha Code">
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Prefix</label>
+                                            <input type="text" class="form-input mono" x-model="seqForm.prefix"
+                                                   placeholder="e.g. SKH">
+                                            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">Stored in upper case. Prepended to every generated identifier.</div>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Padding Length</label>
+                                            <input type="number" class="form-input" x-model.number="seqForm.padding_length"
+                                                   min="0" max="12" step="1">
+                                            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">
+                                                Zero-pad width for the numeric part (0–12). Next ID would look like
+                                                <strong class="mono" x-text="seqPreview()"></strong>.
+                                            </div>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Description <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
+                                            <input type="text" class="form-input" x-model="seqForm.description" placeholder="What this sequence identifies">
+                                        </div>
+
+                                        <div style="font-size: 0.72rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 0.5rem 0.65rem;">
+                                            Prefix and padding changes apply only to identifiers minted from now on. Already-issued IDs are unchanged.
+                                        </div>
+                                    </div>
+                                    <div class="modal-card-footer">
+                                        <button class="btn-action" @click="closeSequenceModal()">Cancel</button>
+                                        <button class="btn-action primary" @click="saveSequence()"
+                                                :disabled="seqModalSaving || !seqForm.sequence_name || !seqForm.prefix || (seqModalMode === 'add' && !seqForm.sequence_code)">
+                                            <div class="spinner-sm" x-show="seqModalSaving"></div>
+                                            <span x-text="seqModalMode === 'add' ? 'Add' : 'Save'"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ═══════════════════════════════════════════
+                             MODAL: Add / Edit Festival Calendar Date (SOL-ARCH-013)
+                             ═══════════════════════════════════════════ -->
+                        <template x-if="fcModalOpen">
+                            <div class="modal-overlay" @click.self="closeFestivalDateModal()">
+                                <div class="modal-card">
+                                    <div class="modal-card-header">
+                                        <h3 x-text="fcModalMode === 'add' ? 'Add Festival Date' : 'Edit Festival Date'"></h3>
+                                        <p x-show="fcModalMode === 'edit'"><span x-text="fcForm.festival_code"></span> · <strong class="mono" x-text="fcForm.calendar_year"></strong></p>
+                                    </div>
+                                    <div class="modal-card-body">
+                                        <template x-if="fcModalError">
+                                            <div class="alert-msg alert-error" x-text="fcModalError"></div>
+                                        </template>
+
+                                        <div class="form-group" x-show="fcModalMode === 'add'">
+                                            <label class="form-label">Festival</label>
+                                            <select class="nss-select" x-model="fcForm.festival_code">
+                                                <template x-for="f in fcFestivals" :key="f.festival_code">
+                                                    <option :value="f.festival_code" x-text="f.festival_name"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+
+                                        <div class="form-group" x-show="fcModalMode === 'add'">
+                                            <label class="form-label">Calendar Year</label>
+                                            <input type="number" class="form-input mono" x-model="fcForm.calendar_year" min="1900" max="2200">
+                                        </div>
+
+                                        <div x-data="nssDatePicker('fcForm.observed_date')" style="position:relative;" data-dp-input-class="form-input">
+                                            <label class="form-label">Observed Date</label>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label" style="display:flex; align-items:center; gap:0.4rem;">
+                                                <input type="checkbox" x-model="fcForm.is_confirmed"> Confirmed by Kendra Sangha
+                                            </label>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Source Reference <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
+                                            <input type="text" class="form-input" x-model="fcForm.source_reference"
+                                                   placeholder="e.g. Panchang 2026, Kendra Sangha circular dated ...">
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label class="form-label">Remarks <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
+                                            <input type="text" class="form-input" x-model="fcForm.remarks">
+                                        </div>
+                                    </div>
+                                    <div class="modal-card-footer">
+                                        <button class="btn-action" @click="closeFestivalDateModal()">Cancel</button>
+                                        <button class="btn-action primary" @click="saveFestivalDate()"
+                                                :disabled="fcModalSaving || !fcForm.observed_date">
+                                            <div class="spinner-sm" x-show="fcModalSaving"></div>
+                                            <span x-text="fcModalMode === 'add' ? 'Add' : 'Save'"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <!-- SETTINGS:end -->
                     </div>
 
                     <!-- ═══════════════════════════════════════════
@@ -15095,193 +15453,6 @@
     </template>
 
     <!-- ═══════════════════════════════════════════
-         MODAL: Add / Edit System Setting
-         ═══════════════════════════════════════════ -->
-    <template x-if="ssModalOpen">
-        <div class="modal-overlay" @click.self="closeSettingModal()">
-            <div class="modal-card">
-                <div class="modal-card-header">
-                    <h3 x-text="ssModalMode === 'add' ? 'Add Setting' : 'Edit Setting'"></h3>
-                    <p x-show="ssModalMode === 'edit'">Editing <strong class="mono" x-text="settingForm.setting_key"></strong></p>
-                </div>
-                <div class="modal-card-body">
-                    <template x-if="ssModalError">
-                        <div class="alert-msg alert-error" x-text="ssModalError"></div>
-                    </template>
-
-                    <div class="form-group" x-show="ssModalMode === 'add'">
-                        <label class="form-label">Key</label>
-                        <input type="text" class="form-input mono" x-model="settingForm.setting_key"
-                               placeholder="e.g. CURRENT_MEMBERSHIP_YEAR">
-                        <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">Stored in upper case. Consumed by code using this exact key.</div>
-                    </div>
-
-                    <div class="form-group" x-show="ssModalMode === 'add'">
-                        <label class="form-label">Data Type</label>
-                        <select class="nss-select" x-model="settingForm.data_type">
-                            <option value="STRING">STRING</option>
-                            <option value="INTEGER">INTEGER</option>
-                            <option value="BOOLEAN">BOOLEAN</option>
-                            <option value="DATE">DATE</option>
-                            <option value="JSON">JSON</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">
-                            Value
-                            <span class="badge badge-xs badge-muted" style="margin-left: 0.35rem;" x-show="ssModalMode === 'edit'" x-text="settingForm.data_type"></span>
-                        </label>
-                        <input type="text" class="form-input" x-model="settingForm.setting_value"
-                               :placeholder="settingForm.data_type === 'BOOLEAN' ? 'true or false' : (settingForm.data_type === 'DATE' ? 'DD/MM/YYYY' : (settingForm.data_type === 'INTEGER' ? 'whole number' : 'value'))">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Description <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
-                        <input type="text" class="form-input" x-model="settingForm.description" placeholder="What this setting controls">
-                    </div>
-                </div>
-                <div class="modal-card-footer">
-                    <button class="btn-action" @click="closeSettingModal()">Cancel</button>
-                    <button class="btn-action primary" @click="saveSetting()"
-                            :disabled="ssModalSaving || !settingForm.setting_value || (ssModalMode === 'add' && !settingForm.setting_key)">
-                        <div class="spinner-sm" x-show="ssModalSaving"></div>
-                        <span x-text="ssModalMode === 'add' ? 'Add' : 'Save'"></span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </template>
-
-    <!-- ═══════════════════════════════════════════
-         MODAL: Add / Edit ID Sequence
-         ═══════════════════════════════════════════ -->
-    <template x-if="seqModalOpen">
-        <div class="modal-overlay" @click.self="closeSequenceModal()">
-            <div class="modal-card">
-                <div class="modal-card-header">
-                    <h3 x-text="seqModalMode === 'add' ? 'Add Sequence' : 'Edit Sequence'"></h3>
-                    <p x-show="seqModalMode === 'edit'">Editing <strong class="mono" x-text="seqForm.sequence_code"></strong></p>
-                </div>
-                <div class="modal-card-body">
-                    <template x-if="seqModalError">
-                        <div class="alert-msg alert-error" x-text="seqModalError"></div>
-                    </template>
-
-                    <div class="form-group" x-show="seqModalMode === 'add'">
-                        <label class="form-label">Sequence Code</label>
-                        <input type="text" class="form-input mono" x-model="seqForm.sequence_code"
-                               placeholder="e.g. SAKHA">
-                        <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">Stored in upper case. Immutable after creation — consumed by code using this exact code.</div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Sequence Name</label>
-                        <input type="text" class="form-input" x-model="seqForm.sequence_name"
-                               placeholder="e.g. Sakha Code">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Prefix</label>
-                        <input type="text" class="form-input mono" x-model="seqForm.prefix"
-                               placeholder="e.g. SKH">
-                        <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">Stored in upper case. Prepended to every generated identifier.</div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Padding Length</label>
-                        <input type="number" class="form-input" x-model.number="seqForm.padding_length"
-                               min="0" max="12" step="1">
-                        <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">
-                            Zero-pad width for the numeric part (0–12). Next ID would look like
-                            <strong class="mono" x-text="seqPreview()"></strong>.
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Description <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
-                        <input type="text" class="form-input" x-model="seqForm.description" placeholder="What this sequence identifies">
-                    </div>
-
-                    <div style="font-size: 0.72rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 0.5rem 0.65rem;">
-                        Prefix and padding changes apply only to identifiers minted from now on. Already-issued IDs are unchanged.
-                    </div>
-                </div>
-                <div class="modal-card-footer">
-                    <button class="btn-action" @click="closeSequenceModal()">Cancel</button>
-                    <button class="btn-action primary" @click="saveSequence()"
-                            :disabled="seqModalSaving || !seqForm.sequence_name || !seqForm.prefix || (seqModalMode === 'add' && !seqForm.sequence_code)">
-                        <div class="spinner-sm" x-show="seqModalSaving"></div>
-                        <span x-text="seqModalMode === 'add' ? 'Add' : 'Save'"></span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </template>
-
-    <!-- ═══════════════════════════════════════════
-         MODAL: Add / Edit Festival Calendar Date (SOL-ARCH-013)
-         ═══════════════════════════════════════════ -->
-    <template x-if="fcModalOpen">
-        <div class="modal-overlay" @click.self="closeFestivalDateModal()">
-            <div class="modal-card">
-                <div class="modal-card-header">
-                    <h3 x-text="fcModalMode === 'add' ? 'Add Festival Date' : 'Edit Festival Date'"></h3>
-                    <p x-show="fcModalMode === 'edit'"><span x-text="fcForm.festival_code"></span> · <strong class="mono" x-text="fcForm.calendar_year"></strong></p>
-                </div>
-                <div class="modal-card-body">
-                    <template x-if="fcModalError">
-                        <div class="alert-msg alert-error" x-text="fcModalError"></div>
-                    </template>
-
-                    <div class="form-group" x-show="fcModalMode === 'add'">
-                        <label class="form-label">Festival</label>
-                        <select class="nss-select" x-model="fcForm.festival_code">
-                            <template x-for="f in fcFestivals" :key="f.festival_code">
-                                <option :value="f.festival_code" x-text="f.festival_name"></option>
-                            </template>
-                        </select>
-                    </div>
-
-                    <div class="form-group" x-show="fcModalMode === 'add'">
-                        <label class="form-label">Calendar Year</label>
-                        <input type="number" class="form-input mono" x-model="fcForm.calendar_year" min="1900" max="2200">
-                    </div>
-
-                    <div x-data="nssDatePicker('fcForm.observed_date')" style="position:relative;" data-dp-input-class="form-input">
-                        <label class="form-label">Observed Date</label>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label" style="display:flex; align-items:center; gap:0.4rem;">
-                            <input type="checkbox" x-model="fcForm.is_confirmed"> Confirmed by Kendra Sangha
-                        </label>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Source Reference <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
-                        <input type="text" class="form-input" x-model="fcForm.source_reference"
-                               placeholder="e.g. Panchang 2026, Kendra Sangha circular dated ...">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Remarks <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
-                        <input type="text" class="form-input" x-model="fcForm.remarks">
-                    </div>
-                </div>
-                <div class="modal-card-footer">
-                    <button class="btn-action" @click="closeFestivalDateModal()">Cancel</button>
-                    <button class="btn-action primary" @click="saveFestivalDate()"
-                            :disabled="fcModalSaving || !fcForm.observed_date">
-                        <div class="spinner-sm" x-show="fcModalSaving"></div>
-                        <span x-text="fcModalMode === 'add' ? 'Add' : 'Save'"></span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </template>
-
-    <!-- ═══════════════════════════════════════════
          MODAL: Add / Edit Master Data Value
          ═══════════════════════════════════════════ -->
     <template x-if="mdModalOpen">
@@ -15440,6 +15611,10 @@
          :class="toastType === 'success' ? 'toast-success' : 'toast-error'"
          x-text="toast" x-cloak></div>
 
+    <script src="/assets/js/google-sign-in.js"></script>
+    <script src="/assets/js/google-link.js"></script>
+    <script src="/assets/js/system-settings.js"></script>
+    <script src="/assets/js/settings.js"></script>
     <script src="/assets/js/admin.js"></script>
 </body>
 </html>

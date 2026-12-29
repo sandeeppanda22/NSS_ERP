@@ -158,7 +158,7 @@ FROM (VALUES
     ('ADMIN_SETTINGS_GEOAPPROVALS_CORRECT', 7, $s$Only a Pending entry can be corrected. Otherwise a red message says "Only a PENDING entry can be corrected; this one is" and then its status.$s$, NULL, NULL),
 
     -- ---------------------------------------------------------------- System Settings: tour
-    ('ADMIN_SETTINGS_SYSSETTINGS_TOUR', 1, $s$Press System Settings in the Settings group of the menu. The first card is called System Settings. A second card, Festival Calendar, is below it. Read "Festival Calendar section by section" to learn more. Every administrator who may view foundation data can read both cards.$s$, 'admin-screen-sysSettings.png', 'The System Settings screen'),
+    ('ADMIN_SETTINGS_SYSSETTINGS_TOUR', 1, $s$Press Settings in the left menu (of the Admin Console or of your dashboard), then System settings. The first card is called System Settings. A second card, Festival Calendar, is below it. Read "Festival Calendar section by section" to learn more. Every administrator who may view foundation data can read both cards.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SYSSETTINGS_TOUR', 2, $s$Look at the top right of the card. There is a button "+ Add Setting". Only an administrator who may manage foundation data sees it.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SYSSETTINGS_TOUR', 3, $s$While the page loads, a spinner turns. If you may not view the settings, a red message says "You do not have permission to view system settings." If they cannot be read, a red message says "Failed to load system settings."$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SYSSETTINGS_TOUR', 4, $s$Each setting is one row. On the left is its key in capital letters. Under the key, in small grey letters, is its description. On the right is its value. Next to it is a small tag with its data type. The type is STRING, INTEGER, BOOLEAN, DATE or JSON. An administrator who may manage foundation data also sees an Edit button. If there are no settings, the page says "No settings found."$s$, NULL, NULL),
@@ -166,8 +166,8 @@ FROM (VALUES
     ('ADMIN_SETTINGS_SYSSETTINGS_TOUR', 6, $s$The page reads the lists again each time you open it. It updates by itself when a setting changes. The counters of the sequences are not shown.$s$, NULL, NULL),
 
     -- ---------------------------------------------------------------- Setting: add
-    ('ADMIN_SETTINGS_SETTING_ADD', 1, $s$Open System Settings. Press "+ Add Setting" at the top right. Only an administrator who may manage foundation data sees this button.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_SETTING_ADD', 2, $s$A window opens. Its title is Add Setting. Type the Key. An example is CURRENT_MEMBERSHIP_YEAR. A note says: "Stored in upper case. Consumed by code using this exact key." You can never change the key later.$s$, 'admin-setting-add-1.png', 'The Add Setting window'),
+    ('ADMIN_SETTINGS_SETTING_ADD', 1, $s$Open Settings, then System settings. Press "+ Add Setting" at the top right. Only an administrator who may manage foundation data sees this button.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_SETTING_ADD', 2, $s$A window opens. Its title is Add Setting. Type the Key. An example is CURRENT_MEMBERSHIP_YEAR. A note says: "Stored in upper case. Consumed by code using this exact key." You can never change the key later.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_ADD', 3, $s$Choose the Data Type. STRING is any text. INTEGER is a whole number. BOOLEAN is true or false. The other two are DATE and JSON. The box starts as STRING. You can never change the data type later.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_ADD', 4, $s$Type the Value. A hint inside the box depends on the data type. It says "true or false" for BOOLEAN. It says "DD/MM/YYYY" for DATE. It says "whole number" for INTEGER. It says "value" for the others.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_ADD', 5, $s$Description is optional. Say what the setting controls.$s$, NULL, NULL),
@@ -176,14 +176,14 @@ FROM (VALUES
     ('ADMIN_SETTINGS_SETTING_ADD', 8, $s$If the key is already used, a red message says "A setting with key 'KEY' already exists." Choose another key. Press Cancel to close the window without saving.$s$, NULL, NULL),
 
     -- ---------------------------------------------------------------- Setting: edit
-    ('ADMIN_SETTINGS_SETTING_EDIT', 1, $s$In System Settings, press Edit on the row of the setting. Only an administrator who may manage foundation data sees Edit.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_SETTING_EDIT', 1, $s$In Settings, System settings, press Edit on the row of the setting. Only an administrator who may manage foundation data sees Edit.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_EDIT', 2, $s$A window opens. Its title is Edit Setting. It shows "Editing" and the key. You cannot change the key or the data type. The data type shows as a tag next to the word Value.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_EDIT', 3, $s$Change the Value. Change the Description too, if you want. The new value must fit the data type. Read "Adding a setting" to learn more.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SETTING_EDIT', 4, $s$Press Save. The button stays grey while the Value is empty. The window closes. A green message says "Setting updated." If the value is refused, a red message appears inside the window, and nothing is saved. Press Cancel to close the window without saving.$s$, NULL, NULL),
 
     -- ---------------------------------------------------------------- Sequence: add
-    ('ADMIN_SETTINGS_SEQUENCE_ADD', 1, $s$In System Settings, press "+ Add Sequence". It is next to the heading Sequences. Only an administrator who may manage foundation data sees it.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_SEQUENCE_ADD', 2, $s$A window opens. Its title is Add Sequence. Type the Sequence Code. An example is SAKHA. A note says: "Stored in upper case. Immutable after creation — consumed by code using this exact code." You can never change the code later.$s$, 'admin-sequence-add-1.png', 'The Add Sequence window'),
+    ('ADMIN_SETTINGS_SEQUENCE_ADD', 1, $s$In Settings, System settings, press "+ Add Sequence". It is next to the heading Sequences. Only an administrator who may manage foundation data sees it.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_SEQUENCE_ADD', 2, $s$A window opens. Its title is Add Sequence. Type the Sequence Code. An example is SAKHA. A note says: "Stored in upper case. Immutable after creation — consumed by code using this exact code." You can never change the code later.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 3, $s$Type the Sequence Name. An example is "Sakha Code". Type the Prefix. An example is SKH. A note says: "Stored in upper case. Prepended to every generated identifier."$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 4, $s$Set the Padding Length. It is a whole number from 0 to 12. It starts as 8. A note below it says: "Zero-pad width for the numeric part (0–12). Next ID would look like". After it, you see an example made from your prefix.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 5, $s$Description is optional. Say what the sequence names.$s$, NULL, NULL),
@@ -191,13 +191,13 @@ FROM (VALUES
     ('ADMIN_SETTINGS_SEQUENCE_ADD', 7, $s$If something is wrong, a red message appears inside the window. The messages are: "Padding must be a whole number between 0 and 12.", "A sequence with code 'CODE' already exists." and "A sequence with name 'NAME' already exists." Press Cancel to close the window without saving.$s$, NULL, NULL),
 
     -- ---------------------------------------------------------------- Sequence: edit
-    ('ADMIN_SETTINGS_SEQUENCE_EDIT', 1, $s$In System Settings, press Edit on the row of the sequence. Only an administrator who may manage foundation data sees Edit.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_SEQUENCE_EDIT', 1, $s$In Settings, System settings, press Edit on the row of the sequence. Only an administrator who may manage foundation data sees Edit.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_EDIT', 2, $s$A window opens. Its title is Edit Sequence. It shows "Editing" and the code. You cannot change the code. You can change the Sequence Name, the Prefix, the Padding Length (0 to 12) and the Description.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_EDIT', 3, $s$A yellow note at the bottom says: "Prefix and padding changes apply only to identifiers minted from now on. Already-issued IDs are unchanged."$s$, NULL, NULL),
     ('ADMIN_SETTINGS_SEQUENCE_EDIT', 4, $s$Press Save. The button stays grey while the name or the prefix is empty. The window closes. A green message says "Sequence updated." Maybe another sequence already has that name. Then a red message in the window says "Another sequence already uses that name." Press Cancel to close the window without saving.$s$, NULL, NULL),
 
     -- ---------------------------------------------------------------- Festival Calendar: tour
-    ('ADMIN_SETTINGS_FESTIVAL_TOUR', 1, $s$The Festival Calendar is the second card on System Settings. It is under the Sequences. Its title is Festival Calendar. Every administrator who may view foundation data can read it.$s$, NULL, NULL),
+    ('ADMIN_SETTINGS_FESTIVAL_TOUR', 1, $s$The Festival Calendar is the second card in Settings, System settings. It is under the Sequences. Its title is Festival Calendar. Every administrator who may view foundation data can read it.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_TOUR', 2, $s$At the top right is "+ Add Date". Only an administrator who may manage the festival calendar sees it. Of the standard roles, only the NSS ERP Administrator does.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_TOUR', 3, $s$The card says: "Authoritative observed dates for festivals that drive membership-credential validity windows and renewal deadlines (e.g. Dola Purnima — MBR-011A, MBR-029). A credential cannot be issued for a year with no confirmed date on file." So a year with no confirmed date stops a membership card for that year.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_TOUR', 4, $s$A spinner turns while the card loads. If you may not view it, a red message says "You do not have permission to view the festival calendar." If it cannot be read, a red message says "Failed to load the festival calendar."$s$, NULL, NULL),
@@ -207,7 +207,7 @@ FROM (VALUES
 
     -- ---------------------------------------------------------------- Festival: add
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 1, $s$In the Festival Calendar card, press "+ Add Date". Only an administrator who may manage the festival calendar sees it.$s$, NULL, NULL),
-    ('ADMIN_SETTINGS_FESTIVAL_ADD', 2, $s$A window opens. Its title is Add Festival Date. Choose the Festival from the list. It starts as Dola Purnima. Type the Calendar Year. It is a number from 1900 to 2200. It starts as the current year.$s$, 'admin-festival-add-1.png', 'The Add Festival Date window'),
+    ('ADMIN_SETTINGS_FESTIVAL_ADD', 2, $s$A window opens. Its title is Add Festival Date. Choose the Festival from the list. It starts as Dola Purnima. Type the Calendar Year. It is a number from 1900 to 2200. It starts as the current year.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 3, $s$Choose the Observed Date with the date picker. The date must fall inside the Calendar Year.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 4, $s$Tick "Confirmed by Kendra Sangha" only if you already have a confirmed source. If you leave the box empty, the date is saved as Provisional. You can confirm it later.$s$, NULL, NULL),
     ('ADMIN_SETTINGS_FESTIVAL_ADD', 5, $s$Source Reference is optional. Say where the date comes from. For example: "Panchang 2026, Kendra Sangha circular dated ...". Remarks is optional too.$s$, NULL, NULL),
@@ -234,7 +234,7 @@ INSERT INTO nss.guide_faq
     (faq_code, audience, permission_code, question, answer, language_code, sort_order)
 VALUES
     ('ADMIN_FAQ_SETTINGS_NO_ADD_BUTTON', 'ADMIN', 'FOUNDATION_VIEW',
-     $q$I can open Reference Data or System Settings, but I do not see "+ Add Value", "+ Add Setting", "+ Add Sequence" or the Edit buttons. Why?$q$,
+     $q$I can open Reference Data or Settings, System settings, but I do not see "+ Add Value", "+ Add Setting", "+ Add Sequence" or the Edit buttons. Why?$q$,
      $a$Only an administrator who may manage foundation data sees those buttons. If you may only view, you can read the lists but not change them. The festival date buttons need a different right. That right is to manage the festival calendar.$a$, 'en', 400),
     ('ADMIN_FAQ_SETTINGS_CANNOT_CHANGE_CODE', 'ADMIN', 'FOUNDATION_MANAGE',
      $q$Why can I not change the code of a value, the key of a setting or the code of a sequence?$q$,

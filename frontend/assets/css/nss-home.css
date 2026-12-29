@@ -386,6 +386,7 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body, html:has(
 .hm-page [x-show^="tab === 'governance'"], .hm-page [x-show="gmTabShown"], .hm-page [x-show^="tab === 'advisoryBoard'"], .hm-page [x-show^="tab === 'events'"] { --t-bg: #f2efff; --t-fg: #5925dc; --t-hi: #7a5af8; }
 .hm-page [x-show^="tab === 'pranami'"], .hm-page [x-show^="tab === 'finApprovals'"] { --t-bg: #e8f7ef; --t-fg: #067647; --t-hi: #17b26a; }
 .hm-page [x-show^="tab === 'pathaChakra'"] { --t-bg: #fff3ea; --t-fg: #c4320a; --t-hi: #fb6514; }
+.hm-page [x-show^="tab === 'settings'"] { --t-bg: #eef2f6; --t-fg: #334155; --t-hi: #64748b; }
 
 /* "What if we remove the bigger white background" (owner 2026-12-21, tried on Personal first): a tab can drop its glass sheet and let its
    cards sit straight on the deep page. Opt-in per tab, by listing it here; the cards inside keep the Home look (coloured band, tinted
@@ -753,10 +754,10 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 .content-area.hm-page .personal-grid { align-items: stretch; }
 .content-area.hm-page .personal-grid > .personal-col { display: contents; }
 .content-area.hm-page .personal-grid > .personal-col:first-child > .data-card:nth-of-type(1) { order: 1; }   /* Personal Information */
-.content-area.hm-page .personal-grid > .personal-col:last-child > .data-card:nth-of-type(2) { order: 2; }    /* Membership Snapshot  */
+.content-area.hm-page .personal-grid > .personal-col:last-child > .data-card:nth-of-type(1) { order: 2; }    /* Membership Snapshot  */
 .content-area.hm-page .personal-grid > .personal-col:first-child > .data-card:nth-of-type(2) { order: 3; }   /* Address              */
-.content-area.hm-page .personal-grid > .personal-col:last-child > .data-card:nth-of-type(3) { order: 4; }    /* Documents            */
-.content-area.hm-page .personal-grid > .personal-col:last-child > .data-card:nth-of-type(1) { order: 5; grid-column: 1 / -1; }   /* Active Sessions */
+.content-area.hm-page .personal-grid > .personal-col:last-child > .data-card:nth-of-type(2) { order: 4; }    /* Documents            */
+/* (Active Sessions moved to the Settings page, owner 2026-12-29: the full-width bottom row is gone.) */
 .content-area.hm-page .personal-grid > .personal-col > .data-card { margin-bottom: 0; }
 
 /* ── Family tab on the deep page (owner 2026-12-22: "white space below the family tree - show the family tree directly on the coloured

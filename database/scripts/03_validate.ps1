@@ -764,6 +764,18 @@ Check-FkIntegrity "notice guards installed (06_notice_guards.sql ran)" "SELECT 4
 Check-FkIntegrity "NOTICE sequence and NOTICE_MANAGE permission present (patches ran)" "SELECT CASE WHEN EXISTS (SELECT 1 FROM nss.id_sequence_master WHERE sequence_code = 'NOTICE') AND EXISTS (SELECT 1 FROM nss.permission_master WHERE permission_code = 'NOTICE_MANAGE') THEN 0 ELSE 1 END;"
 Write-Host ""
 
+# Settings (Phase 11l, ddl/18_settings) - owner decisions 2026-12-28 (existence + key columns; no seed rows)
+Write-Host "--- Settings (Phase 11l) ---" -ForegroundColor Cyan
+Write-Host "  Tables and columns:"
+Check-TableExists "runtime_setting"
+Check-TableExists "notification_preference"
+Check-ColumnExists "runtime_setting" "value_encrypted"
+Check-ColumnExists "notification_preference" "channel"
+Write-Host "  Integrity:"
+Check-FkIntegrity "a secret setting is never stored as plain text" "SELECT COUNT(*) FROM nss.runtime_setting WHERE is_secret AND value_text IS NOT NULL;"
+Check-FkIntegrity "notification_preference -> person" "SELECT COUNT(*) FROM nss.notification_preference np LEFT JOIN nss.person p ON np.person_pk = p.person_pk WHERE p.person_pk IS NULL;"
+Write-Host ""
+
 # Programmes & Events (Phase 11h2, ddl/16_programmes_events + Attendance's event_attendance) - SOL-MOD21-006
 Write-Host "--- Programmes & Events (Phase 11h2) ---" -ForegroundColor Cyan
 Write-Host "  Tables and columns:"
