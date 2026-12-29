@@ -209,28 +209,66 @@ class TestNotificationChoices:
         assert [c["code"] for c in SS.NOTIFICATION_CATEGORIES if c["can_turn_off"]] == ["NOTICES"]
 
     def test_an_always_on_kind_cannot_be_switched_off(self, monkeypatch):
-        monkeypatch.setattr(SS, "channel_available", lambda ch: True)
+        monkeypatch.setattr(SS, "channel_available", lambda ch, phone="SMS": True)
         for code in ("PERSONAL", "RECEIPTS", "SECURITY"):
             with pytest.raises(HTTPException):
                 SS.set_preference(FakeCur(), "p", code, "EMAIL", False)
 
-    def test_whatsapp_cannot_be_chosen_yet(self):
+    def test_the_channels_are_email_and_phone(self):
+        assert [c["code"] for c in SS.CHANNELS] == ["EMAIL", "PHONE"]
+        assert [c["code"] for c in SS.PHONE_CHANNELS] == ["SMS", "WHATSAPP"]
+        assert SS.DEFAULT_PHONE_CHANNEL == "SMS"
+        with pytest.raises(HTTPException):
+            SS.set_preference(FakeCur(), "p", "NOTICES", "WHATSAPP", True)      # a route, not a channel
+
+    def test_the_phone_cannot_be_chosen_until_texts_or_whatsapp_are_set_up(self):
         with pytest.raises(HTTPException) as e:
-            SS.set_preference(FakeCur(), "p", "NOTICES", "WHATSAPP", True)
+            SS.set_preference(FakeCur([]), "p", "NOTICES", "PHONE", True)
         assert "not available" in e.value.detail
 
-    def test_no_choice_saved_means_on(self, monkeypatch):
-        monkeypatch.setattr(SS, "channel_available", lambda ch: ch == "EMAIL")
-        prefs = SS.preferences(FakeCur([]), "p")
+    def test_no_choice_saved_means_on_and_text_messages(self, monkeypatch):
+        monkeypatch.setattr(SS, "delivery_available", lambda code: code == "EMAIL")
+        prefs = SS.preferences(FakeCur([], [], [(True,)]), "p")       # no choices, no phone switch, has a mobile
         notices_email = next(r for r in prefs["preferences"] if r["category"] == "NOTICES" and r["channel"] == "EMAIL")
         assert notices_email["enabled"] is True and notices_email["can_change"] is True
         security = next(r for r in prefs["preferences"] if r["category"] == "SECURITY" and r["channel"] == "EMAIL")
         assert security["enabled"] is True and security["can_change"] is False
+        phone = next(c for c in prefs["channels"] if c["code"] == "PHONE")
+        assert phone["label"] == "Text message" and phone["available"] is False
+        assert prefs["phone"]["channel"] == "SMS" and prefs["phone"]["use_whatsapp"] is False
+        assert prefs["phone"]["has_mobile"] is True
+
+    def test_the_phone_column_follows_the_switch(self, monkeypatch):
+        monkeypatch.setattr(SS, "delivery_available", lambda code: code in ("EMAIL", "WHATSAPP"))
+        prefs = SS.preferences(FakeCur([], [("WHATSAPP",)], [(False,)]), "p")
+        phone = next(c for c in prefs["channels"] if c["code"] == "PHONE")
+        assert phone["label"] == "WhatsApp" and phone["available"] is True
+        assert prefs["phone"]["use_whatsapp"] is True and prefs["phone"]["has_mobile"] is False
+
+    def test_the_switch_keeps_history_and_ignores_no_change(self):
+        cur = FakeCur([])                                           # no row = SMS already
+        SS.set_phone_channel(cur, "p", False)
+        assert len(cur.executed) == 1                               # only the read: nothing to change
+        cur = FakeCur([], [], [])
+        SS.set_phone_channel(cur, "p", True, actor_sangha_sevi_pk="a")
+        assert cur.executed[1][0].startswith("UPDATE nss.notification_phone_channel SET is_active = FALSE")
+        assert cur.executed[2][0].startswith("INSERT INTO nss.notification_phone_channel")
+        assert cur.executed[2][1] == ("p", "WHATSAPP", "a")
 
     def test_wants(self):
         assert SS.wants(FakeCur(), "p", "SECURITY", "EMAIL") is True            # never asks the database
         assert SS.wants(FakeCur([]), "p", "NOTICES", "EMAIL") is True            # no choice = on
         assert SS.wants(FakeCur([(False,)]), "p", "NOTICES", "EMAIL") is False
+
+    def test_never_both_a_text_and_a_whatsapp(self):
+        # no switch saved = text messages: SMS yes, WhatsApp no - even for messages that are always sent
+        assert SS.wants(FakeCur([]), "p", "SECURITY", "SMS") is True
+        assert SS.wants(FakeCur([]), "p", "SECURITY", "WHATSAPP") is False
+        # WhatsApp switched on: the opposite
+        assert SS.wants(FakeCur([("WHATSAPP",)]), "p", "RECEIPTS", "WHATSAPP") is True
+        assert SS.wants(FakeCur([("WHATSAPP",)]), "p", "RECEIPTS", "SMS") is False
+        # a kind switched off for the phone stays off whichever route
+        assert SS.wants(FakeCur([("WHATSAPP",)], [(False,)]), "p", "NOTICES", "WHATSAPP") is False
 
 
 class TestEverySettingReadsThroughTheService:

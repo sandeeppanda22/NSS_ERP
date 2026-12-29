@@ -428,21 +428,51 @@ NOTIFICATION_CATEGORIES = (
 )
 CHANNELS = (
     {"code": "EMAIL", "label": "Email"},
+    {"code": "PHONE", "label": "Phone"},       # the member's mobile: by text message or WhatsApp (PHONE_CHANNELS)
+)
+# How PHONE messages reach the mobile (owner 2026-12-29): text message for everyone by default; a member may
+# switch WhatsApp on instead, and then gets no text messages. ONE switch per member, for all their messages.
+PHONE_CHANNELS = (
+    {"code": "SMS", "label": "Text message"},
     {"code": "WHATSAPP", "label": "WhatsApp"},
 )
+DEFAULT_PHONE_CHANNEL = "SMS"
 _CATEGORY = {c["code"]: c for c in NOTIFICATION_CATEGORIES}
+_PHONE_LABEL = {c["code"]: c["label"] for c in PHONE_CHANNELS}
 
 
-def channel_available(channel: str) -> bool:
-    """Is this channel set up on the server? WhatsApp is not built yet (owner: "when it will be integrated")."""
-    if channel == "EMAIL":
+def delivery_available(code: str) -> bool:
+    """Can the server send on this delivery route (EMAIL, SMS, WHATSAPP)? Text messages and WhatsApp are not
+    built yet (owner: "when it will be integrated"), so only email can be on."""
+    if code == "EMAIL":
         from api.services import mailer
         return mailer.mail_enabled()
     return False
 
 
+def phone_channel(cur, person_pk) -> str:
+    """SMS or WHATSAPP - how this person's PHONE messages go (no stored row = SMS)."""
+    cur.execute(
+        "SELECT phone_channel FROM nss.notification_phone_channel WHERE person_pk = %s AND is_active = TRUE",
+        (str(person_pk),),
+    )
+    row = cur.fetchone()
+    return row[0] if row else DEFAULT_PHONE_CHANNEL
+
+
+def _has_mobile(cur, person_pk) -> bool:
+    cur.execute("SELECT mobile_number IS NOT NULL FROM nss.person WHERE person_pk = %s", (str(person_pk),))
+    row = cur.fetchone()
+    return bool(row and row[0])
+
+
+def channel_available(channel: str, phone: str = DEFAULT_PHONE_CHANNEL) -> bool:
+    """Is this channel set up on the server? PHONE follows the person's switch (text message or WhatsApp)."""
+    return delivery_available(phone if channel == "PHONE" else channel)
+
+
 def preferences(cur, person_pk) -> dict:
-    """The person's choices for every category and channel (no stored row = on)."""
+    """The person's choices for every category and channel (no stored row = on), and their phone switch."""
     cur.execute(
         """
         SELECT category, channel, is_enabled FROM nss.notification_preference
@@ -451,18 +481,30 @@ def preferences(cur, person_pk) -> dict:
         (str(person_pk),),
     )
     chosen = {(c, ch): en for c, ch, en in cur.fetchall()}
+    phone = phone_channel(cur, person_pk)
     rows = []
     for cat in NOTIFICATION_CATEGORIES:
         for ch in CHANNELS:
             on = True if not cat["can_turn_off"] else chosen.get((cat["code"], ch["code"]), True)
             rows.append({
                 "category": cat["code"], "channel": ch["code"], "enabled": on,
-                "can_change": cat["can_turn_off"] and channel_available(ch["code"]),
+                "can_change": cat["can_turn_off"] and channel_available(ch["code"], phone),
             })
+    channels = []
+    for ch in CHANNELS:
+        label = _PHONE_LABEL[phone] if ch["code"] == "PHONE" else ch["label"]
+        channels.append(dict(ch, label=label, available=channel_available(ch["code"], phone)))
     return {
         "categories": list(NOTIFICATION_CATEGORIES),
-        "channels": [dict(ch, available=channel_available(ch["code"])) for ch in CHANNELS],
+        "channels": channels,
         "preferences": rows,
+        # The switch: text message (default) or WhatsApp. It can be set before either is set up.
+        "phone": {
+            "channel": phone,
+            "use_whatsapp": phone == "WHATSAPP",
+            "has_mobile": _has_mobile(cur, person_pk),
+            "options": [dict(c, available=delivery_available(c["code"])) for c in PHONE_CHANNELS],
+        },
     }
 
 
@@ -473,7 +515,7 @@ def set_preference(cur, person_pk, category: str, channel: str, enabled: bool, *
     if not cat["can_turn_off"]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail=f"{cat['label']} are always sent and cannot be switched off.")
-    if not channel_available(channel):
+    if not channel_available(channel, phone_channel(cur, person_pk)):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="That channel is not available yet.")
     actor = str(actor_sangha_sevi_pk) if actor_sangha_sevi_pk else None
     cur.execute(
@@ -494,8 +536,40 @@ def set_preference(cur, person_pk, category: str, channel: str, enabled: bool, *
     )
 
 
-def wants(cur, person_pk, category: str, channel: str) -> bool:
-    """Should this person get this kind of message on this channel? (for the notification service)"""
+def set_phone_channel(cur, person_pk, use_whatsapp: bool, *, actor_sangha_sevi_pk=None) -> None:
+    """The one switch: WhatsApp on (no text messages) or off (text messages, the default). The old choice is
+    soft-deleted, never overwritten; setting what is already chosen changes nothing."""
+    wanted = "WHATSAPP" if use_whatsapp else "SMS"
+    if phone_channel(cur, person_pk) == wanted:
+        return
+    actor = str(actor_sangha_sevi_pk) if actor_sangha_sevi_pk else None
+    cur.execute(
+        """
+        UPDATE nss.notification_phone_channel
+        SET is_active = FALSE, deleted_at = NOW(), deleted_by_sangha_sevi_pk = %s,
+            updated_at = NOW(), updated_by_sangha_sevi_pk = %s
+        WHERE person_pk = %s AND is_active = TRUE
+        """,
+        (actor, actor, str(person_pk)),
+    )
+    cur.execute(
+        """
+        INSERT INTO nss.notification_phone_channel (person_pk, phone_channel, created_by_sangha_sevi_pk)
+        VALUES (%s, %s, %s)
+        """,
+        (str(person_pk), wanted, actor),
+    )
+
+
+def wants(cur, person_pk, category: str, route: str) -> bool:
+    """Should this person get this kind of message by this route (EMAIL, SMS or WHATSAPP)? For the notification
+    service. A text message and a WhatsApp message are never both sent: only the route the switch names counts."""
+    if route in _PHONE_LABEL:
+        if phone_channel(cur, person_pk) != route:
+            return False
+        channel = "PHONE"
+    else:
+        channel = route
     cat = _CATEGORY.get(category)
     if cat is None or not cat["can_turn_off"]:
         return True

@@ -6748,6 +6748,16 @@
                                 <template x-if="(stSection === 'members' ? stMPrefsError : stPrefsError)">
                                     <div class="alert-msg alert-error st-card-msg" x-text="stSection === 'members' ? stMPrefsError : stPrefsError"></div>
                                 </template>
+                                <!-- The phone switch (owner 2026-12-29): text messages by default, or WhatsApp instead - one switch for all messages -->
+                                <template x-if="stPrefsShown() && stPrefsShown().phone">
+                                    <div class="st-phone">
+                                        <label class="st-switch">
+                                            <input type="checkbox" :checked="stPrefsShown().phone.use_whatsapp" :disabled="stPrefsSaving || (stSection === 'members' && !stMSelected)" @change="stTogglePhone()">
+                                            <span>Use WhatsApp instead of text messages on the mobile</span>
+                                        </label>
+                                        <p class="st-muted" x-show="stPhoneNote(stPrefsShown().phone)" x-text="stPhoneNote(stPrefsShown().phone)"></p>
+                                    </div>
+                                </template>
                                 <template x-if="stPrefsShown()">
                                     <div class="st-pref-table">
                                         <div class="st-pref-row st-pref-head">
@@ -6764,7 +6774,7 @@
                                                 </span>
                                                 <template x-for="ch in stPrefsShown().channels" :key="cat.code + ch.code">
                                                     <span class="st-pref-cell">
-                                                        <template x-if="!ch.available"><span class="st-muted" x-text="ch.code === 'WHATSAPP' ? 'Coming soon' : 'Not set up yet'"></span></template>
+                                                        <template x-if="!ch.available"><span class="st-muted">Not set up yet</span></template>
                                                         <template x-if="ch.available && !cat.can_turn_off"><span class="st-always">Always on</span></template>
                                                         <template x-if="ch.available && cat.can_turn_off">
                                                             <label class="st-switch">

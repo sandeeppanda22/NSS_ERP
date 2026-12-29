@@ -146,6 +146,16 @@ class TestTheSections:
         assert 'if (this.stSection === "members") return this.stMTogglePref(category, channel);' in SETTINGS_JS
         assert SETTINGS_JS.count("async _stPutPref(") == 1
 
+    def test_one_switch_text_or_whatsapp_for_mine_and_a_members(self):
+        """Owner 2026-12-29: text messages by default; WhatsApp instead (then no texts); one switch per member."""
+        table_card = BLOCK.split("Message choices: ONE table", 1)[1].split("SECTION: App settings", 1)[0]
+        assert table_card.count('@change="stTogglePhone()"') == 1
+        assert ':checked="stPrefsShown().phone.use_whatsapp"' in table_card
+        assert "Use WhatsApp instead of text messages on the mobile" in table_card
+        assert "/notifications/phone`" in SETTINGS_JS and '"/api/v1/settings/notifications/phone"' in SETTINGS_JS
+        assert "JSON.stringify({ use_whatsapp: !data.phone.use_whatsapp })" in SETTINGS_JS
+        assert "Coming soon" not in BLOCK                                   # a channel not set up says "Not set up yet"
+
     def test_a_secret_box_is_a_password_box_and_never_filled_in(self):
         assert ":type=\"s.secret ? 'password' : 'text'\"" in BLOCK
         assert 'draft[s.key] = s.secret ? "" : (s.value || "");' in SETTINGS_JS
@@ -210,3 +220,11 @@ class TestTheMixinInNode:
         host = "{ stSection: 'security', reloadSettings() { return 1; }, loadFestivalCalendar() { return 2; } }"
         assert self._run(host, "host.stLiveReload()") is None
         assert self._run(host, "host.stLiveBusy()") is False
+
+    def test_the_note_under_the_switch(self):
+        no_mobile = "{ has_mobile: false, channel: 'SMS', options: [] }"
+        assert "no mobile number" in self._run("{}", f"host.stPhoneNote({no_mobile})")
+        not_ready = "{ has_mobile: true, channel: 'WHATSAPP', options: [{ code: 'WHATSAPP', available: false }] }"
+        assert self._run("{}", f"host.stPhoneNote({not_ready})").startswith("WhatsApp messages are not set up yet")
+        ready = "{ has_mobile: true, channel: 'SMS', options: [{ code: 'SMS', available: true }] }"
+        assert self._run("{}", f"host.stPhoneNote({ready})") == ""

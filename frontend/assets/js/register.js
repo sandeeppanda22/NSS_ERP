@@ -758,19 +758,11 @@ function registerApp() {
                 if (data.email) this.form.email = data.email;
                 if (data.date_of_birth) this.form.date_of_birth = data.date_of_birth;
                 if (data.gender_master_data_pk) this.form.gender_master_data_pk = data.gender_master_data_pk;
-                if (data.mobile_number) {
-                    this.form.country_phone_code = data.country_phone_code;
-                    this.form.mobile_number = data.mobile_number;
-                }
-                // Address: only what matched the app's own lists (optional with Google, owner 2026-12-27)
-                for (const key of ["country_pk", "state_pk", "district_pk", "city_village_name",
-                                   "postal_code_value", "address_line_1", "address_line_2"]) {
-                    if (data[key]) this.form[key] = data[key];
-                }
+                // Mobile and address are not asked of Google (owner 2026-12-29): the mobile is typed on page 2
+                // (optional), the address under "Check or edit my details" or later (optional).
                 this.form.google_ticket = data.google_ticket;
                 this.form.google_email = data.email || "";
                 this.googleNotShared = data.not_shared || [];
-                await this._reloadAddressLists(this.form.post_office_name);
 
                 const missing = data.missing || [];
                 if (missing.length) {
@@ -805,6 +797,11 @@ function registerApp() {
             if (!withGoogle && !this.isPasswordValid()) {
                 this.error = "Please fix password issues before submitting.";
                 return;
+            }
+            // With Google the mobile is typed on this page (optional): the same check page 1 makes.
+            if (withGoogle && (this.form.mobile_number || "").trim()) {
+                const mobileErr = NSS.validateMobile(this.form.country_phone_code, this.form.mobile_number);
+                if (mobileErr) { this.error = mobileErr; return; }
             }
 
             this.loading = true;

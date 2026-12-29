@@ -335,13 +335,13 @@
                 <div>
                     <label class="reg-label">Code</label>
                     <input type="text" x-model="form.country_phone_code"
-                           placeholder="+91" class="reg-input"
+                           placeholder="+91" class="reg-input" autocomplete="tel-country-code"
                            :disabled="loading" maxlength="5">
                 </div>
                 <div>
                     <label class="reg-label">Mobile Number</label>
                     <input type="tel" x-model="form.mobile_number"
-                           placeholder="10-digit mobile" class="reg-input"
+                           placeholder="10-digit mobile" class="reg-input" autocomplete="tel-national" inputmode="tel"
                            :disabled="loading" maxlength="15">
                 </div>
             </div>
@@ -682,6 +682,28 @@
                             <span x-text="note"></span> You can add it under "Check or edit my details", or later from your profile.
                         </p>
                     </template>
+                </div>
+            </template>
+
+            <!-- Mobile when registering with Google (owner 2026-12-29): Google is not asked for it (it never shares a
+                 member's sign-in number), so it is typed here - optional; the phone / browser offers its saved number. -->
+            <template x-if="withGoogle()">
+                <div style="margin-bottom: 0.85rem;">
+                    <div class="form-row-3">
+                        <div>
+                            <label class="reg-label" for="reg-g-code">Code</label>
+                            <input type="text" id="reg-g-code" x-model="form.country_phone_code" placeholder="+91" class="reg-input"
+                                   autocomplete="tel-country-code" :disabled="loading" maxlength="5">
+                        </div>
+                        <div>
+                            <label class="reg-label" for="reg-g-mobile">Mobile number (optional)</label>
+                            <input type="tel" id="reg-g-mobile" x-model="form.mobile_number" placeholder="10-digit mobile" class="reg-input"
+                                   autocomplete="tel-national" inputmode="tel" :disabled="loading" maxlength="15">
+                        </div>
+                    </div>
+                    <p class="pw-requirements" style="margin-top: 0.25rem;">
+                        For messages by text or WhatsApp. You can also add it later from your profile.
+                    </p>
                 </div>
             </template>
 

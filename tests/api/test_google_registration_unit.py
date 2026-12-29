@@ -79,7 +79,6 @@ class TestReadingThePeopleReply:
         assert f == {
             "first_name": "Sandeep", "last_name": "Panda", "email": "sandeep@example.com",
             "date_of_birth": date(1990, 4, 15), "gender_code": "MALE",
-            "address": None, "phone": None,
         }
 
     def test_female(self):
@@ -160,76 +159,51 @@ class TestRegistrationTicket:
         assert 'payload.get("token_type") != "access"' in src
 
 
-# ── Address and phone from Google (owner 2026-12-27) ───────────────────
+# ── Mobile and address are NOT asked of Google (owner 2026-12-29) ──────
 
-class TestAddressAndPhone:
+class TestNoMobileOrAddressFromGoogle:
+    """Google never shares a member's sign-in / recovery number and few profiles hold either, so the member
+    types the mobile on page 2 (optional) and the address on page 1 (optional with Google)."""
 
-    def test_the_home_address_is_read(self):
-        a = G.parse_address([
-            {"type": "work", "streetAddress": "Office 1", "city": "Cuttack"},
-            {"type": "home", "streetAddress": "Plot 12, Saheed Nagar", "extendedAddress": "Near temple",
-             "city": "Bhubaneswar", "postalCode": "751 007", "region": "Odisha", "countryCode": "in"},
-        ])
-        assert a == {"line_1": "Plot 12, Saheed Nagar", "line_2": "Near temple", "city": "Bhubaneswar",
-                     "postal_code": "751 007", "region": "Odisha", "country_code": "IN"}
+    def test_the_scopes_and_the_people_fields_ask_for_neither(self):
+        assert "user.addresses.read" not in G.REGISTRATION_SCOPES
+        assert "user.phonenumbers.read" not in G.REGISTRATION_SCOPES
+        assert "addresses" not in G._PEOPLE_URL and "phoneNumbers" not in G._PEOPLE_URL
+        assert set(G.OPTIONAL_SCOPE_DETAILS.values()) == {"date of birth", "gender"}
 
-    def test_no_address_gives_none(self):
-        assert G.parse_address(None) is None
-        assert G.parse_address([{"type": "home"}]) is None
-
-    def test_the_mobile_number_is_preferred(self):
-        assert G.parse_phone([
-            {"type": "home", "canonicalForm": "+916742500000"},
-            {"type": "mobile", "canonicalForm": "+919876543210"},
-        ]) == "+919876543210"
-
-    def test_a_number_without_a_canonical_form_is_ignored(self):
-        assert G.parse_phone([{"value": "98765 43210"}]) is None     # no country code: not guessed
-
-    def test_a_typed_number_with_its_country_code_is_used(self):
-        assert G.parse_phone([{"value": "+91 98765-43210"}]) == "+919876543210"
+    def test_the_reply_carries_neither(self):
+        f = G.parse_people(_people(addresses=[{"city": "Puri"}], phoneNumbers=[{"canonicalForm": "+919876543210"}]), "123")
+        assert "address" not in f and "phone" not in f
+        assert not hasattr(G, "parse_address") and not hasattr(G, "parse_phone")
+        assert not (ROOT / "api" / "services" / "google_address.py").exists()
 
     def test_unticked_permissions_are_named(self):
-        info = {"scope": "openid email profile https://www.googleapis.com/auth/user.birthday.read "
-                         "https://www.googleapis.com/auth/user.gender.read"}
-        assert set(G.not_allowed_details(info)) == {"address", "mobile number"}
+        info = {"scope": "openid email profile https://www.googleapis.com/auth/user.birthday.read"}
+        assert G.not_allowed_details(info) == ("gender",)
 
     def test_everything_allowed_names_nothing(self):
         assert G.not_allowed_details({"scope": G.REGISTRATION_SCOPES}) == ()
 
-    def test_the_page_is_told_why_mobile_and_address_are_empty(self):
+    def test_the_page_is_told_what_was_not_allowed(self):
         router = (ROOT / "api" / "routers" / "google_auth.py").read_text(encoding="utf-8")
-        assert "you did not allow Google to share it" in router
-        assert "Google does not share the recovery number" in router
-        assert "not_shared=notes" in router
+        assert "you did not allow Google to share it" in router and "not_shared=notes" in router
+        assert "google_address" not in router and "mobile_number=" not in router
         html = (ROOT / "frontend" / "register.html").read_text(encoding="utf-8")
         assert 'x-for="note in googleNotShared"' in html
 
-    def test_people_reply_carries_address_and_phone(self):
-        f = G.parse_people(_people(addresses=[{"city": "Puri", "countryCode": "IN"}],
-                                   phoneNumbers=[{"canonicalForm": "+919876543210"}]), "123")
-        assert f["address"]["city"] == "Puri" and f["phone"] == "+919876543210"
+    def test_page_2_has_an_optional_mobile_box_the_browser_can_fill(self):
+        html = (ROOT / "frontend" / "register.html").read_text(encoding="utf-8")
+        step2 = html.split('x-show="step === 2"', 1)[1]
+        box = step2.split("Mobile when registering with Google", 1)[1].split("Not Applicable toggle", 1)[0]
+        assert '<template x-if="withGoogle()">' in box
+        assert 'x-model="form.mobile_number"' in box and 'autocomplete="tel-national"' in box
+        assert 'x-model="form.country_phone_code"' in box and 'autocomplete="tel-country-code"' in box
+        assert "Mobile number (optional)" in box
 
-    def test_scopes_ask_for_address_and_phone(self):
-        assert "user.addresses.read" in G.REGISTRATION_SCOPES
-        assert "user.phonenumbers.read" in G.REGISTRATION_SCOPES
-        assert "addresses,phoneNumbers" in G._PEOPLE_URL
-
-
-class TestSplitPhone:
-
-    def test_an_indian_mobile(self):
-        from api.services.google_address import split_phone
-        assert split_phone("+919876543210") == ("+91", "9876543210")
-
-    def test_a_number_failing_the_country_rule_is_not_filled_in(self):
-        from api.services.google_address import split_phone
-        assert split_phone("+911234567890") == (None, None)      # Indian mobiles start 6-9
-
-    def test_nothing_in_nothing_out(self):
-        from api.services.google_address import split_phone
-        assert split_phone(None) == (None, None)
-        assert split_phone("9876543210") == (None, None)
+    def test_a_typed_mobile_is_checked_like_page_1(self):
+        js = (ROOT / "frontend" / "assets" / "js" / "register.js").read_text(encoding="utf-8")
+        assert "if (withGoogle && (this.form.mobile_number || \"\").trim()) {" in js
+        assert "data.mobile_number" not in js and "data.address_line_1" not in js
 
 
 class TestNoPasswordAndOptionalAddress:

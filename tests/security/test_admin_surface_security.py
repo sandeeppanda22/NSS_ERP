@@ -55,6 +55,7 @@ PERMISSION_GATED = [
     ("GET",    f"/api/v1/admin/password-delivery?person_pk={U}"),     # owner 2026-12-28: can a temporary password be emailed?
     # Settings page (owner 2026-12-28): another member's choices (Sakha admin), app settings (NSS ERP Administrator)
     ("GET",    f"/api/v1/settings/members/{U}/notifications"),
+    ("PUT",    f"/api/v1/settings/members/{U}/notifications/phone"),   # owner 2026-12-29: text message or WhatsApp
     ("GET",    "/api/v1/settings/app"),
     ("DELETE", "/api/v1/settings/app/SMTP_HOST"),
     ("PATCH",  f"/api/v1/admin/users/{U}/status"),
@@ -103,6 +104,7 @@ LOGIN_ONLY = [
     ("DELETE", "/api/v1/auth/google/link"),
     ("GET",    "/api/v1/settings"),                 # Settings page (owner 2026-12-28): which sections I see
     ("GET",    "/api/v1/settings/notifications"),   # my own notification choices
+    ("PUT",    "/api/v1/settings/notifications/phone"),   # my own switch: text message or WhatsApp
     ("PATCH",  "/api/v1/auth/profile"),
 ]
 

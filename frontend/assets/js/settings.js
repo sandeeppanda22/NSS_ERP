@@ -226,6 +226,48 @@
                 }
             },
 
+            // ── The phone switch (owner 2026-12-29): text messages for everyone by default, or WhatsApp instead ──
+            // ONE switch per member, for all their messages; the same code for mine and a member's.
+            async stTogglePhone() {
+                const data = this.stPrefsShown();
+                if (!data || !data.phone || this.stPrefsSaving) return;
+                const forMember = this.stSection === "members";
+                if (forMember && !this.stMSelected) return;
+                const url = forMember
+                    ? `/api/v1/settings/members/${this.stMSelected.person_pk}/notifications/phone`
+                    : "/api/v1/settings/notifications/phone";
+                this.stPrefsSaving = true;
+                this.stPrefsError = "";
+                this.stMPrefsError = "";
+                try {
+                    const res = await NSSAuth.apiFetch(url, {
+                        method: "PUT",
+                        body: JSON.stringify({ use_whatsapp: !data.phone.use_whatsapp }),
+                    });
+                    if (!res.ok) throw new Error(await NSS.extractError(res));
+                    const fresh = await res.json();
+                    if (forMember) this.stMPrefs = fresh; else this.stPrefs = fresh;
+                    this.showToast(fresh.phone.use_whatsapp ? "WhatsApp chosen instead of text messages." : "Text messages chosen.");
+                } catch (err) {
+                    const msg = err.message || "The choice could not be saved.";
+                    if (forMember) this.stMPrefsError = msg; else this.stPrefsError = msg;
+                } finally {
+                    this.stPrefsSaving = false;
+                }
+            },
+
+            // The line under the switch: why nothing may reach the mobile yet.
+            stPhoneNote(phone) {
+                if (!phone) return "";
+                if (!phone.has_mobile) return "There is no mobile number on record yet. Add one in the profile to get messages on the phone.";
+                const chosen = (phone.options || []).find((o) => o.code === phone.channel);
+                if (chosen && !chosen.available) {
+                    return (phone.channel === "WHATSAPP" ? "WhatsApp messages are" : "Text messages are")
+                        + " not set up yet, so nothing is sent to the mobile for now. The choice is kept.";
+                }
+                return "";
+            },
+
             // ── Members of my Sakha (a Sakha admin and above) ───────
             stMQuery: "",
             stMResults: [],

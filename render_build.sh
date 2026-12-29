@@ -729,9 +729,10 @@ run_ddl "notice_seen" "notice_seen" "${DDL_BASE}/17_notices/05_notice_seen.sql"
 run_sql "notice_guards" "${DDL_BASE}/17_notices/06_notice_guards.sql"
 run_sql "notice reference patch" "${SEED_BASE}/17_notices/01_notice_reference_patch.sql"
 
-echo "--- Phase 11l: Settings (2 tables, owner decisions 2026-12-28) ---"
+echo "--- Phase 11l: Settings (3 tables, owner decisions 2026-12-28 / 12-29) ---"
 run_ddl "runtime_setting" "runtime_setting" "${DDL_BASE}/18_settings/01_runtime_setting.sql"
 run_ddl "notification_preference" "notification_preference" "${DDL_BASE}/18_settings/02_notification_preference.sql"
+run_ddl "notification_phone_channel" "notification_phone_channel" "${DDL_BASE}/18_settings/03_notification_phone_channel.sql"
 
 echo ""
 echo "--- Phase 12: Grant nss_db_writer write access ---"

@@ -39,7 +39,6 @@ from api.schemas.google_auth import (
     GoogleSetPasswordRequest,
     GoogleSignInRequest,
 )
-from api.services import google_address
 from api.services import google_link_service as GL
 from api.services import mailer
 from api.services import google_sign_in
@@ -115,26 +114,9 @@ def google_registration_profile(
         if profile.gender_code:
             # MALE / FEMALE are seeded GENDER values (seed/01_foundation/02_master_data.sql).
             gender_pk = str(get_master_data_pk(cur, "GENDER", profile.gender_code))
-        # Address + mobile: optional when registering with Google (owner 2026-12-27);
-        # only what matches the app's own lists is filled in.
-        address = google_address.match_address(cur, profile.address)
-    phone_code, mobile = google_address.split_phone(profile.phone)
-
-    # Why an optional detail is not filled in, in words for the member (never the value).
-    notes = []
-    if not mobile:
-        if "mobile number" in profile.not_allowed:
-            notes.append("Mobile number: you did not allow Google to share it.")
-        elif not profile.phone:
-            notes.append("Mobile number: there is none in your Google profile "
-                         "(Google does not share the recovery number of your Google account).")
-        else:
-            notes.append("Mobile number: the number in your Google profile is not a valid mobile number.")
-    if not profile.address:
-        if "address" in profile.not_allowed:
-            notes.append("Address: you did not allow Google to share it.")
-        else:
-            notes.append("Address: there is none in your Google profile.")
+    # Mobile and address are not asked of Google (owner 2026-12-29): the member types them on the form,
+    # optional with Google. Why a detail Google could give is not filled in, in words (never the value).
+    notes = [f"{label.capitalize()}: you did not allow Google to share it." for label in profile.not_allowed]
 
     return GoogleRegistrationProfileResponse(
         first_name=profile.first_name,
@@ -142,9 +124,6 @@ def google_registration_profile(
         email=profile.email,
         date_of_birth=profile.date_of_birth,
         gender_master_data_pk=gender_pk,
-        country_phone_code=phone_code,
-        mobile_number=mobile,
-        **address,
         google_ticket=google_sign_in.make_registration_ticket(profile.subject, profile.email),
         # Only what the next page cannot do without (address and mobile are optional here).
         missing=[label for label, value in (

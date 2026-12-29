@@ -105,6 +105,54 @@ class TestMyChoices:
         assert cur.fetchone() == (3, 1)
 
 
+# ── Text message or WhatsApp: one switch per member (owner 2026-12-29) ──
+
+class TestThePhoneSwitch:
+
+    def test_text_messages_are_the_default(self, client, member):
+        prefs = client.get("/api/v1/settings/notifications", headers=member["headers"]).json()
+        assert prefs["phone"]["channel"] == "SMS" and prefs["phone"]["use_whatsapp"] is False
+        assert [c["code"] for c in prefs["channels"]] == ["EMAIL", "PHONE"]
+        assert next(c for c in prefs["channels"] if c["code"] == "PHONE")["label"] == "Text message"
+
+    def test_whatsapp_can_be_switched_on_and_off_and_history_is_kept(self, client, member, write_conn):
+        on = client.put("/api/v1/settings/notifications/phone", headers=member["headers"], json={"use_whatsapp": True})
+        assert on.status_code == 200, on.text
+        assert on.json()["phone"]["use_whatsapp"] is True
+        assert next(c for c in on.json()["channels"] if c["code"] == "PHONE")["label"] == "WhatsApp"
+        again = client.put("/api/v1/settings/notifications/phone", headers=member["headers"], json={"use_whatsapp": True})
+        assert again.status_code == 200                                    # the same choice changes nothing
+        off = client.put("/api/v1/settings/notifications/phone", headers=member["headers"], json={"use_whatsapp": False})
+        assert off.json()["phone"]["channel"] == "SMS"
+        cur = write_conn.cursor()
+        cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE is_active) FROM nss.notification_phone_channel WHERE person_pk = %s",
+                    (member["person_pk"],))
+        assert cur.fetchone() == (2, 1)
+
+    def test_never_a_text_and_a_whatsapp_together(self, client, member, write_conn):
+        from api.services import settings_service as SS
+        client.put("/api/v1/settings/notifications/phone", headers=member["headers"], json={"use_whatsapp": True})
+        cur = write_conn.cursor()
+        assert SS.wants(cur, member["person_pk"], "RECEIPTS", "WHATSAPP") is True
+        assert SS.wants(cur, member["person_pk"], "RECEIPTS", "SMS") is False
+
+    def test_an_admin_sets_a_members_switch(self, client, admin_headers, member):
+        res = client.put(f"/api/v1/settings/members/{member['person_pk']}/notifications/phone", headers=admin_headers,
+                         json={"use_whatsapp": True})
+        assert res.status_code == 200, res.text
+        mine = client.get("/api/v1/settings/notifications", headers=member["headers"]).json()
+        assert mine["phone"]["use_whatsapp"] is True
+
+    def test_a_member_cannot_set_another_members_switch(self, client, member, write_conn, sakha_pk):
+        other_pk, _ = create_person_with_sangha_sevi(write_conn, sakha_pk, id_prefix="TSP")
+        res = client.put(f"/api/v1/settings/members/{other_pk}/notifications/phone", headers=member["headers"],
+                         json={"use_whatsapp": True})
+        assert res.status_code == 403
+
+    def test_anonymous_is_401(self, client):
+        assert client.put("/api/v1/settings/notifications/phone", json={"use_whatsapp": True}).status_code == 401
+
+
 # ── A Sakha admin for their members ────────────────────────────────────
 
 class TestForAMember:

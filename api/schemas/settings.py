@@ -13,10 +13,15 @@ class SettingsOverview(BaseModel):
 
 
 class PreferenceChange(BaseModel):
-    """PUT …/notifications — switch one kind of message on or off for one channel."""
+    """PUT …/notifications — switch one kind of message on or off for one channel (EMAIL or PHONE)."""
     category: str = Field(..., min_length=2, max_length=40)
     channel: str = Field(..., min_length=2, max_length=20)
     enabled: bool
+
+
+class PhoneChannelChange(BaseModel):
+    """PUT …/notifications/phone — the one switch (owner 2026-12-29): WhatsApp instead of text messages."""
+    use_whatsapp: bool
 
 
 class SettingValue(BaseModel):

@@ -140,6 +140,13 @@ class TestPrefill:
         assert data["google_ticket"]
         assert data["missing"] == []
 
+    def test_mobile_and_address_are_never_part_of_the_reply(self, client, google_on):
+        """Owner 2026-12-29: not asked of Google; the member types them (optional with Google)."""
+        data = _profile(client).json()
+        for key in ("mobile_number", "country_phone_code", "address_line_1", "country_pk", "postal_code_value"):
+            assert key not in data, key
+        assert "user.phonenumbers.read" not in client.get("/api/v1/auth/google/config").json()["registration_scopes"]
+
     def test_what_google_lacks_is_listed(self, client, google_on):
         data = _profile(client, "bare-access-token").json()
         assert data["date_of_birth"] is None and data["gender_master_data_pk"] is None
@@ -243,7 +250,7 @@ class TestNoPasswordAndOptionalAddress:
         assert res.status_code == 422
         assert "Address fields required" in res.text
 
-    def test_a_given_google_address_is_saved(self, client, google_on, claim_parts, write_conn):
+    def test_an_address_typed_while_registering_with_google_is_saved(self, client, google_on, claim_parts, write_conn):
         data = _profile(client).json()
         res = _register(client, claim_parts, data, ticket=data["google_ticket"], with_password=False)
         assert res.status_code == 201, res.text

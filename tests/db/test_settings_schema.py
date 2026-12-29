@@ -16,13 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 DDL = ROOT / "database" / "ddl" / "18_settings"
 RUNTIME = (DDL / "01_runtime_setting.sql").read_text(encoding="utf-8")
 PREFS = (DDL / "02_notification_preference.sql").read_text(encoding="utf-8")
+PHONE = (DDL / "03_notification_phone_channel.sql").read_text(encoding="utf-8")
 
 
 class TestTheTables:
 
-    def test_folder_holds_exactly_the_two_tables_and_a_readme(self):
-        assert sorted(p.name for p in DDL.iterdir()) == [
-            "01_runtime_setting.sql", "02_notification_preference.sql", "README.md"]
+    def test_folder_holds_exactly_the_three_tables_and_a_readme(self):
+        assert sorted(p.name for p in DDL.iterdir() if not p.name.startswith(".")) == [
+            "01_runtime_setting.sql", "02_notification_preference.sql", "03_notification_phone_channel.sql", "README.md"]
 
     def test_a_secret_is_stored_only_encrypted(self):
         assert "(is_secret = TRUE  AND value_encrypted IS NOT NULL AND value_text IS NULL)" in RUNTIME
@@ -40,11 +41,15 @@ class TestTheTables:
         assert "CREATE UNIQUE INDEX IF NOT EXISTS uq_runtime_setting_active_key" in RUNTIME
         assert "ON nss.runtime_setting (setting_key)\n    WHERE is_active = TRUE" in RUNTIME
         assert "ON nss.notification_preference (person_pk, category, channel)\n    WHERE is_active = TRUE" in PREFS
+        assert "ON nss.notification_phone_channel (person_pk)\n    WHERE is_active = TRUE" in PHONE
 
     def test_channels(self):
-        assert "CHECK (channel IN ('EMAIL', 'WHATSAPP'))" in PREFS
+        """Owner 2026-12-29: email, and the mobile - by text message (default) or WhatsApp, one switch per member."""
+        assert "CHECK (channel IN ('EMAIL', 'PHONE'))" in PREFS
+        assert "CHECK (phone_channel IN ('SMS', 'WHATSAPP'))" in PHONE
+        assert "REFERENCES nss.person (person_pk)" in PHONE
 
-    @pytest.mark.parametrize("sql", [RUNTIME, PREFS])
+    @pytest.mark.parametrize("sql", [RUNTIME, PREFS, PHONE])
     def test_standard_audit_and_soft_delete_columns(self, sql):
         for col in ("created_at", "created_by_sangha_sevi_pk", "updated_at", "updated_by_sangha_sevi_pk",
                     "deleted_at", "deleted_by_sangha_sevi_pk", "is_active"):
@@ -64,9 +69,9 @@ class TestTheBuild:
         ("render_build.sh", "/", "--- Phase 12:"),
         ("database/scripts/02_build.ps1", "\\", "[Phase 12]"),
     ])
-    def test_every_build_creates_both_tables_before_the_writer_grant(self, script, sep, grant_marker):
+    def test_every_build_creates_the_tables_before_the_writer_grant(self, script, sep, grant_marker):
         text = (ROOT / script).read_text(encoding="utf-8")
-        for name in ("01_runtime_setting.sql", "02_notification_preference.sql"):
+        for name in ("01_runtime_setting.sql", "02_notification_preference.sql", "03_notification_phone_channel.sql"):
             assert f"18_settings{sep}{name}" in text, (script, name)
         # Before the writer grant (Phase 12) and the audit trigger (later still), so both cover the new tables.
         assert grant_marker in text, script
@@ -75,9 +80,10 @@ class TestTheBuild:
     @pytest.mark.parametrize("script", ["database/scripts/03_validate.sh", "database/scripts/03_validate.ps1"])
     def test_both_validate_scripts_check_the_tables(self, script):
         text = (ROOT / script).read_text(encoding="utf-8")
-        assert "runtime_setting" in text and "notification_preference" in text
+        assert "runtime_setting" in text and "notification_preference" in text and "notification_phone_channel" in text
         assert "a secret setting is never stored as plain text" in text
 
     def test_never_on_the_live_feed(self):
         from api.routers.live import LIVE_FEED_TABLES
-        assert "runtime_setting" not in LIVE_FEED_TABLES and "notification_preference" not in LIVE_FEED_TABLES
+        for table in ("runtime_setting", "notification_preference", "notification_phone_channel"):
+            assert table not in LIVE_FEED_TABLES, table

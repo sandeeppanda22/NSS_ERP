@@ -942,14 +942,16 @@ run_sql "notice reference patch" "${SEED_BASE}/17_notices/01_notice_reference_pa
 echo ""
 
 # -------------------------------------------------
-# Phase 11l: Settings (2 tables, owner decisions 2026-12-28)
-# runtime_setting (mail / Google / payment settings entered on /settings; secrets encrypted) and
-# notification_preference (a person's channel per message category). Before Phase 12/14 so the writer
+# Phase 11l: Settings (3 tables, owner decisions 2026-12-28 / 12-29)
+# runtime_setting (mail / Google / payment settings entered on the Settings tab; secrets encrypted),
+# notification_preference (a person's channels per message category) and notification_phone_channel
+# (text message or WhatsApp for the mobile, one switch per person). Before Phase 12/14 so the writer
 # grant and the audit trigger cover them (the trigger redacts runtime_setting.value_encrypted, v1.6).
 # -------------------------------------------------
-echo -e "${CYAN}[Phase 11l] Settings — DDL (2 tables)${NC}"
+echo -e "${CYAN}[Phase 11l] Settings — DDL (3 tables)${NC}"
 run_ddl "runtime_setting" "runtime_setting" "${DDL_BASE}/18_settings/01_runtime_setting.sql"
 run_ddl "notification_preference" "notification_preference" "${DDL_BASE}/18_settings/02_notification_preference.sql"
+run_ddl "notification_phone_channel" "notification_phone_channel" "${DDL_BASE}/18_settings/03_notification_phone_channel.sql"
 echo ""
 
 # -------------------------------------------------

@@ -1,11 +1,13 @@
 """
-NSS ERP — Settings router (owner decisions 2026-12-28: one Settings page for members and admins).
+NSS ERP — Settings router (owner decisions 2026-12-28: one Settings tab for members and admins).
 
   GET    /api/v1/settings                                    login: which sections this person sees
   GET    /api/v1/settings/notifications                      login: my notification choices
-  PUT    /api/v1/settings/notifications                      login: change one of mine
+  PUT    /api/v1/settings/notifications                      login: change one of mine (EMAIL / PHONE)
+  PUT    /api/v1/settings/notifications/phone                login: my phone switch - text message or WhatsApp
   GET    /api/v1/settings/members/{person_pk}/notifications  ADMIN_USER_MANAGE | PERSON_MANAGE + admin scope
   PUT    /api/v1/settings/members/{person_pk}/notifications  (a Sakha admin, for the members of their own Sakha)
+  PUT    /api/v1/settings/members/{person_pk}/notifications/phone   (the same, the member's phone switch)
   GET    /api/v1/settings/app                                NSS ERP Administrator: mail / Google / payments / rules
   PUT    /api/v1/settings/app/{key}                          NSS ERP Administrator: save (secrets encrypted)
   DELETE /api/v1/settings/app/{key}                          NSS ERP Administrator: clear (the environment applies)
@@ -30,7 +32,7 @@ from api.database import get_connection
 from api.dependencies.auth import get_current_user, get_write_connection
 from api.helpers import EMAIL_PATTERN, log_audit
 from api.rate_limit import limiter, user_or_ip_key
-from api.schemas.settings import PreferenceChange, SettingsOverview, SettingValue, TestEmailRequest
+from api.schemas.settings import PhoneChannelChange, PreferenceChange, SettingsOverview, SettingValue, TestEmailRequest
 from api.services import google_link_service as GL
 from api.services import mailer
 from api.services import settings_service as SS
@@ -101,6 +103,14 @@ def change_my_notification(body: PreferenceChange, user: UserContext = Depends(g
         return SS.preferences(cur, user.person_pk)
 
 
+@router.put("/notifications/phone")
+def change_my_phone_channel(body: PhoneChannelChange, user: UserContext = Depends(get_current_user),
+                            conn=Depends(get_write_connection)):
+    with conn.cursor() as cur:
+        SS.set_phone_channel(cur, user.person_pk, body.use_whatsapp, actor_sangha_sevi_pk=_actor(user))
+        return SS.preferences(cur, user.person_pk)
+
+
 # ── A member's choices, changed by their Sakha admin ────────────────────
 
 @router.get("/members/{person_pk}/notifications")
@@ -119,6 +129,16 @@ def change_member_notification(person_pk: UUID, body: PreferenceChange,
         _require_member_admin(cur, user, person_pk)
         SS.set_preference(cur, person_pk, body.category, body.channel, body.enabled,
                           actor_sangha_sevi_pk=_actor(user))
+        return SS.preferences(cur, person_pk)
+
+
+@router.put("/members/{person_pk}/notifications/phone")
+def change_member_phone_channel(person_pk: UUID, body: PhoneChannelChange,
+                                user: UserContext = Depends(get_current_user),
+                                conn=Depends(get_write_connection)):
+    with conn.cursor() as cur:
+        _require_member_admin(cur, user, person_pk)
+        SS.set_phone_channel(cur, person_pk, body.use_whatsapp, actor_sangha_sevi_pk=_actor(user))
         return SS.preferences(cur, person_pk)
 
 

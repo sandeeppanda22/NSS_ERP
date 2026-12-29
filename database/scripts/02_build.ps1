@@ -851,14 +851,16 @@ Invoke-Sql "notice reference patch" "$SeedBase\17_notices\01_notice_reference_pa
 Write-Host ""
 
 # -------------------------------------------------
-# Phase 11l: Settings (2 tables, owner decisions 2026-12-28)
-# runtime_setting (mail / Google / payment settings entered on /settings; secrets encrypted) and
-# notification_preference (a person's channel per message category). Before Phase 12/14 so the writer
+# Phase 11l: Settings (3 tables, owner decisions 2026-12-28 / 12-29)
+# runtime_setting (mail / Google / payment settings entered on the Settings tab; secrets encrypted),
+# notification_preference (a person's channels per message category) and notification_phone_channel
+# (text message or WhatsApp for the mobile, one switch per person). Before Phase 12/14 so the writer
 # grant and the audit trigger cover them (the trigger redacts runtime_setting.value_encrypted, v1.6).
 # -------------------------------------------------
-Write-Host "[Phase 11l] Settings - DDL (2 tables)" -ForegroundColor Cyan
+Write-Host "[Phase 11l] Settings - DDL (3 tables)" -ForegroundColor Cyan
 Invoke-Ddl "runtime_setting" "runtime_setting" "$DdlBase\18_settings\01_runtime_setting.sql"
 Invoke-Ddl "notification_preference" "notification_preference" "$DdlBase\18_settings\02_notification_preference.sql"
+Invoke-Ddl "notification_phone_channel" "notification_phone_channel" "$DdlBase\18_settings\03_notification_phone_channel.sql"
 Write-Host ""
 
 # -------------------------------------------------
