@@ -202,6 +202,15 @@ body.login-bg, body.register-bg {
 /* ... nor the divider that stood above it */
 .login-divider:has(+ .login-footer), .reg-divider:has(+ .register-footer) { display: none; }
 
+/* ── the Privacy / Terms line under the cards (owner 2026-12-29), on both pages; on the sign-in page it spans both grid columns ── */
+.auth-legal { grid-column: 1 / -1; justify-self: center; display: flex; justify-content: center; flex-wrap: wrap; gap: 0.6rem; font-size: 0.8rem; color: #cbd5e1; }
+.auth-legal a { color: #5eead4; text-decoration: none; font-weight: 600; }
+.auth-legal a:hover { text-decoration: underline; }
+/* "By registering you agree to ..." above the Register button */
+.auth-consent { margin: 0.9rem 0 0; font-size: 0.78rem; line-height: 1.45; text-align: center; color: #cbd5e1; }
+.auth-consent a { color: #5eead4; font-weight: 600; text-decoration: none; }
+.auth-consent a:hover { text-decoration: underline; }
+
 /* ── the lotus corners and the version label ────────────────────────── */
 .corner-decor { position: fixed; pointer-events: none; z-index: 0; opacity: 0.2; }
 .corner-decor.bottom-left { bottom: -20px; left: -20px; }

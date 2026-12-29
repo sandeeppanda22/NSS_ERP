@@ -1045,6 +1045,8 @@
                 </template>
             </div>
 
+            <p class="auth-consent">By registering you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+
             <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
                 <button class="btn-outline" @click="step = 2" style="flex: 1;">
                     ← Back
@@ -1119,6 +1121,13 @@
         </div>
 
     </div>
+
+    <!-- Public legal pages (owner 2026-12-29): shown under every step -->
+    <nav class="auth-legal" aria-label="Legal">
+        <a href="/privacy">Privacy Policy</a>
+        <span aria-hidden="true">·</span>
+        <a href="/terms">Terms of Service</a>
+    </nav>
     </main>
 
     <script src="/assets/js/google-sign-in.js"></script>

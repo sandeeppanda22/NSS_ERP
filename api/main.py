@@ -444,6 +444,24 @@ if _FRONTEND_DIR.is_dir():
             """Serve the User Guide (members, and admins when they hold admin access)."""
             return _serve_page(_guide_path)
 
+    # Public legal pages (owner 2026-12-29): no login, linked from the sign-in page and from Google sign-in consent.
+    for _legal_name, _legal_route in (("privacy.html", "/privacy"), ("terms.html", "/terms")):
+        _legal_path = _FRONTEND_DIR / _legal_name
+        if _legal_path.is_file():
+
+            def _make_legal_handler(path: Path):
+                async def _serve_legal():
+                    return _serve_page(path)
+
+                return _serve_legal
+
+            app.add_api_route(
+                _legal_route,
+                _make_legal_handler(_legal_path),
+                methods=["GET"],
+                include_in_schema=False,
+            )
+
     # Settings (owner 2026-12-28) is a TAB of the member dashboard and of the Admin Console since 2026-12-29, not a page.
 
     # Note: there is intentionally no standalone /forgot-password page. The
