@@ -439,6 +439,9 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body, html:has(
     .content-area.hm-page .att-page > .data-card:nth-child(2) { grid-column: 1; grid-row: 2; }
     .content-area.hm-page .att-page > .data-card:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
     .content-area.hm-page .att-page .att-tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+    /* owner 2026-12-30 ("only half the width"): with no family card (no other family member holds a Sangha Sevi ID, x-show hides it)
+       the right column would stay empty - the two cards take the whole width instead */
+    .content-area.hm-page .att-page:has(> .data-card:nth-child(3)[style*="display: none"]) > .data-card:nth-child(-n+2) { grid-column: 1 / -1; }
 }
 .content-area.hm-page.hm-page > div > :is(div[x-show^="tab === 'attendanceRegister'"], div[x-show^="tab === 'advisoryBoard'"]) > p { color: #a9c3cf; }
 
@@ -501,7 +504,7 @@ html:has(.content-area.hm-page), html:has(.content-area.hm-page) body, html:has(
    Every rule below fixes a pair the audit measured under the 4.5:1 reading contrast, or a white box that should be glass. */
 
 /* sidebar: the section labels and the version were 3.0 and 2.2 : 1 on the navy sidebar */
-body.nss-theme .sidebar .nav-section-label { color: rgba(255, 255, 255, 0.62); }
+body.nss-theme .sidebar .nav-section-label:not(.collapsible) { color: rgba(255, 255, 255, 0.62); }   /* group headings: nss-layout.css */
 body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 
 /* the muted greys on white and pastel surfaces (#9ca3af / #94a3b8 / #98a2b3 = 2.3-2.6 : 1). ONE list of the white surfaces and ONE list of
@@ -579,17 +582,27 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 .content-area.hm-page.hm-page .att-tile--main { --kpi: #14a393; } .content-area.hm-page.hm-page .att-tile--present { --kpi: #17b26a; }
 .content-area.hm-page.hm-page .att-tile--absent { --kpi: #f04438; } .content-area.hm-page.hm-page .att-tile--excused { --kpi: #f79009; }
 .content-area.hm-page.hm-page .hist-tile { --kpi: #17b26a; }
-/* My Attendance (owner 2026-12-23 screenshot: dark tiles in a white card, the fifth alone on a second row): the card holding the figures is
-   glass too, like the Pranami strip, and the five tiles share one row (two rows only on a phone) */
-.content-area.hm-page.hm-page .att-page > .data-card:first-child {
+/* My Attendance (owner 2026-12-23 screenshot: dark tiles in a white card, the fifth alone on a second row): the cards are glass too,
+   like the Pranami strip, and the five tiles share one row (two rows only on a phone). Owner 2026-12-30: Puja History and My Family's
+   Attendance were still white - EVERY card of the tab is glass now, its table and its "nothing yet" box included. */
+.content-area.hm-page.hm-page .att-page > .data-card {
     background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); color: #e2e8f0;
 }
-.content-area.hm-page.hm-page .att-page > .data-card:first-child > .data-card-header { background: transparent; border-bottom-color: rgba(255, 255, 255, 0.14); }
-.content-area.hm-page.hm-page .att-page > .data-card:first-child .data-card-title { color: #ffffff; }
-.content-area.hm-page.hm-page .att-page > .data-card:first-child .data-card-subtitle { color: #cfe3ea; }
-.content-area.hm-page.hm-page .att-page > .data-card:first-child .att-tile { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); border-top-color: var(--kpi, #17b26a); }
-.content-area.hm-page.hm-page .att-page > .data-card:first-child .att-bar { background: rgba(255, 255, 255, 0.16); }
+.content-area.hm-page.hm-page .att-page > .data-card > .data-card-header { background: transparent; border-bottom-color: rgba(255, 255, 255, 0.14); }
+.content-area.hm-page.hm-page .att-page > .data-card .data-card-title { color: #ffffff; }
+.content-area.hm-page.hm-page .att-page > .data-card .data-card-subtitle { color: #cfe3ea; }
+.content-area.hm-page.hm-page .att-page > .data-card .att-tile { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); border-top-color: var(--kpi, #17b26a); }
+.content-area.hm-page.hm-page .att-page > .data-card .att-bar { background: rgba(255, 255, 255, 0.16); }
+.content-area.hm-page.hm-page .att-page > .data-card .table { background: transparent; }   /* DaisyUI paints the table white */
+.content-area.hm-page.hm-page .att-page > .data-card .badge-muted { background: rgba(255, 255, 255, 0.14) !important; color: #e6f1f5 !important; border-color: rgba(255, 255, 255, 0.3) !important; }   /* the "Darshak" tag (badges.css forces its colours) */
+.content-area.hm-page.hm-page .att-page > .data-card .table :is(th, td) { background: transparent; border-color: rgba(255, 255, 255, 0.1); }
+.content-area.hm-page.hm-page .att-page > .data-card .table th { color: #a9c3cf; }
+.content-area.hm-page.hm-page .att-page > .data-card .table td { color: #e2e8f0; }
+.content-area.hm-page.hm-page .att-page > .data-card .table tbody tr:hover > td { background: rgba(255, 255, 255, 0.05); }
+.content-area.hm-page.hm-page .att-page > .data-card .att-empty { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.22); color: #cfe3ea; }
+.content-area.hm-page.hm-page .att-page > .data-card .family-att-person { border-top-color: rgba(255, 255, 255, 0.12) !important; }   /* an inline line colour */
+.content-area.hm-page.hm-page .att-page > .data-card :is(.text-base-content\/50, .text-base-content\/60) { color: #a9c3cf; }
 .content-area.hm-page.hm-page .att-page .att-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
 .content-area.hm-page.hm-page .att-page .att-tile { padding: 0.7rem 0.75rem; min-width: 0; }
 .content-area.hm-page.hm-page .att-page .att-tile__label { font-size: 0.62rem; letter-spacing: 0.03em; overflow-wrap: normal; word-break: normal; }

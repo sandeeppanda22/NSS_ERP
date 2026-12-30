@@ -174,6 +174,18 @@ const TAB_LABELS = {
     settings: "Settings",
 };
 
+/* ── The sidebar groups (owner 2026-12-30): heading key -> the tabs under it. Home and Pending Items stay on top, ungrouped;
+ * Administration ("member-admin") is the role-based adminTabs list; the keys start with "member-" so they never meet the
+ * admin console's own group keys in the shared nss_nav_groups_collapsed store. */
+const MEMBER_NAV_GROUPS = {
+    "member-profile": ["personal", "membership", "family", "documents"],
+    "member-sangha": ["findOrg", "memberDirectory", "governance", "advisoryBoard", "events", "pathaChakra"],
+    "member-att-pranami": ["attendance", "pranami"],
+    "member-work": ["sendApplication", "finApprovals", "noticePost", "attendanceRegister"],
+    "member-help": ["settings"],
+    "member-dashboards": ["orgDashboard", "advisoryBoard"],
+};
+
 /* ── Roles that get the org-level family browser ──────────── */
 const FAMILY_BROWSER_ROLES = new Set([
     "NSS_ERP_ADMIN", "NSS_ERP_KENDRA_ADMIN",
@@ -1761,6 +1773,9 @@ function dashboardApp() {
                 this._fetchMembershipDetail(),
                 this._fetchFamilyDetail(),
             ]);
+
+            // the tab a refresh lands on: its sidebar group is open (switchTab does the same on every change)
+            this._openNavGroupOf(this.tab);
 
             // A page refresh can restore straight onto the findOrg tab via
             // sessionStorage ('nss_dashboard_tab') — switchTab()'s
@@ -5536,7 +5551,31 @@ function dashboardApp() {
             this.tab = newTab;
             this.sidebarOpen = false;
             sessionStorage.setItem('nss_dashboard_tab', newTab);
+            this._openNavGroupOf(newTab);
             this._refreshTab(newTab);
+        },
+
+        // ── Sidebar groups (owner 2026-12-30: "too much tabs now, can we group them") ──
+        // Each heading folds its group (the shared toggleNavGroup / isNavGroupCollapsed of nss-layout.js, remembered in the
+        // browser). Going to a tab opens its group, so the open tab is never hidden; a folded group shows on its heading the
+        // total of the red counts inside it, so nothing waiting is hidden either.
+        _navGroupTabs(key) {
+            if (key === "member-admin") return (this.adminTabs || []).map((t) => t.key);
+            return MEMBER_NAV_GROUPS[key] || [];
+        },
+        _openNavGroupOf(tab) {
+            for (const key of [...Object.keys(MEMBER_NAV_GROUPS), "member-admin"]) {
+                if (this._navGroupTabs(key).includes(tab) && this.isNavGroupCollapsed(key)) this.toggleNavGroup(key);
+            }
+        },
+        navGroupCount(key) {
+            const n = (f) => { try { return Number(f()) || 0; } catch { return 0; } };
+            if (key === "member-sangha") {
+                return n(() => this.myPendingActingApprovalsCount()) + n(() => this.gmUnseen) + n(() => this.evmUnseenCount())
+                    + n(() => this.pcBadgeCount);
+            }
+            if (key === "member-work") return n(() => this.myPendingApplicationApprovalsCount()) + n(() => this.finApprovalsCount());
+            return 0;
         },
 
         /**

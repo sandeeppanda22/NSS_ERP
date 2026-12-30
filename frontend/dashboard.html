@@ -48,33 +48,85 @@
         .home-foot { font-size: 0.75rem; color: #667085; margin-top: 0.6rem; }
         .home-doc-sub { font-size: 0.75rem; color: #667085; margin-top: 0.1rem; }
 
-        /* ── "Post a notice" tab (notices.js) ── */
-        .ntc-title { font-weight: 600; color: #111827; font-size: 0.92rem; }
-        .ntc-form { background: #f9fafb; border: 1px solid #e6e8ec; border-radius: 12px; padding: 1rem 1.1rem; margin: 0.75rem 0; }
-        .ntc-form-title { margin: 0 0 0.75rem; font-size: 1rem; color: #111827; }
-        .ntc-label { display: block; font-size: 0.78rem; font-weight: 600; color: #344054; margin-bottom: 0.7rem; }
-        .ntc-label .form-input { margin-top: 0.25rem; }
-        .ntc-block { margin: 0.9rem 0; }
-        .ntc-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
-        .ntc-chip { display: inline-flex; align-items: center; gap: 0.5rem; background: #e6f8fb; border: 1px solid #b2e6f0; color: #0e7090; border-radius: 99px; padding: 0.2rem 0.4rem 0.2rem 0.75rem; font-size: 0.78rem; font-weight: 600; }
-        .ntc-chip-sub { font-weight: 400; font-size: 0.7rem; color: #475467; display: inline-flex; align-items: center; gap: 0.25rem; }
-        .ntc-chip-x { border: none; background: transparent; cursor: pointer; font-size: 1rem; line-height: 1; color: #0e7090; padding: 0 0.3rem; }
-        .ntc-results { border: 1px solid #e6e8ec; border-radius: 8px; background: #fff; margin-top: 0.3rem; max-height: 14rem; overflow: auto; }
-        .ntc-result { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.7rem; font-size: 0.82rem; cursor: pointer; }
-        .ntc-result:hover { background: #e6f8fb; }
-        .ntc-result-type { color: #98a2b3; font-size: 0.72rem; }
-        .ntc-link-row { display: grid; grid-template-columns: 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
-        @media (min-width: 700px) { .ntc-link-row { grid-template-columns: 1fr 2fr auto; } }
-        .ntc-file { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.8rem; padding: 0.35rem 0; border-top: 1px solid #f2f4f7; }
-        .ntc-file-input { font-size: 0.8rem; margin-top: 0.4rem; }
-        .ntc-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.6rem 0; }
-        .ntc-actions { display: flex; gap: 0.6rem; margin-top: 0.75rem; }
-        .ntc-filters { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin: 0.75rem 0; }
-        @media (min-width: 700px) { .ntc-filters { grid-template-columns: 12rem 1fr auto; } }
-        .ntc-mgr-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid #f2f4f7; }
+        /* ── "Post a notice" tab (notices.js; redesign owner 2026-12-30, "redo the ui"): a glass card on the deep page, room inside,
+           status pills, a search with an icon, one row card per notice with a coloured edge, a "nothing yet" box, the form in two
+           columns on a wide screen with dark glass boxes. Every rule is scoped to the tab's card (.ntc-card). ── */
+        .content-area.hm-page.hm-page .data-card.ntc-card {
+            background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.6); color: #e2e8f0;
+        }
+        .content-area.hm-page.hm-page .ntc-card > .data-card-header { background: transparent; border-bottom-color: rgba(255, 255, 255, 0.14); align-items: center; gap: 1rem; }
+        .content-area.hm-page.hm-page .ntc-card .data-card-title { color: #ffffff; }
+        .content-area.hm-page.hm-page .ntc-card .data-card-subtitle { color: #cfe3ea; }
+        .content-area.hm-page.hm-page .ntc-card .ntc-body { padding: 1.1rem 1.25rem 1.25rem; }
+        .content-area.hm-page.hm-page .ntc-card .home-sub { color: #a9c3cf; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.4rem; }
+        .content-area.hm-page.hm-page .ntc-card .home-foot { color: #a9c3cf; }
+        .content-area.hm-page.hm-page .ntc-card .home-doc-sub { color: #a9c3cf; font-size: 0.76rem; margin-top: 0.2rem; }
+        .content-area.hm-page.hm-page .ntc-card .home-error { color: #fca5a5; }
+        .content-area.hm-page.hm-page .ntc-card .form-input { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); color: #f8fafc; }
+        .content-area.hm-page.hm-page .ntc-card .form-input::placeholder { color: #94a3b8; }
+        .content-area.hm-page.hm-page .ntc-card .form-input:focus { border-color: #2dd4bf; background-color: rgba(255, 255, 255, 0.12); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); outline: none; }
+        .content-area.hm-page.hm-page .ntc-card select.form-input option { background: #17324f; color: #f8fafc; }
+
+        /* the list: pills + search + button */
+        .ntc-filters { display: grid; grid-template-columns: 1fr; gap: 0.6rem; margin: 0 0 1rem; align-items: center; }
+        @media (min-width: 760px) { .ntc-filters { grid-template-columns: auto 1fr auto; } }
+        .ntc-pills { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); justify-self: start; }
+        .ntc-pill { border: 0; background: transparent; color: #cfe3ea; font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.9rem; border-radius: 999px; cursor: pointer; }
+        .ntc-pill:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+        .ntc-pill.is-on { color: #ffffff; background: linear-gradient(135deg, #14b8a6, #0D7377); box-shadow: 0 4px 12px rgba(13, 115, 119, 0.4); }
+        .ntc-search { position: relative; }
+        .ntc-search svg { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #94a3b8; pointer-events: none; }
+        .ntc-search .form-input { padding-left: 2.3rem; width: 100%; }
+        .ntc-loading { display: flex; justify-content: center; padding: 1.5rem; }
+
+        /* nothing yet */
+        .ntc-empty { text-align: center; padding: 2rem 1rem 2.2rem; border: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 0.9rem; background: rgba(255, 255, 255, 0.04); }
+        .ntc-empty__icon { width: 3.2rem; height: 3.2rem; margin: 0 auto 0.8rem; border-radius: 50%; display: grid; place-items: center; color: #5eead4;
+            background: radial-gradient(circle, rgba(45, 212, 191, 0.25), rgba(45, 212, 191, 0.05) 70%); box-shadow: 0 0 30px rgba(45, 212, 191, 0.3); }
+        .ntc-empty__icon svg { width: 1.5rem; height: 1.5rem; }
+        .ntc-empty__title { color: #ffffff; font-weight: 700; font-size: 1rem; }
+        .ntc-empty__text { color: #cfe3ea; font-size: 0.84rem; margin: 0.35rem auto 1rem; max-width: 30rem; }
+
+        /* one row card per notice: a coloured left edge - pinned gold, published teal, archived grey */
+        .ntc-list { display: grid; gap: 0.6rem; }
+        .ntc-mgr-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 0.75rem;
+            background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-left: 4px solid #2dd4bf; transition: background 0.15s; }
+        .ntc-mgr-row:hover { background: rgba(255, 255, 255, 0.1); }
+        .ntc-mgr-row.is-pinned { border-left-color: #fbbf24; }
+        .ntc-mgr-row.is-archived { border-left-color: #64748b; opacity: 0.85; }
         .ntc-mgr-main { flex: 1; min-width: 14rem; }
         .ntc-mgr-actions { display: flex; gap: 0.4rem; align-items: flex-start; flex-wrap: wrap; }
-        .ntc-aud { display: inline-block; background: #f2f4f7; border-radius: 99px; padding: 0.05rem 0.6rem; margin: 0.15rem 0.3rem 0 0; font-size: 0.7rem; color: #475467; }
+        .ntc-title { font-weight: 700; color: #ffffff; font-size: 0.95rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
+        .ntc-aud { display: inline-block; background: rgba(45, 212, 191, 0.12); border: 1px solid rgba(45, 212, 191, 0.3); border-radius: 99px; padding: 0.05rem 0.6rem;
+            margin: 0.3rem 0.3rem 0 0; font-size: 0.7rem; color: #99f6e4; }
+
+        /* the form: a darker panel, two columns on a wide screen */
+        .ntc-form { background: rgba(2, 12, 27, 0.25); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.9rem; padding: 1.1rem 1.2rem; margin: 0; }
+        .ntc-form-title { margin: 0 0 0.9rem; font-size: 1rem; font-weight: 700; color: #ffffff; }
+        .ntc-form-grid { display: grid; grid-template-columns: 1fr; gap: 0 1.75rem; }
+        @media (min-width: 1000px) { .ntc-form-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+            .ntc-form-col + .ntc-form-col { border-left: 1px solid rgba(255, 255, 255, 0.12); padding-left: 1.75rem; } }
+        .ntc-label { display: block; font-size: 0.78rem; font-weight: 600; color: #e2e8f0; margin-bottom: 0.8rem; }
+        .ntc-label .form-input { margin-top: 0.3rem; width: 100%; }
+        .ntc-block { margin: 0 0 1rem; }
+        .ntc-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+        .ntc-chip { display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(45, 212, 191, 0.14); border: 1px solid rgba(45, 212, 191, 0.4);
+            color: #ccfbf1; border-radius: 99px; padding: 0.2rem 0.4rem 0.2rem 0.75rem; font-size: 0.78rem; font-weight: 600; }
+        .ntc-chip-sub { font-weight: 400; font-size: 0.7rem; color: #cfe3ea; display: inline-flex; align-items: center; gap: 0.25rem; }
+        .ntc-chip-x { border: none; background: transparent; cursor: pointer; font-size: 1rem; line-height: 1; color: #ccfbf1; padding: 0 0.3rem; }
+        .ntc-results { border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px; background: #17324f; margin-top: 0.3rem; max-height: 14rem; overflow: auto; }
+        .ntc-result { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.82rem; cursor: pointer; color: #e2e8f0; }
+        .ntc-result:hover { background: rgba(45, 212, 191, 0.15); }
+        .content-area.hm-page.hm-page .ntc-card .ntc-result-type { color: #a9c3cf; font-size: 0.72rem; }
+        .ntc-link-row { display: grid; grid-template-columns: 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
+        @media (min-width: 700px) { .ntc-link-row { grid-template-columns: 1fr 2fr auto; } }
+        .ntc-file { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.8rem; padding: 0.4rem 0; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #e2e8f0; }
+        .ntc-file-input { font-size: 0.8rem; margin-top: 0.4rem; color: #cfe3ea; }
+        .ntc-file-input::file-selector-button { margin-right: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.45rem; border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.08); color: #e2e8f0; font-weight: 600; cursor: pointer; }
+        .ntc-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.2rem 0 0.8rem; color: #e2e8f0; }
+        .ntc-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
         .home-sub { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6b7280; margin-bottom: 0.4rem; }
         .home-split { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
         @media (min-width: 800px) { .home-split { grid-template-columns: 1fr 1fr; } }
@@ -1038,6 +1090,9 @@
 
         <!-- Navigation -->
         <nav class="sidebar-nav">
+            <!-- Sidebar groups (owner 2026-12-30: "too much tabs now, can we group them"): Home and Pending Items on top; each
+                 heading folds its group (shared toggleNavGroup, remembered in the browser; going to a tab opens its group -
+                 dashboard.js MEMBER_NAV_GROUPS / _openNavGroupOf; a folded group's heading shows the total of its red counts). -->
             <!-- Home (owner request 2026-12-21): the landing page, a summary of every area below. -->
             <a class="nav-item" :class="{ active: tab === 'home' }" @click="switchTab('home')">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -1045,14 +1100,6 @@
                 </svg>
                 Home
                 <span class="count-badge" x-show="homeAttentionTotal > 0" x-text="homeAttentionTotal"></span>
-            </a>
-
-            <!-- Post a notice (owner request 2026-12-21): only for NOTICE_MANAGE - the Kendra / Anchalika / Zilla admins and a Sakha's office bearers -->
-            <a class="nav-item" :class="{ active: tab === 'noticePost' }" x-show="canManageNotices" @click="switchTab('noticePost')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" />
-                </svg>
-                Post a notice
             </a>
 
             <!-- Pending Items (owner request, 2026-10-25) — a dedicated,
@@ -1073,157 +1120,216 @@
                 <span class="count-badge" x-show="myTotalPendingItemsCount() > 0" x-text="myTotalPendingItemsCount()"></span>
             </a>
 
-            <div class="nav-section-label">My Profile</div>
+            <div class="nav-divider"></div>
+            <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-profile')">
+                <span>My Profile</span>
+                <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-profile') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            </button>
+            <template x-if="!isNavGroupCollapsed('member-profile')">
+                <div>
+                <a class="nav-item" :class="{ active: tab === 'personal' }" @click="switchTab('personal')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                    </svg>
+                    Personal
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'personal' }" @click="switchTab('personal')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                </svg>
-                Personal
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'membership' }" @click="switchTab('membership')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Zm6-10.125a1.875 1.875 0 1 1-3.75 0 1.875 1.875 0 0 1 3.75 0Zm1.294 6.336a6.721 6.721 0 0 1-3.17.789 6.721 6.721 0 0 1-3.168-.789 3.376 3.376 0 0 1 6.338 0Z" />
+                    </svg>
+                    Membership
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'membership' }" @click="switchTab('membership')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Zm6-10.125a1.875 1.875 0 1 1-3.75 0 1.875 1.875 0 0 1 3.75 0Zm1.294 6.336a6.721 6.721 0 0 1-3.17.789 6.721 6.721 0 0 1-3.168-.789 3.376 3.376 0 0 1 6.338 0Z" />
-                </svg>
-                Membership
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'family' }" @click="switchTab('family')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
+                    </svg>
+                    Family
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'family' }" @click="switchTab('family')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
-                </svg>
-                Family
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'documents' }" @click="switchTab('documents')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                    </svg>
+                    Documents
+                </a>
+                </div>
+            </template>
 
-            <a class="nav-item" :class="{ active: tab === 'findOrg' }" @click="switchTab('findOrg')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607ZM15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                </svg>
-                Find a Sakha
-            </a>
+            <div class="nav-divider"></div>
+            <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-sangha')">
+                <span>My Sangha</span>
+                <span class="count-badge nav-group-count" x-show="isNavGroupCollapsed('member-sangha') && navGroupCount('member-sangha') > 0" x-text="navGroupCount('member-sangha')"></span>
+                <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-sangha') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            </button>
+            <template x-if="!isNavGroupCollapsed('member-sangha')">
+                <div>
+                <a class="nav-item" :class="{ active: tab === 'findOrg' }" @click="switchTab('findOrg')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607ZM15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                    Find a Sakha
+                </a>
 
-            <!-- Member Directory (owner-confirmed 2026-10-27): any
-                 logged-in member may browse/search every active member
-                 NSS-wide via GET /membership/directory — a different,
-                 narrower-fielded endpoint than admin.html's own Member
-                 Directory (which uses /search under MEMBERSHIP_VIEW). -->
-            <a class="nav-item" :class="{ active: tab === 'memberDirectory' }" @click="switchTab('memberDirectory')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
-                </svg>
-                Member Directory
-            </a>
+                <!-- Member Directory (owner-confirmed 2026-10-27): any
+                     logged-in member may browse/search every active member
+                     NSS-wide via GET /membership/directory — a different,
+                     narrower-fielded endpoint than admin.html's own Member
+                     Directory (which uses /search under MEMBERSHIP_VIEW). -->
+                <a class="nav-item" :class="{ active: tab === 'memberDirectory' }" @click="switchTab('memberDirectory')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
+                    </svg>
+                    Member Directory
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'attendance' }" @click="switchTab('attendance')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-                </svg>
-                Attendance
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'governance' }" @click="switchTab('governance')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21" />
+                    </svg>
+                    Governance
+                    <span class="count-badge" x-show="myPendingActingApprovalsCount() > 0" x-text="myPendingActingApprovalsCount()"></span>
+                    <span class="count-badge" x-show="gmUnseen > 0" x-text="gmUnseen" title="Meeting notices you have not seen"></span>
+                </a>
 
-            <!-- Attendance Register (owner ask 2026-10-28: "not in sakha
-                 dashboard add it in member left nav bar") — its own
-                 top-level tab, visible only to a designated marker
-                 (ATTENDANCE_MANAGE: the per-Sakha NSS_ERP_ATTENDANCE_
-                 MARKER role or a Sakha admin). Separate from the
-                 "Attendance" tab above, which is every member's own
-                 read-only history. -->
-            <a class="nav-item" :class="{ active: tab === 'attendanceRegister' }" @click="switchTab('attendanceRegister')" x-show="canManageAttendance">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                </svg>
-                Attendance Register
-            </a>
+                <!-- Advisory Board MEMBERS (not admins) reach the Advisory Board tab for their Board's meetings and decisions (SOL-GOV-006
+                     M-12); Advisory Board admins have their own entry under Dashboards below. -->
+                <a class="nav-item" :class="{ active: tab === 'advisoryBoard' }" x-show="gmOnAdvisoryBoard && !canViewAdvisoryBoardDashboard" @click="switchTab('advisoryBoard')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                    </svg>
+                    Advisory Board
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'governance' }" @click="switchTab('governance')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21" />
-                </svg>
-                Governance
-                <span class="count-badge" x-show="myPendingActingApprovalsCount() > 0" x-text="myPendingActingApprovalsCount()"></span>
-                <span class="count-badge" x-show="gmUnseen > 0" x-text="gmUnseen" title="Meeting notices you have not seen"></span>
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'events' }" @click="switchTab('events')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                    </svg>
+                    Events
+                    <span class="count-badge" x-show="evmUnseenCount() > 0" x-text="evmUnseenCount()"></span>
+                </a>
 
-            <!-- Advisory Board MEMBERS (not admins) reach the Advisory Board tab for their Board's meetings and decisions (SOL-GOV-006
-                 M-12); Advisory Board admins have their own entry under Dashboards below. -->
-            <a class="nav-item" :class="{ active: tab === 'advisoryBoard' }" x-show="gmOnAdvisoryBoard && !canViewAdvisoryBoardDashboard" @click="switchTab('advisoryBoard')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-                </svg>
-                Advisory Board
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'pathaChakra' }" @click="switchTab('pathaChakra')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+                    </svg>
+                    Patha Chakra
+                    <span class="count-badge" x-show="pcBadgeCount > 0" x-text="pcBadgeCount"></span>
+                </a>
+                </div>
+            </template>
 
-            <a class="nav-item" :class="{ active: tab === 'pranami' }" @click="switchTab('pranami')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 1 0 9.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1 1 14.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
-                </svg>
-                Pranami
-            </a>
+            <div class="nav-divider"></div>
+            <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-att-pranami')">
+                <span>Attendance &amp; Pranami</span>
+                <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-att-pranami') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            </button>
+            <template x-if="!isNavGroupCollapsed('member-att-pranami')">
+                <div>
+                <a class="nav-item" :class="{ active: tab === 'attendance' }" @click="switchTab('attendance')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                    </svg>
+                    Attendance
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'events' }" @click="switchTab('events')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-                </svg>
-                Events
-                <span class="count-badge" x-show="evmUnseenCount() > 0" x-text="evmUnseenCount()"></span>
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'pranami' }" @click="switchTab('pranami')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 1 0 9.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1 1 14.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                    </svg>
+                    Pranami
+                </a>
+                </div>
+            </template>
 
-            <a class="nav-item" :class="{ active: tab === 'pathaChakra' }" @click="switchTab('pathaChakra')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
-                </svg>
-                Patha Chakra
-                <span class="count-badge" x-show="pcBadgeCount > 0" x-text="pcBadgeCount"></span>
-            </a>
+            <div class="nav-divider"></div>
+            <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-work')">
+                <span>My Work</span>
+                <span class="count-badge nav-group-count" x-show="isNavGroupCollapsed('member-work') && navGroupCount('member-work') > 0" x-text="navGroupCount('member-work')"></span>
+                <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-work') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            </button>
+            <template x-if="!isNavGroupCollapsed('member-work')">
+                <div>
+                <!-- Correspondence Register approval-chain extension (Tier 6,
+                     SOL-ADMIN-009; owner request 2026-10-21) — own top-level tab,
+                     deliberately not nested inside Membership. -->
+                <a class="nav-item" :class="{ active: tab === 'sendApplication' }" @click="switchTab('sendApplication')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 6.75 12 13.5l8.25-6.75M3.75 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25h12a2.25 2.25 0 0 0 2.25-2.25V6.75"/>
+                    </svg>
+                    Applications
+                    <span class="count-badge" x-show="myPendingApplicationApprovalsCount() > 0" x-text="myPendingApplicationApprovalsCount()"></span>
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'finApprovals' }" x-show="finApprovalsCount() > 0 || tab === 'finApprovals'" @click="switchTab('finApprovals')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                </svg>
-                Finance approvals
-                <span class="count-badge" x-show="finApprovalsCount() > 0" x-text="finApprovalsCount()"></span>
-            </a>
+                <a class="nav-item" :class="{ active: tab === 'finApprovals' }" x-show="finApprovalsCount() > 0 || tab === 'finApprovals'" @click="switchTab('finApprovals')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    Finance approvals
+                    <span class="count-badge" x-show="finApprovalsCount() > 0" x-text="finApprovalsCount()"></span>
+                </a>
 
-            <a class="nav-item" :class="{ active: tab === 'documents' }" @click="switchTab('documents')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                </svg>
-                Documents
-            </a>
+                <!-- Post a notice (owner request 2026-12-21): only for NOTICE_MANAGE - the Kendra / Anchalika / Zilla admins and a Sakha's office bearers -->
+                <a class="nav-item" :class="{ active: tab === 'noticePost' }" x-show="canManageNotices" @click="switchTab('noticePost')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" />
+                    </svg>
+                    Post a notice
+                </a>
 
-            <!-- Correspondence Register approval-chain extension (Tier 6,
-                 SOL-ADMIN-009; owner request 2026-10-21) — own top-level tab,
-                 deliberately not nested inside Membership. -->
-            <a class="nav-item" :class="{ active: tab === 'sendApplication' }" @click="switchTab('sendApplication')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 6.75 12 13.5l8.25-6.75M3.75 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25h12a2.25 2.25 0 0 0 2.25-2.25V6.75"/>
-                </svg>
-                Applications
-                <span class="count-badge" x-show="myPendingApplicationApprovalsCount() > 0" x-text="myPendingApplicationApprovalsCount()"></span>
-            </a>
+                <!-- Attendance Register (owner ask 2026-10-28: "not in sakha
+                     dashboard add it in member left nav bar") — its own
+                     top-level tab, visible only to a designated marker
+                     (ATTENDANCE_MANAGE: the per-Sakha NSS_ERP_ATTENDANCE_
+                     MARKER role or a Sakha admin). Separate from the
+                     "Attendance" tab above, which is every member's own
+                     read-only history. -->
+                <a class="nav-item" :class="{ active: tab === 'attendanceRegister' }" @click="switchTab('attendanceRegister')" x-show="canManageAttendance">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    Attendance Register
+                </a>
+                </div>
+            </template>
 
-            <!-- User Guide: every member; the admin part of the guide shows only to people with admin access -->
-            <a class="nav-item" href="/guide">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
-                </svg>
-                User Guide
-            </a>
-            <!-- Settings (owner 2026-12-28, a tab since 2026-12-29): everyone; the sections follow the person's access -->
-            <a class="nav-item" :class="{ active: tab === 'settings' }" @click="switchTab('settings')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                </svg>
-                Settings
-            </a>
+            <div class="nav-divider"></div>
+            <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-help')">
+                <span>Help &amp; Settings</span>
+                <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-help') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            </button>
+            <template x-if="!isNavGroupCollapsed('member-help')">
+                <div>
+                <!-- User Guide: every member; the admin part of the guide shows only to people with admin access -->
+                <a class="nav-item" href="/guide">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+                    </svg>
+                    User Guide
+                </a>
+
+                <!-- Settings (owner 2026-12-28, a tab since 2026-12-29): everyone; the sections follow the person's access -->
+                <a class="nav-item" :class="{ active: tab === 'settings' }" @click="switchTab('settings')">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                    Settings
+                </a>
+                </div>
+            </template>
 
             <!-- Admin sections (role-based) -->
             <template x-if="adminTabs.length > 0">
                 <div>
                     <div class="nav-divider"></div>
-                    <div class="nav-section-label">Administration</div>
+                    <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-admin')">
+                        <span>Administration</span>
+                        <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-admin') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                    </button>
+                    <template x-if="!isNavGroupCollapsed('member-admin')">
+                    <div>
                     <template x-for="at in adminTabs" :key="at.key">
                         <a class="nav-item" :class="{ active: tab === at.key }" @click="switchTab(at.key)">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -1247,6 +1353,8 @@
                         </svg>
                         Registration Approvals
                     </a>
+                    </div>
+                    </template>
                     <!-- Governance deep-link under Administration REMOVED
                          (owner decision, 2026-10-22): the member's own
                          Governance tab (above, in the main nav) already
@@ -1263,9 +1371,17 @@
                          in-page switcher handles the rest when a tier has
                          more than one. Real tabs, not page navigations —
                          label/highlight track tab like every other item. -->
-                    <template x-if="dashboardLevels.length">
+                    <template x-if="dashboardLevels.length || canViewAdvisoryBoardDashboard">
                         <div>
-                            <div class="nav-section-label">Dashboards</div>
+                        <div class="nav-divider"></div>
+                        <button type="button" class="nav-section-label collapsible" @click="toggleNavGroup('member-dashboards')">
+                            <span>Dashboards</span>
+                            <svg class="nav-chevron" :class="{ collapsed: isNavGroupCollapsed('member-dashboards') }" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                        </button>
+                        </div>
+                    </template>
+                    <template x-if="!isNavGroupCollapsed('member-dashboards') && dashboardLevels.length">
+                        <div>
                             <template x-for="lvl in dashboardLevels" :key="lvl.typeCode">
                                 <a class="nav-item"
                                    :class="{ active: tab === 'orgDashboard' && lvl.orgs.some(o => o.organization_pk === viewingOrgPk) }"
@@ -1285,9 +1401,8 @@
                          the org dashboards; kept out of DASHBOARD_LEVELS because the
                          Board is a body of Sakha representatives, not a tier with
                          members/families/stats. -->
-                    <template x-if="canViewAdvisoryBoardDashboard">
+                    <template x-if="!isNavGroupCollapsed('member-dashboards') && canViewAdvisoryBoardDashboard">
                         <div>
-                            <div class="nav-section-label" x-show="!dashboardLevels.length">Dashboards</div>
                             <a class="nav-item" :class="{ active: tab === 'advisoryBoard' }" @click="switchTab('advisoryBoard')">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
@@ -1737,17 +1852,27 @@
                          NOTICE_MANAGE only (the Kendra / Anchalika / Zilla admins and a Sakha's office bearers). The server bounds the
                          poster to their own admin scope: the organizations offered here are already inside it. Logic: notices.js. -->
                     <div x-show="tab === 'noticePost' && canManageNotices">
-                        <div class="data-card">
-                            <div class="data-card-header">
-                                <h2 class="data-card-title">Notices you posted</h2>
+                        <!-- Redesign (owner 2026-12-30, "redo the ui"): a glass card with room inside, status pills, a search with an
+                             icon, one row card per notice (a coloured edge: pinned / published / archived), a proper "nothing yet" box,
+                             and the form in two columns on a wide screen. Every field and binding is the one notices.js already uses. -->
+                        <div class="data-card ntc-card">
+                            <div class="data-card-header ntc-head">
+                                <div>
+                                    <h2 class="data-card-title">Notices you posted</h2>
+                                    <div class="data-card-subtitle" x-show="!ntcMgr.form.show">Notices of the organizations you post for, newest first.</div>
+                                    <div class="data-card-subtitle" x-show="ntcMgr.form.show" x-text="ntcMgr.form.mode === 'create' ? 'Write a new notice and choose who sees it.' : 'Change the notice and save.'"></div>
+                                </div>
                                 <button type="button" class="btn-action primary" x-show="!ntcMgr.form.show" @click="ntcFormNew()">+ New notice</button>
                             </div>
+                            <div class="ntc-body">
                             <p class="home-ok" x-show="ntcMgr.note" x-text="ntcMgr.note"></p>
                             <p class="home-error" x-show="ntcMgr.error" x-text="ntcMgr.error"></p>
 
                             <!-- The form: create or edit -->
                             <div class="ntc-form" x-show="ntcMgr.form.show">
                                 <h3 class="ntc-form-title" x-text="ntcMgr.form.mode === 'create' ? 'New notice' : 'Edit notice'"></h3>
+                                <div class="ntc-form-grid">
+                                <div class="ntc-form-col">
                                 <label class="ntc-label" x-show="ntcMgr.form.mode === 'create'">Posting for
                                     <select class="form-input" x-model="ntcMgr.form.organization_pk">
                                         <option value="">Choose…</option>
@@ -1758,9 +1883,11 @@
                                     <input type="text" class="form-input" maxlength="200" x-model="ntcMgr.form.title" placeholder="A short headline">
                                 </label>
                                 <label class="ntc-label">Notice
-                                    <textarea class="form-input" rows="6" maxlength="20000" x-model="ntcMgr.form.body" placeholder="Write the notice"></textarea>
+                                    <textarea class="form-input" rows="9" maxlength="20000" x-model="ntcMgr.form.body" placeholder="Write the notice"></textarea>
                                 </label>
-
+                                <label class="ntc-check" x-show="ntcMgr.form.mode === 'create'"><input type="checkbox" x-model="ntcMgr.form.pinned"> Pin this notice (shown first)</label>
+                                </div>
+                                <div class="ntc-form-col">
                                 <div class="ntc-block">
                                     <div class="home-sub">Send to</div>
                                     <p class="home-foot" style="margin:0 0 0.4rem;">Choose who should see it. You can only choose organizations inside your own area.</p>
@@ -1804,8 +1931,8 @@
                                     </template>
                                     <input type="file" accept="application/pdf,image/png,image/jpeg" multiple class="ntc-file-input" @change="ntcPickFiles($event)">
                                 </div>
-
-                                <label class="ntc-check" x-show="ntcMgr.form.mode === 'create'"><input type="checkbox" x-model="ntcMgr.form.pinned"> Pin this notice (shown first)</label>
+                                </div>
+                                </div>
 
                                 <p class="home-error" x-show="ntcMgr.form.error" x-text="ntcMgr.form.error"></p>
                                 <div class="ntc-actions">
@@ -1816,19 +1943,31 @@
 
                             <!-- The list -->
                             <div class="ntc-filters" x-show="!ntcMgr.form.show">
-                                <select class="form-input" x-model="ntcMgr.status" @change="ntcMgrLoad()">
-                                    <option value="">All notices</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option>
-                                </select>
-                                <input type="text" class="form-input" x-model="ntcMgr.q" @keydown.enter="ntcMgrLoad()" placeholder="Search by title or number">
+                                <div class="ntc-pills" role="group" aria-label="Show">
+                                    <template x-for="s in [['', 'All'], ['PUBLISHED', 'Published'], ['ARCHIVED', 'Archived']]" :key="s[0]">
+                                        <button type="button" class="ntc-pill" :class="{ 'is-on': ntcMgr.status === s[0] }" @click="ntcMgr.status = s[0]; ntcMgrLoad()" x-text="s[1]"></button>
+                                    </template>
+                                </div>
+                                <div class="ntc-search">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+                                    <input type="search" class="form-input" x-model="ntcMgr.q" @keydown.enter="ntcMgrLoad()" @search="ntcMgrLoad()" placeholder="Search by title or number">
+                                </div>
                                 <button type="button" class="btn-action" @click="ntcMgrLoad()">Search</button>
                             </div>
-                            <p class="home-empty" x-show="!ntcMgr.form.show && !ntcMgr.loading && ntcMgr.items.length === 0">No notices yet.</p>
+                            <div class="ntc-loading" x-show="!ntcMgr.form.show && ntcMgr.loading"><div class="spinner"></div></div>
+                            <div class="ntc-empty" x-show="!ntcMgr.form.show && !ntcMgr.loading && ntcMgr.items.length === 0">
+                                <div class="ntc-empty__icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" /></svg></div>
+                                <div class="ntc-empty__title" x-text="(ntcMgr.status || ntcMgr.q.trim()) ? 'No notices match' : 'You have not posted a notice yet'"></div>
+                                <p class="ntc-empty__text" x-text="(ntcMgr.status || ntcMgr.q.trim()) ? 'Try another word, or show all notices.' : 'A notice reaches the members of the organizations you choose, on their Home page and notice board.'"></p>
+                                <button type="button" class="btn-action primary" x-show="!(ntcMgr.status || ntcMgr.q.trim())" @click="ntcFormNew()">+ New notice</button>
+                            </div>
+                            <div class="ntc-list" x-show="!ntcMgr.form.show && ntcMgr.items.length > 0">
                             <template x-for="n in (ntcMgr.form.show ? [] : ntcMgr.items)" :key="n.notice_pk">
-                                <div class="ntc-mgr-row">
+                                <div class="ntc-mgr-row" :class="n.notice_status !== 'PUBLISHED' ? 'is-archived' : (n.is_pinned ? 'is-pinned' : 'is-live')">
                                     <div class="ntc-mgr-main">
                                         <div class="ntc-title"><span x-show="n.is_pinned" title="Pinned">📌 </span><span x-text="n.title"></span>
                                             <span class="badge badge-xs" :class="n.notice_status === 'PUBLISHED' ? 'badge-fin-live' : 'badge-fin-neutral'" x-text="n.notice_status === 'PUBLISHED' ? 'Published' : 'Archived'"></span></div>
-                                        <div class="home-doc-sub"><span x-text="n.notice_id"></span> · <span x-text="n.organization_name"></span> · <span x-text="ntcWhen(n.created_at)"></span></div>
+                                        <div class="home-doc-sub"><span class="mono" x-text="n.notice_id"></span> · <span x-text="n.organization_name"></span> · <span x-text="ntcWhen(n.created_at)"></span></div>
                                         <div class="home-doc-sub"><template x-for="t in (n.targets || [])" :key="t.notice_target_pk"><span class="ntc-aud" x-text="ntcAudienceLabel(t)"></span></template></div>
                                     </div>
                                     <div class="ntc-mgr-actions" x-show="n.notice_status === 'PUBLISHED'">
@@ -1838,6 +1977,8 @@
                                     </div>
                                 </div>
                             </template>
+                            </div>
+                            </div>
                         </div>
                     </div>
 

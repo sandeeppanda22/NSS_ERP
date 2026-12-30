@@ -20,7 +20,8 @@ def test_tab_is_offered_to_the_advisory_board_admin_and_nss_wide_admins():
     getter = re.search(r"get canViewAdvisoryBoardDashboard\(\) \{.*?\n        \},", DASHBOARD_JS, re.DOTALL).group(0)
     assert "this.isGovNssWideAdmin" in getter
     assert "NSS_ERP_ADVISORY_BOARD_ADMIN" in getter
-    assert 'x-if="canViewAdvisoryBoardDashboard"' in DASHBOARD_HTML
+    # the Advisory Board dashboard link sits in the foldable Dashboards group (owner 2026-12-30 sidebar groups)
+    assert 'x-if="!isNavGroupCollapsed(\'member-dashboards\') && canViewAdvisoryBoardDashboard"' in DASHBOARD_HTML
     assert "switchTab('advisoryBoard')" in DASHBOARD_HTML
 
 
