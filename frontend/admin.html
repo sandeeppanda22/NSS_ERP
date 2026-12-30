@@ -1161,6 +1161,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                 </svg>
                 Settings
+                <span class="count-badge" x-show="canManageUsers && closureRequestsPendingCount > 0" x-text="closureRequestsPendingCount"
+                      title="Requests to close a login: Settings > Members of my Sakha"></span>
             </a>
 
             <a class="nav-item" href="/dashboard">
@@ -1286,7 +1288,7 @@
                                     </header>
                                     <div class="hm-list">
                                         <template x-for="row in adhAttention" :key="row.key">
-                                            <button type="button" class="hm-row" @click="adhGo(row.tab)">
+                                            <button type="button" class="hm-row" @click="adhGo(row.tab, row.section)">
                                                 <span class="hm-dot" :class="'hm-tone-' + row.tone"></span>
                                                 <span class="hm-row-main" x-text="row.label"></span>
                                                 <span class="hm-count" :class="'hm-tone-' + row.tone" x-text="row.count"></span>
@@ -6695,7 +6697,7 @@
                                 <div class="data-card-header">
                                     <div>
                                         <h2 class="data-card-title">Close my login</h2>
-                                        <div class="data-card-subtitle">Ask for your login to be closed. Your membership and the Sangha's records about you are kept, as the Bye-Law requires.</div>
+                                        <div class="data-card-subtitle">Ask for your login to be closed. Closing your login does not end your membership: under the Bye-Law, membership ends only as set out in section B(d). The Sangha keeps its records about you, as its Secretary maintains all records and finance accounts.</div>
                                     </div>
                                 </div>
                                 <div class="data-card-body">

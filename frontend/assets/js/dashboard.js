@@ -334,7 +334,7 @@ function _buildCoupleTree(allPersons) {
 const LIVE_TABLE_TABS = {
     registration_claim: ["pendingItems"],
     registration_guardian_consent: ["pendingItems"],
-    account_closure_request: ["settings"],
+    account_closure_request: ["settings", "pendingItems"],
     membership_status_change_request: ["pendingItems"],
     correspondence_approval_step: ["pendingItems"],
     organization_reparent_request: ["pendingItems"],
@@ -4411,7 +4411,8 @@ function dashboardApp() {
             return this.myPendingActingApprovalsCount() + this.myPendingApplicationApprovalsCount()
                 + this.myPendingReparentApprovalsCount() + this.myPendingStatusApprovalsCount()
                 + this.myPendingGuardianConsentsCount()
-                + this.myPendingElectionsCount() + (this.pendingClaimsCount || 0);
+                + this.myPendingElectionsCount() + (this.pendingClaimsCount || 0)
+                + (this.canDecideClosures ? (this.closureRequestsPendingCount || 0) : 0);
         },
 
         // Mirrors admin.js::endGovActing — confirm(), POST, replace in place.
@@ -6068,6 +6069,7 @@ function dashboardApp() {
                 this._loadGuardianConsents(),
                 this._loadOpenElectionsForVoting(),
                 this._loadPendingClaimsCount(),
+                this._loadClosureRequestsCount(),
             ]);
         },
 
@@ -6089,6 +6091,25 @@ function dashboardApp() {
                     this.pendingClaimsCount = data.total;
                 }
             } catch { /* non-fatal — badge just stays at its last value */ }
+        },
+
+        // Members' requests to close their login (owner 2026-12-29): a count box on Pending Items for an admin who decides
+        // them (ADMIN_USER_MANAGE / PERSON_MANAGE, the server's rule); the decision itself is in Settings > Members of my Sakha.
+        get canDecideClosures() {
+            const perms = this.user?.permissions || [];
+            return ["ADMIN_USER_MANAGE", "PERSON_MANAGE"].some(p => perms.includes(p));
+        },
+        closureRequestsPendingCount: 0,
+        async _loadClosureRequestsCount() {
+            if (!this.canDecideClosures) { this.closureRequestsPendingCount = 0; return; }
+            try {
+                const res = await NSSAuth.apiFetch("/api/v1/account-closure");
+                if (res.ok) this.closureRequestsPendingCount = (await res.json()).total || 0;
+            } catch { /* non-fatal */ }
+        },
+        openClosureRequests() {
+            this.stWant("members");
+            this.switchTab("settings");
         },
 
         /**

@@ -164,7 +164,11 @@
             async stLoadClosureRequests() {
                 try {
                     const res = await NSSAuth.apiFetch("/api/v1/account-closure");
-                    if (res.ok) this.stClosureRequests = (await res.json()).items || [];
+                    if (res.ok) {
+                        this.stClosureRequests = (await res.json()).items || [];
+                        // the host's badge (Admin Console sidebar / Home, dashboard Pending Items) follows at once
+                        this.closureRequestsPendingCount = this.stClosureRequests.length;
+                    }
                 } catch (_) { /* keep what is shown */ }
             },
 

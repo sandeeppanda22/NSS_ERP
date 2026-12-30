@@ -2075,6 +2075,22 @@
                             </div>
                         </div>
 
+                        <!-- ── Requests to close a login (owner 2026-12-29) — admin-only (canDecideClosures), count-only with a
+                             hand-off: the decision is made in Settings > Members of my Sakha, not duplicated here. -->
+                        <div class="mb-8" x-show="canDecideClosures && closureRequestsPendingCount > 0" x-cloak>
+                            <div class="data-card">
+                                <div class="data-card-body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+                                    <div>
+                                        <h2 class="data-card-title" style="padding:0;">Requests to Close a Login — Awaiting My Decision</h2>
+                                        <p class="text-xs text-base-content/60 mt-1">
+                                            <span x-text="closureRequestsPendingCount"></span> member(s) asked for their login to be closed.
+                                        </p>
+                                    </div>
+                                    <button class="btn-action primary" @click="openClosureRequests()">Review Requests</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- ── Registration claims awaiting my review (item 2 follow-up,
                              2026-10-25) — admin-only (canApproveRegistrations), count-only
                              with a hand-off link; the actual review table lives on
@@ -6830,7 +6846,7 @@
                                 <div class="data-card-header">
                                     <div>
                                         <h2 class="data-card-title">Close my login</h2>
-                                        <div class="data-card-subtitle">Ask for your login to be closed. Your membership and the Sangha's records about you are kept, as the Bye-Law requires.</div>
+                                        <div class="data-card-subtitle">Ask for your login to be closed. Closing your login does not end your membership: under the Bye-Law, membership ends only as set out in section B(d). The Sangha keeps its records about you, as its Secretary maintains all records and finance accounts.</div>
                                     </div>
                                 </div>
                                 <div class="data-card-body">

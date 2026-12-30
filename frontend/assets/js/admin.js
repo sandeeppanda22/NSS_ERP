@@ -129,7 +129,7 @@ const ADMIN_TAB_LABELS = {
 const LIVE_TABLE_TABS = {
     registration_claim: ["claims", "claimsBadge", "users", "detail"],
     registration_guardian_consent: ["claims"],
-    account_closure_request: ["settings"],
+    account_closure_request: ["settings", "closureBadge"],
     membership_change_request: ["changeRequests", "changeRequestsBadge"],
     correspondence: ["correspondence", "orgDashboard"],
     correspondence_document: ["correspondence"],
@@ -257,6 +257,7 @@ const LIVE_REFRESH_CONFIG = {
             busy: (h) => !!h.claimEditing || (h.adminRemarks || "").trim() !== "" || !!h.aadhaarReveal.open,
         },
         claimsBadge: { background: true, reload: (h) => h.loadClaimsPendingCount() },
+        closureBadge: { background: true, reload: (h) => h.loadClosureRequestsCount() },
         changeRequests: {
             reload: (h) => h.loadChangeRequests({ silent: true }),
             busy: (h) => (h.changeRequestActionRemarks || "").trim() !== "" || (h.changeRequestNewLocalNumber || "").trim() !== "",
@@ -1974,6 +1975,7 @@ function adminApp() {
                 this.fetchMembershipTypes(),
                 this.loadOrgTypes(),
                 this.loadClaimsPendingCount(),
+                this.loadClosureRequestsCount(),
                 this.loadClaimSakhas(),
                 this.loadGenders(),
                 this.loadMaritalStatuses(),
@@ -4445,6 +4447,17 @@ function adminApp() {
             if (s === "GIVEN") return "consent given. The claim can be approved.";
             if (s === "REFUSED") return "consent refused" + (c.guardian_consent_remarks ? " (" + c.guardian_consent_remarks + ")" : "") + ". Reject the claim.";
             return "waiting for their consent on their own dashboard. Approval is possible only after they give it.";
+        },
+
+        // Members' requests to close their login (owner 2026-12-29), decided under Settings > Members of my Sakha:
+        // the count behind the Settings badge and the Admin Home row. Only for ADMIN_USER_MANAGE / PERSON_MANAGE.
+        closureRequestsPendingCount: 0,
+        async loadClosureRequestsCount() {
+            if (!this.canManageUsers) { this.closureRequestsPendingCount = 0; return; }
+            try {
+                const res = await NSSAuth.apiFetch("/api/v1/account-closure");
+                if (res.ok) this.closureRequestsPendingCount = (await res.json()).total || 0;
+            } catch { /* ignore */ }
         },
 
         async loadClaimsPendingCount() {

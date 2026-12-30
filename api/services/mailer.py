@@ -444,8 +444,9 @@ def account_closure_email(first_name: str | None, gender_code: str | None, appro
     hello = greeting(first_name, gender_code)
     if approved:
         subject = "Your NSS login has been closed"
-        line = ("As you asked, your NSS login has been closed. Your membership and the Sangha's records about you "
-                "are kept, as the Bye-Law requires. To use the app again, ask your Sakha administrator.")
+        line = ("As you asked, your NSS login has been closed. This does not end your membership: under the Bye-Law, "
+                "membership ends only as set out in section B(d). The Sangha keeps its records about you, as its "
+                "Secretary maintains all records and finance accounts. To use the app again, ask your Sakha administrator.")
     else:
         subject = "Your request to close your NSS login"
         line = "Your request to close your NSS login was not approved."

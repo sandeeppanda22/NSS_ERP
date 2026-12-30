@@ -18,15 +18,19 @@
 
     const H = () => window.NSSMemberHome;               // the shared pure helpers (member-home.js, loaded before this file)
 
-    // One { label, count, tab, tone, loader } per kind of thing waiting - only those this admin can act on, only above zero. Pure.
+    // One { label, count, tab, tone[, section] } per kind of thing waiting - only those this admin can act on, only above zero. Pure.
+    // section: the Settings section to open (a request to close a login lives under Settings > Members of my Sakha).
     function attentionRows(c) {
         const rows = [];
-        const add = (key, ok, label, count, tab, tone) => { if (ok && count > 0) rows.push({ key, label, count, tab, tone }); };
+        const add = (key, ok, label, count, tab, tone, section) => {
+            if (ok && count > 0) rows.push(section ? { key, label, count, tab, tone, section } : { key, label, count, tab, tone });
+        };
         add("claims", c.canClaims, "Registrations waiting for approval", c.claims, "claims", "amber");
         add("changes", c.canChanges, "Sakha transfer / Darshak requests", c.changes, "changeRequests", "violet");
         add("geo", c.canGeo, "New locations to approve", c.geo, "geoApprovals", "cyan");
         add("creds", c.canCreds, "Members whose credential has lapsed", c.creds, "credentials", "rose");
         add("finance", c.canFinance, "Finance entries and transfers awaiting approval", c.finance, "finTransactions", "green");
+        add("closures", c.canClosures, "Requests to close a login", c.closures, "settings", "rose", "members");
         return rows;
     }
 
@@ -56,12 +60,15 @@
                     canGeo: this.canApproveGeoEntries, geo: this.geoEntriesPendingCount || 0,
                     canCreds: this.canViewCredentials, creds: this.credsLapsedCount || 0,
                     canFinance: this.canViewFinance, finance: this.canViewFinance ? (this.finPending || 0) : 0,
+                    canClosures: this.canManageUsers, closures: this.closureRequestsPendingCount || 0,
                 });
             },
             get adhAttentionTotal() { return this.adhAttention.reduce((s, r) => s + r.count, 0); },
 
-            // Open a tab exactly as its sidebar item does: switch, then run that tab's own loader.
-            adhGo(tab) {
+            // Open a tab exactly as its sidebar item does: switch, then run that tab's own loader. A Settings row names
+            // its section first (stWant, settings.js), so the tab opens on it.
+            adhGo(tab, section) {
+                if (section && typeof this.stWant === "function") this.stWant(section);
                 this.activeTab = tab;
                 const loader = this._tabLoaders()[tab];
                 if (loader) loader();

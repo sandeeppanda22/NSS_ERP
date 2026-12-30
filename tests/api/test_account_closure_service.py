@@ -72,4 +72,38 @@ def test_both_settings_pages_carry_the_same_closure_cards():
     assert 'if (key === "security") { this.stLoadSessions(); this.stLoadClosure(); }' in js
     assert 'else if (key === "members") this.stLoadClosureRequests();' in js
     for script in ("frontend/assets/js/dashboard.js", "frontend/assets/js/admin.js"):
-        assert 'account_closure_request: ["settings"]' in _read(script), script
+        assert 'account_closure_request: ["settings"' in _read(script), script
+
+
+def test_the_administrator_is_pointed_to_the_requests_everywhere():
+    """Owner 2026-12-30: 'unable to see the request' - a badge on Settings, a row on Admin Home, a box on Pending Items."""
+    admin_html = _read("frontend/admin.html")
+    assert 'x-show="canManageUsers && closureRequestsPendingCount > 0"' in admin_html        # the Settings badge
+    assert '@click="adhGo(row.tab, row.section)"' in admin_html
+    admin_js = _read("frontend/assets/js/admin.js")
+    assert "this.loadClosureRequestsCount()," in admin_js
+    assert "closureBadge: { background: true, reload: (h) => h.loadClosureRequestsCount() }," in admin_js
+    assert 'account_closure_request: ["settings", "closureBadge"]' in admin_js
+    home = _read("frontend/assets/js/admin-home.js")
+    assert 'add("closures", c.canClosures, "Requests to close a login", c.closures, "settings", "rose", "members");' in home
+    assert 'if (section && typeof this.stWant === "function") this.stWant(section);' in home
+    dash_html = _read("frontend/dashboard.html")
+    assert 'x-show="canDecideClosures && closureRequestsPendingCount > 0"' in dash_html and "openClosureRequests()" in dash_html
+    dash_js = _read("frontend/assets/js/dashboard.js")
+    assert "this._loadClosureRequestsCount()," in dash_js and 'account_closure_request: ["settings", "pendingItems"]' in dash_js
+    assert "this.closureRequestsPendingCount = this.stClosureRequests.length;" in _read("frontend/assets/js/settings.js")
+
+
+def test_the_home_row_opens_settings_on_the_members_section():
+    import json
+    import subprocess
+
+    js = _read("frontend/assets/js/admin-home.js")
+    code = ("const window = {};\n" + js + "\n"
+            "console.log(JSON.stringify(window.NSSAdminHome.attentionRows({canClosures: true, closures: 2, canClaims: true, claims: 1})));")
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    rows = json.loads(out.stdout)
+    assert rows[-1] == {"key": "closures", "label": "Requests to close a login", "count": 2, "tab": "settings",
+                        "tone": "rose", "section": "members"}
+    assert "section" not in rows[0]                                       # the other rows keep their shape
