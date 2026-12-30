@@ -523,6 +523,9 @@ Invoke-Ddl "password_reset_token"   "password_reset_token" "$DdlBase\06_authenti
 Invoke-Ddl "user_session"           "user_session"         "$DdlBase\06_authentication\05_user_session.sql"
 Invoke-Ddl "user_google_link"       "user_google_link"     "$DdlBase\06_authentication\06_user_google_link.sql"
 Invoke-Ddl "registration_google_identity" "registration_google_identity" "$DdlBase\06_authentication\07_registration_google_identity.sql"
+Invoke-Ddl "policy_acceptance"      "policy_acceptance"    "$DdlBase\06_authentication\08_policy_acceptance.sql"
+Invoke-Ddl "account_closure_request" "account_closure_request" "$DdlBase\06_authentication\09_account_closure_request.sql"
+Invoke-Ddl "registration_guardian_consent" "registration_guardian_consent" "$DdlBase\06_authentication\10_registration_guardian_consent.sql"
 Write-Host ""
 
 # -------------------------------------------------
@@ -861,6 +864,7 @@ Write-Host "[Phase 11l] Settings - DDL (3 tables)" -ForegroundColor Cyan
 Invoke-Ddl "runtime_setting" "runtime_setting" "$DdlBase\18_settings\01_runtime_setting.sql"
 Invoke-Ddl "notification_preference" "notification_preference" "$DdlBase\18_settings\02_notification_preference.sql"
 Invoke-Ddl "notification_phone_channel" "notification_phone_channel" "$DdlBase\18_settings\03_notification_phone_channel.sql"
+Invoke-Ddl "email_outbox" "email_outbox" "$DdlBase\18_settings\04_email_outbox.sql"
 Write-Host ""
 
 # -------------------------------------------------

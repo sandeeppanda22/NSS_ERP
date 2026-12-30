@@ -3197,6 +3197,14 @@
                                                         This Sakha has no short_code assigned yet. An NSS admin must set it first — approval will fail until then.
                                                     </div>
 
+                                                    <!-- A minor's claim (owner 2026-12-29): the parent's / guardian's consent comes first -->
+                                                    <div class="alert-msg" :class="selectedClaim?.guardian_consent_status === 'GIVEN' ? 'alert-success' : (selectedClaim?.guardian_consent_status === 'REFUSED' ? 'alert-error' : 'alert-warning')"
+                                                         x-show="selectedClaim?.guardian_consent_status">
+                                                        <strong>A minor.</strong>
+                                                        Parent or guardian: <span x-text="(selectedClaim?.guardian_name || '') + ' (' + (selectedClaim?.guardian_id || '') + ')'"></span> —
+                                                        <span x-text="claimConsentText(selectedClaim)"></span>
+                                                    </div>
+
                                                     <div class="form-group">
                                                         <label class="form-label">
                                                             Admin Remarks
@@ -3211,7 +3219,7 @@
                                                     <div style="display: flex; gap: 0.5rem;">
                                                         <button class="btn-action success" style="flex: 1; justify-content: center; padding: 0.5rem;"
                                                                 @click="approveClaim()"
-                                                                :disabled="claimActionLoading || sakhaMissingShortCode(selectedClaim?.claimed_organization_pk)">
+                                                                :disabled="claimActionLoading || claimConsentBlocked(selectedClaim) || sakhaMissingShortCode(selectedClaim?.claimed_organization_pk)">
                                                             <div class="spinner-sm" x-show="claimActionLoading"></div>
                                                             Approve &amp; Activate
                                                         </button>
@@ -6682,10 +6690,62 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- Close my login (owner 2026-12-29): a request an administrator decides; nothing is erased -->
+                            <div class="data-card st-card">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Close my login</h2>
+                                        <div class="data-card-subtitle">Ask for your login to be closed. Your membership and the Sangha's records about you are kept, as the Bye-Law requires.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <template x-if="stClosureError"><div class="alert-msg alert-error st-card-msg" x-text="stClosureError"></div></template>
+                                    <template x-if="stClosure && stClosure.request_status === 'PENDING'">
+                                        <div>
+                                            <div class="alert-msg alert-warning">Your request is waiting for an administrator's decision (asked <span x-text="NSS.formatDate(stClosure.created_at)"></span>).</div>
+                                            <button class="btn-action" :disabled="stClosureBusy" @click="stWithdrawClosure()">Take my request back</button>
+                                        </div>
+                                    </template>
+                                    <template x-if="!stClosure || stClosure.request_status !== 'PENDING'">
+                                        <div>
+                                            <div class="alert-msg alert-error" x-show="stClosure && stClosure.request_status === 'REFUSED'">
+                                                Your last request was refused<span x-show="stClosure && stClosure.decision_remarks">: <span x-text="stClosure && stClosure.decision_remarks"></span></span>.
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label">Why do you want to close it? (optional)</label>
+                                                <textarea class="form-input" rows="2" maxlength="1000" x-model="stClosureReason" :disabled="stClosureBusy"></textarea>
+                                            </div>
+                                            <button class="btn-action danger" :disabled="stClosureBusy" @click="stAskClosure()">Ask to close my login</button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- SECTION: Members of my Sakha (a Sakha admin and above) ======================= -->
                         <div x-show="stSection === 'members'" x-cloak class="st-section">
+                            <!-- Requests to close a login (owner 2026-12-29): approve closes the login; refuse needs a reason -->
+                            <div class="data-card st-card" x-show="stClosureRequests.length > 0">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Requests to close a login <span class="count-badge" x-text="stClosureRequests.length"></span></h2>
+                                        <div class="data-card-subtitle">Approving closes the member's login only; their membership and records stay.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <template x-for="r in stClosureRequests" :key="r.account_closure_request_pk">
+                                        <div class="st-closure-row">
+                                            <div><strong x-text="r.person_name"></strong> <span class="st-muted" x-text="'(' + (r.sangha_sevi_id || r.person_id) + (r.sakha_name ? ', ' + r.sakha_name : '') + ')'"></span></div>
+                                            <div class="st-muted" x-text="'Asked ' + NSS.formatDate(r.created_at) + (r.reason ? ' — ' + r.reason : '')"></div>
+                                            <input type="text" class="form-input" maxlength="500" placeholder="Reason (required to refuse)" x-model="stClosureRemarks[r.account_closure_request_pk]">
+                                            <div class="st-closure-actions">
+                                                <button class="btn-action danger" :disabled="stClosureBusy" @click="stDecideClosure(r, true)">Close the login</button>
+                                                <button class="btn-action" :disabled="stClosureBusy" @click="stDecideClosure(r, false)">Refuse</button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <div class="data-card st-card" x-show="!stMSelected">
                                 <div class="data-card-header">
                                     <div>

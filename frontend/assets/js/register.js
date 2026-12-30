@@ -115,6 +115,11 @@ function registerApp() {
             // membership claim, the Google account becomes a login link when the claim is approved.
             google_ticket: "",
             google_email: "",
+            // "I agree to the Terms of Service and the Privacy Policy" (owner 2026-12-29): ticked on page 2, which every
+            // route through the form passes; sent as accept_policies and recorded by the server. Never restored from a draft.
+            accept_policies: false,
+            // a minor's parent or guardian: Sangha Sevi ID or Person ID (owner 2026-12-29)
+            guardian_id: "",
         },
 
         // "Continue with Google" (shown only when the server has Google sign-in on)
@@ -173,7 +178,7 @@ function registerApp() {
             if (!draft || typeof draft !== "object" || !draft.form) return;
 
             const savedPostOffice = draft.form.post_office_name || "";
-            Object.assign(this.form, draft.form, { password: "" });
+            Object.assign(this.form, draft.form, { password: "", accept_policies: false });
             this.confirmPassword = "";
             if ([1, 2, 3].includes(draft.step)) this.step = draft.step;
 
@@ -244,10 +249,33 @@ function registerApp() {
                     this.membershipTypes = data.membership_types;
                     this.sakhas = data.sakhas;
                     this.regCountries = data.countries;
+                    if (data.minor_age_years) this.minorAgeYears = data.minor_age_years;
                 }
             } catch (err) {
                 console.error("Failed to load reference data:", err);
             }
+        },
+
+        // ── A minor's parent or guardian (owner 2026-12-29) ─────────────
+        // Younger than minorAgeYears (from the server) and claiming membership: the Sangha Sevi ID or Person ID of a
+        // parent or guardian who can sign in; they give consent from their own dashboard before approval. The server
+        // decides again (api/services/guardian_consent_service.py); this only shows the field and asks for it.
+        minorAgeYears: 18,
+        _birthDate() {
+            return this.mode === "existing" ? this.lookup.date_of_birth : this.form.date_of_birth;
+        },
+        isMinor() {
+            const dob = this._birthDate();
+            if (!dob) return false;
+            const [y, m, d] = String(dob).slice(0, 10).split("-").map(Number);
+            if (!y || !m || !d) return false;
+            const now = new Date();
+            let age = now.getFullYear() - y;
+            if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age -= 1;
+            return age < this.minorAgeYears;
+        },
+        needsGuardian() {
+            return !!this.form.has_membership && this.isMinor();
         },
 
         // ── Address cascade (shared utility) ────────────────────────────
@@ -603,6 +631,18 @@ function registerApp() {
                 }
             }
 
+            // A minor who claims membership names a parent or guardian (owner 2026-12-29).
+            if (this.needsGuardian() && !this.form.guardian_id.trim()) {
+                this.error = `You are under ${this.minorAgeYears}. Enter the Sangha Sevi ID or Person ID of your parent or guardian.`;
+                return;
+            }
+
+            // The Terms of Service and the Privacy Policy must be accepted (owner 2026-12-29).
+            if (!this.form.accept_policies) {
+                this.error = "Please tick the box to agree to the Terms of Service and the Privacy Policy.";
+                return;
+            }
+
             // Registering with Google (owner 2026-12-27): no password page - submit from here.
             if (this.withGoogle()) {
                 return this.register();
@@ -695,7 +735,9 @@ function registerApp() {
                     membership_type_master_data_pk: this.form.membership_type_master_data_pk,
                     organization_pk: this.form.organization_pk,
                     password: this.form.password,
+                    accept_policies: !!this.form.accept_policies,
                 };
+                if (this.needsGuardian()) payload.guardian_id = this.form.guardian_id.trim().toUpperCase();
                 if (this.form.joining_date) payload.joining_date = this.form.joining_date;
                 this.applyLegacyFields(payload);
                 if (this.form.is_attending_as_darshak && this.form.darshak_organization_pk) {
@@ -812,6 +854,7 @@ function registerApp() {
                 const payload = {
                     first_name: this.form.first_name.trim(),
                     has_membership: this.form.has_membership,
+                    accept_policies: !!this.form.accept_policies,
                 };
                 if (!withGoogle) payload.password = this.form.password;
 
@@ -854,6 +897,7 @@ function registerApp() {
                 if (this.form.has_membership) {
                     payload.membership_type_master_data_pk = this.form.membership_type_master_data_pk;
                     payload.organization_pk = this.form.organization_pk;
+                    if (this.needsGuardian()) payload.guardian_id = this.form.guardian_id.trim().toUpperCase();
                     if (this.form.joining_date) {
                         payload.joining_date = this.form.joining_date;
                     }

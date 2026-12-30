@@ -216,10 +216,15 @@ class TestTheMixinInNode:
         assert self._run(host, "(host.stGo('notifications'), host.stSection)") == "notifications"
         assert self._run(host, "host.stVisibleSections().map(s => s.key)") == ["security", "notifications"]
 
-    def test_the_live_reload_touches_only_the_system_section(self):
-        host = "{ stSection: 'security', reloadSettings() { return 1; }, loadFestivalCalendar() { return 2; } }"
+    def test_the_live_reload_touches_only_the_system_section_and_the_closure_requests(self):
+        # owner 2026-12-29: Security reloads my request to close my login, Members the waiting requests; nothing else moves
+        host = ("{ stSection: 'notifications', reloadSettings() { return 1; }, loadFestivalCalendar() { return 2; }, "
+                "stLoadClosure() { return 'mine'; }, stLoadClosureRequests() { return 'theirs'; } }")
         assert self._run(host, "host.stLiveReload()") is None
         assert self._run(host, "host.stLiveBusy()") is False
+        assert self._run(host, "(host.stSection = 'security', host.stLiveReload())") == "mine"
+        assert self._run(host, "(host.stSection = 'members', host.stLiveReload())") == "theirs"
+        assert self._run(host, "(host.stClosureBusy = true, host.stLiveBusy())") is True
 
     def test_the_note_under_the_switch(self):
         no_mobile = "{ has_mobile: false, channel: 'SMS', options: [] }"

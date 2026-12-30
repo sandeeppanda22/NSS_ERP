@@ -333,6 +333,8 @@ function _buildCoupleTree(allPersons) {
 // LIVE_TABLE_TABS:begin
 const LIVE_TABLE_TABS = {
     registration_claim: ["pendingItems"],
+    registration_guardian_consent: ["pendingItems"],
+    account_closure_request: ["settings"],
     membership_status_change_request: ["pendingItems"],
     correspondence_approval_step: ["pendingItems"],
     organization_reparent_request: ["pendingItems"],
@@ -690,6 +692,10 @@ function dashboardApp() {
         statusApprovals: [],
         statusRemarks: {},
         statusDeciding: false,
+        // A minor named me as their parent or guardian (owner 2026-12-29): give or refuse consent
+        guardianConsents: [],
+        guardianRemarks: {},
+        guardianDeciding: false,
         reparentRemarks: {},
         reparentDeciding: false,
 
@@ -3300,6 +3306,49 @@ function dashboardApp() {
             }
         },
 
+        // Consent requests from a minor who named me as parent or guardian (owner 2026-12-29)
+        async _loadGuardianConsents() {
+            try {
+                const res = await NSSAuth.apiFetch("/api/v1/guardian-consents/mine");
+                if (res.ok) this.guardianConsents = (await res.json()).items || [];
+            } catch (e) {
+                console.error("Failed to load guardian consent requests", e);
+            }
+        },
+
+        // give: true = give consent; false = refuse (a reason is required)
+        async decideGuardianConsent(item, give) {
+            const pk = item.registration_guardian_consent_pk;
+            const remarks = (this.guardianRemarks[pk] || "").trim();
+            if (!give && !remarks) {
+                await NSSDialog.alert("Say why you do not give consent.", "Guardian consent");
+                return;
+            }
+            if (give) {
+                const ok = await NSSDialog.confirm(
+                    `Give consent, as parent or guardian, for ${item.minor_name}'s registration as a member?`,
+                    { title: "Guardian consent", confirmText: "Give consent" }
+                );
+                if (!ok) return;
+            }
+            this.guardianDeciding = true;
+            try {
+                const res = await NSSAuth.apiFetch(`/api/v1/guardian-consents/${pk}/${give ? "give" : "refuse"}`, {
+                    method: "POST",
+                    body: give ? undefined : JSON.stringify({ remarks }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    await NSSDialog.alert(NSS.errorMessage(data, res.status), "Guardian consent");
+                    return;
+                }
+                delete this.guardianRemarks[pk];
+                await this._loadGuardianConsents();
+            } finally {
+                this.guardianDeciding = false;
+            }
+        },
+
         // decision: "approve" | "reject" (remarks required to reject)
         async decideStatusRequest(req, decision) {
             const pk = req.membership_status_change_request_pk;
@@ -4355,9 +4404,13 @@ function dashboardApp() {
         myPendingStatusApprovalsCount() {
             return (this.statusApprovals || []).length;
         },
+        myPendingGuardianConsentsCount() {
+            return (this.guardianConsents || []).length;
+        },
         myTotalPendingItemsCount() {
             return this.myPendingActingApprovalsCount() + this.myPendingApplicationApprovalsCount()
                 + this.myPendingReparentApprovalsCount() + this.myPendingStatusApprovalsCount()
+                + this.myPendingGuardianConsentsCount()
                 + this.myPendingElectionsCount() + (this.pendingClaimsCount || 0);
         },
 
@@ -6012,6 +6065,7 @@ function dashboardApp() {
                 this._loadPendingApprovals(),
                 this._loadReparentApprovals(),
                 this._loadStatusApprovals(),
+                this._loadGuardianConsents(),
                 this._loadOpenElectionsForVoting(),
                 this._loadPendingClaimsCount(),
             ]);

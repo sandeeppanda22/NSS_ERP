@@ -105,7 +105,7 @@
     <div x-data="loginApp()" @keydown.window="handleKeydown($event)" @nss-google-credential.window="signInWithGoogle($event.detail)" class="login-pane">
 
         <!-- Login Card -->
-        <div class="login-card" x-show="!showChangePassword && !showForgotPassword && !showResetPassword">
+        <div class="login-card" x-show="!showChangePassword && !showForgotPassword && !showResetPassword && !showAcceptPolicies">
 
             <!-- Logo + Title (the Sangha's name is on the brand panel beside the card) -->
             <div style="text-align: center;">
@@ -177,6 +177,36 @@
             </p>
 
             <p class="login-footer">Sri Shri Nigamananda Smruti Mandir, Puri</p>
+        </div>
+
+        <!-- Accept the Terms of Service and the Privacy Policy (owner 2026-12-29): once per policy version, first thing after sign-in -->
+        <div class="login-card" x-show="showAcceptPolicies" x-cloak>
+            <h1>Before you continue</h1>
+            <p class="subtitle">Please read and accept the Sangha's Terms of Service and Privacy Policy<span x-show="policyVersion"> (updated <span x-text="policyVersion"></span>)</span>.</p>
+
+            <hr class="login-divider">
+
+            <template x-if="acceptError">
+                <div class="alert-msg alert-error" x-text="acceptError"></div>
+            </template>
+
+            <p class="auth-muted" style="font-size: 0.85rem; margin: 0;">They explain what the app keeps about you, who can see it, and the rules for using it. Each opens in a new tab.</p>
+
+            <label class="auth-agree">
+                <input type="checkbox" class="nss-checkbox" x-model="acceptChecked" :disabled="acceptLoading">
+                <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+            </label>
+
+            <button class="btn-gold" style="margin-top: 1.25rem;" :disabled="!acceptChecked || acceptLoading" @click="acceptPolicies()">
+                <span x-show="acceptLoading" class="loading loading-spinner loading-sm"></span>
+                <span x-text="acceptLoading ? 'Saving...' : 'Accept and continue'"></span>
+            </button>
+
+            <hr class="login-divider">
+
+            <p style="text-align: center; margin: 0;">
+                <a href="#" class="forgot-link" @click.prevent="declinePolicies()">I do not accept &mdash; sign out</a>
+            </p>
         </div>
 
         <!-- Force Password Change Card -->

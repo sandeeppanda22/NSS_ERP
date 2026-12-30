@@ -43,6 +43,11 @@
 .st-tab .st-back { display: inline-block; background: none; border: none; padding: 0; cursor: pointer; font-size: 0.82rem;
                    font-weight: 600; color: #0d7377; margin-bottom: 0.75rem; }
 
+/* Requests to close a login (owner 2026-12-29) */
+.st-tab .st-closure-row { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.75rem 0; border-bottom: 1px solid #e2e8f0; }
+.st-tab .st-closure-row:last-child { border-bottom: none; }
+.st-tab .st-closure-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
 /* Message choices table */
 .st-tab .st-pref-table { padding: 0 1.25rem 1rem; }
 .st-tab .st-pref-row { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 7rem; gap: 0.75rem; align-items: center;

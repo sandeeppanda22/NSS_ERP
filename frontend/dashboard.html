@@ -2005,6 +2005,34 @@
                             </div>
                         </template>
 
+                        <!-- ── A minor named me as their parent or guardian (owner 2026-12-29) ──
+                             Give or refuse consent; the claim can be approved only after consent is given. -->
+                        <template x-if="guardianConsents.length > 0">
+                            <div class="data-card" style="margin-bottom:1rem;">
+                                <div class="data-card-header">
+                                    <h2 class="data-card-title">Guardian Consent — Awaiting My Decision</h2>
+                                </div>
+                                <div class="data-card-body alert-warning" style="border-radius:0;margin-bottom:0;">
+                                    <template x-for="item in guardianConsents" :key="item.registration_guardian_consent_pk">
+                                        <div style="padding:0.75rem;border:1px solid #fde68a;border-radius:8px;background:#fff;margin-bottom:0.5rem;">
+                                            <div style="font-weight:600;font-size:0.85rem;"
+                                                 x-text="item.minor_name + ' (' + item.minor_person_id + ')'"></div>
+                                            <div style="font-size:0.72rem;color:#6b7280;"
+                                                 x-text="'Born ' + NSS.formatDob(item.minor_date_of_birth) + ' — wants to join ' + (item.sakha_name || 'a Sakha') + (item.membership_type ? ' as ' + item.membership_type : '')"></div>
+                                            <div style="font-size:0.78rem;margin-top:0.2rem;">
+                                                They named you as their parent or guardian. Their registration can be approved only after you give consent.
+                                            </div>
+                                            <textarea class="form-input" rows="2" maxlength="500" placeholder="Reason (required to refuse)" x-model="guardianRemarks[item.registration_guardian_consent_pk]" style="margin-top:0.5rem;"></textarea>
+                                            <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
+                                                <button class="btn-action primary" :disabled="guardianDeciding" @click="decideGuardianConsent(item, true)">Give consent</button>
+                                                <button class="btn-action" :disabled="guardianDeciding" @click="decideGuardianConsent(item, false)">Refuse</button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
                         <!-- ── Elections open for my vote (item 2 follow-up, 2026-10-25) ──
                              Lightweight box, not a full ballot duplicate: the real voting
                              form (per-position radio + submit) already lives on the
@@ -6797,10 +6825,62 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- Close my login (owner 2026-12-29): a request an administrator decides; nothing is erased -->
+                            <div class="data-card st-card">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Close my login</h2>
+                                        <div class="data-card-subtitle">Ask for your login to be closed. Your membership and the Sangha's records about you are kept, as the Bye-Law requires.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <template x-if="stClosureError"><div class="alert-msg alert-error st-card-msg" x-text="stClosureError"></div></template>
+                                    <template x-if="stClosure && stClosure.request_status === 'PENDING'">
+                                        <div>
+                                            <div class="alert-msg alert-warning">Your request is waiting for an administrator's decision (asked <span x-text="NSS.formatDate(stClosure.created_at)"></span>).</div>
+                                            <button class="btn-action" :disabled="stClosureBusy" @click="stWithdrawClosure()">Take my request back</button>
+                                        </div>
+                                    </template>
+                                    <template x-if="!stClosure || stClosure.request_status !== 'PENDING'">
+                                        <div>
+                                            <div class="alert-msg alert-error" x-show="stClosure && stClosure.request_status === 'REFUSED'">
+                                                Your last request was refused<span x-show="stClosure && stClosure.decision_remarks">: <span x-text="stClosure && stClosure.decision_remarks"></span></span>.
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label">Why do you want to close it? (optional)</label>
+                                                <textarea class="form-input" rows="2" maxlength="1000" x-model="stClosureReason" :disabled="stClosureBusy"></textarea>
+                                            </div>
+                                            <button class="btn-action danger" :disabled="stClosureBusy" @click="stAskClosure()">Ask to close my login</button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- SECTION: Members of my Sakha (a Sakha admin and above) ======================= -->
                         <div x-show="stSection === 'members'" x-cloak class="st-section">
+                            <!-- Requests to close a login (owner 2026-12-29): approve closes the login; refuse needs a reason -->
+                            <div class="data-card st-card" x-show="stClosureRequests.length > 0">
+                                <div class="data-card-header">
+                                    <div>
+                                        <h2 class="data-card-title">Requests to close a login <span class="count-badge" x-text="stClosureRequests.length"></span></h2>
+                                        <div class="data-card-subtitle">Approving closes the member's login only; their membership and records stay.</div>
+                                    </div>
+                                </div>
+                                <div class="data-card-body">
+                                    <template x-for="r in stClosureRequests" :key="r.account_closure_request_pk">
+                                        <div class="st-closure-row">
+                                            <div><strong x-text="r.person_name"></strong> <span class="st-muted" x-text="'(' + (r.sangha_sevi_id || r.person_id) + (r.sakha_name ? ', ' + r.sakha_name : '') + ')'"></span></div>
+                                            <div class="st-muted" x-text="'Asked ' + NSS.formatDate(r.created_at) + (r.reason ? ' — ' + r.reason : '')"></div>
+                                            <input type="text" class="form-input" maxlength="500" placeholder="Reason (required to refuse)" x-model="stClosureRemarks[r.account_closure_request_pk]">
+                                            <div class="st-closure-actions">
+                                                <button class="btn-action danger" :disabled="stClosureBusy" @click="stDecideClosure(r, true)">Close the login</button>
+                                                <button class="btn-action" :disabled="stClosureBusy" @click="stDecideClosure(r, false)">Refuse</button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <div class="data-card st-card" x-show="!stMSelected">
                                 <div class="data-card-header">
                                     <div>

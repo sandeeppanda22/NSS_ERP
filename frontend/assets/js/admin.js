@@ -128,6 +128,8 @@ const ADMIN_TAB_LABELS = {
 // LIVE_TABLE_TABS:begin
 const LIVE_TABLE_TABS = {
     registration_claim: ["claims", "claimsBadge", "users", "detail"],
+    registration_guardian_consent: ["claims"],
+    account_closure_request: ["settings"],
     membership_change_request: ["changeRequests", "changeRequestsBadge"],
     correspondence: ["correspondence", "orgDashboard"],
     correspondence_document: ["correspondence"],
@@ -4432,6 +4434,17 @@ function adminApp() {
             } finally {
                 if (seq === this._claimsSeq) this.claimsLoading = false;
             }
+        },
+
+        // A minor's claim waits for the parent's / guardian's consent (owner 2026-12-29; the server refuses too).
+        claimConsentBlocked(c) {
+            return !!(c && c.guardian_consent_status && c.guardian_consent_status !== "GIVEN");
+        },
+        claimConsentText(c) {
+            const s = c && c.guardian_consent_status;
+            if (s === "GIVEN") return "consent given. The claim can be approved.";
+            if (s === "REFUSED") return "consent refused" + (c.guardian_consent_remarks ? " (" + c.guardian_consent_remarks + ")" : "") + ". Reject the claim.";
+            return "waiting for their consent on their own dashboard. Approval is possible only after they give it.";
         },
 
         async loadClaimsPendingCount() {

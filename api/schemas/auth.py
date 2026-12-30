@@ -116,6 +116,21 @@ class LoginResponse(BaseModel):
         default=False,
         description="True if password expires within 30 days",
     )
+    needs_policy_acceptance: bool = Field(
+        default=False,
+        description="True when the person has not yet accepted the current Terms of Service and Privacy Policy "
+                    "(owner 2026-12-29): the page asks first (POST /auth/accept-policies).",
+    )
+    policy_version: str | None = Field(
+        default=None,
+        description="The current policy version (dd-mm-yyyy), shown with the request to accept.",
+    )
+
+
+class AcceptPoliciesResponse(BaseModel):
+    """POST /api/v1/auth/accept-policies — the version that was accepted."""
+    policy_version: str
+    accepted: bool = True
 
 
 class RefreshResponse(BaseModel):
@@ -160,6 +175,8 @@ class MeResponse(BaseModel):
     sakha_name: str | None = None
     account_status: str
     force_password_change: bool
+    needs_policy_acceptance: bool = False      # owner 2026-12-29: the current Terms / Privacy Policy not accepted yet
+    policy_version: str | None = None
     password_expires_at: datetime | None = None
     last_login_at: datetime | None = None
     permissions: list[str]

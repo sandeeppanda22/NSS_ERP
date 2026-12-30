@@ -590,6 +590,9 @@ run_ddl "password_reset_token"   "password_reset_token" "${DDL_BASE}/06_authenti
 run_ddl "user_session"           "user_session"         "${DDL_BASE}/06_authentication/05_user_session.sql"
 run_ddl "user_google_link"       "user_google_link"     "${DDL_BASE}/06_authentication/06_user_google_link.sql"
 run_ddl "registration_google_identity" "registration_google_identity" "${DDL_BASE}/06_authentication/07_registration_google_identity.sql"
+run_ddl "policy_acceptance"      "policy_acceptance"    "${DDL_BASE}/06_authentication/08_policy_acceptance.sql"
+run_ddl "account_closure_request" "account_closure_request" "${DDL_BASE}/06_authentication/09_account_closure_request.sql"
+run_ddl "registration_guardian_consent" "registration_guardian_consent" "${DDL_BASE}/06_authentication/10_registration_guardian_consent.sql"
 echo ""
 
 # -------------------------------------------------
@@ -952,6 +955,7 @@ echo -e "${CYAN}[Phase 11l] Settings — DDL (3 tables)${NC}"
 run_ddl "runtime_setting" "runtime_setting" "${DDL_BASE}/18_settings/01_runtime_setting.sql"
 run_ddl "notification_preference" "notification_preference" "${DDL_BASE}/18_settings/02_notification_preference.sql"
 run_ddl "notification_phone_channel" "notification_phone_channel" "${DDL_BASE}/18_settings/03_notification_phone_channel.sql"
+run_ddl "email_outbox" "email_outbox" "${DDL_BASE}/18_settings/04_email_outbox.sql"
 echo ""
 
 # -------------------------------------------------

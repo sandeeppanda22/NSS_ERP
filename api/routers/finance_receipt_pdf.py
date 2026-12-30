@@ -50,13 +50,25 @@ _SELECT = f"""
 """
 
 
-def _pdf_response(row: dict) -> Response:
+def load_receipt_row(cur, receipt_pk) -> dict | None:
+    """The receipt and everything its PDF shows (shared by the downloads and the receipt email, owner 2026-12-29)."""
+    cur.execute(_SELECT, (str(receipt_pk),))
+    return F._fetch_one(cur)
+
+
+def receipt_pdf_file(row: dict) -> tuple[bytes, str]:
+    """(PDF bytes, file name) of a receipt row - the ONE way a receipt PDF is made, for a download or an email."""
     data = {k: row.get(k) for k in receipt_pdf.RECEIPT_FIELDS}
     data["transaction_reference"] = row.get("transaction_reference")
     body = receipt_pdf.build_receipt_pdf(data)
     safe = re.sub(r"[^A-Za-z0-9_-]", "", str(row["receipt_number"])) or "receipt"
+    return body, f"NSS-Receipt-{safe}.pdf"
+
+
+def _pdf_response(row: dict) -> Response:
+    body, name = receipt_pdf_file(row)
     return Response(content=body, media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="NSS-Receipt-{safe}.pdf"',
+        "Content-Disposition": f'attachment; filename="{name}"',
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
     })

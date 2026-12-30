@@ -2914,6 +2914,7 @@ def apply_person_profile_update(
     person_pk: str,
     body,
     updated_by_sangha_sevi_pk: str | None = None,
+    changed_fields: list | None = None,
 ) -> bool:
     """
     Validate and apply a partial personal-info update to nss.person.
@@ -2928,6 +2929,10 @@ def apply_person_profile_update(
     and raises HTTPException on a validation failure. The CALLER is
     responsible for permission / scope gating before invoking this; name is
     editable here (both surfaces permit it).
+
+    *changed_fields* (owner 2026-12-29): a list the caller passes to learn WHICH
+    columns were written (for the "your profile was changed" email); the values
+    are never put in it.
     """
     updates: dict[str, object] = {}
 
@@ -3019,11 +3024,16 @@ def apply_person_profile_update(
             params,
         )
         updated = cur.rowcount > 0
+        if updated and changed_fields is not None:
+            changed_fields.extend(updates.keys())
     if aadhaar_raw is not None:
-        updated = set_person_aadhaar(
+        aadhaar_changed = set_person_aadhaar(
             cur, person_pk, aadhaar_raw,
             updated_by_sangha_sevi_pk=updated_by_sangha_sevi_pk,
-        ) or updated
+        )
+        if aadhaar_changed and changed_fields is not None:
+            changed_fields.append("aadhaar_number")
+        updated = aadhaar_changed or updated
     return updated
 
 

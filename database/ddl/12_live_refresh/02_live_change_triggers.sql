@@ -99,6 +99,8 @@ DECLARE
         'governance_meeting', 'governance_meeting_body', 'governance_meeting_decision', 'governance_meeting_history',
         -- Member dashboard "Pending Items"
         'organization_reparent_request', 'organization_reparent_step',
+        -- Owner 2026-12-29: guardian consent for a minor's registration, and a request to close an account
+        'registration_guardian_consent', 'account_closure_request',
         -- Patha Chakra application / membership (owner 20-12-2026, ORG-BR-110..120; the dashboard's Patha Chakra tab)
         'patha_chakra_application', 'patha_chakra_application_member', 'patha_chakra_member', 'patha_chakra_history',
         -- Notice board (owner request 2026-12-21): the notices, their audience, links and files (notice_seen is not watched)

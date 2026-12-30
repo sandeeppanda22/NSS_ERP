@@ -29,6 +29,7 @@ from api.dependencies.rbac import require_permission
 from api.helpers import log_audit, next_id
 from api.schemas import notices as S
 from api.services import notice_service as NS
+from api.services import email_outbox
 from api.services.rbac_service import (
     UserContext,
     actor_scope_org_pks,
@@ -407,6 +408,8 @@ def create_notice(body: S.NoticeCreate, conn=Depends(get_write_connection), user
         _insert_links(cur, notice_pk, links, actor)
         _audit(cur, user, "CREATE", notice_pk, f"Posted notice {notice_id}",
                {"targets": len(body.targets), "links": len(links), "pinned": body.is_pinned})
+        # Email the notice to everyone it reaches whose notice emails are on (owner 2026-12-29; queued, sent in the background)
+        email_outbox.enqueue_notice(cur, notice_pk, actor_sangha_sevi_pk=actor)
         notice = _load(cur, notice_pk)
         _attach_children(cur, [notice], with_targets=True)
     return _public(notice)
@@ -439,6 +442,9 @@ def change_notice(notice_pk: UUID, body: S.NoticeChange, conn=Depends(get_write_
         sets += ["updated_at = NOW()", "updated_by_sangha_sevi_pk = %s"]
         params += [actor, str(notice_pk)]
         cur.execute(f"UPDATE nss.notice SET {', '.join(sets)} WHERE notice_pk = %s", params)
+        if body.targets is not None:
+            # New audiences get the email too; anyone already emailed about this notice is not emailed again.
+            email_outbox.enqueue_notice(cur, notice_pk, actor_sangha_sevi_pk=actor)
         _audit(cur, user, "UPDATE", notice_pk, f"Edited notice {notice['notice_id']}",
                {"title": body.title is not None, "body": body.body is not None,
                 "targets": body.targets is not None, "links": body.links is not None})

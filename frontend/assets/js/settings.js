@@ -87,19 +87,111 @@
                 if (!this.stHas(key)) return;
                 this.stSection = key;
                 sessionStorage.setItem(SECTION_KEY, key);
-                if (key === "security") this.stLoadSessions();
+                if (key === "security") { this.stLoadSessions(); this.stLoadClosure(); }
                 else if (key === "notifications") this.stLoadPrefs();
+                else if (key === "members") this.stLoadClosureRequests();
                 else if (key === "app") this.stAppLoad();
                 else if (key === "system") { this.loadSystemSettings(); this.loadFestivalCalendar(); }
             },
 
-            // Live refresh (the host's "settings" tab): only the System section is on the feed.
+            // Live refresh (the host's "settings" tab): the System section, and the requests to close a login.
             stLiveReload() {
+                if (this.stSection === "security") return this.stLoadClosure();
+                if (this.stSection === "members") return this.stLoadClosureRequests();
                 if (this.stSection !== "system") return null;
                 return Promise.all([this.reloadSettings({ silent: true }), this.loadFestivalCalendar({ silent: true })]);
             },
             stLiveBusy() {
-                return !!(this.ssModalOpen || this.seqModalOpen || this.fcModalOpen);
+                return !!(this.ssModalOpen || this.seqModalOpen || this.fcModalOpen || this.stClosureBusy);
+            },
+
+            // ── Close my login (owner 2026-12-29): a request an administrator decides; nothing is erased ──
+            stClosure: null,            // my latest request, or null
+            stClosureReason: "",
+            stClosureBusy: false,
+            stClosureError: "",
+            stClosureRequests: [],      // members' waiting requests (Members of my Sakha, ADMIN_USER_MANAGE / PERSON_MANAGE)
+            stClosureRemarks: {},
+
+            async stLoadClosure() {
+                try {
+                    const res = await NSSAuth.apiFetch("/api/v1/account-closure/mine");
+                    if (res.ok) this.stClosure = (await res.json()).request;
+                } catch (_) { /* the card keeps what it showed */ }
+            },
+
+            async _stClosureCall(url, body) {
+                this.stClosureError = "";
+                this.stClosureBusy = true;
+                try {
+                    const res = await NSSAuth.apiFetch(url, { method: "POST", body: body ? JSON.stringify(body) : undefined });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        this.stClosureError = NSS.errorMessage(data, res.status);
+                        return null;
+                    }
+                    return data;
+                } catch (_) {
+                    this.stClosureError = "Unable to connect to server.";
+                    return null;
+                } finally {
+                    this.stClosureBusy = false;
+                }
+            },
+
+            async stAskClosure() {
+                const ok = await NSSDialog.confirm(
+                    "Ask for your login to be closed? After an administrator approves, you can no longer sign in. Your membership and records are kept.",
+                    { title: "Close my login", confirmText: "Ask to close", confirmClass: "danger" }
+                );
+                if (!ok) return;
+                const data = await this._stClosureCall("/api/v1/account-closure", { reason: this.stClosureReason.trim() || null });
+                if (data) {
+                    this.stClosure = data.request;
+                    this.stClosureReason = "";
+                    this.showToast("Your request has been sent to an administrator.");
+                }
+            },
+
+            async stWithdrawClosure() {
+                const data = await this._stClosureCall("/api/v1/account-closure/mine/withdraw");
+                if (data) {
+                    this.stClosure = data.request;
+                    this.showToast("Your request has been taken back.");
+                }
+            },
+
+            async stLoadClosureRequests() {
+                try {
+                    const res = await NSSAuth.apiFetch("/api/v1/account-closure");
+                    if (res.ok) this.stClosureRequests = (await res.json()).items || [];
+                } catch (_) { /* keep what is shown */ }
+            },
+
+            // approve: true closes the member's login; false refuses (a reason is required)
+            async stDecideClosure(r, approve) {
+                const pk = r.account_closure_request_pk;
+                const remarks = (this.stClosureRemarks[pk] || "").trim();
+                if (!approve && !remarks) {
+                    await NSSDialog.alert("Say why the request is refused.", "Close a login");
+                    return;
+                }
+                if (approve) {
+                    const ok = await NSSDialog.confirm(
+                        `Close ${r.person_name}'s login? They can no longer sign in. Their membership and records stay.`,
+                        { title: "Close a login", confirmText: "Close the login", confirmClass: "danger" }
+                    );
+                    if (!ok) return;
+                }
+                const data = await this._stClosureCall(`/api/v1/account-closure/${pk}/${approve ? "approve" : "refuse"}`,
+                                                       { remarks: remarks || null });
+                if (data) {
+                    delete this.stClosureRemarks[pk];
+                    this.showToast(approve ? "The login has been closed." : "The request has been refused.");
+                    await this.stLoadClosureRequests();
+                } else if (this.stClosureError) {
+                    await NSSDialog.alert(this.stClosureError, "Close a login");
+                }
             },
 
             // ── Sign-in & security: my password ─────────────────────

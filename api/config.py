@@ -74,6 +74,13 @@ class Settings:
     # api/routers/live.py). One poll per open page every 5 s while active =
     # 12/min; 60/min leaves room for a few open pages and back-off retries.
     LIVE_CHANGES_RATE_LIMIT: str = os.environ.get("LIVE_CHANGES_RATE_LIMIT", "60/minute")
+    # Per-IP limit for the three public registration checks that answer "is this person known?"
+    # (owner 2026-12-29): POST /register/check-duplicate (is this mobile / email already registered),
+    # /register/lookup-existing (the name for a Person ID + date of birth) and /register/claim (the
+    # same pair). It REPLACES the global 300/minute for those routes, so nobody can try thousands of
+    # numbers or birth dates. 20 a minute still lets a Sakha register a queue of members from one
+    # WiFi; the hourly cap stops a slow, steady sweep. POST /register itself keeps the global limit.
+    REGISTRATION_CHECK_RATE_LIMIT: str = os.environ.get("REGISTRATION_CHECK_RATE_LIMIT", "20/minute;200/hour")
 
     # ── Aadhaar capture (GDR-011, Proposed) ──────────────────────────────
     # AADHAAR_ENCRYPTION_KEYS — comma-separated "key_id:base64(32 bytes)"
@@ -130,6 +137,32 @@ class Settings:
     # PUBLIC_BASE_URL - the app's public address (e.g. https://nss-erp.onrender.com), used for
     #   the login link in that email; empty = the address the administrator is using.
     TEMP_PASSWORD_VALID_DAYS: int = int(os.environ.get("TEMP_PASSWORD_VALID_DAYS", "7"))
+
+    # ── Terms of Service + Privacy Policy acceptance (owner 2026-12-29) ──
+    # POLICY_VERSION - the "Last updated" date (dd-mm-yyyy) of /terms and /privacy. Every person
+    #   accepts it once (nss.policy_acceptance; api/services/policy_service.py); changing it asks
+    #   everyone again at their next sign-in. Also editable on the Settings tab.
+    POLICY_VERSION: str = os.environ.get("POLICY_VERSION", "29-12-2026").strip()
+
+    # ── Emails to members: the outbox (owner 2026-12-29) ─────────────────
+    # Notices, payment receipts and profile changes are QUEUED (nss.email_outbox) and sent in the
+    # background by api/services/email_outbox.py, so a request never waits for a mail server and a
+    # big notice cannot pass the mail account's daily allowance.
+    # EMAIL_DAILY_LIMIT - emails sent per day (IST); what is left goes the next day. A Gmail account
+    #   sends about 500 a day, so the default keeps well under it. Also editable on the Settings tab.
+    # EMAIL_MAX_ATTEMPTS - tries before an email is given up (FAILED).
+    # EMAIL_WORKER_ENABLED - false switches the background sender off (the tests do).
+    # EMAIL_WORKER_INTERVAL_SECONDS / EMAIL_BATCH_SIZE - how often it looks, and how many it sends per look.
+    EMAIL_DAILY_LIMIT: int = int(os.environ.get("EMAIL_DAILY_LIMIT", "400"))
+    EMAIL_MAX_ATTEMPTS: int = int(os.environ.get("EMAIL_MAX_ATTEMPTS", "5"))
+    EMAIL_WORKER_ENABLED: bool = os.environ.get("EMAIL_WORKER_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+    EMAIL_WORKER_INTERVAL_SECONDS: int = int(os.environ.get("EMAIL_WORKER_INTERVAL_SECONDS", "30"))
+    EMAIL_BATCH_SIZE: int = int(os.environ.get("EMAIL_BATCH_SIZE", "20"))
+
+    # ── Minors (owner 2026-12-29) ────────────────────────────────────────
+    # MINOR_AGE_YEARS - younger than this, a registrant who claims membership names a parent or guardian,
+    #   who must consent from their own dashboard before an administrator can approve the claim.
+    MINOR_AGE_YEARS: int = int(os.environ.get("MINOR_AGE_YEARS", "18"))
     PUBLIC_BASE_URL: str = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
     # ── Settings page (owner 2026-12-28) ──────────────────────────────

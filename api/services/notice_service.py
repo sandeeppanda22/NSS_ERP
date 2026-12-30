@@ -218,3 +218,39 @@ def can_member_read(cur, notice_pk, sangha_sevi_pk) -> bool:
     params = {**audience_params(cur, sangha_sevi_pk), "pk": str(notice_pk)}
     cur.execute(f"SELECT 1 FROM nss.notice n WHERE n.notice_pk = %(pk)s AND {VISIBLE_TO_MEMBER_SQL}", params)
     return cur.fetchone() is not None
+
+
+def audience_person_pks(cur, notice_pk) -> list[str]:
+    """Every PERSON a published notice reaches (owner 2026-12-29: the notice email). The same rule as
+    VISIBLE_TO_MEMBER_SQL seen from the other side: an active Sangha Sevi whose home Sakha or an OPEN Sakha
+    affiliation (member_org_pks) is a target, or lies beneath a target that includes its sub-organizations
+    (the shared subtree walk, helpers.org_subtree_cte_sql). tests/api/test_email_outbox_service.py keeps the two in step."""
+    from api.helpers import org_subtree_cte_sql
+
+    pk = str(notice_pk)
+    cur.execute(
+        org_subtree_cte_sql(
+            "SELECT t.organization_pk FROM nss.notice_target t "
+            "WHERE t.notice_pk = %s AND t.is_active = TRUE AND t.include_sub_organizations = TRUE",
+            name="beneath",
+        )
+        + """,
+        reach AS (
+            SELECT organization_pk FROM beneath
+            UNION
+            SELECT t.organization_pk FROM nss.notice_target t WHERE t.notice_pk = %s AND t.is_active = TRUE
+        ),
+        members AS (
+            SELECT ss.person_pk FROM nss.sangha_sevi ss
+             WHERE ss.is_active = TRUE AND ss.organization_pk IN (SELECT organization_pk FROM reach)
+            UNION
+            SELECT ss.person_pk FROM nss.membership_sakha_affiliation a
+              JOIN nss.sangha_sevi ss ON ss.sangha_sevi_pk = a.sangha_sevi_pk AND ss.is_active = TRUE
+             WHERE a.effective_to IS NULL AND a.organization_pk IN (SELECT organization_pk FROM reach)
+        )
+        SELECT m.person_pk FROM members m
+          JOIN nss.notice n ON n.notice_pk = %s AND n.notice_status = 'PUBLISHED' AND n.is_active = TRUE
+        """,
+        (pk, pk, pk),
+    )
+    return [str(r[0]) for r in cur.fetchall()]

@@ -57,7 +57,7 @@ class SettingDef:
     label: str
     help: str = ""
     secret: bool = False
-    kind: str = "text"          # text | int | email | url | providers
+    kind: str = "text"          # text | int | email | url | providers | date (dd-mm-yyyy)
 
 
 GROUPS = (
@@ -82,12 +82,21 @@ SETTINGS = (
                "For Gmail: a 16-letter App password (myaccount.google.com > Security > App passwords), never the "
                "account's own password.", secret=True),
     SettingDef("BREVO_API_KEY", "EMAIL", "Brevo API key", "Brevo > SMTP & API > API keys.", secret=True),
+    SettingDef("EMAIL_DAILY_LIMIT", "EMAIL", "Emails sent per day",
+               "Notices, receipts and profile-change emails wait in a queue and go out up to this many a day; what is left "
+               "goes the next day. A Gmail account sends about 500 a day, so keep it below that.", kind="int"),
     SettingDef("GOOGLE_CLIENT_ID", "SIGN_IN", "Google sign-in Client ID",
                "From Google Cloud Console > Credentials. Empty = the Google buttons are hidden."),
     SettingDef("PUBLIC_BASE_URL", "SIGN_IN", "Public address of the app",
                "e.g. https://nss-erp.onrender.com - used for the sign-in link in emails.", kind="url"),
     SettingDef("TEMP_PASSWORD_VALID_DAYS", "ACCOUNT", "Temporary password works for (days)",
                "How long an emailed temporary password works if the member does not sign in.", kind="int"),
+    SettingDef("POLICY_VERSION", "ACCOUNT", "Terms and Privacy Policy version (dd-mm-yyyy)",
+               "The 'Last updated' date of the Terms of Service and Privacy Policy pages. Change it after the pages change: "
+               "everyone is then asked to accept them again at their next sign-in.", kind="date"),
+    SettingDef("MINOR_AGE_YEARS", "ACCOUNT", "Age of a minor (years)",
+               "Someone younger than this who claims membership must name a parent or guardian, who consents from their "
+               "own dashboard before the claim can be approved.", kind="int"),
 )
 _BY_KEY = {s.key: s for s in SETTINGS}
 
@@ -355,6 +364,16 @@ def _clean(d: SettingDef, raw) -> str:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                                 detail=f"{d.label}: start with https:// (or http:// on this computer).")
         text = text.rstrip("/")
+    elif d.kind == "date":
+        from datetime import datetime
+        try:
+            datetime.strptime(text, "%d-%m-%Y")
+        except ValueError:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail=f"{d.label}: enter a date as dd-mm-yyyy, e.g. 29-12-2026.") from None
+        if len(text) != 10:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail=f"{d.label}: enter a date as dd-mm-yyyy, e.g. 29-12-2026.")
     elif d.kind == "providers":
         parts = [p.strip().upper() for p in text.split(",") if p.strip()]
         bad = [p for p in parts if p not in MAIL_PROVIDER_CHOICES]

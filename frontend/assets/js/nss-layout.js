@@ -330,6 +330,13 @@ const NSSLayout = {
             if (res.ok) {
                 component.currentUser = await res.json();
                 NSSAuth.setCachedUser(component.currentUser);
+                // The current Terms of Service / Privacy Policy are not accepted yet (owner 2026-12-29): a member
+                // who is still signed in (e.g. "Remember me") is asked on the sign-in page before using the app.
+                if (component.currentUser && component.currentUser.needs_policy_acceptance) {
+                    window.location.href = "/login?accept=terms";
+                    component.authLoading = false;
+                    return false;
+                }
             } else if (res.status === 401 || res.status === 403) {
                 return endSession();
             } else {

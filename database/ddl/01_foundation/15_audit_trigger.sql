@@ -9,7 +9,7 @@
 --          row per field, for all three operations) to
 --          field_change_log — all automatically, so no
 --          application code can bypass it.
--- Version: 1.6 (runtime_setting.value_encrypted redacted too; 1.5: notice_attachment.file_data; 1.4: GDR-011 person.aadhaar_* values redacted in both logs)
+-- Version: 1.7 (sign-in secrets and device details redacted: user_account/password_history.password_hash, password_reset_token.otp_hash/ip_address, user_session.ip_address/user_agent/device_label; and email_outbox.body_text/body_html; 1.6: runtime_setting.value_encrypted; 1.5: notice_attachment.file_data; 1.4: GDR-011 person.aadhaar_* values redacted in both logs)
 -- Authority: SOL-AUDIT-004
 -- Owner: NSS_ERP_ADMIN
 -- Depends: 14_system_event_log.sql, 07_field_change_log.sql
@@ -73,12 +73,25 @@ DECLARE
     -- change (who attached what, when) is still logged through the other columns (name, type, size).
     -- Settings (owner 2026-12-28, v1.6): an encrypted secret (SMTP password, API keys) is never copied either - the change
     -- (which setting, who, when) is still logged.
+    -- Sign-in secrets and device details (owner 2026-12-29, v1.7): a password hash (current and history), a reset-code hash,
+    -- and the IP address / browser / device name of a reset request or a signed-in device are never copied either - that a
+    -- password changed, a code was asked for or a device signed in is still logged (who, when, which row). The text of a
+    -- queued email (email_outbox.body_text / body_html) is not copied either: the message is not audit data; who it was for,
+    -- its subject and whether it was sent are logged.
     v_redact_cols   TEXT[] := CASE WHEN TG_TABLE_NAME = 'person'
                                    THEN ARRAY['aadhaar_encrypted', 'aadhaar_hash', 'aadhaar_last4']
                                    WHEN TG_TABLE_NAME = 'notice_attachment'
                                    THEN ARRAY['file_data']
                                    WHEN TG_TABLE_NAME = 'runtime_setting'
                                    THEN ARRAY['value_encrypted']
+                                   WHEN TG_TABLE_NAME IN ('user_account', 'password_history')
+                                   THEN ARRAY['password_hash']
+                                   WHEN TG_TABLE_NAME = 'password_reset_token'
+                                   THEN ARRAY['otp_hash', 'ip_address']
+                                   WHEN TG_TABLE_NAME = 'user_session'
+                                   THEN ARRAY['ip_address', 'user_agent', 'device_label']
+                                   WHEN TG_TABLE_NAME = 'email_outbox'
+                                   THEN ARRAY['body_text', 'body_html']
                                    ELSE ARRAY[]::TEXT[] END;
     v_old_log       JSONB;
     v_new_log       JSONB;

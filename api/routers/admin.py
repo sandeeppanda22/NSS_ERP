@@ -103,6 +103,8 @@ from api.services.rbac_service import (
 from api.services import finance_contribution, local_mahila_service, org_reparent_service, role_assignment
 from api.services import temp_password_service as TP
 from api.services import mailer
+from api.services import email_outbox
+from api.services import account_closure_service
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
 from api.services.person_scope import gate_aadhaar_fields
 from api.services.org_reparent_service import ALLOWED_PARENT_TYPES
@@ -1822,11 +1824,13 @@ def update_person_profile(
         require_entity(cur, "person", str(person_pk), label="Person")
         _require_person_in_scope(cur, user, str(person_pk), "edit profile details")
 
+        changed_fields: list = []
         changed = apply_person_profile_update(
             cur,
             person_pk=str(person_pk),
             body=body,
             updated_by_sangha_sevi_pk=user.actor_pk,
+            changed_fields=changed_fields,
         )
         if not changed:
             raise HTTPException(
@@ -1847,6 +1851,10 @@ def update_person_profile(
                 + (f" — {body.reason.strip()}" if body.reason and body.reason.strip() else "")
             ),
         )
+        # The member is told by email what an administrator changed (owner 2026-12-29; queued)
+        email_outbox.enqueue_profile_change(cur, person_pk, changed_fields,
+                                            by_self=str(person_pk) == str(user.person_pk),
+                                            actor_sangha_sevi_pk=user.actor_pk)
 
     return MessageResponse(message="Profile updated.")
 
@@ -1875,8 +1883,6 @@ def delete_user(
     (AUTH-BR-010).
     Cannot delete own account (safety).
     """
-    now = datetime.now(timezone.utc)
-
     # Prevent self-deletion
     # Compare via str(): user.user_account_pk may come back from the DB
     # driver as either a str or a uuid.UUID depending on connection setup
@@ -1914,69 +1920,12 @@ def delete_user(
         # ADMIN-BR-076: a scope-bounded admin may delete only in-scope accounts.
         _require_person_in_scope(cur, user, str(person_pk), "delete accounts")
 
-        actor = user.actor_pk
-
-        # Soft-delete user_account
-        cur.execute(
-            """
-            UPDATE nss.user_account
-            SET is_active = FALSE,
-                deleted_at = %s,
-                account_status = 'INACTIVE',
-                updated_at = NOW()
-            WHERE user_account_pk = %s
-            """,
-            (now, str(user_account_pk)),
-        )
-        log_audit(cur, action="DELETE", table_name="user_account", record_pk=str(user_account_pk),
-                  actor_pk=actor, actor_user_account_pk=str(user.user_account_pk),
-                  module="admin", summary="Soft-deleted user account")
-
-        # Soft-revoke all active roles
-        cur.execute(
-            """
-            UPDATE nss.user_role
-            SET is_active = FALSE,
-                revoked_at = %s,
-                deleted_at = %s,
-                updated_at = NOW()
-            WHERE user_account_pk = %s AND is_active = TRUE
-            """,
-            (now, now, str(user_account_pk)),
-        )
-
-        # Soft-deactivate all admin scopes for those roles
-        cur.execute(
-            """
-            UPDATE nss.admin_scope
-            SET is_active = FALSE,
-                deleted_at = %s,
-                updated_at = NOW()
-            WHERE user_role_pk IN (
-                SELECT user_role_pk FROM nss.user_role
-                WHERE user_account_pk = %s
-            )
-            AND is_active = TRUE
-            """,
-            (now, str(user_account_pk)),
-        )
-
-        # AUTH-BR-010 (FROZEN): deleting an account never deletes the Person, the
-        # Membership (Sangha Sevi + Sakha affiliations) or any business record - only
-        # the login, its roles and its admin scopes go. The member stays on the
-        # Sakha's roll and can be given access again (Create Person & Account, Step 3).
-
-        # Soft-delete any pending registration claims for this person
-        cur.execute(
-            """
-            UPDATE nss.registration_claim
-            SET claim_status = 'REJECTED',
-                admin_remarks = 'Auto-rejected: user account deleted',
-                reviewed_at = %s,
-                updated_at = NOW()
-            WHERE person_pk = %s AND claim_status = 'PENDING'
-            """,
-            (now, str(person_pk)),
+        # The ONE way a login is closed (also used when a member's own closure request is approved, owner
+        # 2026-12-29): account INACTIVE, roles + admin scopes revoked, pending claim rejected. AUTH-BR-010 (FROZEN):
+        # the Person, the Membership and every business record stay.
+        account_closure_service.close_account(
+            cur, user_account_pk, person_pk, actor_pk=user.actor_pk, actor_user_account_pk=user.user_account_pk,
+            summary="Soft-deleted user account",
         )
 
     return MessageResponse(message=f"User account '{display}' has been deleted.")

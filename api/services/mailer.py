@@ -62,7 +62,9 @@ def mail_enabled() -> bool:
 
 # ── message builders (pure) ─────────────────────────────────────────────
 
-def build_smtp_message(to: str, subject: str, text: str, html: str | None = None) -> EmailMessage:
+def build_smtp_message(to: str, subject: str, text: str, html: str | None = None,
+                       attachments: list[tuple[str, str, bytes]] | None = None) -> EmailMessage:
+    """attachments: (file name, MIME type e.g. 'application/pdf', bytes) - a receipt's PDF (owner 2026-12-29)."""
     msg = EmailMessage()
     msg["From"] = formataddr((_cfg("MAIL_FROM_NAME"), _cfg("MAIL_FROM_ADDRESS")))
     msg["To"] = to
@@ -70,10 +72,16 @@ def build_smtp_message(to: str, subject: str, text: str, html: str | None = None
     msg.set_content(text)
     if html:
         msg.add_alternative(html, subtype="html")
+    for name, mime, data in attachments or ():
+        maintype, _, subtype = mime.partition("/")
+        msg.add_attachment(data, maintype=maintype, subtype=subtype or "octet-stream", filename=name)
     return msg
 
 
-def build_brevo_payload(to: str, subject: str, text: str, html: str | None = None) -> dict:
+def build_brevo_payload(to: str, subject: str, text: str, html: str | None = None,
+                        attachments: list[tuple[str, str, bytes]] | None = None) -> dict:
+    import base64
+
     payload = {
         "sender": {"name": _cfg("MAIL_FROM_NAME"), "email": _cfg("MAIL_FROM_ADDRESS")},
         "to": [{"email": to}],
@@ -82,16 +90,19 @@ def build_brevo_payload(to: str, subject: str, text: str, html: str | None = Non
     }
     if html:
         payload["htmlContent"] = html
+    if attachments:
+        payload["attachment"] = [{"name": name, "content": base64.b64encode(data).decode("ascii")}
+                                 for name, _mime, data in attachments]
     return payload
 
 
 # ── senders ─────────────────────────────────────────────────────────────
 
-def _send_smtp(to: str, subject: str, text: str, html: str | None) -> None:
+def _send_smtp(to: str, subject: str, text: str, html: str | None, attachments=None) -> None:
     import smtplib
     import ssl
 
-    msg = build_smtp_message(to, subject, text, html)
+    msg = build_smtp_message(to, subject, text, html, attachments)
     context = ssl.create_default_context()
     timeout = settings.MAIL_TIMEOUT_SECONDS
     if _cfg("SMTP_PORT") == 465:
@@ -105,10 +116,10 @@ def _send_smtp(to: str, subject: str, text: str, html: str | None) -> None:
             s.send_message(msg)
 
 
-def _send_brevo(to: str, subject: str, text: str, html: str | None) -> None:
+def _send_brevo(to: str, subject: str, text: str, html: str | None, attachments=None) -> None:
     import urllib.request
 
-    body = json.dumps(build_brevo_payload(to, subject, text, html)).encode("utf-8")
+    body = json.dumps(build_brevo_payload(to, subject, text, html, attachments)).encode("utf-8")
     req = urllib.request.Request(
         BREVO_URL, data=body, method="POST",
         headers={"api-key": _cfg("BREVO_API_KEY"), "Content-Type": "application/json",
@@ -122,7 +133,8 @@ def _send_brevo(to: str, subject: str, text: str, html: str | None) -> None:
 _SENDERS = {"SMTP": _send_smtp, "BREVO": _send_brevo}
 
 
-def send_email(to: str, subject: str, text: str, html: str | None = None) -> str:
+def send_email(to: str, subject: str, text: str, html: str | None = None,
+               attachments: list[tuple[str, str, bytes]] | None = None) -> str:
     """Send one email; returns the provider that sent it. Raises MailError if none could."""
     import logging
 
@@ -133,7 +145,10 @@ def send_email(to: str, subject: str, text: str, html: str | None = None) -> str
     failures = []
     for name in providers:
         try:
-            _SENDERS[name](to, subject, text, html)
+            if attachments:
+                _SENDERS[name](to, subject, text, html, attachments=attachments)
+            else:
+                _SENDERS[name](to, subject, text, html)
             return name
         except Exception as exc:   # noqa: BLE001 - try the next provider; the reason is logged, never shown
             failures.append(name)
@@ -329,4 +344,112 @@ def temporary_password_email(first_name: str | None, gender_code: str | None, lo
         "temporary password. You will be asked to set your own password straight away.</p>",
         _MUTED + escape(expiry) + " Never share this password with anyone.</p>",
     )
+    return subject, text, html
+
+
+# ── emails queued for members (owner 2026-12-29; sent by api/services/email_outbox.py) ──
+
+def _app_link(path: str = "/dashboard") -> str:
+    """The app's public address + path, for the 'open the app' line (PUBLIC_BASE_URL; empty = no link)."""
+    base = (_cfg("PUBLIC_BASE_URL") or "").rstrip("/")
+    return f"{base}{path}" if base else ""
+
+
+def _open_line(link: str) -> tuple[str, str]:
+    """(text line, html paragraph) pointing to the app, or empty strings when the address is not set."""
+    from html import escape
+
+    if not link:
+        return "", ""
+    return f"Open the app: {link}\n", f'<p><a href="{escape(link)}">Open the app</a></p>'
+
+
+def notice_email(first_name: str | None, gender_code: str | None, title: str, posted_by: str | None,
+                 body: str) -> tuple[str, str, str]:
+    """(subject, text, html) for a notice posted to the member's Sakha or above."""
+    from html import escape
+
+    hello = greeting(first_name, gender_code)
+    excerpt = body if len(body) <= 600 else body[:600].rstrip() + "..."
+    by = f" by {posted_by}" if posted_by else ""
+    link_text, link_html = _open_line(_app_link("/dashboard"))
+    off = "You get this because notice emails are switched on in your Settings > Notifications."
+    subject = f"Notice: {title}"
+    text = (f"{hello}\n\nA new notice has been posted{by}:\n\n{title}\n\n{excerpt}\n\n{link_text}\n"
+            f"{off}\n\n{_cfg('MAIL_FROM_NAME')}\n")
+    html = _html(
+        hello,
+        f"<p>A new notice has been posted{escape(by)}:</p>",
+        f'<p style="font-weight:700;font-size:16px;color:#0d7377">{escape(title)}</p>',
+        '<p style="white-space:pre-line">' + escape(excerpt) + "</p>",
+        link_html,
+        _MUTED + escape(off) + "</p>",
+    )
+    return subject, text, html
+
+
+def receipt_email(first_name: str | None, gender_code: str | None, receipt_number: str, amount_text: str,
+                  for_what: str | None, received_by: str | None, receipt_date: str) -> tuple[str, str, str]:
+    """(subject, text, html) carrying a payment receipt; the PDF is attached by the sender."""
+    from html import escape
+
+    hello = greeting(first_name, gender_code)
+    subject = f"Your NSS receipt {receipt_number}"
+    rows = [("Receipt number", receipt_number), ("Amount", amount_text), ("Date", receipt_date)]
+    if for_what:
+        rows.append(("For", for_what))
+    if received_by:
+        rows.append(("Received by", received_by))
+    text = (f"{hello}\n\nThank you. Your receipt is attached as a PDF.\n\n"
+            + "".join(f"{k}: {v}\n" for k, v in rows)
+            + f"\nYou can also download it any time from the Pranami tab of your dashboard.\n\n{_cfg('MAIL_FROM_NAME')}\n")
+    html = _html(
+        hello,
+        "<p>Thank you. Your receipt is attached as a PDF.</p>",
+        '<table style="border-collapse:collapse;margin:12px 0">'
+        + "".join(f'<tr><td style="padding:4px 12px 4px 0;color:#6b7280">{escape(k)}</td>'
+                  f'<td style="padding:4px 0;font-weight:700">{escape(str(v))}</td></tr>' for k, v in rows)
+        + "</table>",
+        _MUTED + "You can also download it any time from the Pranami tab of your dashboard.</p>",
+    )
+    return subject, text, html
+
+
+def profile_changed_email(first_name: str | None, gender_code: str | None, when_ist: str, by_self: bool,
+                          what: list[str]) -> tuple[str, str, str]:
+    """(subject, text, html) telling the member their profile changed. Names WHAT changed, never the values."""
+    from html import escape
+
+    hello = greeting(first_name, gender_code)
+    who = "You changed it yourself." if by_self else "An administrator of the Sangha changed it."
+    items = ", ".join(what) if what else "your details"
+    warn = "If this was not expected, please contact your Sakha administrator."
+    subject = "Your NSS profile has been changed"
+    text = (f"{hello}\n\nYour NSS profile was changed on {when_ist}.\nChanged: {items}.\n{who}\n\n{warn}\n\n"
+            f"{_cfg('MAIL_FROM_NAME')}\n")
+    html = _html(
+        hello,
+        f"<p>Your NSS profile was changed on <strong>{escape(when_ist)}</strong>.</p>",
+        f"<p>Changed: <strong>{escape(items)}</strong>.<br>{escape(who)}</p>",
+        _MUTED + escape(warn) + "</p>",
+    )
+    return subject, text, html
+
+
+def account_closure_email(first_name: str | None, gender_code: str | None, approved: bool,
+                          remarks: str | None) -> tuple[str, str, str]:
+    """(subject, text, html) with the decision on the member's request to close their account."""
+    from html import escape
+
+    hello = greeting(first_name, gender_code)
+    if approved:
+        subject = "Your NSS login has been closed"
+        line = ("As you asked, your NSS login has been closed. Your membership and the Sangha's records about you "
+                "are kept, as the Bye-Law requires. To use the app again, ask your Sakha administrator.")
+    else:
+        subject = "Your request to close your NSS login"
+        line = "Your request to close your NSS login was not approved."
+    why = f"Reason: {remarks}" if remarks else ""
+    text = f"{hello}\n\n{line}\n{why}\n\n{_cfg('MAIL_FROM_NAME')}\n"
+    html = _html(hello, f"<p>{escape(line)}</p>", f"<p>{escape(why)}</p>" if why else "")
     return subject, text, html

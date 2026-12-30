@@ -34,8 +34,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app, limiter
+from api.config import settings as _settings
 from api.database import get_connection, get_write_pool
 from api.dependencies.auth import get_write_connection
+
+# The background email sender (api/services/email_outbox.py, owner 2026-12-29) never runs in the tests: TestClient(app)
+# as a context manager starts the app's lifespan, and the sender would otherwise mail real addresses from the dev database.
+_settings.EMAIL_WORKER_ENABLED = False
 
 
 # ── Session-scoped connection ──────────────────────────────────────────

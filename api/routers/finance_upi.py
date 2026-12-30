@@ -57,6 +57,7 @@ from api.services import finance_contribution as FC
 from api.services import finance_year_closing as closing_service
 from api.services import upi_gateway
 from api.services import event_service
+from api.services import email_outbox
 from api.services.rbac_service import UserContext
 
 router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
@@ -469,6 +470,7 @@ def _post_paid_request(cur, request_pk, *, actor_pk) -> str | None:
                                                     fund_pk=req["fund_master_pk"], amount=amount, actor_pk=actor_pk)
         except HTTPException as exc:
             return str(exc.detail)[:300]
+        issued = [receipt_pk]
     else:
         if amount != sum((l["amount"] for l in lines), Decimal("0")):
             return ("AMOUNT_MISMATCH: this payment covers several contributions and can only be booked for exactly the amount asked; "
@@ -488,8 +490,12 @@ def _post_paid_request(cur, request_pk, *, actor_pk) -> str | None:
             cur.execute("UPDATE nss.upi_payment_request_line SET financial_transaction_pk = %s, financial_receipt_pk = %s, updated_at = NOW() "
                         "WHERE upi_payment_request_line_pk = %s", (str(t_pk), str(r_pk), str(l["upi_payment_request_line_pk"])))
         txn_pk, receipt_pk = booked[0][0], booked[0][1]
+        issued = [r_pk for (_t, r_pk, _ref, _num) in booked]
     cur.execute("UPDATE nss.upi_payment_request SET financial_transaction_pk = %s, financial_receipt_pk = %s, review_reason = NULL, "
                 "updated_at = NOW() WHERE upi_payment_request_pk = %s", (str(txn_pk), str(receipt_pk), str(request_pk)))
+    # Every receipt of a paid online payment goes to the payer by email, its PDF attached (owner 2026-12-29)
+    for r_pk in issued:
+        email_outbox.enqueue_receipt(cur, r_pk, actor_sangha_sevi_pk=actor_pk)
     return None
 
 

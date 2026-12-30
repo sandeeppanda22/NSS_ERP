@@ -74,6 +74,7 @@ from api.services import finance_budget as budget_service
 from api.services import finance_year_closing as closing_service
 from api.services import finance_contribution as contribution_service
 from api.services import upi_gateway
+from api.services import email_outbox
 from api.services.rbac_service import UserContext, actor_scope_org_pks, require_org_in_scope, require_person_in_scope
 
 router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
@@ -1830,6 +1831,9 @@ def transition_receipt(receipt_pk: UUID, body: S.TransitionRequest, user: UserCo
         _update_row(cur, user, "financial_receipt", "financial_receipt_pk", receipt_pk, values)
         _audit(cur, user, "STATUS_CHANGE", "financial_receipt", receipt_pk, f"Receipt {receipt['receipt_number']} {receipt['status']} -> {body.status}",
                {"from": receipt["status"], "to": body.status, "remarks": _clean(body.remarks)})
+        if body.status == "ISSUED":
+            # The member gets the receipt by email, the PDF attached (owner 2026-12-29; queued, sent in the background)
+            email_outbox.enqueue_receipt(cur, receipt_pk, actor_sangha_sevi_pk=user.actor_pk)
         return _receipt_response(cur, receipt_pk)
 
 

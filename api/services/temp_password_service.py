@@ -57,8 +57,9 @@ TEMP_EXPIRED = (
 CHANGE_REQUIRED_CODE = "PASSWORD_CHANGE_REQUIRED"
 CHANGE_REQUIRED_MESSAGE = "You must set a new password before you can continue."
 # What a member who must change their password MAY still call (everything else is refused with
-# CHANGE_REQUIRED_CODE): the change itself, and signing out.
-CHANGE_ALLOWED_PATHS = ("/api/v1/auth/change-password", "/api/v1/auth/logout")
+# CHANGE_REQUIRED_CODE): the change itself, signing out, and agreeing to the Terms / Privacy Policy
+# (owner 2026-12-29: the sign-in page asks for that first, then for the new password).
+CHANGE_ALLOWED_PATHS = ("/api/v1/auth/change-password", "/api/v1/auth/logout", "/api/v1/auth/accept-policies")
 
 
 def password_has_lapsed(force_password_change: bool, password_expires_at, now: datetime | None = None) -> bool:

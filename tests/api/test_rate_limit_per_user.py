@@ -33,6 +33,13 @@ AADHAAR_REVEAL_ROUTE = "api.routers.person.reveal_person_aadhaar"  # per-user re
 LIVE_CHANGES_ROUTE = "api.routers.live.live_changes"  # live-refresh feed (tests/api/test_live_changes.py)
 EVENT_LIVE_ROUTE = "api.routers.attendance.event_live"  # event attendance register, the weekly register's limit (SOL-MOD21-006 §17)
 MEETING_LIVE_ROUTE = "api.routers.governance_meetings.meeting_live"  # meeting attendance register, the same limit (SOL-GOV-006 M-6)
+# the public registration checks that answer "is this person known?" (owner 2026-12-29, per IP, REGISTRATION_CHECK_RATE_LIMIT)
+REGISTRATION_CHECK_ROUTES = ("api.routers.registration.check_duplicate", "api.routers.registration.lookup_existing",
+                             "api.routers.registration.claim_existing")
+# limits added earlier without a line here (found 29-12-2026): Google sign-in per IP (GOOGLE_LOGIN_RATE_LIMIT) and the
+# Settings page's test email per user ("5/minute")
+OTHER_OWN_LIMIT_ROUTES = ("api.routers.google_auth.google_login", "api.routers.google_auth.google_registration_profile",
+                          "api.routers.settings.send_test_email")
 
 
 def _token() -> str:
@@ -76,8 +83,25 @@ class TestRouteLimit:
 
     def test_other_routes_keep_only_the_global_per_ip_limit(self):
         others = [name for name in limiter._route_limits
-                  if name not in (LIVE_ROUTE, LIVE_CHANGES_ROUTE, AADHAAR_REVEAL_ROUTE, EVENT_LIVE_ROUTE, MEETING_LIVE_ROUTE, *UPI_ROUTES)]
+                  if name not in (LIVE_ROUTE, LIVE_CHANGES_ROUTE, AADHAAR_REVEAL_ROUTE, EVENT_LIVE_ROUTE, MEETING_LIVE_ROUTE, *UPI_ROUTES,
+                                  *REGISTRATION_CHECK_ROUTES, *OTHER_OWN_LIMIT_ROUTES)]
         assert others == []
+
+    @pytest.mark.parametrize("route", REGISTRATION_CHECK_ROUTES)
+    def test_the_public_registration_checks_have_their_own_strict_per_ip_limit(self, route):
+        entries = limiter._route_limits.get(route)
+        assert entries, f"{route} must carry @limiter.limit(settings.REGISTRATION_CHECK_RATE_LIMIT)"
+        assert all(lim.override_defaults for lim in entries)
+        assert all(lim.key_func is get_remote_address or lim.key_func is None or lim.key_func.__name__ == "get_remote_address"
+                   for lim in entries), "counted per IP: the caller has no login"
+        shown = sorted(str(lim.limit) for lim in entries)
+        assert any(s.startswith("20 per 1 minute") for s in shown) and any(s.startswith("200 per 1 hour") for s in shown), shown
+
+    def test_the_registration_check_default(self):
+        assert settings.REGISTRATION_CHECK_RATE_LIMIT == "20/minute;200/hour"
+
+    def test_posting_a_registration_keeps_the_global_limit(self):
+        assert not limiter._route_limits.get("api.routers.registration.register")
 
     def test_the_meeting_register_poll_has_the_weekly_registers_per_user_limit(self):
         entries = limiter._route_limits.get(MEETING_LIVE_ROUTE)

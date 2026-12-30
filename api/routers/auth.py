@@ -9,6 +9,7 @@ Tier 5 endpoints:
   POST /api/v1/auth/forgot-password  — Request OTP for password reset
   POST /api/v1/auth/reset-password   — Reset password with OTP
   GET  /api/v1/auth/me               — Current user profile + RBAC
+  POST /api/v1/auth/accept-policies  — Accept the current Terms of Service + Privacy Policy (owner 2026-12-29)
   PATCH /api/v1/auth/profile         — Update own profile fields
   GET  /api/v1/auth/sessions         — List current user's active sessions
   DELETE /api/v1/auth/sessions/{session_pk} — Revoke one of own sessions
@@ -30,6 +31,7 @@ from api.database import get_connection
 from api.dependencies.auth import get_write_connection
 from api.dependencies.auth import get_current_user
 from api.schemas.auth import (
+    AcceptPoliciesResponse,
     ChangePasswordRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
@@ -46,7 +48,7 @@ from api.schemas.auth import (
     SessionResponse,
     UpdateProfileRequest,
 )
-from api.services import google_link_service, mailer, seat_service, temp_password_service
+from api.services import email_outbox, google_link_service, mailer, policy_service, seat_service, temp_password_service
 from api.services.auth_service import (
     calculate_lockout_until,
     create_access_token,
@@ -353,6 +355,9 @@ def complete_sign_in(
     # Is the password to replace an emailed temporary one? (the page then asks for it by that name)
     with conn.cursor() as cur:
         temporary = temp_password_service.temporary_password_pending(cur, user_account_pk, force_pw_change)
+        # Has the member accepted the current Terms / Privacy Policy? (owner 2026-12-29: if not, the page asks first)
+        policy_version = policy_service.current_version(cur)
+        needs_policy = policy_service.needs_acceptance(cur, person_pk)
 
     return LoginResponse(
         access_token=access_token,
@@ -361,6 +366,8 @@ def complete_sign_in(
         force_password_change=force_pw_change,
         temporary_password=temporary,
         password_expiry_warning=password_expiry_warning,
+        needs_policy_acceptance=needs_policy,
+        policy_version=policy_version,
     )
 
 
@@ -1132,6 +1139,8 @@ def me(
     with conn.cursor() as cur:
         admin_scope_org_pks = actor_scope_org_pks(cur, user)
         seats = seat_service.seats_of_person(cur, user.person_pk)
+        policy_version = policy_service.current_version(cur)
+        needs_policy = policy_service.needs_acceptance(cur, user.person_pk)
 
     return MeResponse(
         user_account_pk=user.user_account_pk,
@@ -1143,6 +1152,8 @@ def me(
         sakha_name=sakha_name,
         account_status=acct_status,
         force_password_change=force_pw,
+        needs_policy_acceptance=needs_policy,
+        policy_version=policy_version,
         password_expires_at=pw_expires,
         last_login_at=last_login,
         permissions=sorted(user.permissions),
@@ -1172,6 +1183,28 @@ def me(
     )
 
 
+# ── POST /accept-policies ──────────────────────────────────────────────
+
+@router.post("/accept-policies", response_model=AcceptPoliciesResponse)
+def accept_policies(
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_write_connection),
+) -> AcceptPoliciesResponse:
+    """
+    Record that the signed-in person accepts the CURRENT Terms of Service and Privacy Policy
+    (owner 2026-12-29). The sign-in page asks before going on when /login or /me says
+    needs_policy_acceptance. Idempotent: accepting twice records it once. Allowed even while
+    the member still has to change their password (temp_password_service.CHANGE_ALLOWED_PATHS).
+    """
+    with conn.cursor() as cur:
+        version = policy_service.record(cur, user.person_pk, "SIGN_IN",
+                                        actor_sangha_sevi_pk=user.sangha_sevi_pk)
+        log_audit(cur, action="ACCEPT_POLICIES", table_name="policy_acceptance", record_pk=str(user.person_pk),
+                  actor_user_account_pk=str(user.user_account_pk), module="auth",
+                  summary=f"Accepted the Terms of Service and Privacy Policy of {version}")
+    return AcceptPoliciesResponse(policy_version=version)
+
+
 # ── PATCH /profile ─────────────────────────────────────────────────────
 
 @router.patch("/profile", response_model=MessageResponse)
@@ -1196,6 +1229,7 @@ def update_profile(
     person-edit surface enforce byte-identical rules.
     """
     with conn.cursor() as cur:
+        changed_fields: list = []
         changed = apply_person_profile_update(
             cur,
             person_pk=str(user.person_pk),
@@ -1203,6 +1237,7 @@ def update_profile(
             updated_by_sangha_sevi_pk=(
                 str(user.sangha_sevi_pk) if user.sangha_sevi_pk else None
             ),
+            changed_fields=changed_fields,
         )
         if not changed:
             raise HTTPException(
@@ -1220,5 +1255,8 @@ def update_profile(
             module="auth",
             summary="Updated own profile",
         )
+        # "Your profile was changed" to the email now on the profile (owner 2026-12-29; queued)
+        email_outbox.enqueue_profile_change(cur, user.person_pk, changed_fields, by_self=True,
+                                            actor_sangha_sevi_pk=user.actor_pk)
 
     return MessageResponse(message="Profile updated.")

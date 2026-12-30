@@ -87,6 +87,8 @@ from api.routers import live
 from api.routers import guide
 from api.routers import events
 from api.routers import notices
+from api.routers import account_closure       # owner 2026-12-29: a member's request to close their login
+from api.routers import guardian_consent      # owner 2026-12-29: a parent's / guardian's consent for a minor
 
 _FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -263,9 +265,13 @@ def _warn_on_insecure_settings() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage application lifecycle — clean up DB pool on shutdown."""
+    """Manage application lifecycle — the email sender runs in the background; clean up DB pool on shutdown."""
+    from api.services import email_outbox
+
     _warn_on_insecure_settings()
+    email_outbox.start_worker()          # owner 2026-12-29: queued member emails (off when EMAIL_WORKER_ENABLED=false)
     yield
+    email_outbox.stop_worker()
     close_pool()
 
 
@@ -365,6 +371,8 @@ app.include_router(live.router)
 app.include_router(guide.router)
 app.include_router(events.router)
 app.include_router(notices.router)
+app.include_router(account_closure.router)
+app.include_router(guardian_consent.router)
 
 # ── Frontend ─────────────────────────────────────────────────────────────
 # Serve static assets at /assets/*, index.html at /

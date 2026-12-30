@@ -79,6 +79,10 @@ PERMISSION_GATED = [
     ("GET",    f"/api/v1/admin/credentials/members/{U}/timeline"),
     ("POST",   f"/api/v1/admin/credentials/members/{U}/issue"),
     ("POST",   f"/api/v1/admin/credentials/members/{U}/promote"),
+    # api/routers/account_closure.py (owner 2026-12-29): deciding on members' requests to close their login
+    ("GET",    "/api/v1/account-closure"),
+    ("POST",   f"/api/v1/account-closure/{U}/approve"),
+    ("POST",   f"/api/v1/account-closure/{U}/refuse"),
     # api/routers/claim_approval.py (5)
     ("GET",    "/api/v1/admin/claims"),
     ("GET",    f"/api/v1/admin/claims/{U}"),
@@ -106,6 +110,13 @@ LOGIN_ONLY = [
     ("GET",    "/api/v1/settings/notifications"),   # my own notification choices
     ("PUT",    "/api/v1/settings/notifications/phone"),   # my own switch: text message or WhatsApp
     ("PATCH",  "/api/v1/auth/profile"),
+    ("POST",   "/api/v1/auth/accept-policies"),     # owner 2026-12-29: my own agreement to the Terms / Privacy Policy
+    ("GET",    "/api/v1/account-closure/mine"),     # owner 2026-12-29: my own request to close my login
+    ("POST",   "/api/v1/account-closure"),
+    ("POST",   "/api/v1/account-closure/mine/withdraw"),
+    ("GET",    "/api/v1/guardian-consents/mine"),   # owner 2026-12-29: consents a minor asked of me
+    ("POST",   f"/api/v1/guardian-consents/{U}/give"),
+    ("POST",   f"/api/v1/guardian-consents/{U}/refuse"),
 ]
 
 

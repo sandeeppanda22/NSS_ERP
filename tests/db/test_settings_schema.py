@@ -59,7 +59,7 @@ class TestTheTables:
     def test_the_audit_trigger_never_copies_a_secret(self):
         trigger = (ROOT / "database" / "ddl" / "01_foundation" / "15_audit_trigger.sql").read_text(encoding="utf-8")
         assert "WHEN TG_TABLE_NAME = 'runtime_setting'\n                                   THEN ARRAY['value_encrypted']" in trigger
-        assert "-- Version: 1.6" in trigger
+        assert "-- Version: 1.7" in trigger
 
 
 class TestTheBuild:

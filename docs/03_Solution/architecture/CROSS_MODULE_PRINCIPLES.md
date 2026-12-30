@@ -238,6 +238,15 @@ record no business event).
 literal `[REDACTED]` (`v_redact_cols` in `15_audit_trigger.sql`, v1.4). Diffing still uses the raw
 values, so a changed number is always recorded as a change.
 
+The same value redaction (the change logged, the value replaced by `[REDACTED]`) covers, since
+v1.5, `notice_attachment.file_data` (the bytes of an attached file); since v1.6,
+`runtime_setting.value_encrypted` (an encrypted setting such as the SMTP password); and since v1.7
+(owner 2026-12-29) the sign-in secrets and device details: `user_account.password_hash`,
+`password_history.password_hash`, `password_reset_token.otp_hash` and `.ip_address`, and
+`user_session.ip_address`, `.user_agent` and `.device_label`; and the text of a queued email,
+`email_outbox.body_text` and `.body_html` (who it was for, its subject and whether it went are logged).
+Rows written before v1.7 keep the values they already hold: the logs are append-only and are never rewritten.
+
 Any further exclusion is an architectural decision and shall be recorded here. Exclusions
 must never be introduced silently in application code.
 

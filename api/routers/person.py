@@ -571,6 +571,14 @@ def _clean_text(value: str | None) -> str | None:
     return value.strip() or None if value is not None else None
 
 
+def _tell_address_change(cur, user: UserContext, person_pk) -> None:
+    """'Your profile was changed: Address' by email (owner 2026-12-29; queued) - by the member or an administrator."""
+    from api.services import email_outbox
+
+    email_outbox.enqueue_profile_change(cur, person_pk, ["address"], by_self=str(person_pk) == str(user.person_pk),
+                                        actor_sangha_sevi_pk=user.actor_pk)
+
+
 @router.post(
     "/persons/{person_pk}/addresses",
     response_model=PersonAddressResponse,
@@ -644,6 +652,7 @@ def create_person_address(
             module="person",
             summary="Added address",
         )
+        _tell_address_change(cur, user, person_pk)
         return _fetch_address(cur, person_pk, person_address_pk)
 
 
@@ -736,6 +745,8 @@ def update_person_address(
             summary="Updated address",
             detail={"fields": sorted(updates)},
         )
+        if updates:
+            _tell_address_change(cur, user, person_pk)
         return _fetch_address(cur, person_pk, person_address_pk)
 
 
@@ -792,6 +803,7 @@ def delete_person_address(
             module="person",
             summary="Removed address",
         )
+        _tell_address_change(cur, user, person_pk)
     return MessageResponse(message="Address removed.")
 
 

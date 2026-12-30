@@ -52,11 +52,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 
 from api.config import settings
+from api.rate_limit import limiter
 from api.services import settings_service
+from api.services import policy_service
+from api.services import guardian_consent_service as GC
 from api.database import get_connection
 from api.dependencies.auth import get_write_connection
 from api.helpers import SAKHA_LIKE_ORG_TYPES, log_audit, next_id, resolve_or_create_city_village, resolve_or_create_postal_code, resolve_or_create_post_office, check_duplicate_contact, record_password_history, require_sakha_organization, validate_claim_local_numbers, resolve_legacy_patra_number, patra_card_type_for_membership_type, require_non_darshaka_for_attendance, validate_mobile, validate_email, get_master_data_pk
@@ -209,6 +212,18 @@ class RegisterRequest(BaseModel):
     # may set a password later from the Personal tab.
     password: str | None = Field(None, min_length=8, max_length=128)
 
+    # The tick box "I agree to the Terms of Service and the Privacy Policy" (owner 2026-12-29).
+    # True = recorded in nss.policy_acceptance (api/services/policy_service.py). Not ticked or not
+    # sent = nothing recorded, and the person is asked again at their first sign-in.
+    accept_policies: bool = Field(
+        default=False,
+        description="The registrant ticked 'I agree to the Terms of Service and the Privacy Policy'.",
+    )
+
+    # A registrant under 18 who claims membership (owner 2026-12-29): the Sangha Sevi ID or Person ID of a
+    # parent or guardian who can sign in; they consent from their dashboard before approval. Ignored for an adult.
+    guardian_id: str | None = Field(None, max_length=30)
+
 
 class RegisterResponse(BaseModel):
     """Successful registration response."""
@@ -260,8 +275,10 @@ class CheckDuplicateRequest(BaseModel):
 
 
 @router.post("/check-duplicate")
+@limiter.limit(settings.REGISTRATION_CHECK_RATE_LIMIT)
 def check_duplicate(
     body: CheckDuplicateRequest,
+    request: Request,
     conn=Depends(get_connection),
 ):
     """
@@ -269,7 +286,9 @@ def check_duplicate(
 
     Returns { mobile_exists: bool, email_exists: bool } so the
     registration form can warn the user on Step 1 before they fill
-    the entire form.
+    the entire form. Rate-limited per IP (REGISTRATION_CHECK_RATE_LIMIT,
+    owner 2026-12-29), because the answer tells whether a number or
+    address is known.
     """
     result = {"mobile_exists": False, "email_exists": False}
 
@@ -420,8 +439,10 @@ def _verify_existing_person_for_claim(cur, person_id: str, dob) -> tuple:
 
 
 @router.post("/lookup-existing", response_model=LookupExistingResponse)
+@limiter.limit(settings.REGISTRATION_CHECK_RATE_LIMIT)
 def lookup_existing(
     body: LookupExistingRequest,
+    request: Request,
     conn=Depends(get_connection),
 ) -> LookupExistingResponse:
     """
@@ -459,10 +480,17 @@ class ClaimExistingRequest(BaseModel):
 
     password: str = Field(..., min_length=8, max_length=128)
 
+    # the same tick box as RegisterRequest.accept_policies (owner 2026-12-29)
+    accept_policies: bool = False
+    # the same guardian as RegisterRequest.guardian_id (owner 2026-12-29)
+    guardian_id: str | None = Field(None, max_length=30)
+
 
 @router.post("/claim", response_model=RegisterResponse, status_code=201)
+@limiter.limit(settings.REGISTRATION_CHECK_RATE_LIMIT)
 def claim_existing(
     body: ClaimExistingRequest,
+    request: Request,
     conn=Depends(get_write_connection),
 ) -> RegisterResponse:
     """
@@ -501,6 +529,11 @@ def claim_existing(
 
         # Patra number follows the same legacy rule (GDR-009 §2A).
         claimed_credential_number = _resolve_claim_credential_fields(cur, body)
+
+        # A minor names a parent or guardian, who consents before approval (owner 2026-12-29)
+        guardian_person_pk = (
+            GC.resolve_guardian(cur, body.guardian_id, person_pk) if GC.is_minor(body.date_of_birth) else None
+        )
 
         require_sakha_organization(cur, body.organization_pk)
 
@@ -614,6 +647,11 @@ def claim_existing(
             summary=f"Submitted registration claim for {body.organization_pk}",
         )
 
+        if body.accept_policies:
+            policy_service.record(cur, person_pk, "CLAIM")
+        if guardian_person_pk:
+            GC.create_pending(cur, claim_pk, person_pk, guardian_person_pk)
+
     return RegisterResponse(
         person_pk=str(person_pk),
         person_id=person_id,
@@ -621,6 +659,8 @@ def claim_existing(
         message=(
             "Membership claim submitted. Your registration is pending approval "
             "by your Sakha administrator. You will be able to log in once approved."
+            + (" Your parent or guardian will first be asked to give consent from their own dashboard."
+               if guardian_person_pk else "")
         ),
     )
 
@@ -648,6 +688,8 @@ class RegisterReferenceDataResponse(BaseModel):
     blood_groups: list[MasterDataResponse]
     membership_types: list[MasterDataResponse]
     sakhas: list[OrganizationResponse]
+    # Younger than this, a registrant who claims membership names a parent or guardian (owner 2026-12-29)
+    minor_age_years: int = 18
 
 
 @router.get("/reference-data", response_model=RegisterReferenceDataResponse)
@@ -669,6 +711,7 @@ def get_register_reference_data(
         blood_groups=blood_groups,
         membership_types=membership_types,
         sakhas=sakhas,
+        minor_age_years=GC.minor_age(),
     )
 
 
@@ -916,6 +959,13 @@ def register(
         # and auto-generated at approval (GDR-009 §2A). Only with a claim.
         claimed_credential_number = (
             _resolve_claim_credential_fields(cur, body) if body.has_membership else None
+        )
+
+        # ── 3e. A minor who claims membership names a parent or guardian (owner 2026-12-29),
+        # checked BEFORE anything is saved; their consent request is made with the claim below.
+        guardian_person_pk = (
+            GC.resolve_guardian(cur, body.guardian_id)
+            if body.has_membership and GC.is_minor(body.date_of_birth) else None
         )
 
         # ── 4. Check duplicate mobile + email ──────────────────────────
@@ -1205,6 +1255,10 @@ def register(
                 summary=f"Submitted registration claim for {body.organization_pk}",
             )
 
+            # ── 10b. A minor's claim waits for the guardian's consent (owner 2026-12-29)
+            if guardian_person_pk:
+                GC.create_pending(cur, claim_pk, person_pk, guardian_person_pk)
+
             # ── 11. Register with Google: remember the Google account against the
             # claim; claim approval turns it into a login link (claim_approval.py).
             if google_subject:
@@ -1212,6 +1266,11 @@ def register(
                     cur, registration_claim_pk=claim_pk,
                     subject=google_subject, email=google_email,
                 )
+
+        # ── 12. The tick box "I agree to the Terms of Service and the Privacy Policy"
+        # (owner 2026-12-29): recorded against the PERSON, with or without a membership claim.
+        if body.accept_policies:
+            policy_service.record(cur, person_pk, "REGISTRATION")
 
     # ── Build response ──────────────────────────────────────────────────
     name_parts = [body.first_name.strip().title()]
@@ -1228,6 +1287,8 @@ def register(
         message=(
             "Registration successful. Your registration is pending approval "
             "by your Sakha administrator. You will be able to log in once approved."
+            + (" Your parent or guardian will first be asked to give consent from their own dashboard."
+               if guardian_person_pk else "")
             + (" You can then also sign in with Google." if google_subject else "")
         ) if account_created else (
             "Registration successful. Your Person ID is "

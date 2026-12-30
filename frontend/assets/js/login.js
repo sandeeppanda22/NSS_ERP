@@ -47,7 +47,20 @@ function loginApp() {
         // Debug OTP (development only — shown until email/SMS is integrated)
         debugOtp: "",
 
+        // "Accept the Terms of Service and the Privacy Policy" (owner 2026-12-29): asked once per policy version, before
+        // anything else after sign-in. Also reached as /login?accept=terms when a signed-in page finds it not accepted yet.
+        showAcceptPolicies: false,
+        acceptChecked: false,
+        acceptLoading: false,
+        acceptError: "",
+        policyVersion: "",
+        _pendingSignIn: null,        // { data, password } of the sign-in that waits for the acceptance
+
         init() {
+            if (new URLSearchParams(window.location.search).get("accept") === "terms" && NSSAuth.isLoggedIn()) {
+                this.askForPolicies();
+                return;
+            }
             NSSAuth.redirectIfLoggedIn("/dashboard");
             // "Remember me" was ticked last time: fill in the ID, keep the box ticked and start at the password
             const saved = NSSAuth.rememberedLoginId();
@@ -58,13 +71,75 @@ function loginApp() {
             }
         },
 
+        // A signed-in page sent the member here: show the card only when the server still says so.
+        async askForPolicies() {
+            try {
+                const res = await NSSAuth.apiFetch("/api/v1/auth/me");
+                const me = res.ok ? await res.json() : null;
+                if (me && !me.needs_policy_acceptance) {
+                    window.location.href = "/dashboard";
+                    return;
+                }
+                this.policyVersion = (me && me.policy_version) || "";
+                this.showAcceptPolicies = true;
+            } catch (_) {
+                // apiFetch has already signed the member out if the session ended
+            }
+        },
+
+        async acceptPolicies() {
+            if (!this.acceptChecked) return;
+            this.acceptError = "";
+            this.acceptLoading = true;
+            try {
+                const res = await NSSAuth.apiFetch("/api/v1/auth/accept-policies", { method: "POST" });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    this.acceptError = NSS.errorMessage(data, res.status);
+                    return;
+                }
+                this.showAcceptPolicies = false;
+                const pending = this._pendingSignIn;
+                this._pendingSignIn = null;
+                if (pending) {
+                    await this.continueSignIn(pending.data, pending.password);
+                } else {
+                    window.location.href = "/dashboard";
+                }
+            } catch (_) {
+                this.acceptError = "Unable to connect to server.";
+            } finally {
+                this.acceptLoading = false;
+            }
+        },
+
+        // "Do not accept": the app cannot be used without them, so the member is signed out.
+        declinePolicies() {
+            this._pendingSignIn = null;
+            NSSAuth.logout();
+        },
+
         // Shared by the password login and Google sign-in: store the session, then the
-        // force-change / expiry / dashboard steps. Google passes no password, so a forced
+        // terms / force-change / expiry / dashboard steps. Google passes no password, so a forced
         // change asks for the current one on the card instead.
         async finishSignIn(data, loginId, password) {
             // Store tokens; "Remember me" decides whether they outlast the browser and whether the ID is filled in next time
             NSSAuth.startSession(this.remember, loginId);
             NSSAuth.setTokens(data.access_token, data.refresh_token);
+
+            // The current Terms / Privacy Policy are not accepted yet (owner 2026-12-29): ask first, then go on.
+            if (data.needs_policy_acceptance) {
+                this._pendingSignIn = { data: data, password: password };
+                this.policyVersion = data.policy_version || "";
+                this.acceptChecked = false;
+                this.showAcceptPolicies = true;
+                return;
+            }
+            await this.continueSignIn(data, password);
+        },
+
+        // The steps after the session is stored (and the terms accepted): forced change, expiry warning, dashboard.
+        async continueSignIn(data, password) {
             this.needsCurrentPassword = !password;
             // The password to replace is a temporary one an administrator emailed (owner 2026-12-28):
             // after Google sign-in the card asks for it by that name.

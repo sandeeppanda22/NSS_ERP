@@ -958,12 +958,27 @@
                 </div>
             </template>
 
+            <!-- A minor's parent or guardian (owner 2026-12-29): shown only to someone under the minor age who claims membership -->
+            <div class="form-group reg-guardian" x-show="needsGuardian()" x-cloak>
+                <label class="reg-label">Parent or guardian's Sangha Sevi ID or Person ID *</label>
+                <input type="text" class="reg-input" x-model="form.guardian_id" maxlength="30" autocomplete="off"
+                       placeholder="e.g. SS1234 or P5678" :disabled="loading">
+                <p class="form-hint">You are under <span x-text="minorAgeYears"></span>. Your parent or guardian must be an NSS member who can sign in.
+                    They will be asked to give consent from their own dashboard before your registration can be approved.</p>
+            </div>
+
+            <!-- Agreement to the Terms of Service and the Privacy Policy (owner 2026-12-29): every route through the form passes this page -->
+            <label class="auth-agree">
+                <input type="checkbox" class="nss-checkbox" x-model="form.accept_policies" :disabled="loading">
+                <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+            </label>
+
             <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
                 <button class="btn-outline" @click="mode === 'existing' ? (step = 'lookup') : (step = 1)" style="flex: 1;">
                     ← Back
                 </button>
                 <button class="btn-gold" @click="goStep3()" style="flex: 1;"
-                        :disabled="loading || (form.has_membership && (!form.membership_type_master_data_pk || !form.organization_pk))">
+                        :disabled="loading || !form.accept_policies || (needsGuardian() && !form.guardian_id.trim()) || (form.has_membership && (!form.membership_type_master_data_pk || !form.organization_pk))">
                     <span x-show="loading" class="loading loading-spinner loading-sm"></span>
                     <span x-text="withGoogle() ? (loading ? 'Registering...' : 'Register') : 'Next: Password →'"></span>
                 </button>
@@ -1044,8 +1059,6 @@
                     </p>
                 </template>
             </div>
-
-            <p class="auth-consent">By registering you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
 
             <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
                 <button class="btn-outline" @click="step = 2" style="flex: 1;">

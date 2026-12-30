@@ -77,6 +77,9 @@ LIVE_FEED_TABLES = frozenset({
     "governance_meeting", "governance_meeting_body", "governance_meeting_decision", "governance_meeting_history",
     # Member dashboard "Pending Items"
     "organization_reparent_request", "organization_reparent_step",
+    # Owner 2026-12-29: a guardian's consent for a minor's registration (guardian's Pending Items + the claim), and a member's
+    # request to close their account (the administrator's list in Settings > Members). email_outbox is NOT on the feed.
+    "registration_guardian_consent", "account_closure_request",
     # Patha Chakra application / membership (owner 20-12-2026, ORG-BR-110..120; the dashboard's Patha Chakra tab)
     "patha_chakra_application", "patha_chakra_application_member", "patha_chakra_member", "patha_chakra_history",
     # Notice board (owner request 2026-12-21): the notices, their audience, links and files. notice_seen (what a member has read)

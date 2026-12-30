@@ -150,6 +150,7 @@ def _ui_server(_release_api_test_locks):
         "RATE_LIMIT": "100000/minute",
         "DB_WRITE_POOL_MAX": "20",
         "DB_READ_POOL_MAX": "30",
+        "EMAIL_WORKER_ENABLED": "false",   # owner 2026-12-29: the UI runs never send the queued member emails
     }
     # Kept after the run (overwritten each session, *.log is gitignored): its
     # access log is the only record of which request answered 401/403/500 when a
@@ -598,11 +599,21 @@ def _wait_for_login_outcome(page: Page, change_form, error_el, timeout_ms: int =
     and causes a plain, unexplained 10s hang further down).
 
     Returns "redirected", "change_form", "error", or "timeout".
+
+    The "accept the Terms of Service and the Privacy Policy" card (owner 2026-12-29) is not an outcome: it is
+    shown once per policy version for a person who has not accepted it yet, so it is ticked and accepted here,
+    as a member would, and the wait goes on.
     """
+    accept_box = page.locator('[x-model="acceptChecked"]')
     start = time.monotonic()
     while (time.monotonic() - start) * 1000 < timeout_ms:
         if "/login" not in page.url:
             return "redirected"
+        if accept_box.is_visible():
+            accept_box.check()
+            page.click("button:has-text('Accept and continue')")
+            page.wait_for_timeout(300)
+            continue
         if change_form.is_visible():
             return "change_form"
         if error_el.is_visible() and (error_el.text_content() or "").strip():

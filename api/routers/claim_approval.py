@@ -56,6 +56,7 @@ from api.helpers import (
 )
 from api.services.aadhaar_service import aadhaar_field_validator, set_person_aadhaar
 from api.services import google_link_service as GL
+from api.services import guardian_consent_service as GC
 from api.services.rbac_service import (
     UserContext,
     actor_scope_org_pks,
@@ -80,6 +81,11 @@ class ClaimListItem(BaseModel):
     claimed_joining_date: str | None = None
     claim_status: str
     created_at: datetime
+    # A minor's claim (owner 2026-12-29): the parent's / guardian's consent. None = no consent needed.
+    guardian_consent_status: str | None = None
+    guardian_consent_remarks: str | None = None
+    guardian_name: str | None = None
+    guardian_id: str | None = None
 
 
 class ClaimListResponse(BaseModel):
@@ -249,6 +255,7 @@ def list_claims(
             [claim_status] + scope_params + [page_size, offset],
         )
         rows = cur.fetchall()
+        consents = GC.for_claims(cur, [r[0] for r in rows])
 
     claims = [
         ClaimListItem(
@@ -264,6 +271,7 @@ def list_claims(
             claim_status=r[9],
             created_at=r[10],
             is_legacy_member=r[11],
+            **consents.get(str(r[0]), {}),
         )
         for r in rows
     ]
@@ -332,8 +340,10 @@ def get_claim(
     with conn.cursor() as cur:
         if not org_in_scope(cur, user, r[4]):
             raise HTTPException(status_code=403, detail="Not authorized for this organization.")
+        consent = GC.for_claims(cur, [r[0]]).get(str(r[0]), {})
 
     return ClaimDetailResponse(
+        **consent,
         registration_claim_pk=str(r[0]),
         person_pk=str(r[1]),
         person_id=r[2],
@@ -641,6 +651,9 @@ def approve_claim(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have admin scope for this organization.",
             )
+
+        # 2b. A minor's claim waits for the parent's / guardian's consent (owner 2026-12-29)
+        GC.require_approvable(cur, claim_pk)
 
         # 3. Determine if Darshaka
         is_darshaka = membership_type_code == "PROBATIONARY"
