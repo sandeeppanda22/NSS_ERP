@@ -860,3 +860,74 @@ body.nss-theme .sidebar .version-badge { color: rgba(255, 255, 255, 0.5); }
 .hm-page [x-show^="tab === 'family'"] .fam-panel--side .dropdown-content a.text-error { color: #dc2626 !important; }
 .hm-page [x-show^="tab === 'family'"] .fam-panel--side .dropdown-content a:hover { background: #eef2ff; color: #3730a3 !important; }
 
+
+/* ═══ Every member tab is dark glass (owner 2026-12-30: "all" - one style for the whole member dashboard; Home keeps its own
+   colourful cards). ONE block: the card, its header, its text, its input boxes, its tables, its muted greys. Pop-up lists (search
+   suggestions, the date picker, menus) stay white with dark text. Checked text by text with the contrast checker. ═══ */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) {
+    background: rgba(255, 255, 255, 0.08); background-color: rgba(255, 255, 255, 0.08); background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.16); color: #e2e8f0; --nss-text-muted: #a9c3cf;
+}
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) > .data-card-header { background: transparent; background-image: none; border-bottom-color: rgba(255, 255, 255, 0.14); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.data-card-title, .card-title, h2, h3):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) { color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.data-card-subtitle, .data-label, .text-base-content\/50, .text-base-content\/60, .text-base-content\/70, .form-hint, .optional, .meta, .pw-requirements):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) { color: #a9c3cf; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.form-label, label, .toggle-label):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) { color: #e2e8f0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .data-row > .data-value:not(.data-sevi-id, .data-erp-no, .data-kendra-no, .badge) { color: #f1f5f9; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .data-row { border-color: rgba(255, 255, 255, 0.1); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .data-kendra-no:not(.fam-panel--side *) { color: color-mix(in oklch, oklch(var(--a)) 55%, white); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .data-erp-no:not(.fam-panel--side *) { color: color-mix(in oklch, oklch(var(--s)) 45%, white); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is([style*="9ca3af" i], [style*="94a3b8" i], [style*="6b7280" i], [style*="64748b" i], [style*="374151" i], [style*="1B2A4A" i], [style*="111827" i], [style*="1f2937" i]):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) { color: #cfe3ea !important; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(p, span, div, td, li):is(.text-gray-500, .text-gray-600, .text-slate-500):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) { color: #a9c3cf; }
+/* the "nothing here yet" lines and boxes */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.data-rows > p, .att-empty, .empty-state, .hm-empty):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) { color: #cfe3ea !important; }
+/* dark glass input boxes */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.form-input, .nss-select, .input, .select, .textarea, input[type="text"], input[type="search"], input[type="email"], input[type="tel"], input[type="number"], input[type="password"], textarea, select):not(.typeahead-menu *, .nss-dp *, .ntc-results *, .dropdown-content *) {
+    background-color: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); color: #f8fafc;
+}
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.form-input, .nss-select, .input, .select, input, textarea, select)::placeholder { color: #94a3b8; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.form-input, .nss-select, .input, .select, input, textarea, select):focus { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); outline: none; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.form-input, .nss-select, .input, .select, input, textarea, select):disabled { opacity: 0.55; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) select option { background: #17324f; color: #f8fafc; }
+/* tables */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .table { background: transparent; color: #e2e8f0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .table :is(th, td) { background: transparent; border-color: rgba(255, 255, 255, 0.1); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .table th { color: #a9c3cf; }
+/* every table on the glass (owner 2026-12-30 screenshot, Member Directory): nss-theme.css gives each cell slate text and a hovered row a
+   white background - here the cells are light and a hovered row only a faint tint. Covers the compact inline tables too. */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) table:not(.typeahead-menu *, .nss-dp *) td { color: #e2e8f0; border-color: rgba(255, 255, 255, 0.1); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) table:not(.typeahead-menu *, .nss-dp *) th { color: #a9c3cf; background: transparent; border-color: rgba(255, 255, 255, 0.12); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) table:not(.typeahead-menu *, .nss-dp *) tbody tr:hover { background: rgba(255, 255, 255, 0.06); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) table:not(.typeahead-menu *, .nss-dp *) tbody tr:hover > td { background: transparent; }
+/* the grey "count" / "not set" tags */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .badge-muted { background: rgba(255, 255, 255, 0.14) !important; color: #e6f1f5 !important; border-color: rgba(255, 255, 255, 0.3) !important; }
+/* Settings was the one tab still on a light outer sheet: no sheet, its cards alone (like Personal / Post a notice) */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] { padding: 0; background: none; background-image: none; border: 0; box-shadow: none; border-radius: 0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"]::before { content: none; display: none; }
+/* the filter bars inside a card (Find a Sakha, Member Directory) */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .search-bar { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); }
+/* the Sangha Sevi ID: the purple, lightened for the glass */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .data-sevi-id { color: color-mix(in oklch, oklch(var(--p)) 45%, white); }
+/* the Settings tab's own text (settings.css is shared with the admin console, so its light-page colours stay there; the member
+   dashboard's dark glass versions are here) */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab :is(.st-note, .st-google-title, .st-pref-what, .st-phone) { color: #e2e8f0; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab :is(.st-muted, .st-google-meta, .st-session-seen, .st-pref-head, .st-pref-what span) { color: #a9c3cf; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-sub { color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-back, .content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-always { color: #5eead4; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-tabbar { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-tabbar-item { color: #cfe3ea; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-tabbar-item:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-tabbar-item.active { background: linear-gradient(135deg, #0e7d75, #0a5f62); color: #ffffff; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-pick:hover { background: rgba(255, 255, 255, 0.06); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab :is(.st-closure-row, .st-pref-row, .st-setting) { border-bottom-color: rgba(255, 255, 255, 0.1); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .st-phone { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] .st-tab .data-card :is(span, div):not([class])  { color: inherit; }
+/* section headings inside a card that reuse the sidebar's .nav-section-label (System settings: "Settings", "Sequences") */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) .data-card-body .nav-section-label { color: #a9c3cf; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; margin: 0.25rem 0 0.4rem; }
+/* System settings rows (owner 2026-12-30 screenshot): the name white and bold, a long description wraps inside the card, the value /
+   type / Edit stay together on the right */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] :is(.data-card, .card.bg-base-100) .data-row { align-items: center; gap: 1rem; flex-wrap: nowrap; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] :is(.data-card, .card.bg-base-100) .data-row > .data-label { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 0.8rem; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] :is(.data-card, .card.bg-base-100) .data-row > .data-label > .mono:first-child, .content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] :is(.data-card, .card.bg-base-100) .data-row > .data-label > span:first-child { color: #ffffff; font-weight: 600; }
+.content-area.hm-page.hm-page > div > div[x-show^="tab === 'settings'"] :is(.data-card, .card.bg-base-100) .data-row > .data-value { flex: 0 0 auto; min-width: 0; white-space: nowrap; }
+/* pop-up lists inside a card keep their white look */
+.content-area.hm-page.hm-page > div > div[x-show^="tab === "]:not([x-show^="tab === 'home'"]) :is(.data-card, .card.bg-base-100) :is(.typeahead-menu, .ntc-results) { color: #1f2937; }
