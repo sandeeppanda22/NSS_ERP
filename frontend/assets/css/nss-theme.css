@@ -321,7 +321,24 @@
 .nss-theme .dir-list .nss-dir-row.dir-row:hover { border-color: #99d5d2; background: #f0fdfa; }
 .nss-theme .dir-list .nss-dir-row.dir-row.is-selected { border-color: #0D7377; background: #f0fdfa; box-shadow: 0 0 0 2px rgba(13, 115, 119, 0.15); }
 .nss-theme .dir-list .dir-empty { padding: 1.25rem; text-align: center; color: #64748b; }
-.nss-theme .dir-head { padding-left: 1.75rem; padding-right: 1.75rem; }   /* line the column headings up with the cells of the inset rows */
+.nss-theme .dir-head { padding-left: 1.75rem; padding-right: 1.75rem; }
+/* ── A directory row opens IN PLACE (owner 2026-12-31: "the row should expand. not create another box after clicking it"): the selected row and
+   its .dir-detail are ONE card - the row is its top, the detail its bottom, no gap and no second border; the detail does not repeat the name
+   and avatar the row already shows (its action buttons stay, on the right). Person / Member / Family Directory. ── */
+.nss-theme .dir-list > div:has(> .nss-dir-row.dir-row.is-selected) { border: 1px solid #0D7377; border-radius: 0.6rem; background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(13, 115, 119, 0.15), 0 10px 24px -14px rgba(15, 23, 42, 0.35); }
+.nss-theme .dir-list > div:has(> .nss-dir-row.dir-row.is-selected) > .nss-dir-row.dir-row.is-selected { border: 0; border-radius: 0.6rem 0.6rem 0 0; box-shadow: none; }
+.nss-theme .dir-detail { margin: 0; }
+/* opening / closing: the detail slides out of the row and folds back into it (Alpine x-transition; NSS.keepInPlace holds the row still) */
+.nss-theme .dir-detail { transform-origin: top center; }
+.nss-theme .dir-detail-anim { transition: opacity 180ms ease, transform 180ms ease; }
+.nss-theme .dir-detail-closed { opacity: 0; transform: translateY(-6px) scaleY(0.96); }
+.nss-theme .dir-detail-open { opacity: 1; transform: none; }
+.nss-theme .dir-detail > .data-card { margin: 0; border: 0; border-top: 1px solid #e2e8f0; border-radius: 0 0 0.6rem 0.6rem; box-shadow: none; background: transparent; }
+.nss-theme .dir-detail > .data-card::before { content: none; }
+.nss-theme .dir-detail .md-head { justify-content: flex-end; background: transparent; border-radius: 0; padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.nss-theme .dir-detail .md-head__avatar,
+.nss-theme .dir-detail .md-head__id { display: none; }   /* line the column headings up with the cells of the inset rows */
 .nss-theme .md-section { margin-top: 1.25rem; }
 .nss-theme .md-section__title { margin-bottom: 0.5rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #475569; }
 .nss-theme .md-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.6rem; }

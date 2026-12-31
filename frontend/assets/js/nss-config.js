@@ -1429,6 +1429,63 @@ const NSS = {
         return v;
     },
 
+    // Keep a clicked row where it is on screen while the list around it changes (owner 2026-12-31: "some times the page shifting
+    // instead of the box"): opening a directory row closes the one open above it, which pulled the clicked row up from under the
+    // pointer. Runs `change`, then for a short while scrolls the page by however much the row has moved, so only the box opens.
+    keepInPlace(el, change) {
+        if (!el) return change();
+        const scroller = (() => {
+            for (let e = el.parentElement; e; e = e.parentElement) {
+                const oy = getComputedStyle(e).overflowY;
+                if ((oy === "auto" || oy === "scroll") && e.scrollHeight > e.clientHeight) return e;
+            }
+            return null;   // the window scrolls
+        })();
+        const top = el.getBoundingClientRect().top;
+        // A closing card makes the page shorter. Scrolled down inside it, the page would then be shorter than where it is scrolled
+        // to, and the browser snaps it back up (owner 2026-12-31: "the page is getting centred"). So the list keeps its height for
+        // now; the extra space goes away by itself as the person scrolls back up, never more than the scroll position needs.
+        const list = el.closest(".dir-list") || el.parentElement;
+        const before = list ? list.offsetHeight : 0;
+        const result = change();
+        if (list && !scroller) {
+            list.style.minHeight = before + "px";
+            // the list's real height, measured from its last row - never by letting go of the held height (that alone makes the
+            // browser pull the page up)
+            const naturalHeight = () => {
+                const kids = [...list.children].filter((k) => k.offsetParent !== null);
+                if (!kids.length) return 0;
+                const pad = parseFloat(getComputedStyle(list).paddingBottom) || 0;
+                return Math.ceil(kids[kids.length - 1].getBoundingClientRect().bottom - list.getBoundingClientRect().top + pad);
+            };
+            const release = () => {
+                const natural = naturalHeight();
+                const extra = list.offsetHeight - natural;                       // the held space below the rows
+                // the page must stay at least as tall as where it is scrolled to: keep just enough of the space for that; at the very
+                // top nothing can be pulled up, so nothing is kept
+                const keep = window.scrollY <= 0 ? 0
+                    : Math.max(0, Math.ceil(window.scrollY + window.innerHeight - (document.documentElement.scrollHeight - extra)));
+                if (keep > 0) { list.style.minHeight = (natural + keep) + "px"; return false; }
+                list.style.minHeight = "";
+                window.removeEventListener("scroll", onScroll);
+                return true;
+            };
+            let queued = false;
+            const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; release(); }); } };
+            if (list._nssRelease) window.removeEventListener("scroll", list._nssRelease);
+            list._nssRelease = onScroll;
+            setTimeout(() => { if (!release()) window.addEventListener("scroll", onScroll, { passive: true }); }, 500);
+        }
+        const until = performance.now() + 450;   // the open / close transition plus the details arriving
+        const hold = () => {
+            const moved = el.getBoundingClientRect().top - top;
+            if (Math.abs(moved) >= 1) { if (scroller) scroller.scrollTop += moved; else window.scrollBy(0, moved); }
+            if (performance.now() < until) requestAnimationFrame(hold);
+        };
+        requestAnimationFrame(hold);
+        return result;
+    },
+
     formatDob(dateStr) {
         if (!dateStr) return "";
         return NSS.formatDate(String(dateStr).slice(0, 10));

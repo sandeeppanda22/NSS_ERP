@@ -3799,7 +3799,7 @@
                                             <div>
                                                 <div class="nss-dir-row dir-row" role="row"
                                                      :class="pdSelected && pdSelected.person_pk === p.person_pk ? 'is-selected' : ''"
-                                                     @click="viewPerson(p)">
+                                                     @click="NSS.keepInPlace($el, () => viewPerson(p))">
                                                     <div class="dir-c dir-c-main">
                                                         <span class="dir-avatar" aria-hidden="true" x-text="NSS.initials(pdFullName(p))"></span>
                                                         <span class="dir-id">
@@ -3814,8 +3814,8 @@
                                                     <div class="dir-c" data-label="Email" x-text="p.email || '—'"></div>
                                                 </div>
 
-                                                <!-- Detail — opens directly below the selected row, not at the end of the list -->
-                                                <div x-show="pdSelected && pdSelected.person_pk === p.person_pk" style="margin: 0.25rem 0 1.25rem 0;">
+                                                <!-- Detail — the selected row opens up: row and detail are one card (owner 2026-12-31, "the row should expand, not create another box") -->
+                                                <div class="dir-detail" x-show="pdSelected && pdSelected.person_pk === p.person_pk" x-transition:enter="dir-detail-anim" x-transition:enter-start="dir-detail-closed" x-transition:enter-end="dir-detail-open" x-transition:leave="dir-detail-anim" x-transition:leave-start="dir-detail-open" x-transition:leave-end="dir-detail-closed">
                                                     <div class="data-card">
                                                         <div class="md-head">
                                                             <span class="dir-avatar md-head__avatar" aria-hidden="true" x-text="pdSelected ? NSS.initials(pdFullName(pdSelected)) : ''"></span>
@@ -3980,7 +3980,7 @@
                                             <div>
                                                 <div class="nss-dir-row dir-row" role="row"
                                                      :class="mdSelected && mdSelected.sangha_sevi_pk === m.sangha_sevi_pk ? 'is-selected' : ''"
-                                                     @click="viewMember(m)">
+                                                     @click="NSS.keepInPlace($el, () => viewMember(m))">
                                                     <div class="dir-c dir-c-main">
                                                         <span class="dir-avatar" aria-hidden="true" x-text="NSS.initials(mdMemberName(m))"></span>
                                                         <span class="dir-id">
@@ -3996,8 +3996,8 @@
                                                     <div class="dir-c" data-label="Joined" x-text="m.joining_date ? (NSS.formatDate ? NSS.formatDate(m.joining_date) : m.joining_date) : '—'"></div>
                                                 </div>
 
-                                                <!-- Detail — opens directly below the selected row, not at the end of the list -->
-                                                <div x-show="mdSelected && mdSelected.sangha_sevi_pk === m.sangha_sevi_pk" style="margin: 0.25rem 0 1.25rem 0;">
+                                                <!-- Detail — the selected row opens up: row and detail are one card (owner 2026-12-31, "the row should expand, not create another box") -->
+                                                <div class="dir-detail" x-show="mdSelected && mdSelected.sangha_sevi_pk === m.sangha_sevi_pk" x-transition:enter="dir-detail-anim" x-transition:enter-start="dir-detail-closed" x-transition:enter-end="dir-detail-open" x-transition:leave="dir-detail-anim" x-transition:leave-start="dir-detail-open" x-transition:leave-end="dir-detail-closed">
                                                     <div class="data-card">
                                                         <div class="md-head">
                                                             <span class="dir-avatar md-head__avatar" aria-hidden="true" x-text="mdSelected ? NSS.initials(mdMemberName(mdSelected)) : ''"></span>
@@ -4290,7 +4290,7 @@
                                             <div>
                                                 <div class="nss-dir-row dir-row" role="row" style="--dir-cols: 4;"
                                                      :class="fd.selected && fd.selected.family_group_pk === f.family_group_pk ? 'is-selected' : ''"
-                                                     @click="fdSelect(f)">
+                                                     @click="NSS.keepInPlace($el, () => fdSelect(f))">
                                                     <div class="dir-c dir-c-main">
                                                         <span class="dir-avatar" aria-hidden="true" x-text="NSS.initials(f.family_name)"></span>
                                                         <span class="dir-id">
@@ -4305,7 +4305,7 @@
                                                 </div>
 
                                                 <!-- The family, opened directly below its row -->
-                                                <div x-show="fd.selected && fd.selected.family_group_pk === f.family_group_pk" style="margin: 0.25rem 0 1.25rem 0;">
+                                                <div class="dir-detail" x-show="fd.selected && fd.selected.family_group_pk === f.family_group_pk" x-transition:enter="dir-detail-anim" x-transition:enter-start="dir-detail-closed" x-transition:enter-end="dir-detail-open" x-transition:leave="dir-detail-anim" x-transition:leave-start="dir-detail-open" x-transition:leave-end="dir-detail-closed">
                                                     <div class="data-card">
                                                         <div class="md-head">
                                                             <span class="dir-avatar md-head__avatar" aria-hidden="true" x-text="NSS.initials(f.family_name)"></span>
