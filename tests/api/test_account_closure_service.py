@@ -107,3 +107,49 @@ def test_the_home_row_opens_settings_on_the_members_section():
     assert rows[-1] == {"key": "closures", "label": "Requests to close a login", "count": 2, "tab": "settings",
                         "tone": "rose", "section": "members"}
     assert "section" not in rows[0]                                       # the other rows keep their shape
+
+
+# ── The NSS Admin system account (SS1) is never closed (owner 2027-01-01) ──
+
+def test_the_one_closing_step_and_the_request_refuse_the_system_account():
+    service = _read("api/services/account_closure_service.py")
+    close = service[service.index("def close_account"):service.index("UPDATE nss.user_account")]
+    assert "require_not_system_account(cur, person_pk)" in close        # Delete account and approving both pass here
+    ask = service[service.index("def ask("):service.index("def _load_pending")]
+    assert ask.index("require_not_system_account(cur, person_pk)") < ask.index("INSERT INTO")
+    assert service.count("is_system_account = TRUE") == 1               # one query
+
+
+class _Cur:
+    def __init__(self, answer):
+        self.answer, self.sql = answer, []
+
+    def execute(self, sql, params=None):
+        self.sql.append(sql)
+
+    def fetchone(self):
+        return (self.answer,)
+
+
+def test_the_system_account_gets_a_plain_reason_and_others_pass():
+    import pytest
+    from fastapi import HTTPException
+    from api.services import account_closure_service as AC
+    with pytest.raises(HTTPException) as e:
+        AC.require_not_system_account(_Cur(True), "p1")
+    assert e.value.status_code == 422 and "NSS Admin system account cannot be closed" in e.value.detail
+    AC.require_not_system_account(_Cur(False), "p2")                   # an ordinary member: no error
+    cur = _Cur(True)
+    with pytest.raises(HTTPException):
+        AC.close_account(cur, "u1", "p1", actor_pk=None, actor_user_account_pk=None, summary="x")
+    assert not any("UPDATE" in s for s in cur.sql)                     # nothing was changed
+
+
+def test_the_card_explains_instead_of_offering_the_button():
+    router = _read("api/routers/account_closure.py")
+    assert '"can_ask": not blocked, "cannot_ask_reason": AC.SYSTEM_ACCOUNT_MESSAGE if blocked else None' in router
+    assert "this.stClosureBlocked = data.cannot_ask_reason || \"\";" in _read("frontend/assets/js/settings.js")
+    for page in ("frontend/dashboard.html", "frontend/admin.html"):
+        html = _read(page)
+        assert '<div class="alert-msg alert-info" x-text="stClosureBlocked"></div>' in html, page
+        assert "x-if=\"!stClosureBlocked && (!stClosure || stClosure.request_status !== 'PENDING')\"" in html, page

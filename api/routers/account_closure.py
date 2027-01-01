@@ -38,7 +38,9 @@ class ClosureDecision(BaseModel):
 @router.get("/mine")
 def my_request(user: UserContext = Depends(get_current_user), conn=Depends(get_connection)) -> dict:
     with conn.cursor() as cur:
-        return {"request": AC.latest_for(cur, user.user_account_pk)}
+        blocked = AC.is_system_account(cur, user.person_pk) if user.person_pk else False
+        return {"request": AC.latest_for(cur, user.user_account_pk),
+                "can_ask": not blocked, "cannot_ask_reason": AC.SYSTEM_ACCOUNT_MESSAGE if blocked else None}
 
 
 @router.post("", status_code=201)

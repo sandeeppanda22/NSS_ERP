@@ -110,13 +110,18 @@
             stClosureReason: "",
             stClosureBusy: false,
             stClosureError: "",
+            stClosureBlocked: "",       // why this login can never be closed (the NSS Admin system account), else ""
             stClosureRequests: [],      // members' waiting requests (Members of my Sakha, ADMIN_USER_MANAGE / PERSON_MANAGE)
             stClosureRemarks: {},
 
             async stLoadClosure() {
                 try {
                     const res = await NSSAuth.apiFetch("/api/v1/account-closure/mine");
-                    if (res.ok) this.stClosure = (await res.json()).request;
+                    if (res.ok) {
+                        const data = await res.json();
+                        this.stClosure = data.request;
+                        this.stClosureBlocked = data.cannot_ask_reason || "";
+                    }
                 } catch (_) { /* the card keeps what it showed */ }
             },
 

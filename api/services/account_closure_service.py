@@ -24,10 +24,27 @@ from api.services import email_outbox
 PENDING, APPROVED, REFUSED, WITHDRAWN = "PENDING", "APPROVED", "REFUSED", "WITHDRAWN"
 DECIDE_PERMISSIONS = ("ADMIN_USER_MANAGE", "PERSON_MANAGE")
 
+# The reserved system account (sangha_sevi.is_system_account, MBR-038A - "NSS Admin", SS1) keeps the app running:
+# its login is never closed, neither at its own request nor by another administrator (owner 2027-01-01).
+SYSTEM_ACCOUNT_MESSAGE = "The NSS Admin system account cannot be closed: the app needs this login to keep running."
+
+
+def is_system_account(cur, person_pk) -> bool:
+    cur.execute("SELECT EXISTS (SELECT 1 FROM nss.sangha_sevi WHERE person_pk = %s AND is_system_account = TRUE)",
+                (str(person_pk),))
+    return bool(cur.fetchone()[0])
+
+
+def require_not_system_account(cur, person_pk) -> None:
+    if person_pk and is_system_account(cur, person_pk):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=SYSTEM_ACCOUNT_MESSAGE)
+
 
 def close_account(cur, user_account_pk, person_pk, *, actor_pk, actor_user_account_pk, summary: str,
                   claim_remarks: str = "Auto-rejected: user account deleted") -> None:
-    """Close a login (what "Delete account" has always done). The caller checks permission, scope and not-self."""
+    """Close a login (what "Delete account" has always done). The caller checks permission, scope and not-self;
+    the system account is refused here, so no way of closing a login can reach it."""
+    require_not_system_account(cur, person_pk)
     now = datetime.now(timezone.utc)
     cur.execute(
         """
@@ -123,7 +140,8 @@ def latest_for(cur, user_account_pk) -> dict | None:
 
 
 def ask(cur, user_account_pk, person_pk, reason: str | None, *, actor_sangha_sevi_pk=None) -> dict:
-    """The member asks for their login to be closed (409 while one is waiting)."""
+    """The member asks for their login to be closed (409 while one is waiting; 422 for the system account)."""
+    require_not_system_account(cur, person_pk)
     current = latest_for(cur, user_account_pk)
     if current and current["request_status"] == PENDING:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Your request to close your login is already waiting for a decision.")

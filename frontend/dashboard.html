@@ -6998,7 +6998,10 @@
                                             <button class="btn-action" :disabled="stClosureBusy" @click="stWithdrawClosure()">Take my request back</button>
                                         </div>
                                     </template>
-                                    <template x-if="!stClosure || stClosure.request_status !== 'PENDING'">
+                                    <template x-if="stClosureBlocked && (!stClosure || stClosure.request_status !== 'PENDING')">
+                                        <div class="alert-msg alert-info" x-text="stClosureBlocked"></div>
+                                    </template>
+                                    <template x-if="!stClosureBlocked && (!stClosure || stClosure.request_status !== 'PENDING')">
                                         <div>
                                             <div class="alert-msg alert-error" x-show="stClosure && stClosure.request_status === 'REFUSED'">
                                                 Your last request was refused<span x-show="stClosure && stClosure.decision_remarks">: <span x-text="stClosure && stClosure.decision_remarks"></span></span>.

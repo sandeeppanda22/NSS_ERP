@@ -37,7 +37,7 @@ def member(write_conn, sakha_pk, request):
 
 def test_a_member_asks_once_and_can_take_it_back(client, member):
     h = _h(client, member)
-    assert client.get(f"{B}/mine", headers=h).json() == {"request": None}
+    assert client.get(f"{B}/mine", headers=h).json() == {"request": None, "can_ask": True, "cannot_ask_reason": None}
     r = client.post(B, json={"reason": "Moving abroad"}, headers=h)
     assert r.status_code == 201 and r.json()["request"]["request_status"] == "PENDING"
     assert client.post(B, json={}, headers=h).status_code == 409                       # one waiting request
@@ -80,6 +80,52 @@ def test_an_administrator_cannot_decide_their_own_request(client, admin_headers)
     r = client.post(f"{B}/{pk}/approve", json={}, headers=admin_headers)
     assert r.status_code == 422 and "Another administrator" in r.text
     client.post(f"{B}/mine/withdraw", headers=admin_headers)
+
+
+# ── The NSS Admin system account (SS1) is never closed (owner 2027-01-01) ──
+
+@pytest.fixture()
+def system_account(write_conn):
+    cur = write_conn.cursor()
+    cur.execute("SELECT ua.user_account_pk, ss.person_pk FROM nss.sangha_sevi ss "
+                "JOIN nss.user_account ua ON ua.person_pk = ss.person_pk AND ua.is_active = TRUE "
+                "WHERE ss.is_system_account = TRUE LIMIT 1")
+    row = cur.fetchone()
+    if row is None:
+        pytest.fail("the build seeds the NSS Admin system account with a login (scripts/bootstrap_admin.py)")
+    return {"user_account_pk": str(row[0]), "person_pk": str(row[1])}
+
+
+def test_the_system_account_cannot_ask_to_close_its_login(write_conn, system_account):
+    from fastapi import HTTPException
+    from api.services import account_closure_service as AC
+    cur = write_conn.cursor()
+    with pytest.raises(HTTPException) as e:
+        AC.ask(cur, system_account["user_account_pk"], system_account["person_pk"], None)
+    assert e.value.status_code == 422 and e.value.detail == AC.SYSTEM_ACCOUNT_MESSAGE
+    cur.execute("SELECT COUNT(*) FROM nss.account_closure_request WHERE user_account_pk = %s AND request_status = 'PENDING'",
+                (system_account["user_account_pk"],))
+    assert cur.fetchone()[0] == 0
+
+
+def test_no_administrator_can_close_the_system_accounts_login(client, write_conn, admin_headers, system_account):
+    r = client.delete(f"/api/v1/admin/users/{system_account['user_account_pk']}", headers=admin_headers)
+    assert r.status_code == 422 and "system account" in r.text
+    cur = write_conn.cursor()
+    cur.execute("SELECT is_active FROM nss.user_account WHERE user_account_pk = %s", (system_account["user_account_pk"],))
+    assert cur.fetchone() == (True,)
+
+
+def test_a_request_the_system_account_already_sent_cannot_be_approved(client, write_conn, admin_headers, system_account):
+    # a request made before this rule (the 2027-01-01 report): approving it is refused and the login stays
+    cur = write_conn.cursor()
+    cur.execute("INSERT INTO nss.account_closure_request (user_account_pk, person_pk) VALUES (%s, %s) "
+                "RETURNING account_closure_request_pk", (system_account["user_account_pk"], system_account["person_pk"]))
+    pk = cur.fetchone()[0]
+    r = client.post(f"{B}/{pk}/approve", json={}, headers=admin_headers)
+    assert r.status_code == 422 and "system account" in r.text
+    cur.execute("SELECT is_active FROM nss.user_account WHERE user_account_pk = %s", (system_account["user_account_pk"],))
+    assert cur.fetchone() == (True,)
 
 
 def test_a_member_without_the_permission_cannot_decide(client, write_conn, sakha_pk, member):
