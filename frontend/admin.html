@@ -1905,10 +1905,10 @@
 
                                 <!-- Search Results -->
                                 <template x-if="personSearchTotal > personSearchResults.length">
-                                    <div style="font-size: 0.72rem; color: #b45309; margin-bottom: 0.375rem;" x-text="personSearchTotal + ' matches — showing ' + personSearchResults.length + ', refine your search to narrow it down'"></div>
+                                    <div class="ss-pick-more" x-text="personSearchTotal + ' matches — showing ' + personSearchResults.length + ', refine your search to narrow it down'"></div>
                                 </template>
                                 <template x-if="personSearchResults.length > 0">
-                                    <div style="margin-bottom: 1rem; max-height: 200px; overflow-y: auto; overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 6px;">
+                                    <div class="ss-pick-table" style="margin-bottom: 1rem; max-height: 200px; overflow-y: auto; overflow-x: auto; border-radius: 6px;">
                                         <table class="admin-table" style="margin: 0; font-size: 0.8rem;">
                                             <thead><tr>
                                                 <th class="sortable" @click="sortPersonSearch('person_id')" :aria-sort="NSS.sortAria(personSearchSortBy, personSearchSortDir, 'person_id')">Person ID<span class="sort-ind" x-text="NSS.sortIcon(personSearchSortBy, personSearchSortDir, 'person_id')"></span></th>
@@ -1919,8 +1919,8 @@
                                             </tr></thead>
                                             <tbody>
                                                 <template x-for="p in sortedPersonSearchResults()" :key="p.person_pk">
-                                                    <tr style="cursor: pointer;" @click="selectPerson(p)"
-                                                        :style="createForm.person_pk === p.person_pk ? 'background: #fef3c7;' : ''">
+                                                    <tr class="ss-pick-row" @click="selectPerson(p)"
+                                                        :class="createForm.person_pk === p.person_pk ? 'is-chosen' : ''">
                                                         <td style="font-family: monospace;" x-text="p.person_id"></td>
                                                         <td x-text="[p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ')"></td>
                                                         <td x-text="p.mobile_number || '—'"></td>
@@ -2222,10 +2222,10 @@
 
                                 <!-- Search Results -->
                                 <template x-if="ssPersonSearchTotal > ssPersonSearchResults.length">
-                                    <div style="font-size: 0.72rem; color: #b45309; margin-bottom: 0.375rem;" x-text="ssPersonSearchTotal + ' matches — showing ' + ssPersonSearchResults.length + ', refine your search to narrow it down'"></div>
+                                    <div class="ss-pick-more" x-text="ssPersonSearchTotal + ' matches — showing ' + ssPersonSearchResults.length + ', refine your search to narrow it down'"></div>
                                 </template>
                                 <template x-if="ssPersonSearchResults.length > 0">
-                                    <div style="margin-bottom: 1rem; max-height: 200px; overflow-y: auto; overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 6px;">
+                                    <div class="ss-pick-table" style="margin-bottom: 1rem; max-height: 200px; overflow-y: auto; overflow-x: auto; border-radius: 6px;">
                                         <table class="admin-table" style="margin: 0; font-size: 0.8rem;">
                                             <thead><tr>
                                                 <th class="sortable" @click="sortSsPersonSearch('person_id')" :aria-sort="NSS.sortAria(ssPersonSearchSortBy, ssPersonSearchSortDir, 'person_id')">Person ID<span class="sort-ind" x-text="NSS.sortIcon(ssPersonSearchSortBy, ssPersonSearchSortDir, 'person_id')"></span></th>
@@ -2237,9 +2237,8 @@
                                             </tr></thead>
                                             <tbody>
                                                 <template x-for="p in sortedSsPersonSearchResults()" :key="p.person_pk">
-                                                    <tr :style="p._already_ss ? 'background: #fef2f2; opacity: 0.7; cursor: default;'
-                                                              : p._pending_claim ? 'background: #fffbeb; opacity: 0.85; cursor: default;'
-                                                              : (ssForm.person_pk === p.person_pk ? 'background: #fef3c7; cursor: pointer;' : 'cursor: pointer;')"
+                                                    <tr class="ss-pick-row"
+                                                        :class="p._already_ss ? 'is-taken' : p._pending_claim ? 'is-pending' : (ssForm.person_pk === p.person_pk ? 'is-chosen' : '')"
                                                         @click="!p._already_ss && !p._pending_claim && selectPersonForSS(p)">
                                                         <td style="font-family: monospace;" x-text="p.person_id"></td>
                                                         <td>
@@ -2249,7 +2248,7 @@
                                                                       x-text="'SS: ' + p._existing_ss_id"></span>
                                                             </template>
                                                             <template x-if="p._pending_claim && !p._already_ss">
-                                                                <span style="display: inline-block; font-size: 0.65rem; background: #d97706; color: #fff; padding: 1px 6px; border-radius: 10px; margin-left: 6px; font-weight: 600;">Pending Approval</span>
+                                                                <span style="display: inline-block; font-size: 0.65rem; background: #b45309; color: #fff; padding: 1px 6px; border-radius: 10px; margin-left: 6px; font-weight: 600;">Pending Approval</span>
                                                             </template>
                                                         </td>
                                                         <td x-text="p.mobile_number || '—'"></td>
@@ -2271,7 +2270,7 @@
                                                             </template>
                                                             <!-- Pending claim: show "View Claim" if user can approve -->
                                                             <template x-if="p._pending_claim && !p._already_ss && canApproveClaims">
-                                                                <button class="btn-action" style="font-size: 0.7rem; background: #d97706; color: #fff; border-color: #d97706;"
+                                                                <button class="btn-action" style="font-size: 0.7rem; background: #b45309; color: #fff; border-color: #b45309;"
                                                                         @click.stop="activeTab = 'claims'; $nextTick(() => viewClaim(p._pending_claim_pk))">
                                                                     View &amp; Approve
                                                                 </button>

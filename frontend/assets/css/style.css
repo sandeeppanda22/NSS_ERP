@@ -33,6 +33,15 @@
 .sel-person__note--warn { color: #92400e; }
 @media (max-width: 480px) { .sel-person { flex-wrap: wrap; } .sel-person__body { flex-basis: calc(100% - 3.5rem); } }
 
+/* The person-search result table above the card (admin Create Person and Create Sangha Sevi): the chosen row, a person who is
+   already a Sangha Sevi, a person with a claim waiting. Classes, not inline colours, so the dark pages can restyle them. */
+.ss-pick-table { border: 1px solid #e5e7eb; }
+.ss-pick-more { font-size: 0.72rem; color: #b45309; margin-bottom: 0.375rem; }
+.ss-pick-row { cursor: pointer; }
+.ss-pick-row.is-chosen { background: #fef3c7; }
+.ss-pick-row.is-taken { background: #fef2f2; opacity: 0.7; cursor: default; }
+.ss-pick-row.is-pending { background: #fffbeb; opacity: 0.85; cursor: default; }
+
 /* ── Directory pages (admin Member Directory / Person Directory) ─────────────
    Toolbar (search + filters) above a column-headed list. The header cells are the sort
    controls; each row is a grid that lines up under them, and below 900px the header hides
