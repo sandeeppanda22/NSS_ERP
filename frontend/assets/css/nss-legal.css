@@ -123,10 +123,9 @@ body.legal-bg {
     .legal-table td:first-child { width: auto; }
 }
 
-/* the draft notice and a highlighted note */
-.legal-draft, .legal-note { margin: 0 0 1.5rem; padding: 0.8rem 1rem; border-radius: 0.7rem; font-size: 0.88rem; }
-.legal-draft { background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a; }
-.legal-note { margin: 0.75rem 0; background: rgba(45, 212, 191, 0.1); border: 1px solid rgba(94, 234, 212, 0.35); color: #ccfbf1; }
+/* a highlighted note */
+.legal-note { margin: 0.75rem 0; padding: 0.8rem 1rem; border-radius: 0.7rem; font-size: 0.88rem;
+              background: rgba(45, 212, 191, 0.1); border: 1px solid rgba(94, 234, 212, 0.35); color: #ccfbf1; }
 
 /* the contact card at the end */
 .legal-contact {

@@ -85,21 +85,21 @@
    Authority: NSS Bye-Law §D(d), §12, §I, §C
    ══════════════════════════════════════════════════════════════ */
 
-.badge-status-active              { background-color: #16a34a !important; }  /* green-600  */
+.badge-status-active              { background-color: #15803d !important; }  /* green-600  */
 .badge-status-inactive            { background-color: #6b7280 !important; }  /* gray-500   */
-.badge-status-proposed            { background-color: #2563eb !important; }  /* blue-600   */
-.badge-status-approved            { background-color: #0d9488 !important; }  /* teal-600   */
+.badge-status-proposed            { background-color: #1d4ed8 !important; }  /* blue-600   */
+.badge-status-approved            { background-color: #0f766e !important; }  /* teal-600   */
 .badge-status-suspended           { background-color: #dc2626 !important; }  /* red-600    */
-.badge-status-lapsed              { background-color: #d97706 !important; }  /* amber-600  */
+.badge-status-lapsed              { background-color: #b45309 !important; }  /* amber-600  */
 .badge-status-transferred         { background-color: #7c3aed !important; }  /* violet-600 */
-.badge-status-resigned            { background-color: #9ca3af !important; }  /* gray-400   */
+.badge-status-resigned            { background-color: #6b7280 !important; }  /* gray-400   */
 .badge-status-expelled            { background-color: #991b1b !important; }  /* red-900    */
 .badge-status-deceased            { background-color: #1f2937 !important; }  /* gray-800   */
 .badge-status-dissolved           { background-color: #78350f !important; }  /* amber-900  */
 .badge-status-archived            { background-color: #374151 !important; }  /* gray-700   */
 .badge-status-expired             { background-color: #4b5563 !important; }  /* gray-600   */
 .badge-status-renewal-pending     { background-color: #ea580c !important; }  /* orange-600 */
-.badge-status-on-hold             { background-color: #2563eb !important; }  /* blue-600   */
+.badge-status-on-hold             { background-color: #1d4ed8 !important; }  /* blue-600   */
 .badge-status-disciplinary-review { background-color: #be123c !important; }  /* rose-700   */
 
 /* Credential (Parichaya Patra / Anumati Patra) statuses. Not master_data —
@@ -116,10 +116,10 @@
    Palette reuses the lifecycle hexes — no new colors introduced.
    ══════════════════════════════════════════════════════════════ */
 
-.badge-account-active            { background-color: #16a34a !important; }  /* green-600 */
-.badge-account-locked            { background-color: #d97706 !important; }  /* amber-600 */
+.badge-account-active            { background-color: #15803d !important; }  /* green-600 */
+.badge-account-locked            { background-color: #b45309 !important; }  /* amber-600 */
 .badge-account-inactive          { background-color: #6b7280 !important; }  /* gray-500  */
-.badge-account-pending-approval  { background-color: #2563eb !important; }  /* blue-600  */
+.badge-account-pending-approval  { background-color: #1d4ed8 !important; }  /* blue-600  */
 
 /* ══════════════════════════════════════════════════════════════
    REGISTRATION CLAIM STATUS BADGES
@@ -127,8 +127,8 @@
    (database/ddl/06_authentication/03_registration_claim.sql).
    ══════════════════════════════════════════════════════════════ */
 
-.badge-claim-pending   { background-color: #2563eb !important; }  /* blue-600 */
-.badge-claim-approved  { background-color: #0d9488 !important; }  /* teal-600 */
+.badge-claim-pending   { background-color: #1d4ed8 !important; }  /* blue-600 */
+.badge-claim-approved  { background-color: #0f766e !important; }  /* teal-600 */
 .badge-claim-rejected  { background-color: #dc2626 !important; }  /* red-600  */
 
 /* ══════════════════════════════════════════════════════════════
@@ -138,9 +138,9 @@
    membership_change_request.sql). Sakha Transfer / Apply for Darshak.
    ══════════════════════════════════════════════════════════════ */
 
-.badge-changereq-pending-release  { background-color: #d97706 !important; }  /* amber-600 */
-.badge-changereq-pending-accept   { background-color: #2563eb !important; }  /* blue-600  */
-.badge-changereq-completed        { background-color: #16a34a !important; }  /* green-600 */
+.badge-changereq-pending-release  { background-color: #b45309 !important; }  /* amber-600 */
+.badge-changereq-pending-accept   { background-color: #1d4ed8 !important; }  /* blue-600  */
+.badge-changereq-completed        { background-color: #15803d !important; }  /* green-600 */
 .badge-changereq-rejected         { background-color: #dc2626 !important; }  /* red-600   */
 
 /* ══════════════════════════════════════════════════════════════
@@ -150,12 +150,12 @@
    api/routers/correspondence.py.
    ══════════════════════════════════════════════════════════════ */
 
-.badge-corr-status-registered      { background-color: #2563eb !important; color: #fff !important; }  /* blue-600  */
-.badge-corr-status-pending_action  { background-color: #d97706 !important; color: #fff !important; }  /* amber-600 */
-.badge-corr-status-actioned        { background-color: #0d9488 !important; color: #fff !important; }  /* teal-600  */
-.badge-corr-status-closed          { background-color: #16a34a !important; color: #fff !important; }  /* green-600 */
+.badge-corr-status-registered      { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600  */
+.badge-corr-status-pending_action  { background-color: #b45309 !important; color: #fff !important; }  /* amber-600 */
+.badge-corr-status-actioned        { background-color: #0f766e !important; color: #fff !important; }  /* teal-600  */
+.badge-corr-status-closed          { background-color: #15803d !important; color: #fff !important; }  /* green-600 */
 
-.badge-corr-direction-inward       { background-color: #0284c7 !important; color: #fff !important; }  /* sky-600    */
+.badge-corr-direction-inward       { background-color: #0369a1 !important; color: #fff !important; }  /* sky-600    */
 .badge-corr-direction-outward      { background-color: #7c3aed !important; color: #fff !important; }  /* violet-600 */
 
 /* Approval-chain step status (correspondence_approval_step.step_status) —
@@ -166,10 +166,10 @@
    — moved here as the one source of truth; nss-layout.css now owns only
    the stepper's circular geometry, this file owns the fill color, and the
    two classes are applied together on the same element. */
-.badge-corr-step-pending   { background-color: #9ca3af !important; color: #fff !important; }  /* gray-400  — same as badge-status-resigned; not yet decided */
-.badge-corr-step-approved  { background-color: #16a34a !important; color: #fff !important; }  /* green-600 — same as badge-status-active */
+.badge-corr-step-pending   { background-color: #6b7280 !important; color: #fff !important; }  /* gray-400  — same as badge-status-resigned; not yet decided */
+.badge-corr-step-approved  { background-color: #15803d !important; color: #fff !important; }  /* green-600 — same as badge-status-active */
 .badge-corr-step-rejected  { background-color: #dc2626 !important; color: #fff !important; }  /* red-600   — same as badge-claim-rejected */
-.badge-corr-step-done      { background-color: #0d9488 !important; color: #fff !important; }  /* teal-600  — same as badge-status-approved; terminal "delivered" node */
+.badge-corr-step-done      { background-color: #0f766e !important; color: #fff !important; }  /* teal-600  — same as badge-status-approved; terminal "delivered" node */
 
 /* ══════════════════════════════════════════════════════════════
    GOVERNANCE POSITION BADGES (body_member_assignment / position_master)
@@ -186,8 +186,8 @@
 
 /* Leadership tier — blue/sky family */
 .badge-position-president            { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-700 */
-.badge-position-vice_president       { background-color: #2563eb !important; color: #fff !important; }  /* blue-600  — same as badge-status-proposed */
-.badge-position-parichalak           { background-color: #0284c7 !important; color: #fff !important; }  /* sky-600   — same as badge-org */
+.badge-position-vice_president       { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600  — same as badge-status-proposed */
+.badge-position-parichalak           { background-color: #0369a1 !important; color: #fff !important; }  /* sky-600   — same as badge-org */
 
 /* Secretary tier — violet family */
 .badge-position-secretary            { background-color: #6d28d9 !important; color: #fff !important; }  /* violet-700 */
@@ -200,10 +200,10 @@
    The badge class below is kept, unused in body-composition contexts for
    now, in case a future person-to-event assignment UI needs it. */
 .badge-position-treasurer            { background-color: #b45309 !important; color: #fff !important; }  /* amber-700 */
-.badge-position-cashier              { background-color: #d97706 !important; color: #fff !important; }  /* amber-600  — same as badge-status-lapsed */
+.badge-position-cashier              { background-color: #b45309 !important; color: #fff !important; }  /* amber-600  — same as badge-status-lapsed */
 
 /* Ceremonial singleton — own hue, not part of a tier */
-.badge-position-mukhya_pujaka        { background-color: #0d9488 !important; color: #fff !important; }  /* teal-600  — same as badge-status-approved */
+.badge-position-mukhya_pujaka        { background-color: #0f766e !important; color: #fff !important; }  /* teal-600  — same as badge-status-approved */
 
 /* Ordinary seat — neutral, deliberately the least visually loud */
 .badge-position-member               { background-color: #6b7280 !important; color: #fff !important; }  /* gray-500  — same as badge-status-inactive */
@@ -229,8 +229,8 @@
    Authority: NSS Bye-Law §B
    ══════════════════════════════════════════════════════════════ */
 
-.badge-type-probationary  { background-color: #d97706 !important; color: #fff !important; }  /* amber-600   — Darshaka   */
-.badge-type-regular       { background-color: #2563eb !important; color: #fff !important; }  /* blue-600    — Regular    */
+.badge-type-probationary  { background-color: #b45309 !important; color: #fff !important; }  /* amber-600   — Darshaka   */
+.badge-type-regular       { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600    — Regular    */
 .badge-type-associate     { background-color: #7c3aed !important; color: #fff !important; }  /* violet-600  — Associate  */
 .badge-type-honorary      { background-color: #059669 !important; color: #fff !important; }  /* emerald-600 — Honorary   */
 
@@ -238,9 +238,9 @@
    AFFILIATION STATUS BADGES
    ══════════════════════════════════════════════════════════════ */
 
-.badge-aff-active         { background-color: #16a34a !important; color: #fff !important; }  /* green-600 */
+.badge-aff-active         { background-color: #15803d !important; color: #fff !important; }  /* green-600 */
 .badge-aff-archived       { background-color: #6b7280 !important; color: #fff !important; }  /* gray-500  */
-.badge-aff-reactivated    { background-color: #2563eb !important; color: #fff !important; }  /* blue-600  */
+.badge-aff-reactivated    { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600  */
 
 /* ══════════════════════════════════════════════════════════════
    ATTENDANCE STATUS BADGES (Tier 6, 2026-10-27)
@@ -250,9 +250,9 @@
    never set these colors via inline style= per this file's own rule.
    ══════════════════════════════════════════════════════════════ */
 
-.badge-att-present           { background-color: #16a34a !important; color: #fff !important; }  /* green-600 */
+.badge-att-present           { background-color: #15803d !important; color: #fff !important; }  /* green-600 */
 .badge-att-absent            { background-color: #dc2626 !important; color: #fff !important; }  /* red-600   */
-.badge-att-excused_absence   { background-color: #d97706 !important; color: #fff !important; }  /* amber-600 */
+.badge-att-excused_absence   { background-color: #b45309 !important; color: #fff !important; }  /* amber-600 */
 
 /* Darshak (Visitors) type badge — owner-confirmed 2026-10-28 (reverted
    from a brief one-colour experiment): three distinct colours, one per
@@ -264,14 +264,14 @@
      NEW   (green) — everything else darshak-worthy (unregistered /
                       casual cross-Sakha visitor, the demo's "New Visitor"). */
 .badge-darshak-home          { background-color: #0D7377 !important; color: #fff !important; }  /* NSS teal  — Darshak (home)   */
-.badge-darshak-new           { background-color: #16a34a !important; color: #fff !important; }  /* green-600 — New Visitor      */
-.badge-darshak-other         { background-color: #0284c7 !important; color: #fff !important; }  /* sky-600   — Other Sakha      */
+.badge-darshak-new           { background-color: #15803d !important; color: #fff !important; }  /* green-600 — New Visitor      */
+.badge-darshak-other         { background-color: #0369a1 !important; color: #fff !important; }  /* sky-600   — Other Sakha      */
 
 /* Attendance Review lifecycle (attendance_review.review_status —
    ATTENDANCE_REVIEW_STATUS master_data, frozen SOL-ATT-005 §15). */
-.badge-attrev-open                      { background-color: #d97706 !important; color: #fff !important; }  /* amber-600 — needs action */
-.badge-attrev-deferred                  { background-color: #2563eb !important; color: #fff !important; }  /* blue-600  */
-.badge-attrev-closed                    { background-color: #16a34a !important; color: #fff !important; }  /* green-600 */
+.badge-attrev-open                      { background-color: #b45309 !important; color: #fff !important; }  /* amber-600 — needs action */
+.badge-attrev-deferred                  { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600  */
+.badge-attrev-closed                    { background-color: #15803d !important; color: #fff !important; }  /* green-600 */
 .badge-attrev-escalated_to_president    { background-color: #ea580c !important; color: #fff !important; }  /* orange-600 */
 .badge-attrev-escalated_to_parichalak   { background-color: #991b1b !important; color: #fff !important; }  /* red-900   */
 
@@ -280,13 +280,13 @@
    ══════════════════════════════════════════════════════════════ */
 
 /* Per-member credential health (admin Credentials tab) */
-.badge-cred-state-ok         { background-color: #16a34a !important; color: #fff !important; }  /* green-600  */
-.badge-cred-state-expiring   { background-color: #d97706 !important; color: #fff !important; }  /* amber-600  */
+.badge-cred-state-ok         { background-color: #15803d !important; color: #fff !important; }  /* green-600  */
+.badge-cred-state-expiring   { background-color: #b45309 !important; color: #fff !important; }  /* amber-600  */
 .badge-cred-state-lapsed     { background-color: #dc2626 !important; color: #fff !important; }  /* red-600    */
 .badge-cred-state-missing    { background-color: #6b7280 !important; color: #fff !important; }  /* gray-500   */
 
 /* Individual credential row status (timeline viewer) */
-.badge-cred-status-active    { background-color: #16a34a !important; color: #fff !important; }  /* green-600  */
+.badge-cred-status-active    { background-color: #15803d !important; color: #fff !important; }  /* green-600  */
 .badge-cred-status-expired   { background-color: #6b7280 !important; color: #fff !important; }  /* gray-500   */
 .badge-cred-status-lapsed    { background-color: #dc2626 !important; color: #fff !important; }  /* red-600    */
 .badge-cred-status-cancelled { background-color: #991b1b !important; color: #fff !important; }  /* red-800    */
@@ -295,7 +295,7 @@
    GENDER / MARITAL / INFO BADGES (detail panels)
    ══════════════════════════════════════════════════════════════ */
 
-.badge-gender-male        { background-color: #2563eb !important; color: #fff !important; }  /* blue-600   */
+.badge-gender-male        { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600   */
 .badge-gender-female      { background-color: #ec4899 !important; color: #fff !important; }  /* pink-500   */
 .badge-gender-other       { background-color: #8b5cf6 !important; color: #fff !important; }  /* violet-500 */
 .badge-marital            { background-color: #7c3aed !important; color: #fff !important; }  /* violet-600 */
@@ -304,7 +304,7 @@
    ROLE BADGES (tree & detail panels)
    ══════════════════════════════════════════════════════════════ */
 
-.badge-role-viewer        { background-color: #6366f1 !important; color: #fff !important; }  /* indigo-500 — YOU    */
+.badge-role-viewer        { background-color: #4f46e5 !important; color: #fff !important; }  /* indigo-500 — YOU    */
 .badge-role-head          { background-color: #f59e0b !important; color: #451a03 !important; }  /* amber-500  — HEAD (dark text: white was 2.2:1, contrast check 2026-12-23) */
 .badge-role-admin         { background-color: #7c3aed !important; color: #fff !important; }  /* violet-600 — ADMIN  */
 
@@ -316,8 +316,8 @@
    ══════════════════════════════════════════════════════════════ */
 
 .badge-identity           { background-color: #0D7377 !important; color: #fff !important; }  /* NSS teal  — Sangha Sevi ID */
-.badge-org                { background-color: #0284c7 !important; color: #fff !important; }  /* sky-600   — organization    */
-.badge-attention          { background-color: #d97706 !important; color: #fff !important; }  /* amber-600 — needs action    */
+.badge-org                { background-color: #0369a1 !important; color: #fff !important; }  /* sky-600   — organization    */
+.badge-attention          { background-color: #b45309 !important; color: #fff !important; }  /* amber-600 — needs action    */
 
 /* ══════════════════════════════════════════════════════════════
    DATA DISPLAY CLASSES — identity & membership fields
@@ -350,11 +350,11 @@
    Palette reuses existing hexes from the families above.
    ══════════════════════════════════════════════════════════════ */
 
-.badge-ap-registered   { background-color: #2563eb !important; color: #fff !important; }  /* blue-600  — recorded, no custodian yet     */
-.badge-ap-active       { background-color: #16a34a !important; color: #fff !important; }  /* green-600 — ACTIVE / IN_CUSTODY / current  */
-.badge-ap-maintenance  { background-color: #d97706 !important; color: #fff !important; }  /* amber-600 — UNDER_MAINTENANCE              */
+.badge-ap-registered   { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600  — recorded, no custodian yet     */
+.badge-ap-active       { background-color: #15803d !important; color: #fff !important; }  /* green-600 — ACTIVE / IN_CUSTODY / current  */
+.badge-ap-maintenance  { background-color: #b45309 !important; color: #fff !important; }  /* amber-600 — UNDER_MAINTENANCE              */
 .badge-ap-terminal     { background-color: #6b7280 !important; color: #fff !important; }  /* gray-500  — DISPOSED / RETIRED (terminal)  */
-.badge-ap-ended        { background-color: #9ca3af !important; color: #fff !important; }  /* gray-400  — ended custodianship            */
+.badge-ap-ended        { background-color: #6b7280 !important; color: #fff !important; }  /* gray-400  — ended custodianship            */
 
 /* ── Finance (Tier 12) — one status vocabulary for year / scope / fund /
  *    transaction / receipt / payment / transfer (NSS.financeStatusBadgeClass):
@@ -366,10 +366,10 @@
  *   badge-fin-closed    — CLOSED / INACTIVE        (retired, history only)
  *   badge-fin-bad       — REJECTED / CANCELLED
  * Palette reuses hexes from the families above. */
-.badge-fin-neutral   { background-color: #9ca3af !important; color: #fff !important; }  /* gray-400   */
-.badge-fin-live      { background-color: #16a34a !important; color: #fff !important; }  /* green-600  */
-.badge-fin-pending   { background-color: #d97706 !important; color: #fff !important; }  /* amber-600  */
-.badge-fin-approved  { background-color: #2563eb !important; color: #fff !important; }  /* blue-600   */
+.badge-fin-neutral   { background-color: #6b7280 !important; color: #fff !important; }  /* gray-400   */
+.badge-fin-live      { background-color: #15803d !important; color: #fff !important; }  /* green-600  */
+.badge-fin-pending   { background-color: #b45309 !important; color: #fff !important; }  /* amber-600  */
+.badge-fin-approved  { background-color: #1d4ed8 !important; color: #fff !important; }  /* blue-600   */
 .badge-fin-done      { background-color: #0f766e !important; color: #fff !important; }  /* teal-700   */
 .badge-fin-closed    { background-color: #6b7280 !important; color: #fff !important; }  /* gray-500   */
 .badge-fin-bad       { background-color: #dc2626 !important; color: #fff !important; }  /* red-600    */
@@ -388,5 +388,5 @@
  *   badge-audit-success  — event succeeded / table is on the live whitelist
  *   badge-audit-failed   — event failed / table is not on the live whitelist
  */
-.badge-audit-success { background-color: #16a34a !important; color: #fff !important; }  /* green-600 */
+.badge-audit-success { background-color: #15803d !important; color: #fff !important; }  /* green-600 */
 .badge-audit-failed  { background-color: #dc2626 !important; color: #fff !important; }  /* red-600   */

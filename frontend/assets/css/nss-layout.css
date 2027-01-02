@@ -323,7 +323,7 @@ body {
 .btn-action.primary:hover { background: #0a5f62; }
 .btn-action.success { background: #166534; color: #fff; border-color: #166534; }
 .btn-action.success:hover { background: #14532d; }
-.btn-action.danger { color: #D64A6A; border-color: #fecaca; }
+.btn-action.danger { color: #BE3455; border-color: #fecaca; }
 .btn-action.danger:hover { background: #fef2f2; }
 /* Matches the violet governance-body card theme (bg-violet-50/border-violet-200
    — see NSS.govBodyCardClass() in nss-config.js, the shared definition every
@@ -870,7 +870,7 @@ tr.row-inactive:hover { opacity: 0.75; }
     font-size: 0.7rem;
     font-weight: 700;
     color: #fff;
-    background-color: #9ca3af; /* gray-400 fallback only — real state always
+    background-color: #6b7280; /* gray-500 fallback only (gray-400 was too pale for the white letter) — real state always
                                    comes from a badge-corr-step-* class */
 }
 .corr-stepper-label {
@@ -931,12 +931,12 @@ tr.row-inactive:hover { opacity: 0.75; }
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 2rem; padding: 0.15rem 0.6rem; font-size: 0.78rem; font-weight: 700;
     border-radius: 0.375rem; cursor: pointer;
-    border: 1px solid #d1d5db; background: #fff; color: #9ca3af; transition: all 0.12s;
+    border: 1px solid #d1d5db; background: #fff; color: #6b7280; transition: all 0.12s;
 }
 .att-toggle:hover { border-color: #9ca3af; }
-.att-toggle.active-present { background: #16a34a; color: #fff; border-color: #16a34a; }
+.att-toggle.active-present { background: #15803d; color: #fff; border-color: #15803d; }
 .att-toggle.active-absent  { background: #dc2626; color: #fff; border-color: #dc2626; }
-.att-toggle.active-excused { background: #d97706; color: #fff; border-color: #d97706; }
+.att-toggle.active-excused { background: #b45309; color: #fff; border-color: #b45309; }
 
 /* Live Attendance Register (several markers, one Sakha): progress banner,
    per-row attribution ("by <name>, <time>"), the flash when a row updates
@@ -1024,7 +1024,7 @@ tr.row-inactive:hover { opacity: 0.75; }
    present/absent/excused_absence in
    badges.css), the other two as plain muted letters — the owner's mock. */
 .att-pal-group { display: inline-flex; align-items: center; gap: 0.5rem; }
-.att-pal-off { color: #9ca3af; font-weight: 600; font-size: 0.8rem; min-width: 1.1rem; text-align: center; }
+.att-pal-off { color: #6b7280; font-weight: 600; font-size: 0.8rem; min-width: 1.1rem; text-align: center; }
 
 
 

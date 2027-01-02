@@ -5349,7 +5349,7 @@
                                     </div>
                                     <div class="flex" x-show="!govMissingNominationsLoading && govMissingNominations.length > 0" style="flex-wrap:wrap; gap:0.4rem;">
                                         <template x-for="s in govMissingNominations" :key="s.organization_pk">
-                                            <span class="badge badge-xs" style="background:#fed7aa; color:#9a3412 !important;"
+                                            <span class="badge badge-xs" style="background:#fed7aa; color:#9a3412;"
                                                   :title="s.organization_code"
                                                   x-text="s.organization_name"></span>
                                         </template>
